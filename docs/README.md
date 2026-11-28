@@ -57,3 +57,6 @@ The full list is on [Risks, plainly](risks.md). Read it before anything else.
 - For the words used here: [Glossary](terms.md).
 
 FUZE is not affiliated with Lighter, Hyperliquid, Anthropic or any exchange or AI tool named in these docs.
+
+fuze.trade and this documentation site count their visits with Google Analytics. The agent itself contains no analytics:
+what it sends is listed in [What your agent reports](agent/sharing.md).
