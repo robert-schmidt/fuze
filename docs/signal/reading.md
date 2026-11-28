@@ -50,7 +50,7 @@ You verify the signature over the text first, and only then parse the text. See
 | `targets.ETH` | x -0.0331 | Short Ether worth 0.03 times the balance, all of it the trend part (score 20) |
 | `targets.HYPE` | x 0 | No HYPE. A part of 0 scores 0 |
 | `targets.LIT` | x 0.021, score 13 | Long LIT worth 0.02 times the balance, all of it the trend part |
-| `targets.XMR` | x 0.2273, score 16 | Long Monero worth 0.23 times the balance, all of it the slow part. On Monero that part is a reversal position: the last day fell more than a usual day, so it holds the other side until the next day's check |
+| `targets.XMR` | x 0.2273, score 16 | Long Monero worth 0.23 times the balance, all of it the trend part |
 | `scalps[0].x` | -0.45 | Of the Bitcoin short, 0.45 times the balance is the short-term trade |
 | `scalps[0].tp`, `scalps[0].sl` | 90,500 / 91,400 | Its take profit and stop loss prices |
 | `scalps[0].id` | 4411 | Changes with every new short-term trade |
@@ -68,7 +68,7 @@ margin) with its take profit at 90,500 and stop loss at 91,400, and $21 is the t
 of LIT; long $227 of Monero; no HYPE.
 
 An agent with a risk allowed of 60 (the standard) follows all of it: every part scores 20 or less. With a risk allowed of
-15 it skips the Bitcoin and Ether trend parts (20 each) and the Monero part (16), and follows the Bitcoin short-term
+15 it skips the Bitcoin and Ether trend parts (20 each) and the Monero trend part (16), and follows the Bitcoin short-term
 trade (5) and the LIT trend part (13).
 
 ## The score is about loss, not about winning

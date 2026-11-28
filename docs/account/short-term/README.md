@@ -23,7 +23,7 @@ hours, each with its own take profit and stop loss. The pages follow one trade f
 
 | Question | Answer at the time of writing |
 |---|---|
-| Coins | Bitcoin, Ether, HYPE and LIT, each with its own trade (at most one per coin). Monero (XMR) has no short-term trades: no short-term rule we tested beat its costs |
+| Coins | Bitcoin, Ether, HYPE, LIT and Monero (XMR), each with its own trade (at most one per coin) |
 | When it looks | When a 5-minute candle closes on about 1.5 times the average volume of the 20 before |
 | Who decides | Claude Opus, in one call for every coin whose candle was busy at that 5-minute close; our algorithm decides a coin when the AI has no answer for it (the call failed, took too long, or left the coin out), and its answer is kept beside the AI's on every call |
 | Sides | Long or short; in the account, only on the side of the slow trend |

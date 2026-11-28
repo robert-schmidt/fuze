@@ -64,7 +64,7 @@ The signature covers the payload **text**. Verify first, parse after. Never re-s
 | `targets` | one entry per coin, keyed by its symbol: BTC, ETH, HYPE, LIT, XMR. A coin is present when the server has its price |
 | `targets[coin].x` | the whole position on that coin, divided by our balance. Negative is short. `0` means none |
 | `targets[coin].px` | the price `x` was computed at. While the coin has a short-term trade it is in Lighter's prices, the same prices as that trade's `tp` and `sl` |
-| `targets[coin].trend` | `{"x", "score"}`: the part of the coin's position with no take profit and stop loss of its own (the slow trend part). It carries the emergency stop only. On XMR this slow part is a daily reversal position (after an unusually large day, the other side for one day); the field keeps its name |
+| `targets[coin].trend` | `{"x", "score"}`: the part of the coin's position with no take profit and stop loss of its own (the slow trend part). It carries the emergency stop only |
 | `scalps` | the short-term trades: a list, possibly empty, at most one per coin. Each is the part of that coin's position with its own take profit `tp` and stop loss `sl` (prices on Lighter, where our account trades: the levels our own account rests there), with its `x`, its `id` (a new one for every new trade) and its `score`. `lev` (the leverage the trade was opened with) and `entry` (its average entry price) are for people reading the page; a follower sizes from `x` alone and ignores them |
 | `why` | the same thing in plain words |
 
