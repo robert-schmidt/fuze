@@ -48,7 +48,7 @@ You verify the signature over the text first, and only then parse the text. See
 | `targets.BTC.px` | 90,950 | The Bitcoin price x was computed at |
 | `targets.BTC.trend` | x -0.0212, score 20 | Of that, 0.02 times the balance is the slow trend part, with no take profit or stop loss of its own. It scores 20: it can lose about 2% of the balance on a bad day |
 | `targets.ETH` | x -0.0331 | Short Ether worth 0.03 times the balance, all of it the trend part (score 20) |
-| `targets.HYPE` | x 0 | No HYPE. A part of 0 scores 0 |
+| `targets.HYPE` | x 0 | No HYPE (the trend points nowhere, or the coin is [held back](../account/trend.md#the-rule) because its moves tend to snap back). A part of 0 scores 0 |
 | `targets.LIT` | x 0.021, score 13 | Long LIT worth 0.02 times the balance, all of it the trend part |
 | `targets.XMR` | x 0.2273, score 16 | Long Monero worth 0.23 times the balance, all of it the trend part |
 | `scalps[0].x` | -0.45 | Of the Bitcoin short, 0.45 times the balance is the short-term trade |

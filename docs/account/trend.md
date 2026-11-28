@@ -18,6 +18,13 @@ Every 4 hours (00:00, 04:00, 08:00 ... 20:00 UTC), for each coin:
    In between, nothing changes.
 4. **Only meaningful changes.** The account moves to the new size only when the change is at least 5% of the balance,
    or the side flips.
+5. **A coin that snaps back holds nothing.** Once a day, at the first check after midnight UTC, each coin is measured the
+   same way: over its last 730 days, did its moves over 2, 5, 10 and 20 days travel as far as single days would add up to,
+   or did they tend to turn back? The measure is the average variance ratio at those four spans: 1 means neither, below 1
+   the moves snap back, above 1 they continue. Below 0.85 the trend rule is held back on that coin: it holds no trend
+   position there, and its fifth of the size stays as cash (the other coins keep their fifth). A coin with less than 730
+   days of prices, or whose prices cannot be read that day, follows the rule as in steps 1 to 4. On 28 November 2026 this
+   holds Monero back (0.805); Bitcoin (0.95) and Ether (1.01) trade, and HYPE and LIT do not yet have 730 days.
 
 The rule and its settings were frozen when it went live. They are not tuned to recent results.
 
@@ -42,9 +49,12 @@ lengths sit on a peak of past results, Bitcoin and Ether were chosen after anoth
 years the result is not statistically solid. HYPE and LIT joined on 28 November 2026, each coin now getting a quarter
 of the book: their history is short (HYPE 22 months, LIT 9), and on it the rule's result on each cannot be told from
 luck. Monero joined the same evening, and each coin now gets a fifth of the book. On Monero's almost seven years of
-prices this rule lost about 9% a year, and its timing did no better than chance. It follows the same rule all the same:
-no coin gets a rule of its own. Work is under way on one method that learns each coin's behaviour from its own prices and
-inputs, the same for every coin. With five coins the Bitcoin and Ether parts are two fifths of the size they had with two
+prices this rule lost about 9% a year, and its timing did no better than chance. No coin gets a rule of its own. We then tested 53
+ways to let each coin's numbers adapt to its own history, 31 with the same numbers for every coin and 22 fitted coin by
+coin: none beat the rule. Fitting coin by coin did worse than borrowing another coin's numbers. The least bad form is
+step 5, holding back a coin whose moves snap back, and it was added on 28 November 2026: on our five coins in 2024 to 2026
+it returned about the same as the rule (60% a year either way, worst drop 23% against 25%) and on 18 coins we do not trade
+a little less. It is a brake on a coin the rule does not suit, not a gain. With five coins the Bitcoin and Ether parts are two fifths of the size they had with two
 coins. History is not a forecast. Details: [What the tests found](../research/findings.md).
 
 We also tested giving the rule a stop of its own: a stop that follows the price 2 to 5 daily ranges behind, a breakout
