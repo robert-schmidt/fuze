@@ -23,7 +23,7 @@ DEFAULTS = {
     "daily_loss_frac": 0.1,
     "stale_flat_min": None,
     "risk_allowed": 60,  # a part of a position is followed when its risk score is at or under this, skipped otherwise
-    "coins": ["BTC", "ETH", "HYPE", "LIT"],  # the coins followed, in protocol.COINS order; any other is held at 0
+    "coins": ["BTC", "ETH", "HYPE", "LIT", "XMR"],  # the coins followed, in protocol.COINS order; any other: held at 0
     "testnet_account": None,  # Lighter account index (public: it is in the explorer's address); set with `fuze keys`
     "testnet_key_index": 4,  # the API key's index on that account; Lighter keeps 0 to 3 for its own apps
     "mainnet_account": None,
@@ -176,7 +176,7 @@ def risk_allowed(v) -> int:
 
 
 def coins(v) -> list:
-    """A non-empty list among BTC, ETH, HYPE and LIT, returned in that fixed order without repeats."""
+    """A non-empty list among BTC, ETH, HYPE, LIT and XMR, returned in that fixed order without repeats."""
     from fuze.protocol import COINS
     if isinstance(v, str) or not isinstance(v, (list, tuple)) or not all(isinstance(c, str) for c in v):
         raise ValueError("coins must be a list such as [\"BTC\", \"ETH\"]")
@@ -234,8 +234,18 @@ def validate(cfg) -> dict:
     return out
 
 
+FOUR_COINS = ["BTC", "ETH", "HYPE", "LIT"]  # what 0.6.x followed when config.json named no coins
+
+
 def load() -> dict:
-    return validate(read_json(home() / "config.json", {}))
+    """A saved config without "coins" (written by 0.5.0, never saved again) keeps the four coins 0.6.x followed for
+    it; only a brand-new config follows every coin of this version."""
+    cfg = read_json(home() / "config.json")
+    if cfg is None:
+        return validate({})
+    if isinstance(cfg, dict) and "coins" not in cfg:
+        cfg = {**cfg, "coins": FOUR_COINS}
+    return validate(cfg)
 
 
 def save(cfg) -> dict:

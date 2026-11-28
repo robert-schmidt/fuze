@@ -60,7 +60,7 @@ def test_mainnet_running_snapshot(fuze_home):
     assert short["protected"] and short["tp"] == 58029.0 and short["held"] and short["coin"] == "BTC"
     assert hype["coin"] == "HYPE" and not hype["held"] and hype["score"] == 1
     assert d["signal"]["scalps"][1]["name"] == "HYPE" and d["signal"]["targets"][0]["trend_score"] == 14
-    assert d["limits"]["risk_allowed"] == 60 and d["limits"]["values"]["coins"] == "BTC, ETH, HYPE, LIT"
+    assert d["limits"]["risk_allowed"] == 60 and d["limits"]["values"]["coins"] == "BTC, ETH, HYPE, LIT, XMR"
     assert "REAL money" in d["signal"]["note"] and d["signal"]["fresh"] and d["signal"]["origin"] == "agent"
     assert d["keys"]["mainnet"]["key"] == "set" and d["rehearsal"] == "passed"
     assert d["limits"]["daily"]["used"] == pytest.approx(28.2 / 123)
@@ -229,7 +229,7 @@ def test_agent_writes_what_the_page_needs(fuze_home):
     st = run_agent(fuze_home, Server(stream=False), lambda s: (s.get("signal") or {}).get("seq") == 1)
     assert st["started"] and st["book"]["BTC"]["entry"] > 0 and st["book"]["BTC"]["mark"] > 0
     assert st["protected"]["BTC"]["id"] == 7 and st["day"]
-    assert st["limits"]["risk_allowed"] == 60 and st["limits"]["coins"] == ["BTC", "ETH", "HYPE", "LIT"]
+    assert st["limits"]["risk_allowed"] == 60 and st["limits"]["coins"] == ["BTC", "ETH", "HYPE", "LIT", "XMR"]
 
 
 def test_a_status_written_by_0_5_0_still_shows_its_pair(fuze_home):

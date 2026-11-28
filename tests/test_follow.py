@@ -6,8 +6,8 @@ from fuze.protocol import clean
 
 CFG = {"size_mode": "percent", "percent": 10.0, "fixed_usd": 100.0, "max_position_usd": None, "max_x": 3.0,
        "max_balance_usd": None, "daily_loss_frac": 0.1, "stale_flat_min": None, "risk_allowed": 60,
-       "coins": ["BTC", "ETH", "HYPE", "LIT"]}
-ZERO = {"BTC": 0.0, "ETH": 0.0, "HYPE": 0.0, "LIT": 0.0}
+       "coins": ["BTC", "ETH", "HYPE", "LIT", "XMR"]}
+ZERO = {"BTC": 0.0, "ETH": 0.0, "HYPE": 0.0, "LIT": 0.0, "XMR": 0.0}
 DAY = 86400.0 * 20000  # a UTC midnight
 
 

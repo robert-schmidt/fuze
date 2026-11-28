@@ -3,6 +3,46 @@
 What changed in each version of the FUZE agent. Every new version asks for a new testnet rehearsal (`fuze rehearse`)
 before mainnet unlocks on a computer again; the entries say whether it changes how orders are sent.
 
+## 0.7.0 (28 November 2026)
+
+This version changes what the agent reads and trades: like every version it asks for a new testnet rehearsal
+(`fuze rehearse`) on each computer before mainnet. The rehearsal itself is unchanged (a small Bitcoin position on
+testnet), and so are the real-money locks.
+
+- **Version 3 of the signal, five coins.** The agent reads `/v3/signal` and `/v3/stream` and follows Bitcoin, Ether,
+  HYPE, LIT and Monero (XMR). A version 3 message has version 2's fields and rules. A version 1 or 2 message is refused
+  in plain words, for example "a version 2 message: this agent reads version 3 of the signal (/v3/signal)". The server
+  keeps serving versions 1 and 2 unchanged, so agents 0.4.x to 0.6.x keep working on the coins they know; they never
+  see Monero. See [the protocol](docs/PROTOCOL.md).
+- **A coin the agent does not know is ignored, not refused.** The one new rule of version 3, so the next coin needs a
+  newer agent and no version 4. Every coin in a message is still checked by every rule (a name of 1 to 20 ASCII
+  letters and digits, at most 32 coins, its target, trend part and short-term trade), and one malformed coin still
+  drops the whole message. A well-formed coin outside BTC, ETH, HYPE, LIT and XMR is then left out: the agent wants
+  none of it, never opens it, and says so once per run in its log: "The signal names DOGE, which this agent does not
+  know; it is ignored. A newer agent may trade it." A live message that names only such coins means none of every
+  coin the agent knows.
+- **Monero (XMR).** Lighter mainnet market 77 (found by its symbol, like the others): sizes and prices on Lighter's
+  3 decimals, its smallest order 0.010 XMR and $10. A position on it is held at no more than 10 times your counted
+  balance, the highest leverage Lighter allows on it. Lighter testnet lists no XMR market (nor HYPE or LIT): there the
+  agent says so once at start and in `fuze status`, and follows the others.
+- **Coins, standard all five.** A new setup follows all five. A settings file that lists its coins keeps them: 0.6.x
+  writes the coins into `config.json` with every save, so an agent set up with 0.6.x to follow four coins keeps four.
+  Adding Monero is `fuze limits --coins all` and asks you to type `RAISE`, as adding any coin does. A settings file
+  with no `coins` at all (written before 0.6.0 and never saved since) keeps the four coins 0.6.x followed for it:
+  Bitcoin, Ether, HYPE and LIT.
+- **A market Lighter refuses holds up only its own coin.** When Lighter answers an order with an error (for example an
+  API key that may not trade that market) and the account shows nothing of it, that coin waits 60 seconds and is tried
+  again while the other coins carry on; the log says once that Lighter refused the market and that the API key's
+  market list should be checked. A refused order that reduces or closes a position is tried again every 60 seconds and
+  reported every time. An order that filled in part, or whose answer was lost, still stops every order until a new
+  account read, as before.
+- **Going back to 0.6.x:** close any Monero position first. 0.6.x does not manage that market: it would leave the
+  position, its take profit, stop loss and emergency stop as they are.
+- With five short-term trades resting, each coin's open orders are read every 25 seconds (was 20 with four); a quiet
+  minute stays at 30 of Lighter's 60 requests or fewer.
+- New test vectors in `tests/vectors.json`: version 3 envelopes on five coins, one that names an unknown coin, and the
+  version 2 and 1 envelopes this agent refuses.
+
 ## 0.6.1 (28 November 2026)
 
 Orders are sent as in 0.6.0, but the rehearsal record carries the version, so like every version this one asks for a

@@ -85,3 +85,11 @@ def test_lighters_highest_leverage_caps_a_coin():
     assert notes == ["Cut LIT to 5 times your balance, the highest leverage Lighter allows on it."]
     f, _ = fit({"HYPE": 30000.0}, cfg(max_x=25, max_balance_usd=1000.0), 5000.0)  # on the counted balance
     assert f["HYPE"] == pytest.approx(20000 / 30000)
+
+
+def test_xmr_is_held_at_no_more_than_10_times_the_balance():
+    from fuze.sizing import MAX_LEVERAGE, fit
+    assert MAX_LEVERAGE["XMR"] == 10.0
+    f, notes = fit({"XMR": 12000.0, "BTC": 1000.0}, cfg(max_x=25), 1000.0)
+    assert f["XMR"] == pytest.approx(10000 / 12000) and f["BTC"] == 1.0
+    assert notes == ["Cut XMR to 10 times your balance, the highest leverage Lighter allows on it."]

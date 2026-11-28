@@ -16,13 +16,13 @@ and a running agent resizes your held position to it within seconds; raising one
 | Daily loss stop | `--daily-loss` | 1 to 50 (percent) | 10 | If the balance falls this much in a UTC day, everything closes until the next UTC day |
 | Close after no signal | `--stale-flat-min` | off, or minutes | off | Close everything after this long without a live signal (`fuze limits` only) |
 | Risk allowed | `--risk-allowed` | 0 to 100, whole numbers | 60 | A part of a position is followed when its risk score is at or under this (below) |
-| Coins | `--coins` | among BTC, ETH, HYPE, LIT, or `all` | all four | The coins the agent follows; any other is closed and never opened (below) |
+| Coins | `--coins` | among BTC, ETH, HYPE, LIT, XMR, or `all` | all five | The coins the agent follows; any other is closed and never opened (below) |
 
 When a cap cuts a coin's position, its short-term part (with its take profit and stop loss) shrinks in the same
 proportion. The signal can never loosen any of these.
 
-Two more limits come from Lighter and are not settings: HYPE is held at no more than 20 times your counted balance and
-LIT at no more than 5 times, the highest leverage Lighter allows on them. When that cuts a coin, `fuze status` says
+More limits come from Lighter and are not settings: HYPE is held at no more than 20 times your counted balance, LIT
+at no more than 5 times and Monero (XMR) at no more than 10 times, the highest leverage Lighter allows on them. When that cuts a coin, `fuze status` says
 "Cut HYPE to 20 times your balance, the highest leverage Lighter allows on it." FUZE does not change the leverage set on
 your Lighter account.
 
@@ -49,14 +49,19 @@ lower risk allowed means smaller possible losses on a bad day, and it also skips
 
 ## Coins
 
-`coins` lists the coins the agent follows, among BTC, ETH, HYPE and LIT; the standard is all four. Give them with commas
+`coins` lists the coins the agent follows, among BTC, ETH, HYPE, LIT and XMR (Monero); the standard is all five. Give them with commas
 or spaces, in any case: `fuze limits --coins BTC,ETH`, or `--coins all`. A coin left out is wanted at 0: the agent never
 opens it, and closes what it holds of it, short-term trade included. `fuze status` says "HYPE is not among your coins:
 what you hold of it is closed."
 
 Removing a coin lowers risk and needs no confirmation; adding one back asks you to type `RAISE`. When the exchange you
-trade on lists no market for a coin (on Lighter testnet some coins are missing), the agent says "The exchange lists no
-LIT market here: LIT is not traded." and follows the others.
+trade on lists no market for a coin (Lighter testnet lists no HYPE, LIT or Monero market), the agent says "The exchange
+lists no XMR market here: Monero is not traded." and follows the others.
+
+A settings file that already lists its coins keeps them: an agent set up with 0.6.x to follow BTC, ETH, HYPE and LIT
+still follows those four on 0.7.0, and adding Monero is `fuze limits --coins all` (it asks you to type `RAISE`). A
+settings file with no `coins` at all (written before 0.6.0) keeps the four 0.6.x followed for it: BTC, ETH, HYPE and
+LIT. Only a new setup follows all five.
 
 ## The balance ceiling
 

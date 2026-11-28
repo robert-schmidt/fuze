@@ -15,7 +15,7 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 
 from fuze.config import LIMITS
-from fuze.protocol import COINS, NAMES, scalp_of
+from fuze.protocol import COINS, NAMES, VERSION, scalp_of
 from fuze.sizing import base_usd, counted, fit
 
 MIN_DIFF_USD = 10.0  # ignore changes smaller than this ...
@@ -107,7 +107,7 @@ def min_change(bal: float) -> float:
 def asked_usd(signal, cfg, bal: float) -> dict:
     """Coin -> the position value in dollars the signal asks for at these limits, caps included: the parts at or under
     the risk allowed, on the user's coins (a scalp part as sent)."""
-    if not signal or signal.get("state") != "live" or signal.get("v") != 2:  # a status.json older than version 2
+    if not signal or signal.get("state") != "live" or signal.get("v") != VERSION:  # a status.json of an older version
         return {}
     base = base_usd(cfg, bal)
     trend, scalps, _ = followed(signal, cfg)

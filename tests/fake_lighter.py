@@ -1,29 +1,32 @@
 """A fake Lighter client: the raw calls of fuze.lighter_venue.LighterClient, in Lighter's integer units, no network.
 
 Market ids, decimals and minimums as Lighter's orderBookDetails showed them (ETH 0, BTC 1), HYPE 24 (size step 0.01,
-smallest 0.07 HYPE and $10) and LIT 120 (smallest 1 LIT and $10). Knobs:
+smallest 0.07 HYPE and $10), LIT 120 (smallest 1 LIT and $10) and XMR 77 (size and price 3 decimals, smallest 0.010 XMR
+and $10). Knobs:
   fill   "full", "half", "none", or "lost" (fills, but the answer never comes back: the call raises)
   pair   "ok", "hidden" (accepted but never shown on the account), "refused" (raises)
   stop   the same three, for the emergency stop
   down   True: reading a transaction back fails as if testnet could not be reached
   listed the symbols the market list shows (a testnet may not list every coin)
+  refuse  market id -> the exception its market orders raise, nothing filled (an API key that may not trade it)
 Every transaction it returns a hash for is kept in `txs`, as Lighter's /api/v1/tx shows it, for tx().
 """
 
 import time
 
-COINS = {0: "ETH", 1: "BTC", 24: "HYPE", 120: "LIT"}
-DEC = {0: (4, 2), 1: (5, 1), 24: (2, 4), 120: (1, 5)}  # market id -> (size decimals, price decimals)
-MIN_BASE = {0: "0.0050", 1: "0.00020", 24: "0.07", 120: "1.0"}
+COINS = {0: "ETH", 1: "BTC", 24: "HYPE", 120: "LIT", 77: "XMR"}
+DEC = {0: (4, 2), 1: (5, 1), 24: (2, 4), 120: (1, 5), 77: (3, 3)}  # market id -> (size decimals, price decimals)
+MIN_BASE = {0: "0.0050", 1: "0.00020", 24: "0.07", 120: "1.0", 77: "0.010"}
 
 
 class FakeLighter:
     def __init__(self, balance=1000.0, account=77, key_index=4):
-        self.px = {"BTC": 60000.0, "ETH": 2000.0, "HYPE": 34.0, "LIT": 2.5}
+        self.px = {"BTC": 60000.0, "ETH": 2000.0, "HYPE": 34.0, "LIT": 2.5, "XMR": 416.0}
         self.bal, self.pos, self.orders, self.sent = balance, {0: 0.0, 1: 0.0}, {}, []
-        self.listed = {"BTC", "ETH", "HYPE", "LIT", "SOL"}
+        self.listed = {"BTC", "ETH", "HYPE", "LIT", "XMR", "SOL"}
         self.fill, self.pair, self.stop, self.next = "full", "ok", "ok", 100
         self.account_index, self.key_index, self.txs, self.down = account, key_index, {}, False
+        self.refuse = {}
 
     def _tx(self, h):
         self.txs[h] = {"code": 200, "hash": h, "account_index": self.account_index, "api_key_index": self.key_index,
@@ -55,6 +58,8 @@ class FakeLighter:
 
     def market_order(self, market_id, client_index, base, price, is_ask, reduce_only):
         self.sent.append(("market", market_id, base, price, is_ask, reduce_only))
+        if market_id in self.refuse:
+            raise self.refuse[market_id]
         sd, pd = DEC[market_id]
         units, held = base / 10 ** sd * (-1 if is_ask else 1), self.pos.get(market_id, 0.0)
         if reduce_only:

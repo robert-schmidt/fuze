@@ -146,9 +146,9 @@ def test_init_asks_on_a_terminal(fuze_home, monkeypatch, capsys):
     cfg = config.load()
     assert (cfg["size_mode"], cfg["fixed_usd"], cfg["max_position_usd"], cfg["max_x"], cfg["daily_loss_frac"]) \
         == ("fixed", 250.0, None, 3.0, 0.05)
-    assert cfg["risk_allowed"] == 60 and cfg["coins"] == ["BTC", "ETH", "HYPE", "LIT"]
+    assert cfg["risk_allowed"] == 60 and cfg["coins"] == ["BTC", "ETH", "HYPE", "LIT", "XMR"]
     out = capsys.readouterr().out
-    assert "$450 of Bitcoin" in out and "Risk allowed: 60." in out and "Coins: BTC, ETH, HYPE, LIT." in out
+    assert "$450 of Bitcoin" in out and "Risk allowed: 60." in out and "Coins: BTC, ETH, HYPE, LIT, XMR." in out
 
 
 def test_init_asks_risk_allowed_and_coins_in_one_plain_sentence_each(fuze_home, monkeypatch, capsys):
@@ -160,7 +160,7 @@ def test_init_asks_risk_allowed_and_coins_in_one_plain_sentence_each(fuze_home, 
     assert cfg["risk_allowed"] == 20 and cfg["coins"] == ["BTC", "ETH"]  # stored in the fixed order
     assert ("How much risk may a part of a position carry? 0 to 100, standard 60. A part scores how much of the balance "
             "it can lose on a bad day, in tenths of a percent: 20 means 2%. [60]: ") in asked
-    assert "Which coins? BTC, ETH, HYPE, LIT, standard all four [BTC,ETH,HYPE,LIT]: " in asked
+    assert "Which coins? BTC, ETH, HYPE, LIT, XMR, standard all five [BTC,ETH,HYPE,LIT,XMR]: " in asked
     out = capsys.readouterr().out
     assert "whole number from 0 to 100" in out and "coins must be among" in out
 
@@ -247,7 +247,7 @@ def test_ctrl_d_at_a_question_saves_nothing(fuze_home, monkeypatch):
 
 # --- status in plain words, the small-size warning, the MCP settings helper -----------------------------------------
 
-SIGNAL = {"v": 2, "rev": 5, "state": "live", "source": "paper", "why": "We hold short.", "scalps": [], "seq": 1,
+SIGNAL = {"v": 3, "rev": 5, "state": "live", "source": "paper", "why": "We hold short.", "scalps": [], "seq": 1,
           "ts": 1.0, "expires": 61.0,
           "targets": {"BTC": {"x": -1.7, "px": 58000.0, "trend": {"x": -1.7, "score": 31}},
                       "ETH": {"x": -0.33, "px": 1600.0, "trend": {"x": -0.33, "score": 8}}}}

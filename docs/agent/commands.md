@@ -44,14 +44,14 @@ fuze init [--size-mode {percent,fixed}] [--percent PERCENT] [--fixed-usd FIXED_U
 | `--max-balance-usd` | Balance ceiling: the most of the account the agent counts as your balance, or `off` |
 | `--daily-loss` | Daily loss stop in percent, 1 to 50 |
 | `--risk-allowed` | 0 to 100, standard 60: a part of a position is followed when its risk score is at or under this (see [Limits](limits.md#risk-allowed)) |
-| `--coins` | The coins to follow, among BTC, ETH, HYPE, LIT: `BTC,ETH`, or `all` (standard) |
+| `--coins` | The coins to follow, among BTC, ETH, HYPE, LIT, XMR: `BTC,ETH`, or `all` (standard) |
 | `--yes` | Ask no questions; use the flags and the safe defaults |
 | `--force` | Replace an existing config (raising anything asks you to type `RAISE`) |
 | `--mode` | Where to trade (default simulation); testnet and mainnet ask you to confirm at a terminal |
 
 At a terminal it also asks "How much risk may a part of a position carry? 0 to 100, standard 60. A part scores how much
 of the balance it can lose on a bad day, in tenths of a percent: 20 means 2%." and "Which coins? BTC, ETH, HYPE, LIT,
-standard all four".
+XMR, standard all five".
 
 It never replaces an existing config without `--force`, and without a terminal it always saves `simulation`. It says
 what the agent reports to the FUZE server and, at a terminal, asks "Show this agent publicly in the FUZE Fellowship?

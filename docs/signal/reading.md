@@ -1,11 +1,11 @@
 # Reading a message
 
-This page walks through one message field by field. The example is a version 2 message with numbers like the ones the
-signal carries; the live one is at `https://fuze.trade/v2/signal`.
+This page walks through one message field by field. The example is a version 3 message with numbers like the ones the
+signal carries; the live one is at `https://fuze.trade/v3/signal`.
 
 ## The envelope
 
-What `https://fuze.trade/v2/signal` returns is an **envelope** with three fields:
+What `https://fuze.trade/v3/signal` returns is an **envelope** with three fields:
 
 ```json
 {"payload": "<the message, as JSON text>", "sig": "<base64 signature>", "kid": "k1"}
@@ -21,14 +21,15 @@ You verify the signature over the text first, and only then parse the text. See
 ## The message
 
 ```json
-{"v": 2, "seq": 812, "rev": 57,
+{"v": 3, "seq": 812, "rev": 57,
  "ts": 1795860000.123, "expires": 1795860060.123,
  "source": "paper", "state": "live",
  "targets": {
    "BTC":  {"x": -0.4712, "px": 90950.0, "trend": {"x": -0.0212, "score": 20}},
    "ETH":  {"x": -0.0331, "px": 3010.5,  "trend": {"x": -0.0331, "score": 20}},
    "HYPE": {"x": 0.0,     "px": 34.12,   "trend": {"x": 0.0,     "score": 0}},
-   "LIT":  {"x": 0.021,   "px": 2.59,    "trend": {"x": 0.021,   "score": 13}}},
+   "LIT":  {"x": 0.021,   "px": 2.59,    "trend": {"x": 0.021,   "score": 13}},
+   "XMR":  {"x": 0.2273,  "px": 416.25,  "trend": {"x": 0.2273,  "score": 16}}},
  "scalps": [{"coin": "BTC", "x": -0.45, "tp": 90500.0, "sl": 91400.0, "id": 4411, "score": 5, "lev": 20,
              "entry": 90950.0}],
  "why": "We hold short 0.47 times the balance on Bitcoin, ..."}
@@ -36,7 +37,7 @@ You verify the signature over the text first, and only then parse the text. See
 
 | Field | Value here | Meaning |
 |---|---|---|
-| `v` | 2 | Protocol version |
+| `v` | 3 | Protocol version |
 | `seq` | 812 | Rises by one with every signed message, heartbeats included; for spotting gaps |
 | `rev` | 57 | Rises only when the position, a take profit or stop loss, or the state changes. Act on a new `rev` |
 | `ts` | 1795860000.123 | When it was signed, in Unix seconds (seconds since 1 January 1970 UTC) |
@@ -49,6 +50,7 @@ You verify the signature over the text first, and only then parse the text. See
 | `targets.ETH` | x -0.0331 | Short Ether worth 0.03 times the balance, all of it the trend part (score 20) |
 | `targets.HYPE` | x 0 | No HYPE. A part of 0 scores 0 |
 | `targets.LIT` | x 0.021, score 13 | Long LIT worth 0.02 times the balance, all of it the trend part |
+| `targets.XMR` | x 0.2273, score 16 | Long Monero worth 0.23 times the balance, all of it the slow part. On Monero that part is a reversal position: the last day fell more than a usual day, so it holds the other side until the next day's check |
 | `scalps[0].x` | -0.45 | Of the Bitcoin short, 0.45 times the balance is the short-term trade |
 | `scalps[0].tp`, `scalps[0].sl` | 90,500 / 91,400 | Its take profit and stop loss prices |
 | `scalps[0].id` | 4411 | Changes with every new short-term trade |
@@ -63,11 +65,11 @@ whole `x` less its short-term trade's `x`.
 
 On a $1,000 balance this message means: short $471 of Bitcoin, of which $450 is a short-term trade at 20x (about $23 of
 margin) with its take profit at 90,500 and stop loss at 91,400, and $21 is the trend part; short $33 of Ether; long $21
-of LIT; no HYPE.
+of LIT; long $227 of Monero; no HYPE.
 
 An agent with a risk allowed of 60 (the standard) follows all of it: every part scores 20 or less. With a risk allowed of
-15 it skips the Bitcoin and Ether trend parts (20 each) and follows the Bitcoin short-term trade (5) and the LIT trend
-part (13).
+15 it skips the Bitcoin and Ether trend parts (20 each) and the Monero part (16), and follows the Bitcoin short-term
+trade (5) and the LIT trend part (13).
 
 ## The score is about loss, not about winning
 
@@ -83,7 +85,7 @@ follower that traded on every drift would trade all day for nothing. Act on a ne
 ## Watching it live
 
 ```sh
-curl -sN https://fuze.trade/v2/stream
+curl -sN https://fuze.trade/v3/stream
 ```
 
 Each event's `id:` is the message's `seq`. The server closes a stream after an hour; reconnect.
@@ -91,5 +93,5 @@ Each event's `id:` is the message's `seq`. The server closes a stream after an h
 To print just the message, with `jq` installed:
 
 ```sh
-curl -s https://fuze.trade/v2/signal | jq -r .payload | jq .
+curl -s https://fuze.trade/v3/signal | jq -r .payload | jq .
 ```

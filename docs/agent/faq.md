@@ -26,9 +26,10 @@ No. Every agent reports; you choose private (the default) or public with `fuze s
 needs no account and sends nothing.
 
 **Which coins?**
-Bitcoin, Ether, HYPE and LIT: what the account trades. The protocol and the agent accept only those four. You can follow
-fewer with `fuze limits --coins BTC,ETH`; a coin you leave out is closed and never opened. See
-[Limits: Coins](limits.md#coins).
+Bitcoin, Ether, HYPE, LIT and Monero (XMR): what the account trades, and what agent 0.7.0 trades. A coin the signal
+names that your agent does not know is ignored and said once in its log, so a coin added later never stops the agent;
+a newer agent trades it. You can follow fewer with `fuze limits --coins BTC,ETH`; a coin you leave out is closed and
+never opened. See [Limits: Coins](limits.md#coins).
 
 **What is the risk score?**
 Each part of a position scores 0 to 100: how much of the balance it can lose on a bad day, in tenths of a percent. Your

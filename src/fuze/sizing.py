@@ -16,11 +16,12 @@ from __future__ import annotations
 SIZE_FIELD = {"percent": "percent", "fixed_usd": "fixed"}  # the field that sizes each mode
 EXAMPLE_X = 1.8  # our position, as a multiple of our balance, in the worked example
 # The highest leverage Lighter allows on a market, where it is under the exposure cap's highest value of 25 (as of
-# 28 November 2026: HYPE 20 times, LIT 5 times; Bitcoin and Ether allow more, so the exposure cap bounds them). FUZE
+# 28 November 2026: HYPE 20 times, LIT 5 times, XMR 10 times; Bitcoin and Ether allow more, so the exposure cap bounds
+# them). FUZE
 # does not change the leverage setting on Lighter; instead no position is sized larger than this many times the
 # balance, so the market's own margin rule is not the reason an order fails. The same in every mode, so a simulation
 # shows what Lighter would take.
-MAX_LEVERAGE = {"HYPE": 20.0, "LIT": 5.0}
+MAX_LEVERAGE = {"HYPE": 20.0, "LIT": 5.0, "XMR": 10.0}
 LABELS = {"size_mode": "sizing", "percent": "share of your balance", "fixed_usd": "fixed amount",
           "max_position_usd": "cap per position", "max_x": "exposure cap", "max_balance_usd": "balance ceiling",
           "daily_loss_frac": "daily loss stop",

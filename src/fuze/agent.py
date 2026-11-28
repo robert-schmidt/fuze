@@ -98,10 +98,14 @@ class Agent:
         # reporting (report.Reporter, or None): it only queues, and every call to it is wrapped in _report
         self.reporter, self.said, self.beat_at, self.read_ok = reporter, None, None, False
         self.rev_seen, self.order, self.sig_px, self.flags, self.parts = (None, None), None, {}, {}, {}
+        self.unknown_said = set()  # coins the signal named that this agent does not know, said once per run
+        # a coin whose order the exchange refused, with nothing filled: its next try (in memory only), so the other
+        # coins carry on; and the coins whose refused market was already explained in the log this run
+        self.aside, self.aside_said = {}, set()
 
     # --- network -----------------------------------------------------------------------------
     def stream(self, stop: threading.Event):
-        """Yield each `data:` event of /v2/stream as text."""
+        """Yield each `data:` event of /v3/stream as text."""
         req = urllib.request.Request(self.server + PATHS[1], headers={**self.headers, "Accept": "text/event-stream"})
         with self.http.open(req, timeout=20) as r:
             data = []
@@ -165,6 +169,11 @@ class Agent:
             if msg.get("rev") != self.rev_seen[0]:  # for the trade report: how late an order came after its revision
                 self.rev_seen = (msg.get("rev"), self.received_at)
             self.ex.mark({c: t["px"] for c, t in msg["targets"].items()})
+            for c in msg.get("ignored") or []:
+                if c not in self.unknown_said:
+                    self.unknown_said.add(c)
+                    log.info("The signal names %s, which this agent does not know; it is ignored. A newer agent may "
+                             "trade it.", c)
         else:
             log.info("Dropped a message: %s.", self.guard.why)
         self.tick()
@@ -323,8 +332,10 @@ class Agent:
         self.acct = acct
         return acct
 
-    def settle(self, acct: dict, now: float) -> bool:
-        """What the account shows about the order in pending.json. True if it filled in full."""
+    def settle(self, acct: dict, now: float, refused: Exception | None = None) -> bool:
+        """What the account shows about the order in pending.json. True if it filled in full. refused: the exchange
+        answered the order with an error (not a lost connection); if the account then shows nothing of it, only that
+        coin waits (self.aside) and the other coins carry on."""
         p, self.pending = self.pending, None
         (self.home / "pending.json").unlink(missing_ok=True)
         got = acct["positions"].get(p["coin"], 0.0) - p["before"]
@@ -338,13 +349,33 @@ class Agent:
                                     "units": round(got, 12), "worst": p["worst"], "reduce_only": p["reduce_only"],
                                     "kind": "market", "result": what, "tx": p.get("tx"),
                                     "link": tx_link(self.mode, p.get("tx"))}) + "\n")
-        if not full:
+        if not full and refused is not None and abs(got) <= 1e-12:
+            self._set_aside(p, refused, now)
+        elif not full:
             self.memory["retry_at"] = now + MISS_WAIT_S
             self.notes.append(f"The {p['coin']} order {what} (asked {p['units']:+.6f}, the account shows "
                               f"{got:+.6f}); no further orders now, the next try in {MISS_WAIT_S:g} s.")
             log.warning("%s order for %+.6f %s; the account shows %+.6f. Next try in %g s, from a new account read.",
                         p["coin"], p["units"], what, got, MISS_WAIT_S)
         return full
+
+    def _set_aside(self, p: dict, e: Exception, now: float) -> None:
+        """The exchange refused an order on one coin and nothing of it filled: that coin waits MISS_WAIT_S, the others
+        carry on. An order that reduces or closes is tried again after the wait and reported every time."""
+        c = p["coin"]
+        self.aside[c] = now + MISS_WAIT_S
+        if p["reduce_only"]:
+            log.error("Lighter refused the order that reduces or closes the %s position (%s); it is tried again in "
+                      "%g s. Check that your API key may trade the %s market.", c, _plain(e), MISS_WAIT_S, NAMES[c])
+            self.notes.append(f"Lighter refused the order that reduces the {NAMES[c]} position ({_plain(e)}); the next "
+                              f"try is in {MISS_WAIT_S:g} s.")
+            return
+        if c not in self.aside_said:
+            self.aside_said.add(c)
+            log.error("Lighter refused the %s order (%s). The other coins carry on; %s is tried again every %g s. "
+                      "Check the list of markets your Lighter API key may trade: it may not include %s.",
+                      c, _plain(e), c, MISS_WAIT_S, NAMES[c])
+        self.notes.append(f"Lighter refused the {NAMES[c]} order ({_plain(e)}); the other coins carry on.")
 
     def send(self, coin: str, units: float, ref: float, reduce_only: bool, part=None, risk=None) -> bool:
         """One market order, read back. True if it filled in full. part / risk: the part of the signal that explains
@@ -356,12 +387,15 @@ class Agent:
         self.order = {"t": self.pending["t"], "book": self.book(), "balance": self.acct.get("balance"), "part": part,
                       "risk": risk}
         write_json(self.home / "pending.json", self.pending)  # before sending: a restart must not send it again
+        refused = None
         try:
             self.pending["tx"] = self.ex.market(coin, units, ref, worst, reduce_only)
             write_json(self.home / "pending.json", self.pending)
         except Exception as e:  # it may still have reached the exchange: the account read decides
             log.error("%s order: %s (the account read decides whether it went through)", coin, _plain(e))
-        return self.settle(self.read_back(coin, held, units), self.clock())
+            # an answer, not a lost connection (a time-out is an OSError): settle may set only this coin aside
+            refused = None if isinstance(e, (OSError, http.client.HTTPException)) else e
+        return self.settle(self.read_back(coin, held, units), self.clock(), refused)
 
     def trade(self, coin: str, want: float, ref) -> bool:
         """Bring one coin to `want` units. False when an order did not fill in full (the step stops there)."""
@@ -390,7 +424,8 @@ class Agent:
         loss when it changes or ends, trade the coin, then place its pair. So a pair is always cancelled before any
         order on its coin, and a new short-term part waits for its pair only as long as its own trade takes. An order
         that does not fill in full ends the step there: what is held of that coin is protected, and the coins not
-        reached keep what rests on them until the next try, sized from a new account read."""
+        reached keep what rests on them until the next try, sized from a new account read. Except an order the
+        exchange refused with nothing filled: that coin is set aside for MISS_WAIT_S and the other coins carry on."""
         m, ex, want = self.memory, self.ex, dict(d.targets)
         self.sig_px, self.parts = dict(d.px), dict(d.parts or {})
         brackets = {}
@@ -406,6 +441,10 @@ class Agent:
                               "order, so it could not rest under its own stop loss.")
         prots = m.setdefault("prots", {})
         for c in sorted(COINS, key=lambda c: c not in brackets):
+            if now < self.aside.get(c, 0):  # refused a moment ago: what rests on it stays until its next try
+                self.notes.append(f"The {NAMES[c]} orders wait {self.aside[c] - now:.0f} s: Lighter refused the last "
+                                  "one.")
+                continue
             placed, br, held = prots.get(c), brackets.get(c), self.acct["positions"].get(c, 0.0)
             if (placed and (not br or _pair(br) != _pair(placed))) or (abs(want[c]) < 1e-12 and abs(held) > 1e-12):
                 ex.cancel(c)  # whatever pair rests on this coin, before any order on it
@@ -414,7 +453,7 @@ class Agent:
             filled = self.trade(c, want[c], ref)
             if br:
                 self.protect(br, ref)
-            if not filled:
+            if not filled and self.aside.get(c, 0) <= now:
                 break  # not filled in full: no further orders now
 
     def protect(self, br: dict, ref) -> None:

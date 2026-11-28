@@ -747,7 +747,7 @@ def _lighter_account(cfg, net: str):
                  "only that amount. Either way, only money you can afford to lose completely."))
         print(f"  2. Open {APP[net]}/apikeys with that account selected, press Generate API key, choose index 4, "
               "leave Maker only off" + ("" if net == "testnet" else ", and restrict the key to the markets "
-                                        "of the coins you follow (BTC, ETH, HYPE, LIT)") + ". Your wallet signs it.")
+                                        "of the coins you follow (BTC, ETH, HYPE, LIT, XMR)") + ". Your wallet signs it.")
         print("  3. The page shows the private key once, and your account index. Type both here. The key is hidden "
               "as you type, stored on this computer only, and never shown again. Never type your wallet's own key "
               "or recovery phrase anywhere.")
@@ -880,7 +880,7 @@ def _interview(cfg) -> dict:
     ask("How much risk may a part of a position carry? 0 to 100, standard 60. A part scores how much of the balance it "
         "can lose on a bad day, in tenths of a percent: 20 means 2%.", f"{cfg['risk_allowed']}",
         lambda t: {"risk_allowed": _whole(t)})
-    ask("Which coins? BTC, ETH, HYPE, LIT, standard all four", ",".join(cfg["coins"]),
+    ask("Which coins? BTC, ETH, HYPE, LIT, XMR, standard all five", ",".join(cfg["coins"]),
         lambda t: {"coins": _coins(t)})
     return cfg
 
@@ -1064,7 +1064,7 @@ def _sizing_args(p) -> None:
     p.add_argument("--risk-allowed", dest="risk_allowed", type=int,
                    help="0 to 100 (standard 60): a part of a position is followed when its risk score is at or under "
                         "this; 20 means it can lose 2%% of the balance on a bad day")
-    p.add_argument("--coins", help='the coins to follow, among BTC, ETH, HYPE, LIT: "BTC,ETH", or "all"')
+    p.add_argument("--coins", help='the coins to follow, among BTC, ETH, HYPE, LIT, XMR: "BTC,ETH", or "all"')
 
 
 def main(argv=None) -> int:

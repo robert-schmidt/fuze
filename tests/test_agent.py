@@ -37,13 +37,13 @@ class Server:
                     self.send_response(302)
                     self.send_header("Location", "http://example.com/")
                     self.end_headers()
-                elif self.path == "/v2/stream" and stream:
+                elif self.path == "/v3/stream" and stream:
                     self.send_response(200)
                     self.send_header("Content-Type", "text/event-stream")
                     self.end_headers()
                     for i, e in enumerate(events):
                         self.wfile.write(f"id: {i}\ndata: {json.dumps(e)}\n\n".encode())
-                elif self.path == "/v2/signal":
+                elif self.path == "/v3/signal":
                     body = json.dumps(VECTORS["valid"][0]).encode()
                     self.send_response(200)
                     self.end_headers()
@@ -93,7 +93,7 @@ def test_end_to_end_polling_fallback(fuze_home):
 def test_redirects_are_not_followed():
     s = Server(redirect=True)
     with pytest.raises(urllib.error.HTTPError):
-        opener().open(s.url + "/v2/signal", timeout=5)
+        opener().open(s.url + "/v3/signal", timeout=5)
     s.httpd.shutdown()
 
 
@@ -121,7 +121,7 @@ def test_tls_certificate_is_checked(tmp_path):
     ctx.load_cert_chain(tmp_path / "c.pem", tmp_path / "k.pem")
     s.httpd.socket = ctx.wrap_socket(s.httpd.socket, server_side=True)
     with pytest.raises(urllib.error.URLError, match="CERTIFICATE_VERIFY_FAILED"):
-        opener().open(f"https://localhost:{s.httpd.server_address[1]}/v2/signal", timeout=5)
+        opener().open(f"https://localhost:{s.httpd.server_address[1]}/v3/signal", timeout=5)
     s.httpd.shutdown()
 
 

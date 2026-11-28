@@ -50,7 +50,7 @@ no tool changes them: the user does, with `fuze share` in a terminal.
 status()
 -> {"mode": "simulation", "mode_in_words": "simulation (a simulated account, no money)",
     "account": {"balance": 1000.04, "positions": {"BTC": -0.00145}, "brackets": {"BTC": 4411}},
-    "risk_allowed": 60, "coins": ["BTC", "ETH", "HYPE", "LIT"],
+    "risk_allowed": 60, "coins": ["BTC", "ETH", "HYPE", "LIT", "XMR"],
     "reason": "Following revision 5; nothing to change.", "running": true,
     "positions_in_words": ["BTC: the signal asks for short $85, you hold short $85",
                            "ETH: the signal asks for short $16, you hold none",
@@ -147,7 +147,7 @@ lower_limits(percent=4)
     "With $1,000 and our position at 1.8 times our balance, yours would be $72 of Bitcoin. With $2,000 it would be $144."]}
 
 lower_limits(coins=["BTC", "ETH"])
--> {"coins": ["BTC", "ETH"], ...}   # the running agent closes what it holds of HYPE and LIT
+-> {"coins": ["BTC", "ETH"], ...}   # the running agent closes what it holds of HYPE, LIT and XMR
 
 lower_limits(max_x=5)
 -> error: "This would raise exposure cap from 3 times your balance to 5 times your balance. This server can only lower

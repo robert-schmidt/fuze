@@ -3,7 +3,7 @@ import json
 import pytest
 
 from conftest import TEST_KEYS, VECTORS, payload, payload_v1
-from fuze.protocol import COINS, PINNED, Guard, clean, verify
+from fuze.protocol import COINS, MAX_COINS, PINNED, Guard, clean, verify
 
 
 def test_test_key_is_not_pinned():
@@ -61,32 +61,47 @@ def test_lifetime_is_at_most_60_s_as_the_protocol_says(tmp_path, signer, life, o
 
 def test_unknown_version_dropped(tmp_path, signer):
     g = Guard(tmp_path / "g.json", signer.keys)
-    assert g.accept(signer.envelope(payload(v=3)), 1010.0) is None and g.why == "unknown protocol version"
+    assert g.accept(signer.envelope(payload(v=4)), 1010.0) is None and g.why == "unknown protocol version"
+    assert g.accept(signer.envelope(payload(v=0)), 1010.0) is None and g.why == "unknown protocol version"
     assert g.accept(signer.envelope(payload(v=True)), 1010.0) is None
     assert g.accept(signer.envelope(payload(v=2.5)), 1010.0) is None
+    assert g.accept(signer.envelope(payload(v=2.0)), 1010.0) is None and g.why == "unknown protocol version"
 
 
 def test_a_version_1_message_is_refused_in_plain_words(tmp_path):
-    """/v1/signal is still served for agents 0.4.x and 0.5.0; this agent reads version 2 and says so."""
+    """/v1/signal is still served for agents 0.4.x and 0.5.0; this agent reads version 3 and says so."""
     g = Guard(tmp_path / "g.json", TEST_KEYS)
     for env in VECTORS["v1"]:
         assert verify(env, TEST_KEYS)["v"] == 1  # correctly signed ...
         assert g.accept(env, 1010.0) is None  # ... and still refused
-        assert g.why == "a version 1 message: this agent reads version 2 of the signal (/v2/signal)"
+        assert g.why == "a version 1 message: this agent reads version 3 of the signal (/v3/signal)"
     assert g.last_ts == 0.0
 
 
-def test_a_version_1_shape_under_v2_is_refused(tmp_path, signer):
+def test_a_version_2_message_is_refused_in_plain_words(tmp_path, signer):
+    """/v2/signal is still served, unchanged, for agents 0.6.x; this agent reads version 3 and says so."""
+    g = Guard(tmp_path / "g.json", TEST_KEYS)
+    for env in VECTORS["v2"]:
+        assert verify(env, TEST_KEYS)["v"] == 2  # correctly signed, a well-formed version 2 message ...
+        assert g.accept(env, 1010.0) is None  # ... and still refused
+        assert g.why == "a version 2 message: this agent reads version 3 of the signal (/v3/signal)"
+    g2 = Guard(tmp_path / "g2.json", signer.keys)
+    assert g2.accept(signer.envelope(payload(v=2)), 1010.0) is None and "a version 2 message" in g2.why
+    assert g.last_ts == 0.0 and g2.last_ts == 0.0
+
+
+def test_a_version_1_shape_under_v3_is_refused(tmp_path, signer):
     g = Guard(tmp_path / "g.json", signer.keys)
-    assert g.accept(signer.envelope(payload_v1(v=2)), 1010.0) is None and "shape" in g.why
+    assert g.accept(signer.envelope(payload_v1(v=3)), 1010.0) is None and "shape" in g.why
 
 
-def test_the_v2_vector_cleans_to_the_known_fields():
+def test_the_v3_vector_cleans_to_the_known_fields():
     msg = clean(verify(VECTORS["valid"][0], TEST_KEYS))
-    assert list(msg["targets"]) == list(COINS)
+    assert list(msg["targets"]) == list(COINS) == ["BTC", "ETH", "HYPE", "LIT", "XMR"]
     assert msg["targets"]["LIT"] == {"x": 0.021, "px": 2.59, "trend": {"x": 0.021, "score": 13}}
+    assert msg["targets"]["XMR"] == {"x": -0.05, "px": 416.25, "trend": {"x": -0.05, "score": 2}}
     assert msg["scalps"] == [{"coin": "BTC", "x": -1.2, "tp": 59400.0, "sl": 60420.0, "id": 7, "score": 12}]  # no lev
-    assert msg["v"] == 2 and "scalp" not in msg
+    assert msg["v"] == 3 and "scalp" not in msg and msg["ignored"] == []
 
 
 def _mut(path, value):
@@ -144,15 +159,16 @@ def test_a_scalp_its_coin_and_its_trend_part_must_add_up(tmp_path, signer):
     assert g.accept(signer.envelope(p), 1010.0) is None  # no scalp: the trend part is the whole position
 
 
-def test_four_coins_with_a_scalp_each(tmp_path, signer):
+def test_five_coins_with_a_scalp_each(tmp_path, signer):
     g = Guard(tmp_path / "g.json", signer.keys)
     targets = {"BTC": {"x": -1.0, "px": 90000.0}, "ETH": {"x": 0.5, "px": 3000.0}, "HYPE": {"x": -0.3, "px": 34.0},
-               "LIT": {"x": 0.2, "px": 2.5}}
+               "LIT": {"x": 0.2, "px": 2.5}, "XMR": {"x": -0.4, "px": 416.0}}
     scalps = [{"coin": c, "x": t["x"] / 2, "tp": t["px"] * (0.99 if t["x"] < 0 else 1.01),
                "sl": t["px"] * (1.01 if t["x"] < 0 else 0.99), "id": i, "score": 5} for i, (c, t) in
               enumerate(targets.items())]
     msg = g.accept(signer.envelope(payload(targets=targets, scalps=scalps)), 1010.0)
     assert [s["coin"] for s in msg["scalps"]] == list(COINS) and msg["targets"]["LIT"]["trend"]["x"] == 0.1
+    assert msg["targets"]["XMR"]["trend"]["x"] == -0.2 and msg["ignored"] == []
 
 
 @pytest.mark.parametrize("bad", MALFORMED)
@@ -187,3 +203,80 @@ def test_seq_restart_is_accepted_when_ts_is_newer(tmp_path, signer):
     assert g.accept(signer.envelope(payload(seq=900, ts=1000.0, expires=1060.0)), 1010.0)
     assert g.accept(signer.envelope(payload(seq=1, ts=1005.0, expires=1065.0)), 1010.0)
     assert g.accept(signer.envelope(payload(seq=2, ts=1004.0, expires=1064.0)), 1010.0) is None and "replay" in g.why
+
+
+# --- version 3: a coin this agent does not know is ignored, never a reason to refuse -------------------------------
+
+DOGE = {"x": 0.3, "px": 0.18, "trend": {"x": 0.1, "score": 2}}  # with its scalp
+DOGE_ALONE = {"x": 0.3, "px": 0.18, "trend": {"x": 0.3, "score": 6}}  # without one
+DOGE_SCALP = {"coin": "DOGE", "x": 0.2, "tp": 0.182, "sl": 0.178, "id": 8, "score": 2}
+
+
+def _with(coin="DOGE", target=None, scalp=None, **kw):
+    """payload() with one more coin, given in full, and its scalp (if any) after Bitcoin's."""
+    p = payload(**kw)
+    p["targets"][coin] = (DOGE_ALONE if scalp is None else DOGE) if target is None else target
+    if scalp is not None:
+        p["scalps"].append(scalp)
+    return p
+
+
+def test_the_unknown_coin_vector_is_accepted_and_the_coin_ignored(tmp_path):
+    g = Guard(tmp_path / "g.json", TEST_KEYS)
+    msg = g.accept(VECTORS["unknown_coin"], 1010.0)
+    assert msg and msg["ignored"] == ["DOGE"] and "DOGE" not in msg["targets"]
+    assert list(msg["targets"]) == list(COINS) and [s["coin"] for s in msg["scalps"]] == ["BTC"]
+
+
+def test_a_well_formed_unknown_coin_is_left_out_of_the_cleaned_message(tmp_path, signer):
+    g = Guard(tmp_path / "g.json", signer.keys)
+    msg = g.accept(signer.envelope(_with(scalp=DOGE_SCALP)), 1010.0)
+    assert msg and msg["ignored"] == ["DOGE"]
+    assert set(msg["targets"]) == {"BTC", "ETH"} and [s["coin"] for s in msg["scalps"]] == ["BTC"]
+    assert clean(payload())["ignored"] == []  # nothing unknown: an empty list
+    for name in ("kPEPE", "1000SHIB", "A" * 20):  # letters of either case and digits, up to 20 of them
+        assert clean(_with(name))["ignored"] == [name]
+
+
+def test_a_live_message_with_only_unknown_coins_wants_none_of_the_known_ones(tmp_path, signer):
+    g = Guard(tmp_path / "g.json", signer.keys)
+    msg = g.accept(signer.envelope(payload(targets={"DOGE": DOGE}, scalps=[DOGE_SCALP])), 1010.0)
+    assert msg and msg["state"] == "live" and msg["targets"] == {} and msg["scalps"] == []
+    assert msg["ignored"] == ["DOGE"]
+
+
+def _many(n):
+    p = payload()
+    for i in range(n - len(p["targets"])):
+        p["targets"][f"C{i}"] = {"x": 0.0, "px": 1.0, "trend": {"x": 0.0, "score": 0}}
+    return p
+
+
+UNKNOWN_MALFORMED = [
+    _with(target=dict(DOGE_ALONE, x="a")), _with(target=dict(DOGE_ALONE, px=0)), _with(target={"x": 0.3, "px": 0.18}),
+    _with(target=dict(DOGE_ALONE, trend={"x": 0.3, "score": 101})), _with(target=dict(DOGE_ALONE, x=51.0)),
+    _with(target={"x": 0.0, "px": 0.18, "trend": {"x": 0.0, "score": 3}}),  # x == 0 has score 0
+    _with(target=DOGE),  # trend.x is x less its scalp's x: with no scalp, all of x
+    _with(target=DOGE_ALONE, scalp=DOGE_SCALP),  # ... and with one, x less the scalp's x
+    _with(scalp=dict(DOGE_SCALP, x=-0.2)), _with(scalp=dict(DOGE_SCALP, x=0.4)), _with(scalp=dict(DOGE_SCALP, tp="1")),
+    _with(scalp=dict(DOGE_SCALP, score=None)), _with(scalp=dict(DOGE_SCALP, coin="SHIB")),  # its coin is not in targets
+    _with(scalp=DOGE_SCALP) | {"scalps": payload()["scalps"] + [DOGE_SCALP, dict(DOGE_SCALP, id=9)]},  # two on DOGE
+    _with("../x"), _with("BTC "), _with(""), _with("A" * 21), _with("ДОГЕ"), _with("DO-GE"), _with("DOGE\n"),
+    _many(MAX_COINS + 1), _many(300),
+]
+
+
+@pytest.mark.parametrize("bad", UNKNOWN_MALFORMED)
+def test_a_malformed_unknown_coin_drops_the_whole_message(tmp_path, signer, bad):
+    assert clean(bad) is None
+    g = Guard(tmp_path / "g.json", signer.keys)
+    assert g.accept(signer.envelope(bad), 1010.0) is None and g.last_ts == 0.0
+
+
+def test_at_most_max_coins_may_be_named():
+    assert clean(_many(MAX_COINS))["ignored"] == [f"C{i}" for i in range(MAX_COINS - 2)]
+    assert clean(_many(MAX_COINS + 1)) is None
+
+
+def test_a_scalp_naming_something_unhashable_is_dropped_not_raised():
+    assert clean(_mut(["scalps", 0, "coin"], ["BTC"])) is None and clean(_mut(["scalps", 0, "coin"], {})) is None

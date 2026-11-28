@@ -5,8 +5,8 @@ is free, public and read-only: anyone can read it, nobody needs an account, and 
 
 ## In one paragraph
 
-Every 5 seconds, and the moment anything changes, our signer publishes a small message: per coin (BTC, ETH, HYPE and
-LIT), what the account holds as a multiple of its balance, the price it was computed at, how that splits into the slow
+Every 5 seconds, and the moment anything changes, our signer publishes a small message: per coin (BTC, ETH, HYPE, LIT
+and XMR, that is Monero), what the account holds as a multiple of its balance, the price it was computed at, how that splits into the slow
 trend part and at most one short-term trade with its take profit and stop loss, a risk score for each part, and a
 sentence saying the same in plain words. Each message is signed with a private key that never leaves
 our trading side. Anyone can check the signature against the public key printed in these docs and built into the agent.
@@ -29,19 +29,21 @@ The score orders how much a part can lose. It does not say how likely a part is 
 
 | Address | Returns |
 |---|---|
-| `https://fuze.trade/v2/signal` | The current message |
-| `https://fuze.trade/v2/stream` | A live stream (Server-Sent Events): the current message at once, then every new one |
+| `https://fuze.trade/v3/signal` | The current message |
+| `https://fuze.trade/v3/stream` | A live stream (Server-Sent Events): the current message at once, then every new one |
 | `https://fuze.trade/v1/key` | The public key, for information only: never trust a key fetched from the server |
 | `https://fuze.trade/v1/record` | Unsigned public numbers for the website: balance, test period, balance curve, the short-term trades with their entries and time stamps, the trend position's entry and emergency stop |
 
 Try it:
 
 ```sh
-curl -s https://fuze.trade/v2/signal
+curl -s https://fuze.trade/v3/signal
 ```
 
-Version 1 (`/v1/signal`, `/v1/stream`: Bitcoin and Ether only, no scores) is still served for agents 0.4.x and 0.5.0.
-Agent 0.6.0 reads version 2.
+Agent 0.7.0 reads version 3. Version 2 (`/v2/signal`, `/v2/stream`: Bitcoin, Ether, HYPE and LIT) is still served,
+unchanged, for agents 0.6.x, and version 1 (`/v1/signal`, `/v1/stream`: Bitcoin and Ether only, no scores) for agents
+0.4.x and 0.5.0. Version 3 adds Monero and one rule: an agent ignores a coin it does not know instead of refusing the
+message, so a coin added later needs a newer agent, not a new version.
 
 ## Pages
 
@@ -51,4 +53,4 @@ Agent 0.6.0 reads version 2.
 | [Reading a message](reading.md) | Every field, with a live example |
 | [Verifying a message yourself](verify.md) | Checking the signature in a few lines of Python |
 | [Freshness and states](states.md) | How long a message is valid, and what live, flat and offline mean |
-| [Protocol, version 2](../PROTOCOL.md) | The authoritative specification |
+| [Protocol, version 3](../PROTOCOL.md) | The authoritative specification |

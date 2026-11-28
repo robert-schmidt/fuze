@@ -1,7 +1,7 @@
 {
   "name": "fuze",
-  "version": "0.4.0",
-  "description": "MCP server for the FUZE agent: status, the verified signal, the address of the local read-only page (`fuze ui`), and tools that can only reduce risk. Starts the command `fuze`, as installed by `uv tool install` or `pipx install` from https://github.com/robert-schmidt/fuze, with the default folder ~/.fuze. For a virtualenv install or another folder, use `fuze mcp-config`.",
+  "version": "0.7.0",
+  "description": "MCP server for the FUZE agent, which follows a signed position signal on Bitcoin, Ether, HYPE, LIT and Monero (XMR): status, the verified signal, the address of the local read-only page (`fuze ui`), and tools that can only reduce risk. Starts the command `fuze`, as installed by `uv tool install` or `pipx install` from https://github.com/robert-schmidt/fuze, with the default folder ~/.fuze. For a virtualenv install or another folder, use `fuze mcp-config`.",
   "author": {
     "name": "FUZE"
   },
@@ -16,6 +16,10 @@
     "perpetual futures",
     "bitcoin",
     "ether",
+    "hype",
+    "lit",
+    "monero",
+    "xmr",
     "lighter",
     "mcp",
     "self-custody"

@@ -94,7 +94,7 @@ def test_account_reading(fake):
 def test_markets_resolve_by_symbol_on_either_network(fake):
     """Market numbers differ between mainnet and testnet (Bitcoin 1 and 4096): each is found by its symbol."""
     v = venue(fake)
-    assert {c: m["id"] for c, m in v.m.items()} == {"ETH": 0, "BTC": 1, "HYPE": 24, "LIT": 120}
+    assert {c: m["id"] for c, m in v.m.items()} == {"ETH": 0, "BTC": 1, "HYPE": 24, "LIT": 120, "XMR": 77}
     assert v.m["HYPE"]["sd"] == 2 and v.m["HYPE"]["min_base"] == 0.07 and v.m["LIT"]["min_base"] == 1.0
     assert not v.tradable("HYPE", 0.06, 34.0) and not v.tradable("HYPE", 0.07, 100.0) and v.tradable("HYPE", 0.3, 34.0)
     assert not v.tradable("LIT", 0.9, 20.0) and v.tradable("LIT", 4.0, 2.5)
@@ -533,3 +533,132 @@ def test_an_unprotected_scalp_part_is_closed_on_its_own_coin_only(fake, signer):
     assert set(a.acct["brackets"]) == {"BTC", "ETH", "LIT"}  # the other coins keep their pairs
     assert "The HYPE short-term part's take profit and stop loss could not be placed" in a.last_reason
     assert {s[1]: s[2] for s in fake.stops_sent()}[24] == 147  # its emergency stop covers what is left
+
+
+# --- Monero (XMR): market 77 on mainnet, absent on testnet ----------------------------------------------------------
+
+def test_xmr_is_found_by_its_symbol_and_sized_on_lighters_grid(fake):
+    """On mainnet Lighter lists XMR as market 77: 3 size and 3 price decimals, smallest 0.010 XMR and $10."""
+    v = LighterVenue(fake, config.ensure_home() / "lighter-mainnet.json", Clock(), net="mainnet", index=77)
+    assert v.absent == [] and v.m["XMR"] == {"id": 77, "sd": 3, "pd": 3, "min_base": 0.01, "min_quote": 10.0,
+                                             "px": 416.0}
+    assert v.round("XMR", 0.123456) == 0.123 and v.round("XMR", -0.0999999999) == -0.1 and v.round("XMR", 0.0009) == 0
+    assert not v.tradable("XMR", 0.009, 2000.0)  # under the smallest size, whatever the price
+    assert not v.tradable("XMR", 0.0239, 416.0) and v.tradable("XMR", 0.025, 416.0)  # $9.94 and $10.40
+    assert v.smallest("XMR", 416.0) == pytest.approx(0.026)  # $10 x 1.05 / $416, up to the size step
+    v.market("XMR", -0.05, 416.0, worst_price(416.0, -0.05, False), False)
+    assert fake.sent[-1] == ("market", 77, 50, 413920, True, False)  # 0.050 XMR, worst price 413.920
+    v.protect("XMR", -0.05, 412.0, 420.0, 5)
+    assert fake.sent[-1] == ("tp_sl", 77, 50, False, 412000, 414060, 420000, 428400)
+
+
+def test_the_agent_trades_xmr_with_its_own_pair_and_emergency_stop(fake, signer):
+    c = Clock()
+    a = agent(fake, signer, c)
+    send(a, signer, c, targets={"XMR": {"x": -1.0, "px": 416.0}},
+         scalps=[{"coin": "XMR", "x": -0.5, "tp": 412.0, "sl": 420.0, "id": 5}])
+    assert fake.markets_sent() == [("market", 77, 240, 413920, True, False)]  # $100 at $416: 0.240 XMR
+    assert [s[:3] for s in fake.sent if s[0] == "tp_sl"] == [("tp_sl", 77, 120)]  # the scalp part, 0.120
+    assert [s[:3] for s in fake.stops_sent()] == [("stop", 77, 120)]  # the rest, under the emergency stop
+    assert fake.pos[77] == pytest.approx(-0.24) and a.acct["brackets"] == {"XMR": 5}
+
+
+def test_a_testnet_without_xmr_hype_and_lit_skips_them_with_one_clear_line(fake, signer, caplog):
+    """Lighter testnet lists only BTC, ETH and SOL of these (28 November 2026): the agent says so once and trades the
+    coins it can, never crashing on the others."""
+    fake.listed = {"BTC", "ETH", "SOL"}
+    caplog.set_level("INFO", logger="fuze")
+    c = Clock()
+    a = agent(fake, signer, c)
+    assert a.ex.absent == ["HYPE", "LIT", "XMR"]
+    said = [r.getMessage() for r in caplog.records if "lists no" in r.getMessage()]
+    assert said == ["Lighter testnet lists no HYPE or LIT or XMR market: the agent does not trade them there."]
+    send(a, signer, c, targets={"BTC": {"x": -0.6, "px": 60000.0}, "XMR": {"x": -1.0, "px": 416.0}},
+         scalps=[{"coin": "XMR", "x": -0.5, "tp": 412.0, "sl": 420.0, "id": 5}])
+    assert [s[1] for s in fake.markets_sent()] == [1] and not [s for s in fake.sent if s[0] == "tp_sl"]
+    assert "The exchange lists no XMR market here: Monero is not traded." in a.last_reason
+    assert a.acct["absent"] == ["HYPE", "LIT", "XMR"] and 77 not in fake.pos
+
+
+def test_a_coin_the_agent_does_not_know_is_said_once_and_never_traded(fake, signer, caplog):
+    caplog.set_level("INFO", logger="fuze")
+    c = Clock()
+    a = agent(fake, signer, c)
+    doge = {"x": 0.3, "px": 0.18, "trend": {"x": 0.1, "score": 2}}
+    scalp = {"coin": "DOGE", "x": 0.2, "tp": 0.182, "sl": 0.178, "id": 8, "score": 2}
+    for seq in (1, 2):
+        c.t += 6
+        p = payload(seq=seq, ts=c.t - 5, expires=c.t + 55)
+        p["targets"]["DOGE"], p["scalps"] = doge, p["scalps"] + [scalp]
+        a.handle(json.dumps(signer.envelope(p)))
+        assert a.signal["ignored"] == ["DOGE"] and "DOGE" not in a.signal["targets"]
+    said = [r.getMessage() for r in caplog.records if "DOGE" in r.getMessage()]
+    assert said == ["The signal names DOGE, which this agent does not know; it is ignored. A newer agent may trade it."]
+    assert {s[1] for s in fake.markets_sent()} == {1, 0}  # Bitcoin and Ether only
+
+
+# --- a refused market: only that coin waits ------------------------------------------------------------------------
+
+XMR_REFUSED = RuntimeError("market order refused by Lighter: api key cannot trade this market")
+
+
+def test_a_refused_coin_waits_and_the_others_reach_their_target(fake, signer, caplog):
+    """Lighter refuses every XMR order (an API key restricted to other markets): Bitcoin still reaches -1.8x in the
+    same step, XMR waits MISS_WAIT_S and is tried again, and the market is explained once."""
+    caplog.set_level("INFO", logger="fuze")
+    fake.refuse = {77: XMR_REFUSED}
+    c = Clock()
+    a = agent(fake, signer, c)
+    xmr = {"targets": {"BTC": {"x": -1.8, "px": 60000.0}, "XMR": {"x": -1.0, "px": 416.0}},
+           "scalps": [{"coin": "XMR", "x": -0.5, "tp": 412.0, "sl": 420.0, "id": 5}]}  # XMR's scalp goes first
+    send(a, signer, c, **xmr)
+    assert [s[1] for s in fake.markets_sent()] == [77, 1]
+    assert fake.pos[1] == pytest.approx(-0.003) and fake.pos.get(77, 0.0) == 0.0
+    assert "retry_at" not in a.memory and a.aside["XMR"] == pytest.approx(c.t + MISS_WAIT_S)
+    assert "Lighter refused the Monero order" in a.last_reason
+    c.t += 10
+    send(a, signer, c, seq=2, **xmr)
+    assert len(fake.markets_sent()) == 2  # XMR waits, Bitcoin is where it should be
+    c.t += MISS_WAIT_S
+    send(a, signer, c, seq=3, **xmr)
+    assert [s[1] for s in fake.markets_sent()] == [77, 1, 77]  # tried again, still refused
+    said = [r.getMessage() for r in caplog.records if "API key may trade" in r.getMessage()]
+    assert len(said) == 1 and said[0].startswith("Lighter refused the XMR order")
+    fake.refuse = {}
+    c.t += MISS_WAIT_S
+    send(a, signer, c, seq=4, **xmr)
+    assert fake.pos[77] == pytest.approx(-0.24) and fake.pos[1] == pytest.approx(-0.003)
+
+
+def test_a_refused_close_is_tried_again_and_reported_every_time(fake, signer, caplog):
+    caplog.set_level("INFO", logger="fuze")
+    fake.pos[77], fake.refuse = -0.24, {77: XMR_REFUSED}
+    c = Clock()
+    a = agent(fake, signer, c)
+    for seq in (1, 2):
+        send(a, signer, c, seq=seq, scalp=None)  # the signal holds no XMR: close it
+        c.t += MISS_WAIT_S
+    closes = [s for s in fake.markets_sent() if s[1] == 77]
+    assert closes == [("market", 77, 240, closes[0][3], False, True)] * 2  # tried again after the wait
+    said = [r.getMessage() for r in caplog.records if "reduces or closes the XMR position" in r.getMessage()]
+    assert len(said) == 2 and fake.pos[1] == pytest.approx(-0.003)  # reported each time; Bitcoin was not held up
+    fake.refuse = {}
+    send(a, signer, c, seq=3, scalp=None)
+    assert fake.pos[77] == 0.0
+
+
+def test_without_a_refusal_an_order_that_did_not_fill_still_stops_the_step(fake, signer):
+    """No refused order: nothing set aside. An order that did not fill, or a connection lost with nothing filled,
+    still ends the step for every coin (the fill state is not known)."""
+    c = Clock()
+    a = agent(fake, signer, c)
+    send(a, signer, c, targets={"BTC": {"x": -1.8, "px": 60000.0}, "XMR": {"x": -1.0, "px": 416.0}})
+    assert fake.pos[1] == pytest.approx(-0.003) and fake.pos[77] == pytest.approx(-0.24) and a.aside == {}
+    for knob in ("none", OSError("connection reset")):
+        fake.pos, a.memory = {0: 0.0, 1: 0.0}, {"rev": None, "mode": a.mode}
+        fake.fill, fake.refuse = ("none", {}) if knob == "none" else ("full", {1: knob})
+        n = len(fake.markets_sent())
+        c.t += MISS_WAIT_S
+        send(a, signer, c, seq=2 if knob == "none" else 3)
+        assert [s[1] for s in fake.markets_sent()[n:]] == [1]  # Bitcoin only: the step stopped there
+        assert a.aside == {} and a.memory["retry_at"] == pytest.approx(c.t + MISS_WAIT_S)

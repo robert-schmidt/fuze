@@ -1,7 +1,11 @@
-"""FUZE signal protocol v2: verify, check and validate envelopes (see docs/PROTOCOL.md).
+"""FUZE signal protocol v3: verify, check and validate envelopes (see docs/PROTOCOL.md).
 
-Version 1 (/v1/signal: Bitcoin and Ether, one scalp on Bitcoin, no scores) is still served for agents 0.4.x and 0.5.0;
-this agent reads version 2 only and refuses a version 1 message.
+Version 1 (/v1/signal: Bitcoin and Ether, one scalp on Bitcoin, no scores) is still served for agents 0.4.x and 0.5.0,
+version 2 (/v2/signal: four coins) for agents 0.6.x; this agent reads version 3 only and refuses a version 1 or 2
+message. Version 3 is version 2 with one more rule: a coin this agent does not know is not a reason to refuse the
+message. It must still be well formed (COIN_NAME, at most MAX_COINS coins, every rule of its target and scalp), and is
+then left out of what clean() returns, named in the cleaned message's `ignored` list, so a newer coin never needs a
+version 4.
 """
 
 from __future__ import annotations
@@ -10,6 +14,7 @@ import base64
 import binascii
 import json
 import math
+import re
 from pathlib import Path
 
 from cryptography.exceptions import InvalidSignature
@@ -20,10 +25,13 @@ from fuze.config import read_json, write_json
 # The only keys this release trusts. A new key arrives in a release, never over the network.
 PINNED = {"k1": "4YwkvSXI90nvycvuDte8h9N1ULf00v+PM95Yj3+8iNU="}
 
-VERSION = 2
-PATHS = ("/v2/signal", "/v2/stream")  # one message, and the same messages as server-sent events
-COINS = ("BTC", "ETH", "HYPE", "LIT")  # the coins version 2 covers, in this order everywhere
-NAMES = {"BTC": "Bitcoin", "ETH": "Ether", "HYPE": "HYPE", "LIT": "LIT"}  # in plain words
+VERSION = 3
+PATHS = ("/v3/signal", "/v3/stream")  # one message, and the same messages as server-sent events
+COINS = ("BTC", "ETH", "HYPE", "LIT", "XMR")  # the coins this agent trades, in this order everywhere
+NAMES = {"BTC": "Bitcoin", "ETH": "Ether", "HYPE": "HYPE", "LIT": "LIT", "XMR": "Monero"}  # in plain words
+COIN_NAME = re.compile(r"[A-Za-z0-9]{1,20}")  # any coin a message names, known or not (checked with fullmatch)
+MAX_COINS = 32  # the most coins one message may name
+OLDER = (1, 2)  # versions the server still serves for older agents; this agent refuses them in plain words
 STATES = ("live", "flat", "offline")
 SOURCES = ("paper", "testnet", "mainnet")
 MAX_PAYLOAD = 16_384  # bytes; a real payload is well under 1 KB
@@ -78,9 +86,13 @@ def _score(v) -> bool:
 
 
 def clean(msg: dict) -> dict | None:
-    """Strict shape check of a verified v2 payload, every rule of docs/PROTOCOL.md. Returns only the known fields, or
+    """Strict shape check of a verified v3 payload, every rule of docs/PROTOCOL.md. Returns only the known fields, or
     None. `lev` and `entry` of a scalp are for people reading the page: a follower sizes from `x` alone, so they are
-    dropped here and never reach a decision."""
+    dropped here and never reach a decision.
+
+    Every coin is checked by every rule, known or not. A coin not in COINS is then left out of `targets` and `scalps`
+    (the agent wants 0 of it and never opens it) and named in `ignored`, in the order the message gives them, so the
+    agent can say so."""
     if not (_int(msg.get("seq")) and _int(msg.get("rev"))):
         return None
     ts, exp = msg.get("ts"), msg.get("expires")
@@ -92,7 +104,9 @@ def clean(msg: dict) -> dict | None:
     if not isinstance(why, str) or len(why) > 2000:
         return None
     targets, scalps = msg.get("targets"), msg.get("scalps")
-    if not isinstance(targets, dict) or any(c not in COINS for c in targets) or not isinstance(scalps, list):
+    if not isinstance(targets, dict) or not isinstance(scalps, list) or len(targets) > MAX_COINS:
+        return None
+    if not all(isinstance(c, str) and COIN_NAME.fullmatch(c) for c in targets):
         return None
     out_t = {}
     for coin, t in targets.items():
@@ -109,7 +123,8 @@ def clean(msg: dict) -> dict | None:
         return None
     out_s = []
     for sc in scalps:
-        if not isinstance(sc, dict) or sc.get("coin") not in out_t or any(s["coin"] == sc["coin"] for s in out_s):
+        if not isinstance(sc, dict) or not isinstance(sc.get("coin"), str) or sc["coin"] not in out_t \
+                or any(s["coin"] == sc["coin"] for s in out_s):
             return None  # at most one per coin, each coin present in targets
         x, whole = sc.get("x"), out_t[sc["coin"]]["x"]
         if not (_num(x, -MAX_X, MAX_X) and x != 0 and _price(sc.get("tp")) and _price(sc.get("sl"))
@@ -124,12 +139,15 @@ def clean(msg: dict) -> dict | None:
         if abs(t["trend"]["x"] - (t["x"] - scalp_x.get(coin, 0.0))) > TREND_SLACK:
             return None
     why = "".join(ch for ch in why if ch.isprintable())
+    ignored = [c for c in out_t if c not in COINS]  # well formed, but not a coin this agent trades
     return {"v": VERSION, "seq": msg["seq"], "rev": msg["rev"], "ts": float(ts), "expires": float(exp),
-            "source": msg["source"], "state": msg["state"], "targets": out_t, "scalps": out_s, "why": why}
+            "source": msg["source"], "state": msg["state"],
+            "targets": {c: t for c, t in out_t.items() if c in COINS},
+            "scalps": [s for s in out_s if s["coin"] in COINS], "why": why, "ignored": ignored}
 
 
 def scalp_of(signal, coin: str) -> dict | None:
-    """The coin's scalp in a cleaned v2 signal, or None."""
+    """The coin's scalp in a cleaned v3 signal, or None."""
     return next((s for s in (signal or {}).get("scalps") or [] if s["coin"] == coin), None)
 
 
@@ -152,8 +170,9 @@ class Guard:
             return self._drop("bad or unknown signature")
         v = msg.get("v")
         if v != VERSION or isinstance(v, bool):  # 2. version
-            return self._drop("a version 1 message: this agent reads version 2 of the signal (/v2/signal)" if v == 1
-                              and not isinstance(v, bool) else "unknown protocol version")
+            older = v in OLDER and isinstance(v, int) and not isinstance(v, bool)
+            return self._drop(f"a version {v} message: this agent reads version {VERSION} of the signal ({PATHS[0]})"
+                              if older else "unknown protocol version")
         msg = clean(msg)  # signed but malformed is still dropped
         if msg is None:
             return self._drop("signed message with a bad shape")

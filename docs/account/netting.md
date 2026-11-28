@@ -7,8 +7,8 @@ position per coin on one account, and what protects each part.
 
 One process does all the trading. Every second it adds the books together:
 
-- **Each coin's target** (Bitcoin, Ether, HYPE, LIT) = the trend book's position in that coin + that coin's short-term
-  trade, when one is open. The short-term trades of all four coins together stay under 12 times the balance: a new
+- **Each coin's target** (Bitcoin, Ether, HYPE, LIT, Monero) = the trend book's position in that coin + that coin's short-term
+  trade, when one is open (Monero has none). The short-term trades of all coins together stay under 12 times the balance: a new
   trade or add gets the room that is left, whole, in part or not at all, and an open trade is never cut.
 
 Both books size on the account's own balance, so the account holds each short-term trade at exactly the book's size from

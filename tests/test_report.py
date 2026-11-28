@@ -80,13 +80,13 @@ def test_envelopes_verify_and_carry_only_fields_from_the_contract(fuze_home):
         assert hashlib.sha256(raw).hexdigest()[:16] == r.id
         p = json.loads(env["payload"])
         assert set(p) <= CONTRACT[p["kind"]], p
-        assert p["v"] == 1 and p["ver"] == "0.6.1" and p["mode"] == "simulation" and p["public"] is True
+        assert p["v"] == 1 and p["ver"] == "0.7.0" and p["mode"] == "simulation" and p["public"] is True
         assert env["payload"] == json.dumps(p, separators=(",", ":")) and len(json.dumps(env)) <= report.MAX_BODY
         assert "1234" not in env["payload"] and "500" not in env["payload"]  # no balance, no dollar cap
     hello, beat, trade = wire.payloads()[:3]
     st = hello["settings"]
     assert set(st) <= SETTINGS and st["cap"] is True and st["ceiling"] is False
-    assert st["risk_allowed"] == 60 and st["coins"] == ["BTC", "ETH", "HYPE", "LIT"]
+    assert st["risk_allowed"] == 60 and st["coins"] == ["BTC", "ETH", "HYPE", "LIT", "XMR"]
     tp, close = wire.payloads()[3:5]
     assert (tp["part"], tp["risk"]) == ("scalp", 12) and close["part"] == "trend" and "risk" not in close
     assert hello["handle"] == "https://github.com/Octo"

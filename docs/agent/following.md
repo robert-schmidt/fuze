@@ -8,15 +8,19 @@ it deliberately does nothing.
 Every message is checked in this order; anything that fails is dropped without acting:
 
 1. The key named in it is built into the agent's code, and the signature is valid over the exact payload text.
-2. Protocol version 2 (`/v2/signal`). A version 1 message is refused with "a version 1 message: this agent reads
-   version 2 of the signal (/v2/signal)".
+2. Protocol version 3 (`/v3/signal`). A version 1 or 2 message is refused with, for example, "a version 2 message:
+   this agent reads version 3 of the signal (/v3/signal)". The server keeps serving versions 1 and 2 for older agents.
 3. Its timestamp is newer than the newest message already accepted. That timestamp is kept on disk, so a restart cannot
    be fed an old message.
 4. It has not expired, does not claim to live longer than 60 seconds after its timestamp, and is not from the future
    (more than 30 seconds ahead).
-5. Every field has the right type and a sane range: only BTC, ETH, HYPE and LIT, sizes within 50 times the balance,
-   known states, at most one short-term trade per coin that belongs to its coin's position, each trend part equal to
-   its coin's x less its short-term trade, and risk scores that are whole numbers from 0 to 100.
+5. Every field has the right type and a sane range: coin names of 1 to 20 letters and digits (at most 32 coins), sizes
+   within 50 times the balance, known states, at most one short-term trade per coin that belongs to its coin's
+   position, each trend part equal to its coin's x less its short-term trade, and risk scores that are whole numbers
+   from 0 to 100. One malformed coin drops the whole message.
+6. A coin the agent does not trade (anything but Bitcoin, Ether, HYPE, LIT and Monero) passes the same checks and is
+   then ignored: the agent never opens it and says so once in its log, "The signal names DOGE, which this agent does
+   not know; it is ignored. A newer agent may trade it."
 
 ## 2. Decide whether to act
 
@@ -54,7 +58,8 @@ For each coin, your position value is the x of the parts you follow times your a
 fixed amount; see [Sizing](sizing.md)). Then:
 
 1. it is cut to your cap per position, if you set one;
-2. HYPE is cut to 20 times your counted balance and LIT to 5 times, the highest leverage Lighter allows on them;
+2. HYPE is cut to 20 times your counted balance, LIT to 5 times and Monero (XMR) to 10 times, the highest leverage
+   Lighter allows on them;
 3. if the coins together exceed your exposure cap (`max_x` times your balance), all are scaled down;
 4. a change smaller than **$10 or 2% of your balance** (whichever is larger) is skipped, unless the target is zero.
    A small size can therefore hold nothing: `fuze status` shows, per coin, what the signal asks for and what you hold,
@@ -140,12 +145,13 @@ of it the short-term trade, and no Ether.
 - Coins are handled one at a time: cancel that coin's old pair if its trade changed or ended, trade the coin, then
   place its new pair. If an order does not fill in full, the agent stops there, and the coins it did not reach keep
   their pairs.
-- Markets are found by their symbol on Lighter (mainnet: BTC 1, ETH 0, HYPE 24, LIT 120). A coin with no market on
-  that network is said and not traded.
+- Markets are found by their symbol on Lighter (mainnet: BTC 1, ETH 0, HYPE 24, LIT 120, XMR 77). A coin with no
+  market on that network is said and not traded: on 28 November 2026 Lighter testnet listed Bitcoin and Ether but not
+  HYPE, LIT or Monero.
 - Lighter allows 60 requests a minute per account, orders included. In a quiet minute the agent stays at 30 or fewer
-  with a short-term trade on every coin. With several pairs resting, it reads each coin's orders less often (with four
-  pairs, each every 20 seconds). A take profit or stop loss that fills is still seen within 5 seconds, because the
-  position moves; what can go unseen for up to 20 seconds is an order that went without a fill (cancelled or expired on
+  with a short-term trade on every coin. With several pairs resting, it reads each coin's orders less often (with five
+  pairs, each every 25 seconds). A take profit or stop loss that fills is still seen within 5 seconds, because the
+  position moves; what can go unseen for up to 25 seconds is an order that went without a fill (cancelled or expired on
   the exchange). When a busy minute reaches 45 requests, reads wait; orders never do.
 - The take profit, the stop loss and the emergency stop trigger on Lighter's mark price, not on the last trade. Lighter
   calls the mark price "the fair price of a perpetual contract" and builds it from its own order book, an index of spot

@@ -1,4 +1,4 @@
-# FUZE signal protocol, version 2
+# FUZE signal protocol, version 3
 
 This page is the authoritative specification of the signal. For the same thing in plain words, see
 [The signal](signal/README.md); to check a message yourself, see [Verifying a message yourself](signal/verify.md).
@@ -6,9 +6,12 @@ This page is the authoritative specification of the signal. For the same thing i
 FUZE publishes **the position its own account holds**, signed. It does not publish orders. An agent that starts late,
 reconnects, or misses a message still arrives at the same position.
 
-Version 2 covers four coins, BTC, ETH, HYPE and LIT, and splits each coin's position into parts that carry a **risk
-score**. Agent 0.6.0 and later read version 2 only. Version 1 is still served for older agents (see
-[Version 1](#version-1) below).
+Version 3 covers five coins, BTC, ETH, HYPE, LIT and XMR (Monero), and splits each coin's position into parts that
+carry a **risk score**. Its payload has version 2's fields and rules, with one more rule: an agent does not refuse a
+message because it names a coin the agent does not know; it checks that coin like any other and then ignores it (see
+[Coins an agent does not know](#coins-an-agent-does-not-know)). So a new coin needs a new agent to be traded, never a
+new version of the protocol. Agent 0.7.0 and later read version 3 only. Versions 1 and 2 are still served, unchanged,
+for older agents (see [Older versions](#older-versions) below).
 
 Reading the signal sends nothing: these endpoints take no input. The agent reports its trades and results on a
 separate endpoint, signed with a key of its own, never with a key, a balance or a dollar amount; see
@@ -18,13 +21,13 @@ separate endpoint, signed with a key of its own, never with a key, a balance or 
 
 | Path | Returns |
 |---|---|
-| `/v2/signal` | the current envelope |
-| `/v2/stream` | Server-Sent Events: the current envelope at once, then each new one (`id:` is `seq`). A stream is closed after an hour; reconnect |
+| `/v3/signal` | the current envelope |
+| `/v3/stream` | Server-Sent Events: the current envelope at once, then each new one (`id:` is `seq`). A stream is closed after an hour; reconnect |
 | `/v1/key` | `{"kid", "public_key"}`, for information only. **Agents must not trust it**: the key is pinned in the agent's source |
 | `/v1/record` | unsigned public numbers for the website (balance, test period) |
 
-Version 2 is signed with the same key and `kid` as version 1. A v2 message and the v1 message made in the same tick have
-the same `seq`, `rev`, `ts` and `expires`.
+Version 3 is signed with the same key and `kid` as versions 1 and 2. The v1, v2 and v3 messages made in the same tick
+have the same `seq`, `rev`, `ts` and `expires`.
 
 ## Envelope
 
@@ -37,13 +40,14 @@ The signature covers the payload **text**. Verify first, parse after. Never re-s
 ## Payload
 
 ```json
-{"v": 2, "seq": 812, "rev": 57, "ts": 1795860000.123, "expires": 1795860060.123,
+{"v": 3, "seq": 812, "rev": 57, "ts": 1795860000.123, "expires": 1795860060.123,
  "source": "paper", "state": "live",
  "targets": {
    "BTC":  {"x": -0.4712, "px": 90950.0, "trend": {"x": -0.0212, "score": 20}},
    "ETH":  {"x": -0.0331, "px": 3010.5,  "trend": {"x": -0.0331, "score": 20}},
    "HYPE": {"x": 0.0,     "px": 34.12,   "trend": {"x": 0.0,     "score": 0}},
-   "LIT":  {"x": 0.021,   "px": 2.59,    "trend": {"x": 0.021,   "score": 13}}},
+   "LIT":  {"x": 0.021,   "px": 2.59,    "trend": {"x": 0.021,   "score": 13}},
+   "XMR":  {"x": 0.2273,  "px": 416.25,  "trend": {"x": 0.2273,  "score": 16}}},
  "scalps": [{"coin": "BTC", "x": -0.45, "tp": 90500.0, "sl": 91400.0, "id": 4411, "score": 5, "lev": 20,
              "entry": 90950.0}],
  "why": "We hold short 0.47 times the balance on Bitcoin, ..."}
@@ -51,16 +55,17 @@ The signature covers the payload **text**. Verify first, parse after. Never re-s
 
 | Field | Meaning |
 |---|---|
-| `v` | protocol version: `2`. Ignore a message whose `v` you do not know |
+| `v` | protocol version: `3`. Ignore a message whose `v` you do not know |
 | `seq` | rises by one with every signed message, heartbeats included. For spotting gaps; it may restart if the signer is rebuilt, so it is not the replay guard |
 | `rev` | rises only when our position, a stop loss / take profit, or `state` changed. **Act on a new `rev`**, not on every message: `x` drifts with the price while our position does not |
 | `ts`, `expires` | unix seconds. `ts` rises with every message and **is the replay guard**. A message is valid until `expires` (60 s after `ts`); a heartbeat comes every 5 s |
 | `source` | the account we trade: `paper` (practice money), `testnet`, `mainnet`. Independent of the follower's own mode: since `x` is a ratio, a follower in any mode (simulation, testnet, mainnet) can follow any source; an agent should say so when its mode risks more real money than the source |
 | `state` | `live`: follow `targets`. `flat`: we closed everything and are staying out; close and stay out. `offline`: we have no fresh reading; hold what you have, open nothing new |
+| `targets` | one entry per coin, keyed by its symbol: BTC, ETH, HYPE, LIT, XMR. A coin is present when the server has its price |
 | `targets[coin].x` | the whole position on that coin, divided by our balance. Negative is short. `0` means none |
-| `targets[coin].px` | the price `x` was computed at |
-| `targets[coin].trend` | `{"x", "score"}`: the part of the coin's position with no take profit and stop loss of its own (the slow trend part). It carries the emergency stop only |
-| `scalps` | the short-term trades: a list, possibly empty, at most one per coin. Each is the part of that coin's position with its own take profit `tp` and stop loss `sl` (prices), with its `x`, its `id` (a new one for every new trade) and its `score`. `lev` (the leverage the trade was opened with) and `entry` (its average entry price) are for people reading the page; a follower sizes from `x` alone and ignores them |
+| `targets[coin].px` | the price `x` was computed at. While the coin has a short-term trade it is in Lighter's prices, the same prices as that trade's `tp` and `sl` |
+| `targets[coin].trend` | `{"x", "score"}`: the part of the coin's position with no take profit and stop loss of its own (the slow trend part). It carries the emergency stop only. On XMR this slow part is a daily reversal position (after an unusually large day, the other side for one day); the field keeps its name |
+| `scalps` | the short-term trades: a list, possibly empty, at most one per coin. Each is the part of that coin's position with its own take profit `tp` and stop loss `sl` (prices on Lighter, where our account trades: the levels our own account rests there), with its `x`, its `id` (a new one for every new trade) and its `score`. `lev` (the leverage the trade was opened with) and `entry` (its average entry price) are for people reading the page; a follower sizes from `x` alone and ignores them |
 | `why` | the same thing in plain words |
 
 ## Rules
@@ -69,8 +74,9 @@ An agent refuses a message that breaks any of these, as it refuses a message wit
 
 - `seq`, `rev`: whole numbers from 0. `ts`, `expires`: finite, `expires` after `ts` and at most 60 s after it.
   `source` and `state`: one of the values above. `why`: text of at most 2,000 characters.
-- `targets`: only the coins BTC, ETH, HYPE, LIT. Each has `x` (from -50 to 50), `px` (more than 0) and
-  `trend: {"x", "score"}`. `state: "live"` needs at least one target.
+- `targets`: at most 32 coins, each named by 1 to 20 ASCII letters and digits (BTC, ETH, HYPE, LIT, XMR today). Each
+  has `x` (from -50 to 50), `px` (more than 0) and `trend: {"x", "score"}`. `state: "live"` needs at least one target,
+  counting coins the agent does not know.
 - `scalps`: a list, possibly empty, **at most one per coin**, each coin present in `targets`. Each has `coin`, `x` (not
   0, the same sign as the coin's `x`, `|x|` not larger than the coin's `|x|` + 0.000001), `tp` and `sl` (more than 0),
   `id` (a whole number) and `score`.
@@ -78,6 +84,21 @@ An agent refuses a message that breaks any of these, as it refuses a message wit
 - `score`: a whole number from 0 to 100. A part with `x == 0` has score 0. A scalp's score is **fixed for its `id`**: it
   is set when the trade opens and never changed by later adds. A trend part's score changes only when the trend book
   decides (every 4 hours), not with the price.
+
+These rules hold for every coin in the message, known to the agent or not: a message with one malformed coin is
+refused whole.
+
+## Coins an agent does not know
+
+The one rule version 3 adds. A coin in `targets` that is not among the coins the agent trades is not a reason to refuse
+the message. The agent checks it with every rule above (its name, its target, its trend part, its scalp), so a
+malformed message is still refused whole. Then it ignores that coin: it is left out of what the agent follows, the agent
+wants 0 of it and never opens it, and its scalp is ignored with it. The agent says so once per coin while it runs, for
+example: "The signal names DOGE, which this agent does not know; it is ignored. A newer agent may trade it." A live
+message whose coins are all unknown to the agent is valid: that agent then wants 0 of every coin it knows.
+
+In this repository, `clean()` in `src/fuze/protocol.py` returns the message without those coins and names them in
+`ignored`, in the order the message gives them; the agent logs each name the first time it sees it.
 
 ## What a score means
 
@@ -95,8 +116,9 @@ A low score is not a sign of a good trade, and a high score is not a sign of a b
 ## How an agent uses it
 
 Each agent has two settings: `risk_allowed` (0 to 100, standard 60) and `coins` (a list among BTC, ETH, HYPE, LIT,
-standard all four). For each coin:
+XMR, standard all five). For each coin:
 
+- not known to the agent: ignored, as above; the agent wants 0 of it and never opens it.
 - not in `coins`: the agent wants 0 of it. It never opens it, closes what it holds of it, and ignores its scalp.
 - in `coins`: `want = (trend.x if trend.score <= risk_allowed else 0) + (scalp.x if there is one and scalp.score <=
   risk_allowed else 0)`. A part is followed whole or skipped whole. A scalp the agent takes keeps its take profit and
@@ -109,7 +131,7 @@ agent set to 100 does the same.
 ## What an agent must check, in this order
 
 1. `kid` is a key pinned in its own source, and `sig` verifies over `payload` with that key.
-2. `v == 2`.
+2. `v == 3`.
 3. `ts` is greater than the last `ts` it accepted (kept on disk, so a restart does not reset it).
 4. `now < expires`, and `ts` is not more than 30 s in the future.
 
@@ -128,21 +150,31 @@ when a short-term trade closes, `x` shrinks but keeps its sign, and such a follo
 short-term part should rest under its own stop loss and take profit **on the exchange**, so it stays protected when the
 agent or the signal is down.
 
-## Version 1
+## Older versions
 
-The server still serves version 1 at `/v1/signal` and `/v1/stream`, unchanged, so agents 0.4.x and 0.5.0 keep working.
-It covers Bitcoin and Ether only, has one `scalp` (on Bitcoin, or `null`) instead of `scalps`, and no scores. Agent
-0.6.0 refuses a version 1 message and says why: "a version 1 message: this agent reads version 2 of the signal
-(/v2/signal)".
+The server still serves versions 1 and 2, unchanged, beside version 3, signed in the same tick with the same key:
+
+| Version | Paths | Coins | Read by |
+|---|---|---|---|
+| 3 | `/v3/signal`, `/v3/stream` | BTC, ETH, HYPE, LIT, XMR; any coin an agent does not know is ignored | agent 0.7.0 and later |
+| 2 | `/v2/signal`, `/v2/stream` | BTC, ETH, HYPE, LIT only (a coin outside them refuses the message) | agents 0.6.x |
+| 1 | `/v1/signal`, `/v1/stream` | BTC and ETH only, one `scalp` (on Bitcoin, or `null`) instead of `scalps`, no scores | agents 0.4.x and 0.5.0 |
+
+Version 2 is version 3 without XMR and without the rule for coins an agent does not know. Each agent reads one version
+only. Agent 0.7.0 refuses a version 1 or 2 message and says why: "a version 2 message: this agent reads version 3 of the
+signal (/v3/signal)" (or "a version 1 message: ..."). Agents 0.6.x read version 2, agents 0.4.x and 0.5.0 version 1,
+and they keep working; they never see Monero.
 
 ## Test vectors
 
 `tests/vectors.json`, signed with a published test key (the Ed25519 private key whose 32 bytes are 0, 1, 2, ... 31):
 
-- `valid`: three version 2 envelopes. A position on all four coins with a Bitcoin short-term trade, a heartbeat with the
+- `valid`: three version 3 envelopes. A position on all five coins with a Bitcoin short-term trade, a heartbeat with the
   same `rev`, and `rev` 2 with that short-term trade closed;
 - `tampered`: the first one with its payload changed after signing;
-- `v1`: the version 1 envelopes that earlier releases tested with. This agent refuses them.
+- `unknown_coin`: a valid version 3 envelope that also names DOGE, with a target and a short-term trade. It is accepted
+  and DOGE is ignored;
+- `v2`, `v1`: the version 2 and version 1 envelopes that earlier releases tested with. This agent refuses them.
 
 Never pin the test key in a release.
 

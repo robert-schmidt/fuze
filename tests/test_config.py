@@ -97,8 +97,11 @@ def test_current_balance(fuze_home):
 def test_risk_allowed_and_coins_defaults_and_rules(fuze_home):
     config.ensure_home()
     (fuze_home / "config.json").write_text('{"mode": "simulation", "percent": 5.0}')  # a 0.5.0 config without them
-    cfg = config.load()
+    cfg = config.load()  # never chose its coins: the four 0.6.x followed for it, not Monero by surprise
     assert cfg["risk_allowed"] == 60 and cfg["coins"] == ["BTC", "ETH", "HYPE", "LIT"]
+    assert config.save(cfg)["coins"] == ["BTC", "ETH", "HYPE", "LIT"] and config.load()["coins"] == cfg["coins"]
+    (fuze_home / "config.json").unlink()
+    assert config.load()["coins"] == ["BTC", "ETH", "HYPE", "LIT", "XMR"]  # a brand-new config: all five
     assert config.validate({"coins": ["LIT", "BTC", "LIT"]})["coins"] == ["BTC", "LIT"]  # fixed order, no repeats
     assert config.validate({"risk_allowed": 20.0})["risk_allowed"] == 20
     for bad, why in (({"risk_allowed": 101}, "0 to 100"), ({"risk_allowed": -1}, "0 to 100"),
@@ -109,3 +112,16 @@ def test_risk_allowed_and_coins_defaults_and_rules(fuze_home):
             config.validate(bad)
     from fuze.protocol import COINS
     assert tuple(config.DEFAULTS["coins"]) == COINS and {"risk_allowed", "coins"} <= set(config.LIMITS)
+
+
+def test_a_stored_four_coin_config_keeps_four_and_a_fresh_one_has_five(fuze_home):
+    """0.6.x wrote the coins it followed into config.json (every save writes them): such a user chose four and keeps
+    four on 0.7.0, also through a later save. A new config follows all five."""
+    config.ensure_home()
+    four = ["BTC", "ETH", "HYPE", "LIT"]
+    config.write_json(fuze_home / "config.json", {**config.DEFAULTS, "coins": four})
+    assert config.load()["coins"] == four
+    assert config.save({**config.load(), "max_x": 2.0})["coins"] == four and config.load()["coins"] == four
+    (fuze_home / "config.json").unlink()
+    assert config.load()["coins"] == ["BTC", "ETH", "HYPE", "LIT", "XMR"]
+    assert config.validate({"coins": ["XMR"]})["coins"] == ["XMR"]

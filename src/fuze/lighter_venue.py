@@ -40,12 +40,12 @@ log = logging.getLogger("fuze")
 #   prices (the market list)            every PRICE_EVERY_S (30 s)                         2
 #   coins under a take profit and stop loss (n of them): each every n x 5 s               12 in all, for any n
 #   a coin with only an emergency stop: every GUARD_READ_S (60 s)                         1 each
-# One short-term trade and emergency stops on the other three coins: 12 + 2 + 12 + 3 = 29; four short-term trades:
+# One short-term trade and emergency stops on the other four coins: 12 + 2 + 12 + 4 = 30; five short-term trades:
 # 12 + 2 + 12 = 26 (their emergency stops are in the same read). Besides that, a coin's orders are read at once when
 # the account read shows its position moved (a take profit, stop loss or emergency stop that fills moves it) and after
 # every order of ours on it.
-# What the slower check costs, with four pairs (each read every 20 s): a pair that FILLS is still seen at the next
-# account read, at most 5 s later, because the position moves. What can go unseen for up to 20 s is an order that went
+# What the slower check costs, with five pairs (each read every 25 s): a pair that FILLS is still seen at the next
+# account read, at most 5 s later, because the position moves. What can go unseen for up to 25 s is an order that went
 # WITHOUT a fill (cancelled on the exchange, or expired). Lighter cancels the other half of a filled pair itself (the
 # two are grouped, one cancels the other); if it ever left the stop order of a filled take profit resting, that order
 # is reduce-only, so it can only close part of what is held, never open or add, and it is found and cancelled when
@@ -54,7 +54,7 @@ READ_EVERY_S = 5.0  # the account
 PRICE_EVERY_S = 30.0  # the market list's price: it places the emergency stop (20% away) and is read fresh for an order
 TOKEN_LIFE_S, TOKEN_S = 600, 480.0  # the read token for open orders is asked for 10 minutes and renewed after 8
 GUARD_READ_S = 60.0  # a coin with only an emergency stop resting: its open orders are read this often
-READ_CAP = 45  # a busy step (four short-term trades opening at once is about 40 requests) must not run into the limit:
+READ_CAP = 45  # a busy step (five short-term trades opening at once is about 50 requests) must not run into the limit:
 #                a read waits while 45 requests went out in the last minute, so orders always have the last 15 of 60
 GUARD_SLIP = 0.04  # the emergency stop's worst price, past its trigger: it must fill in a fast market (Lighter checks
 #                    a trigger order's price against its trigger, with a threshold it does not publish; its 5% bound
