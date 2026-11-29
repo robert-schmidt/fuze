@@ -147,11 +147,11 @@ def _signal(sig) -> dict | None:
             "source": sig.get("source") if sig.get("source") in modes.SOURCE_RANK else None,
             "why": _text(sig.get("why"), 600),
             "targets": [{"coin": c, "name": NAMES[c], "x": _num(t.get("x")), "px": _num(t.get("px")),
-                         "trend_score": score(t.get("trend"))}
+                         "trend_score": score(t.get("trend")), "activity": score({"score": t.get("activity")})}
                         for c, t in targets.items() if c in COINS and isinstance(t, dict)],
             "scalps": [{"coin": sc["coin"], "name": NAMES[sc["coin"]], "x": _num(sc.get("x")), "tp": _num(sc.get("tp")),
                         "sl": _num(sc.get("sl")), "id": sc.get("id") if isinstance(sc.get("id"), int) else None,
-                        "score": score(sc)} for sc in scalps]}
+                        "score": score(sc), "activity": score({"score": sc.get("activity")})} for sc in scalps]}
 
 
 def peek(server: str, timeout: float = 4.0) -> dict | None:
@@ -250,7 +250,9 @@ def snapshot(now: float | None = None, peeker: Peeker | None = None) -> dict:
     exposure = sum(p["usd"] or 0 for p in positions)
     from fuze.follow import describe_compare, from_status
     rows, tol = from_status(s) if running else ([], None)
-    asked = {"rows": rows, "lines": [_text(x, 400) for x in describe_compare(rows, tol)],
+    late = s.get("waiting") if running and isinstance(s.get("waiting"), dict) else {}  # parts held back by activity
+    asked = {"rows": rows, "lines": [_text(x, 400) for x in describe_compare(rows, tol)]
+             + [_text(x, 400) for c, x in late.items() if c in COINS and isinstance(x, str)],
              "min_change": _num(tol) or None}
     day_start = _num(s.get("day_start"))
     today_known = bool(bal and day_start and s.get("day") == _utc_day(now))
@@ -275,13 +277,15 @@ def snapshot(now: float | None = None, peeker: Peeker | None = None) -> dict:
             shorts.append({"coin": c, "name": NAMES[c], "side": "short" if prot["units"] < 0 else "long",
                            "units": _num(prot["units"]), "usd": abs(prot["units"]) * mark if mark else None,
                            "tp": _num(prot.get("tp")), "sl": _num(prot.get("sl")), "mark": mark,
-                           "protected": brackets.get(c) == prot.get("id"), "held": True, "score": prot.get("score")})
+                           "protected": brackets.get(c) == prot.get("id"), "held": True, "score": prot.get("score"),
+                           "activity": None})
         elif sig and running:
             sc = next((x for x in sig["scalps"] if x["coin"] == c), None)
             if sc:
                 shorts.append({"coin": c, "name": NAMES[c], "side": "short" if (sc["x"] or 0) < 0 else "long",
                                "units": None, "usd": None, "tp": sc["tp"], "sl": sc["sl"], "mark": sig_px.get(c),
-                               "protected": False, "held": False, "score": sc["score"]})
+                               "protected": False, "held": False, "score": sc["score"],
+                               "activity": sc["activity"]})
 
     # the signal: the agent's last verified one, or (agent not running) the public one read by this page
     origin = "agent"
@@ -320,7 +324,8 @@ def snapshot(now: float | None = None, peeker: Peeker | None = None) -> dict:
         "positions": positions, "asked": asked, "shorts": shorts, "signal": sig,
         "limits": {"lines": describe(cfg, sizing_bal), "balance": sizing_bal, "size_mode": cfg["size_mode"],
                    "percent": cfg["percent"], "fixed_usd": cfg["fixed_usd"], "risk_allowed": cfg["risk_allowed"],
-                   "coins": list(cfg["coins"]),
+                   "coins": list(cfg["coins"]), "activity_min": cfg["activity_min"],
+                   "activity_max": cfg["activity_max"],
                    "values": {k: fmt(k, cfg[k]) for k in LABELS}, "labels": dict(LABELS), "daily": daily,
                    "daily_frac": frac},
         "trades": _tail(h / "trades.jsonl"), "checks": checks, "keys": nets,

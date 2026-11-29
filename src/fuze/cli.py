@@ -54,10 +54,10 @@ def _num(text: str) -> float:
         raise ValueError(f"{text!r} is not a number") from None
 
 
-def _whole(text: str) -> int:
+def _whole(text: str, what: str = "risk allowed") -> int:
     v = _num(text)
     if not v.is_integer():
-        raise ValueError("risk allowed is a whole number from 0 to 100")
+        raise ValueError(f"{what} is a whole number from 0 to 100")
     return int(v)
 
 
@@ -80,7 +80,8 @@ def _coins(text: str) -> list:
 
 def _asked(args) -> dict:
     """The config fields given as flags (to `fuze init` or `fuze limits`)."""
-    out = {k: getattr(args, k) for k in ("size_mode", "percent", "fixed_usd", "max_x", "risk_allowed")
+    out = {k: getattr(args, k) for k in ("size_mode", "percent", "fixed_usd", "max_x", "risk_allowed", "activity_min",
+                                         "activity_max")
            if getattr(args, k) is not None}
     if args.coins is not None:
         out["coins"] = _coins(args.coins)
@@ -276,6 +277,8 @@ def cmd_status(args) -> int:
     else:
         held = {c: u for c, u in (a.get("positions") or {}).items() if u}
         print("Positions: " + (", ".join(f"{c} {u:+g}" for c, u in held.items()) or "none"))
+    for line in (s.get("waiting") or {}).values() if isinstance(s.get("waiting"), dict) else ():
+        print("  Waiting: " + str(line))  # a trend part not opened or enlarged at this activity (follow.decide)
     stops = {c: g for c, g in (a.get("guards") or {}).items() if isinstance(g, dict)
              and all(isinstance(g.get(k), (int, float)) and not isinstance(g.get(k), bool) for k in ("units", "stop"))}
     num = (int, float)
@@ -292,6 +295,11 @@ def cmd_status(args) -> int:
         src = modes.SOURCE_NAMES.get(sig.get("source"), sig.get("source"))
         print(f"Signal: revision {sig['rev']}, {sig['state']}, from our {src} account. Why (data from the server): "
               f"{sig['why']}")
+        busy = [f"{c} {t['activity']}" for c, t in (sig.get("targets") or {}).items()
+                if isinstance(t, dict) and isinstance(t.get("activity"), int)]
+        if busy:
+            print("Activity now (0 is a coin's quietest hour of its last six days, 100 its busiest): "
+                  + ", ".join(busy) + f". You allow {cfg['activity_min']} to {cfg['activity_max']}.")
     else:
         print("Signal: none received yet")
     print(f"Last step: {s.get('reason')}")
@@ -882,6 +890,12 @@ def _interview(cfg) -> dict:
         lambda t: {"risk_allowed": _whole(t)})
     ask("Which coins? BTC, ETH, HYPE, LIT, XMR, standard all five", ",".join(cfg["coins"]),
         lambda t: {"coins": _coins(t)})
+    ask("Lowest activity at which the agent opens? 0 to 100, standard 0 (any hour). A coin's activity score says how "
+        "busy its market is now against its own last six days: 0 is its quietest hour, 100 its busiest. 30 keeps the "
+        "agent from opening in the quietest hours.", f"{cfg['activity_min']}",
+        lambda t: {"activity_min": _whole(t, "activity")})
+    ask("Highest activity at which the agent opens? 0 to 100, standard 100 (any hour)", f"{cfg['activity_max']}",
+        lambda t: {"activity_max": _whole(t, "activity")})
     return cfg
 
 
@@ -1065,6 +1079,12 @@ def _sizing_args(p) -> None:
                    help="0 to 100 (standard 60): a part of a position is followed when its risk score is at or under "
                         "this; 20 means it can lose 2%% of the balance on a bad day")
     p.add_argument("--coins", help='the coins to follow, among BTC, ETH, HYPE, LIT, XMR: "BTC,ETH", or "all"')
+    p.add_argument("--activity-min", dest="activity_min", type=int,
+                   help="0 to 100 (standard 0): the agent opens or enlarges a position only while the coin's activity "
+                        "score is at or above this; 0 is the coin's quietest hour of its last six days, 100 its "
+                        "busiest")
+    p.add_argument("--activity-max", dest="activity_max", type=int,
+                   help="0 to 100 (standard 100): ... and at or under this")
 
 
 def main(argv=None) -> int:

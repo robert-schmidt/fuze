@@ -239,3 +239,23 @@ def test_a_status_written_by_0_5_0_still_shows_its_pair(fuze_home):
     config.write_json(fuze_home / "status.json", st)
     d = ui.snapshot()
     assert d["shorts"][0]["coin"] == "BTC" and d["shorts"][0]["held"] and d["shorts"][0]["protected"]
+
+
+def test_the_page_has_each_activity_score_the_range_and_what_waits_for_it(fuze_home):
+    mainnet_home()
+    d = ui.snapshot()
+    assert {t["coin"]: t["activity"] for t in d["signal"]["targets"]} == {"BTC": 63, "ETH": 48, "HYPE": 12, "LIT": 31,
+                                                                          "XMR": None}  # not known: none shown
+    assert [s["activity"] for s in d["signal"]["scalps"]] == [71, 12]
+    assert (d["limits"]["activity_min"], d["limits"]["activity_max"]) == (20, 100)
+    assert any(line.startswith("Activity allowed: 20 to 100.") for line in d["limits"]["lines"])
+    assert d["shorts"][1]["coin"] == "HYPE" and d["shorts"][1]["activity"] == 12 and not d["shorts"][1]["held"]
+    assert "HYPE: activity 12, under your lowest of 20, so its trend part is not opened or enlarged now." \
+        in d["asked"]["lines"]
+    st = config.read_json(fuze_home / "status.json")
+    st["waiting"] = {"HYPE": ["not text"], "DOGE": "x", "BTC": "<b>" + "y" * 900}  # a damaged file: text only, cut
+    config.write_json(fuze_home / "status.json", st)
+    lines = ui.snapshot()["asked"]["lines"]
+    assert not any("DOGE" in x or "not text" in x for x in lines) and all(len(x) <= 400 for x in lines)
+    js = (ui.resources.files("fuze") / "static" / "app.js").read_text()
+    assert "Activity score" in js and "under your lowest of" in js  # the page says it as the agent does

@@ -34,7 +34,7 @@ SECRETISH = re.compile(r"mode|key|secret|private|seed|mnemonic|phrase|password|t
                        re.I)
 FLAG = {"percent": "--percent", "fixed_usd": "--fixed-usd", "max_position_usd": "--max-position-usd", "max_x": "--max-x",
         "max_balance_usd": "--max-balance-usd", "daily_loss_frac": "--daily-loss", "risk_allowed": "--risk-allowed",
-        "coins": "--coins"}  # the `fuze limits` flag for each limit, for the refusal that names the command
+        "coins": "--coins", "activity_min": "--activity-min", "activity_max": "--activity-max"}  # the `fuze limits` flag for each limit, for the refusal that names the command
 
 
 def _flag_value(k: str, v) -> str:
@@ -77,10 +77,17 @@ DOCS = {
               "proportion. On Lighter's markets with a lower highest leverage, a position is never larger than that "
               "many times the balance (HYPE 20, LIT 5, XMR 10). risk_allowed (0 to 100, standard 60): a part of a "
               "position is followed when its risk score is at or under it. coins (standard BTC, ETH, HYPE, LIT, XMR): "
-              "the coins followed; any other is not opened, and what is held of it is closed. Through this server "
+              "the coins followed; any other is not opened, and what is held of it is closed. activity_min and "
+              "activity_max (0 to 100, standard 0 and 100): when the agent opens. Each coin carries an activity score: "
+              "how busy its market is now against its own last six days, 0 its quietest hour, 100 its busiest. A "
+              "short-term trade is followed when the activity it opened at is in the range and skipped whole "
+              "otherwise; the trend part is not opened or enlarged while the coin's activity is outside the range, and "
+              "what is held is kept and still closes with the signal. The score says nothing about how likely a trade "
+              "is to win. Through this server "
               "percent, "
               "fixed_usd, max_position_usd, max_x, max_balance_usd, daily_loss_frac and risk_allowed can only be "
-              "lowered, and coins only removed (a cap per position or a balance ceiling can be added, not removed).",
+              "lowered, coins only removed, and the activity range only narrowed (activity_min higher, activity_max "
+              "lower); a cap per position or a balance ceiling can be added, not removed.",
     "page": "`fuze ui` serves a read-only page on this computer only, http://127.0.0.1:3893 by default (`--port` to "
             "change it, `--open` to open the browser): running or not and since when, the mode, balance and today's "
             "result, each position with its entry, price and result, the short-term part between its take profit and "
@@ -100,7 +107,8 @@ DOCS = {
              "runs `fuze mcp-config` and pastes what it prints (the full path of fuze and FUZE_HOME). `fuze init` asks the mode and "
              "the sizing questions in a terminal; on the user's instruction an AI tool may pass the sizing as flags "
              "instead: --size-mode percent|fixed, --percent, --fixed-usd, --max-position-usd, --max-x, --daily-loss "
-             "(percent), --risk-allowed (0 to 100), --coins (for example BTC,ETH), --yes. Without a terminal it "
+             "(percent), --risk-allowed (0 to 100), --coins (for example BTC,ETH), --activity-min and "
+             "--activity-max (0 to 100), --yes. Without a terminal it "
              "always saves mode simulation. It never replaces an existing "
              "config without --force, and replacing one with more risk needs the user to type RAISE. The mode and "
              "the keys are the user's own terminal actions (see the modes topic).",
@@ -127,7 +135,7 @@ DOCS = {
               "on, and the limits in words. The same is shown on a read-only page on the user's computer: the ui tool "
               "gives its address (http://127.0.0.1:3893 once `fuze ui --open` runs). To raise a limit the user types "
               "`fuze limits` with a flag in a terminal (--percent, --fixed-usd, --max-position-usd, --max-x, "
-              "--daily-loss, --risk-allowed, --coins) and confirms with RAISE.",
+              "--daily-loss, --risk-allowed, --coins, --activity-min, --activity-max) and confirms with RAISE.",
     "risks": "This mirrors one account's trading. Most tested scalping rules lose money after costs. Past results "
              "promise nothing. You can lose everything you put in. This is not financial advice.",
 }
@@ -195,6 +203,10 @@ def build() -> MCPServer:
             rows, tol = from_status(s)
             out["positions_usd"] = rows
             out["positions_in_words"] = describe_compare(rows, tol)
+            sig = s.get("signal") if isinstance(s.get("signal"), dict) else {}
+            out["activity"] = {c: t.get("activity") for c, t in (sig.get("targets") or {}).items()
+                               if isinstance(t, dict)}  # each coin's activity score now, None when not known
+            out["waiting"] = list((s.get("waiting") or {}).values()) if isinstance(s.get("waiting"), dict) else []
             out["smallest_change_usd"] = tol
         try:
             cfg = config.load()
@@ -209,6 +221,7 @@ def build() -> MCPServer:
                 out["warning"] = "REAL MONEY: the agent trades a real Lighter account."
             out["sizing"] = describe(cfg, config.current_balance(cfg))
             out["risk_allowed"], out["coins"] = cfg["risk_allowed"], cfg["coins"]
+            out["activity_min"], out["activity_max"] = cfg["activity_min"], cfg["activity_max"]
             from fuze.report import status_line
             out["sharing"] = "public" if cfg["public"] else "private"  # changed only with `fuze share` in a terminal
             out["reporting"] = status_line(cfg)
@@ -266,13 +279,16 @@ def build() -> MCPServer:
                           "max_position_usd (a cap per position can be added or lowered, never removed or raised), "
                           "max_x, max_balance_usd (a balance ceiling, the same rule as the cap), daily_loss_frac, "
                           "risk_allowed (a whole number, only lower: parts of a position with a higher risk score are "
-                          "then skipped), coins (the coins to keep following, only fewer: a coin left out is closed). "
+                          "then skipped), coins (the coins to keep following, only fewer: a coin left out is closed), "
+                          "activity_min (a whole number, only higher) and activity_max (only lower): the range of a "
+                          "coin's activity score in which the agent opens can only be narrowed. "
                           "Any change that would raise risk is refused, and the sizing mode cannot be switched here. "
                           + RULE)
     def lower_limits(percent: float | None = None, fixed_usd: float | None = None,
                      max_position_usd: float | None = None, max_x: float | None = None,
                      daily_loss_frac: float | None = None, max_balance_usd: float | None = None,
-                     risk_allowed: int | None = None, coins: list[str] | None = None) -> dict:
+                     risk_allowed: int | None = None, coins: list[str] | None = None,
+                     activity_min: int | None = None, activity_max: int | None = None) -> dict:
         _agent_here()
         cfg = config.load()
         if isinstance(coins, list):
@@ -280,10 +296,11 @@ def build() -> MCPServer:
         asked = {k: v for k, v in {"percent": percent, "fixed_usd": fixed_usd, "max_position_usd": max_position_usd,
                                    "max_x": max_x, "daily_loss_frac": daily_loss_frac,
                                    "max_balance_usd": max_balance_usd, "risk_allowed": risk_allowed,
-                                   "coins": coins}.items() if v is not None}
+                                   "coins": coins, "activity_min": activity_min,
+                                   "activity_max": activity_max}.items() if v is not None}
         if not asked:
             raise ToolError("give at least one of percent, fixed_usd, max_position_usd, max_x, daily_loss_frac, "
-                            "max_balance_usd, risk_allowed, coins")
+                            "max_balance_usd, risk_allowed, coins, activity_min, activity_max")
         idle = "fixed_usd" if cfg["size_mode"] == "percent" else "percent"
         if idle in asked:
             raise ToolError(f"Positions are sized by {fmt('size_mode', cfg['size_mode'])}, so {idle} does not apply. "

@@ -7,7 +7,7 @@ This page lists every `fuze` command with its options, as printed by `fuze --hel
 |---|---|---|
 | `fuze init` | Create the FUZE folder and set how big your positions are | Asks questions at a terminal; `--yes` takes flags and safe defaults |
 | `fuze run` | Run the agent in the mode set with `fuze mode` | |
-| `fuze status` | What the agent holds and why: per coin, what the signal asks for and what you hold, in dollars; each part it skips and why; a line for each take profit and stop loss pair | |
+| `fuze status` | What the agent holds and why: per coin, what the signal asks for and what you hold, in dollars; each coin's activity score; each part it skips or does not enlarge and why; a line for each take profit and stop loss pair | |
 | `fuze check` | Check the local setup; in testnet or mainnet also reads your account (no order) | |
 | `fuze limits` | Show or change your sizing and limits | Raising asks you to type `RAISE` |
 | `fuze pause` / `fuze resume` | Hold with no new orders / undo | Undoing: yes, type `RESUME` |
@@ -31,6 +31,7 @@ fuze init [--size-mode {percent,fixed}] [--percent PERCENT] [--fixed-usd FIXED_U
           [--max-position-usd MAX_POSITION_USD] [--max-x MAX_X]
           [--max-balance-usd MAX_BALANCE_USD] [--daily-loss DAILY_LOSS]
           [--risk-allowed RISK_ALLOWED] [--coins COINS]
+          [--activity-min ACTIVITY_MIN] [--activity-max ACTIVITY_MAX]
           [--yes] [--force] [--mode {simulation,testnet,mainnet}]
 ```
 
@@ -45,13 +46,16 @@ fuze init [--size-mode {percent,fixed}] [--percent PERCENT] [--fixed-usd FIXED_U
 | `--daily-loss` | Daily loss stop in percent, 1 to 50 |
 | `--risk-allowed` | 0 to 100, standard 60: a part of a position is followed when its risk score is at or under this (see [Limits](limits.md#risk-allowed)) |
 | `--coins` | The coins to follow, among BTC, ETH, HYPE, LIT, XMR: `BTC,ETH`, or `all` (standard) |
+| `--activity-min` | 0 to 100, standard 0: the lowest activity score at which the agent opens or enlarges a part (see [Limits](limits.md#activity-allowed)) |
+| `--activity-max` | 0 to 100, standard 100: the highest activity score at which the agent opens or enlarges a part; not under `--activity-min` |
 | `--yes` | Ask no questions; use the flags and the safe defaults |
 | `--force` | Replace an existing config (raising anything asks you to type `RAISE`) |
 | `--mode` | Where to trade (default simulation); testnet and mainnet ask you to confirm at a terminal |
 
 At a terminal it also asks "How much risk may a part of a position carry? 0 to 100, standard 60. A part scores how much
-of the balance it can lose on a bad day, in tenths of a percent: 20 means 2%." and "Which coins? BTC, ETH, HYPE, LIT,
-XMR, standard all five".
+of the balance it can lose on a bad day, in tenths of a percent: 20 means 2%.", "Which coins? BTC, ETH, HYPE, LIT,
+XMR, standard all five", and two questions for the activity allowed: "Lowest activity at which the agent opens" and
+"Highest activity at which the agent opens". Enter keeps 0 and 100: the agent opens at any activity.
 
 It never replaces an existing config without `--force`, and without a terminal it always saves `simulation`. It says
 what the agent reports to the FUZE server and, at a terminal, asks "Show this agent publicly in the FUZE Fellowship?
@@ -77,10 +81,13 @@ fuze limits [--size-mode {percent,fixed}] [--percent PERCENT] [--fixed-usd FIXED
             [--max-position-usd MAX_POSITION_USD] [--max-x MAX_X]
             [--max-balance-usd MAX_BALANCE_USD] [--daily-loss DAILY_LOSS]
             [--stale-flat-min STALE_FLAT_MIN] [--risk-allowed RISK_ALLOWED] [--coins COINS]
+            [--activity-min ACTIVITY_MIN] [--activity-max ACTIVITY_MAX]
 ```
 
 With no options it shows your sizing with the worked example at your current balance. `--stale-flat-min` takes minutes
-or `off`. Raising `--risk-allowed` or adding a coin to `--coins` counts as raising. A running agent resizes to a change within seconds; raising asks you to type `RAISE` first. It warns when the
+or `off`. Raising `--risk-allowed`, adding a coin to `--coins`, lowering `--activity-min` or raising `--activity-max`
+counts as raising. Narrowing the activity allowed applies at once: `fuze limits --activity-min 30` keeps the agent out
+of quiet hours, `fuze limits --activity-max 40` opens only in quiet hours. A running agent resizes to a change within seconds; raising asks you to type `RAISE` first. It warns when the
 size you chose can never open anything at the current signal (every change under the larger of $10 and 2% of your
 balance).
 

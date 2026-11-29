@@ -244,7 +244,10 @@ where a key is stored. Links lead to [fuze.trade](https://fuze.trade) (our publi
    smallest change below), so `x` moving with the price alone never causes a trade.
 3. For each coin among your `coins`, the agent takes each part of our position (the trend part, and at most one
    short-term trade) whole when its risk score is at or under your `risk_allowed`, and skips it whole otherwise; a coin
-   not among your coins is closed and never opened. `fuze status` says each skip in plain words. The score says how
+   not among your coins is closed and never opened. With an activity allowed narrower than the standard 0 to 100
+   (`activity_min`, `activity_max`), a short-term trade opened at an activity outside it is skipped whole, and the
+   trend part is not opened or enlarged while its coin's activity is outside it; nothing is closed because of
+   activity. `fuze status` says each skip in plain words. The score says how
    much of the balance a part can lose on a bad day, in tenths of a percent; it does not say how likely it is to win.
    Your position per coin is sized as you chose (see [How big are my positions](#how-big-are-my-positions)), then
    cut to your cap per position (and HYPE to 20, LIT to 5, XMR to 10 times your balance, the highest leverage Lighter
@@ -279,6 +282,7 @@ Bitcoin worth 1.8 times our balance (negative is short). You choose how much of 
 | Daily loss stop | `--daily-loss 10` (percent, 1 to 50) | if the balance falls 10% in a UTC day, everything closes until the next UTC day | |
 | Risk allowed | `--risk-allowed 60` (0 to 100) | a part of our position is followed when its risk score is at or under this | |
 | Coins | `--coins BTC,ETH` (or `all`, standard) | only these coins are followed; any other is closed | |
+| Activity allowed | `--activity-min 30`, `--activity-max 100` (0 to 100, standard 0 and 100) | the agent opens or enlarges a part only while its coin's activity score is in this range | |
 
 When a cap cuts a coin's position, the part of it that has its own take profit and stop loss shrinks in the same
 proportion.
@@ -301,10 +305,11 @@ is between a share of your balance and a fixed amount, and both shrink when we s
 | `stale_flat_min` | off, or minutes | off | close everything after this long without a live signal |
 | `risk_allowed` | 0 – 100 | 60 | a part of the position is followed whole when its risk score is at or under this, skipped whole above it |
 | `coins` | among BTC, ETH, HYPE, LIT, XMR | all five | the coins followed; any other is wanted at 0 |
+| `activity_min`, `activity_max` | 0 – 100, the lowest not above the highest | 0 and 100 | the activity allowed: a coin's activity score (how busy its market is now against its own last six days) must be in this range for the agent to open or enlarge a part on it. Outside it, what is held is kept and still closes with the signal. The standard opens at any activity |
 
 `fuze limits` shows them with the worked example at your current balance. Lower any time: `fuze limits --percent 5`,
 `fuze limits --max-position-usd 300`; a running agent resizes to it within seconds. Anything that can raise risk is
-only possible in a terminal and asks you to type `RAISE` (it also applies without a restart): a higher percent, fixed amount, `max_x`, daily loss stop, `stale_flat_min` or `risk_allowed`; adding a coin; removing or raising the cap per
+only possible in a terminal and asks you to type `RAISE` (it also applies without a restart): a higher percent, fixed amount, `max_x`, daily loss stop, `stale_flat_min` or `risk_allowed`; adding a coin; a lower `activity_min` or a higher `activity_max`; removing or raising the cap per
 position or the balance ceiling; switching to the other choice when it gives a larger position at your current balance. `fuze init --force`
 replaces an existing config under the same rule. Emergency controls: `fuze pause` (hold, no new orders),
 `fuze flatten` (close all and stay out); `fuze resume` and `fuze unflatten` undo them, only at a terminal and after you

@@ -96,7 +96,7 @@ def test_no_tool_switches_the_mode_or_removes_a_cap():
     tools = {t.name: t for t in asyncio.run(build().list_tools())}
     props = set(tools["lower_limits"].input_schema["properties"])
     assert props == {"percent", "fixed_usd", "max_position_usd", "max_x", "daily_loss_frac", "max_balance_usd",
-                     "risk_allowed", "coins"}
+                     "risk_allowed", "coins", "activity_min", "activity_max"}
     assert not any("size_mode" in t.input_schema.get("properties", {}) for t in tools.values())
 
 
@@ -193,3 +193,20 @@ def test_lower_limits_can_lower_risk_allowed_and_remove_coins_only(fuze_home):
     st = call("status")
     assert st["risk_allowed"] == 20 and st["coins"] == ["BTC", "ETH"]
     assert any("Risk allowed: 20." in line for line in st["sizing"])
+
+
+def test_lower_limits_narrows_the_activity_range_and_never_widens_it(fuze_home):
+    config.save(dict(config.DEFAULTS))
+    assert call("lower_limits", activity_min=30)["activity_min"] == 30
+    assert call("lower_limits", activity_max=80, activity_min=35)["activity_max"] == 80
+    for wider in ({"activity_min": 34}, {"activity_max": 81}):
+        with pytest.raises(ToolError, match="can only lower limits") as e:
+            call("lower_limits", **wider)
+        assert "fuze limits --activity-" in str(e.value) and "RAISE" in str(e.value)
+    with pytest.raises(ToolError, match="activity_min must not be above activity_max"):
+        call("lower_limits", activity_min=90)
+    cfg = config.load()
+    assert (cfg["activity_min"], cfg["activity_max"]) == (35, 80)
+    st = call("status")
+    assert (st["activity_min"], st["activity_max"]) == (35, 80)
+    assert any(line.startswith("Activity allowed: 35 to 80.") for line in st["sizing"])

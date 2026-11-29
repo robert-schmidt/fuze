@@ -280,3 +280,27 @@ def test_at_most_max_coins_may_be_named():
 
 def test_a_scalp_naming_something_unhashable_is_dropped_not_raised():
     assert clean(_mut(["scalps", 0, "coin"], ["BTC"])) is None and clean(_mut(["scalps", 0, "coin"], {})) is None
+
+
+def test_the_activity_vector_is_accepted_with_each_score_where_the_message_has_one(tmp_path):
+    msg = Guard(tmp_path / "g.json", TEST_KEYS).accept(VECTORS["activity"], 1010.0)
+    assert {c: t.get("activity") for c, t in msg["targets"].items()} == {"BTC": 37, "ETH": None, "HYPE": None,
+                                                                         "LIT": None, "XMR": 81}
+    assert [(s["coin"], s["activity"]) for s in msg["scalps"]] == [("BTC", 37), ("XMR", 81)]
+    assert "activity" not in msg["targets"]["ETH"]  # not known: left out, never a guessed number
+
+
+def test_a_message_without_activity_is_as_before_and_one_with_it_keeps_it():
+    assert all("activity" not in t for t in clean(payload())["targets"].values())
+    p = payload(targets={"BTC": {"x": -1.8, "px": 60000.0, "activity": 0}, "ETH": {"x": -0.4, "px": 2000.0}},
+                scalps=[{"coin": "BTC", "x": -1.2, "tp": 59400.0, "sl": 60420.0, "id": 7, "activity": 100}])
+    msg = clean(p)
+    assert msg["targets"]["BTC"]["activity"] == 0 and msg["scalps"][0]["activity"] == 100
+
+
+@pytest.mark.parametrize("bad", [101, -1, 50.0, "50", True, None, [50]])
+def test_a_malformed_activity_drops_the_whole_message(bad):
+    assert clean(payload(targets={"BTC": {"x": -1.8, "px": 60000.0, "activity": bad},
+                                  "ETH": {"x": -0.4, "px": 2000.0}})) is None
+    assert clean(payload(scalps=[{"coin": "BTC", "x": -1.2, "tp": 59400.0, "sl": 60420.0, "id": 7,
+                                  "activity": bad}])) is None

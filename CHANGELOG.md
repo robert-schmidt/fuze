@@ -3,6 +3,47 @@
 What changed in each version of the FUZE agent. Every new version asks for a new testnet rehearsal (`fuze rehearse`)
 before mainnet unlocks on a computer again; the entries say whether it changes how orders are sent.
 
+## 0.8.0 (29 November 2026)
+
+Orders are sent as in 0.7.0; this version changes when the agent opens. Like every version it asks for a new testnet
+rehearsal (`fuze rehearse`) on each computer before mainnet. The real-money locks are unchanged.
+
+- **The activity score.** A version 3 message may now carry, on each coin, `activity`: a whole number from 0 to 100,
+  how busy that coin's market is now against its own last six days. It is the share, in percent, of the coin's closed
+  hours in about the last six days that traded fewer dollars than its last hour (the twelve five-minute slots before
+  the current one). 0 means the last hour was quieter than every one of those hours, 100 busier than every one. Each
+  coin is ranked against its own hours only. Each short-term trade carries the activity its coin had when it opened,
+  fixed for its `id` like its risk score. The coin's activity moves with the hour and makes no new `rev`. Like the risk
+  score, it says nothing about how likely a trade is to win. See
+  [What the activity score means](docs/PROTOCOL.md#what-the-activity-score-means).
+- **Still version 3.** Both fields are optional: the server leaves one out when it does not know the value (a coin with
+  under three days of hourly history, or a trade that opened before the score existed). When present it must be a
+  whole number from 0 to 100, or the agent refuses the whole message. Agents 0.7.x keep only the fields they know, so
+  they ignore it and keep working. Versions 1 and 2 are byte for byte unchanged and never carry it.
+- **Activity allowed** (`activity_min`, standard 0, and `activity_max`, standard 100; `--activity-min` and
+  `--activity-max` on `fuze init` and `fuze limits`). The standard, 0 to 100, opens at any activity, known or not:
+  nothing changes for an agent that never sets it. With a narrower range, a short-term trade is followed whole when
+  the activity it opened at is inside the range and skipped whole otherwise (decided once; a trade whose activity the
+  signal does not carry is skipped). The trend part is not opened or enlarged while its coin's activity is outside the
+  range (or not carried); what is held of it is kept and still made smaller or closed with the signal, and the agent
+  catches up when the activity is back inside, at the next revision or the 5-minute re-check. Nothing is closed
+  because of activity. Examples: `fuze limits --activity-min 30` stays out of quiet hours,
+  `fuze limits --activity-max 40` opens only in quiet hours. See
+  [Limits: Activity allowed](docs/agent/limits.md#activity-allowed).
+- **Widening is a raise.** Lowering `activity_min` or raising `activity_max` lets the agent open more and asks you to
+  type `RAISE` at a terminal, like raising the risk allowed; narrowing applies at once. `fuze init` asks "Lowest
+  activity at which the agent opens" and "Highest activity at which the agent opens". The MCP `lower_limits` tool takes
+  `activity_min` (only higher) and `activity_max` (only lower).
+- **Said in plain words.** `fuze status`, the MCP `status` tool and the local page show the range among the limits,
+  each coin's activity, and each wait, for example "Bitcoin: activity 12, under your lowest of 30, so its trend part is
+  not opened or enlarged now." A skipped short-term trade reads "The Bitcoin short-term trade opened at activity 12,
+  under your lowest of 30: not followed." The MCP `status` tool returns `activity_min`, `activity_max`, `activity` and
+  `waiting`.
+- **Reports.** The hello also carries `activity_min` and `activity_max`, beside the risk allowed and the coins. Still
+  no key, balance or dollar amount. See [What your agent reports](docs/agent/sharing.md).
+- A new test vector in `tests/vectors.json`: `activity`, a valid version 3 envelope that carries the activity score on
+  two coins and on their short-term trades, and none on the other three coins.
+
 ## 0.7.0 (28 November 2026)
 
 This version changes what the agent reads and trades: like every version it asks for a new testnet rehearsal

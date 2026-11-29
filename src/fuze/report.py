@@ -54,7 +54,7 @@ SENT = [
     "FUZE version, the mode (simulation, testnet or mainnet), and whether you chose public.",
     "At start and when a setting changes: the sizing in words (a share of the balance or a fixed amount, the share in "
     "percent), the exposure cap as a multiple of the balance, the daily loss stop in percent, the risk allowed, the "
-    "coins followed, and yes or no for a balance ceiling and for a cap per position (never their amounts).",
+    "coins followed, the activity allowed (its lowest and highest), and yes or no for a balance ceiling and for a cap per position (never their amounts).",
     "Every 5 minutes: the result since the start as a multiple (1.02 is 2% up, with deposits and withdrawals left "
     "out), each position as a multiple of the balance, and what the agent is doing (following, paused, flat, stopped "
     "for the day, no signal).",
@@ -170,7 +170,7 @@ def settings_of(cfg) -> dict:
          "ceiling": cfg.get("max_balance_usd") is not None, "cap": cfg.get("max_position_usd") is not None}
     if cfg["size_mode"] == "percent":  # in fixed mode the share is not in use; the fixed amount is dollars: never sent
         s["percent"] = cfg["percent"]
-    for k in ("risk_allowed", "coins"):  # in every config since 0.6.0 (config.validate adds the defaults)
+    for k in ("risk_allowed", "coins", "activity_min", "activity_max"):  # config.validate adds the defaults
         if k in cfg:
             s[k] = list(cfg[k]) if k == "coins" else cfg[k]
     return s

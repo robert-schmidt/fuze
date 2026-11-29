@@ -13,7 +13,7 @@ read; three only reduce risk.
 | `ui` | Read | none |
 | `pause` | Reduce risk | none |
 | `flatten` | Reduce risk | none |
-| `lower_limits` | Reduce risk | any of `percent`, `fixed_usd`, `max_position_usd`, `max_x`, `max_balance_usd`, `daily_loss_frac`, `risk_allowed`, `coins` |
+| `lower_limits` | Reduce risk | any of `percent`, `fixed_usd`, `max_position_usd`, `max_x`, `max_balance_usd`, `daily_loss_frac`, `risk_allowed`, `coins`, `activity_min`, `activity_max` |
 
 There is no tool to resume, unflatten, raise a limit, change the mode or the server, or take or show a key.
 
@@ -24,8 +24,8 @@ or logged.
 
 ```text
 lower_limits(max_x=0.5, mode="mainnet")
--> error: "The lower_limits tool does not take mode; it takes coins, daily_loss_frac, fixed_usd, max_balance_usd,
-   max_position_usd, max_x, percent, risk_allowed. This tool cannot change the mode, the server, or any key, and cannot resume or unflatten: the user does
+-> error: "The lower_limits tool does not take mode; it takes activity_max, activity_min, coins, daily_loss_frac,
+   fixed_usd, max_balance_usd, max_position_usd, max_x, percent, risk_allowed. This tool cannot change the mode, the server, or any key, and cannot resume or unflatten: the user does
    that in a terminal with the `fuze` command. A key must never be pasted into a chat; ... Nothing was changed."
 ```
 
@@ -40,8 +40,10 @@ The agent's state: whether it is running, the folder it reads, mode in words, yo
 link (testnet and mainnet), whether API keys are "set" or "missing", balance and positions, and per coin **what the
 signal asks for and what you hold, in dollars** (`positions_usd`, `positions_in_words`), with the smallest change the
 agent makes and a note when a difference is under it, and each part of the signal it skips and why (a score above
-your risk allowed, a coin not among your coins, a coin the exchange does not list); your limits, `risk_allowed` and
-`coins`, your sizing in words with the worked example, the
+your risk allowed, a short-term trade opened at an activity outside your range, a coin not among your coins, a coin the
+exchange does not list); your limits, `risk_allowed`, `coins`, `activity_min` and `activity_max`, each coin's activity
+score as the signal carries it (`activity`, `null` for a coin whose activity it does not carry), and `waiting`: a plain sentence for each coin whose trend part is not
+opened or enlarged now because its activity is outside your range; your sizing in words with the worked example, the
 pause and flatten flags, and the agent's last reason. It adds a REAL MONEY warning in mainnet. `sharing` says
 `private` or `public` and `reporting` says in one line where the reports go ([What your agent reports](sharing.md));
 no tool changes them: the user does, with `fuze share` in a terminal.
@@ -51,6 +53,10 @@ status()
 -> {"mode": "simulation", "mode_in_words": "simulation (a simulated account, no money)",
     "account": {"balance": 1000.04, "positions": {"BTC": -0.00145}, "brackets": {"BTC": 4411}},
     "risk_allowed": 60, "coins": ["BTC", "ETH", "HYPE", "LIT", "XMR"],
+    "activity_min": 30, "activity_max": 100,
+    "activity": {"BTC": 12, "ETH": 41, "HYPE": 23, "LIT": 9, "XMR": 64},
+    "waiting": ["Bitcoin: activity 12, under your lowest of 30, so its trend part is not opened or enlarged now.",
+                "LIT: activity 9, under your lowest of 30, so its trend part is not opened or enlarged now."],
     "reason": "Following revision 5; nothing to change.", "running": true,
     "positions_in_words": ["BTC: the signal asks for short $85, you hold short $85",
                            "ETH: the signal asks for short $16, you hold none",
@@ -138,8 +144,9 @@ flatten()
 
 Lowers one or more limits. `percent` only in percent mode and `fixed_usd` only in fixed mode; `max_position_usd` and
 `max_balance_usd` (the balance ceiling) can be added or lowered, never removed or raised; `daily_loss_frac` is a fraction (0.05 = 5%);
-`risk_allowed` can only go down; `coins` is a list that can only drop coins (`["BTC", "ETH"]`), never add one. Anything that would raise risk
-is refused, and it cannot switch the sizing mode. A running agent resizes the held position to it within seconds.
+`risk_allowed` can only go down; `coins` is a list that can only drop coins (`["BTC", "ETH"]`), never add one;
+`activity_min` can only go up and `activity_max` only down, so the range of activity in which the agent opens can only
+be narrowed. Anything that would raise risk, widening that range included, is refused, and it cannot switch the sizing mode. A running agent resizes the held position to it within seconds.
 
 ```text
 lower_limits(percent=4)
@@ -148,6 +155,9 @@ lower_limits(percent=4)
 
 lower_limits(coins=["BTC", "ETH"])
 -> {"coins": ["BTC", "ETH"], ...}   # the running agent closes what it holds of HYPE, LIT and XMR
+
+lower_limits(activity_min=30)
+-> {"activity_min": 30, ...}   # the agent stays out of quiet hours; nothing held is closed
 
 lower_limits(max_x=5)
 -> error: "This would raise exposure cap from 3 times your balance to 5 times your balance. This server can only lower

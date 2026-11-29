@@ -6,6 +6,10 @@ message. Version 3 is version 2 with one more rule: a coin this agent does not k
 message. It must still be well formed (COIN_NAME, at most MAX_COINS coins, every rule of its target and scalp), and is
 then left out of what clean() returns, named in the cleaned message's `ignored` list, so a newer coin never needs a
 version 4.
+
+Since 29 November 2026 a version 3 message may also carry an activity score, 0 to 100: on a coin's target how busy its
+market is now, on a short-term trade how busy it was when the trade opened. Both are optional (the server leaves out
+what it does not know); when present they must be whole numbers from 0 to 100 or the message is refused.
 """
 
 from __future__ import annotations
@@ -38,6 +42,7 @@ MAX_PAYLOAD = 16_384  # bytes; a real payload is well under 1 KB
 MAX_X = 50.0
 MAX_FUTURE_S = 30.0
 MAX_SCORE = 100  # a part's risk score: how much of our balance it can lose on a bad day, in tenths of a percent
+#                  The activity score has the same range: how busy a coin's market is against its own last six days
 TREND_SLACK = 1e-3  # trend.x is the coin's x less its scalp's x, rounded by the server
 MAX_LIFETIME_S = 60.0  # PROTOCOL.md: a message is valid until `expires`, 60 s after `ts`; a longer life is dropped
 LIFETIME_SLACK_S = 0.001  # float rounding of two unix times with milliseconds
@@ -117,8 +122,11 @@ def clean(msg: dict) -> dict | None:
             return None
         if tr["x"] == 0 and tr["score"] != 0:  # a part with x == 0 has score 0
             return None
+        if "activity" in t and not _score(t["activity"]):  # optional: left out when the server does not know it
+            return None
         out_t[coin] = {"x": float(t["x"]), "px": float(t["px"]),
-                       "trend": {"x": float(tr["x"]), "score": tr["score"]}}
+                       "trend": {"x": float(tr["x"]), "score": tr["score"]},
+                       **({"activity": t["activity"]} if "activity" in t else {})}
     if msg["state"] == "live" and not out_t:
         return None
     out_s = []
@@ -132,8 +140,11 @@ def clean(msg: dict) -> dict | None:
             return None
         if x * whole <= 0 or abs(x) > abs(whole) + 1e-6:  # the scalp is part of the coin's position
             return None
+        if "activity" in sc and not _score(sc["activity"]):  # optional: its coin's activity when the trade opened
+            return None
         out_s.append({"coin": sc["coin"], "x": float(x), "tp": float(sc["tp"]), "sl": float(sc["sl"]),
-                      "id": sc["id"], "score": sc["score"]})
+                      "id": sc["id"], "score": sc["score"],
+                      **({"activity": sc["activity"]} if "activity" in sc else {})})
     scalp_x = {s["coin"]: s["x"] for s in out_s}
     for coin, t in out_t.items():  # the trend part is what is left of the coin's position without its scalp
         if abs(t["trend"]["x"] - (t["x"] - scalp_x.get(coin, 0.0))) > TREND_SLACK:

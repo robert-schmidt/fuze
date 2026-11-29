@@ -128,7 +128,7 @@ function positions(d) {
   put($("pos-asked"), asked, () => asked.length ? [h("b", {text: "The signal and you"}), ...asked.map(t => h("span", {text: t}))] : []);
   $("pos-asked").hidden = !asked.length;
   const tpl = $("short-t");  // one fuse per coin with a short-term part, from the template in the page
-  put($("shorts"), [d.shorts, d.agent.running, d.mode.trading, d.limits.risk_allowed, d.positions.map(p => [p.coin, p.units, p.entry])],
+  put($("shorts"), [d.shorts, d.agent.running, d.mode.trading, d.limits.risk_allowed, d.limits.activity_min, d.limits.activity_max, d.positions.map(p => [p.coin, p.units, p.entry])],
     () => d.shorts.map(s => fuse(d, s, tpl.content.firstElementChild.cloneNode(true))));
   put($("pos-do"), [d.positions.length > 0, d.limits.percent, d.limits.fixed_usd, d.limits.size_mode], () => d.positions.length ? [
     line(h("b", {text: "Smaller positions"}), ": ", cmd(`fuze limits ${lower(d.limits).flag}`), " or tell your AI tool ", say(lower(d.limits).ask), "."),
@@ -149,8 +149,16 @@ function fuse(d, s, box) {               // one coin's short-term part between i
   const cap = q("short-cap"), live = d.mode.trading !== "simulation";
   if (s.held) cap.append(s.protected ? h("b", {text: live ? "Its take profit and stop loss rest on the exchange" : d.agent.running ? "Its take profit and stop loss are set in the simulated account" : "Its take profit and stop loss are set in the simulated account, which checks them only while the agent runs"}) : h("b", {text: "Its take profit and stop loss are not shown on the exchange right now"}),
     `: it closes by itself when the price reaches either end of the line.${num(entry) ? ` The bright part runs from the entry, ${px(entry)}, to the price now.` : ""} The rest of the ${s.name} position follows the slow trend. It has no take profit or stop loss; an emergency stop rests for it, far from the price, and fills only when the agent is not there to move it.`);
-  else cap.append(`Your agent holds no ${s.name} short-term part right now` + (num(s.score) && s.score > d.limits.risk_allowed ? `: it scores ${s.score}, above your risk allowed of ${d.limits.risk_allowed}.` : "; its last step says why, at the top of this page."));
+  else cap.append(`Your agent holds no ${s.name} short-term part right now` + (num(s.score) && s.score > d.limits.risk_allowed ? `: it scores ${s.score}, above your risk allowed of ${d.limits.risk_allowed}.`
+    : quiet(d.limits, s.activity) ? `: it opened at ${quiet(d.limits, s.activity)}.` : "; its last step says why, at the top of this page."));
   return box;
+}
+
+function quiet(L, a) {                   // why a part is not opened at this activity score, as the agent says it (follow.outside); "" when it may be
+  const lo = L.activity_min, hi = L.activity_max;
+  if (lo === 0 && hi === 100) return "";
+  if (!num(a)) return `activity not known, and you allow only ${lo} to ${hi}`;
+  return a < lo ? `activity ${a}, under your lowest of ${lo}` : a > hi ? `activity ${a}, above your highest of ${hi}` : "";
 }
 
 // ---- the signal ----
@@ -164,9 +172,11 @@ function signal(d) {
     const what = {live: "Live", flat: "Flat: our account is out of the market", offline: "Offline: our account is not trading"}[s.state] || "–";
     rows.push(["State", what, s.fresh || s.origin === "page" ? "" : "Not fresh: the agent holds what it has and opens nothing new."]);
     const held = s.targets.filter(t => num(t.x) && Math.abs(t.x) >= 0.005).map(t => `${t.x < 0 ? "short" : "long"} ${t.name} ${Math.abs(t.x).toFixed(2)} times our balance` + (num(t.trend_score) && t.trend_score ? ` (trend part scores ${t.trend_score})` : ""));
-    const trades = (s.scalps || []).map(c => `a short-term trade on ${c.name} scoring ${num(c.score) ? c.score : "–"}: take profit ${px(c.tp)}, stop loss ${px(c.sl)}`);
+    const trades = (s.scalps || []).map(c => `a short-term trade on ${c.name} scoring ${num(c.score) ? c.score : "–"}${num(c.activity) ? `, opened at activity ${c.activity}` : ""}: take profit ${px(c.tp)}, stop loss ${px(c.sl)}`);
     if (s.state === "live") rows.push(["Our position", held.length ? held.join(", ") : "nothing", trades.length ? `including ${trades.join("; ")}` : ""]);
     if (s.state === "live") rows.push(["Risk score", `yours allows ${d.limits.risk_allowed}`, "how much of the balance a part can lose on a bad day, in tenths of a percent (20 means 2%). It says nothing about how likely a part is to win."]);
+    const busy = s.targets.filter(t => num(t.activity)).map(t => `${t.name} ${t.activity}`), L = d.limits, any = L.activity_min === 0 && L.activity_max === 100;
+    if (s.state === "live" && busy.length) rows.push(["Activity score", busy.join(", "), `how busy each coin's market is now against its own last six days: 0 is its quietest hour, 100 its busiest. ${any ? "Your agent opens at any activity." : `Your agent opens or enlarges a position only from ${L.activity_min} to ${L.activity_max}; it keeps what it holds and still closes with the signal.`} It says nothing about how likely a trade is to win.`]);
     rows.push(["Revision", num(s.rev) ? String(s.rev) : "–", "goes up each time our position changes"]);
     rows.push(["Signed", "", ""]);                 // filled below, every poll
     rows.push(["Signature", s.origin === "page" ? "Checked by this page against the key built into FUZE" : "Checked against the key built into FUZE before use", d.agent.last_drop ? `Last message dropped: ${d.agent.last_drop}.` : ""]);

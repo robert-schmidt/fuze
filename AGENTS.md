@@ -71,7 +71,9 @@ mainnet comes from the running agent or from `fuze rehearse` that the user start
    dollars, the exposure cap (default 3 times the balance) and the daily loss stop (default 10%). Then run it with
    exactly what they said, for example
    `fuze init --yes --size-mode fixed --fixed-usd 200 --max-position-usd 300 --max-x 2 --daily-loss 5`, and show them
-   the worked example it prints. Do not pick larger values than they asked for. If they have no preference, run
+   the worked example it prints. Do not pick larger values than they asked for. Leave out `--activity-min` and
+   `--activity-max` unless the user asks when the agent should open (the standard, 0 to 100, opens at any activity);
+   "stay out of quiet hours" is `--activity-min 30`. If they have no preference, run
    `fuze init --yes` (the safe defaults). `fuze init` never replaces an existing config; do not add `--force` for
    them. `fuze check` must show everything ok except "Agent is running".
    Tell the user plainly that every agent reports its trades and results to the FUZE server (sizes as multiples of
@@ -101,13 +103,19 @@ mainnet comes from the running agent or from `fuze rehearse` that the user start
 - Suggest small sizes first: 10% of the balance or less (or a fixed amount no larger than a tenth of what they put
   in), `max_x` 3 or lower, a daily loss stop of 10% or lower, a risk allowed no higher than the standard 60.
 - Later changes: you may lower sizes and limits with `lower_limits` or `fuze limits` (lower values only, including a
-  lower `risk_allowed` and fewer `coins`); a running agent resizes the held position within seconds. Raising
-  `risk_allowed` or adding a coin is a raise. Anything that raises risk is the user's own typed action in their
+  lower `risk_allowed`, fewer `coins`, and a narrower activity allowed: a higher `activity_min` or a lower
+  `activity_max`); a running agent resizes the held position within seconds. Raising `risk_allowed`, adding a coin, or
+  widening the activity allowed (a lower `activity_min` or a higher `activity_max`) is a raise: you may narrow that
+  range, never widen it. When the user asks to stay out of quiet hours, that is `fuze limits --activity-min 30` (or
+  `lower_limits` with `activity_min`); to open only in quiet hours, `fuze limits --activity-max 40`. Anything that raises risk is the user's own typed action in their
   terminal: tell them the command, do not run it.
 - A very small size can mean nothing is held (each change under the larger of $10 and 2% of the balance is skipped).
   `status` shows per coin what the signal asks for and what is held, in dollars: report both, not the sizing example. It also lists each part of the signal skipped (a risk score above
-  `risk_allowed`, a coin not in `coins`, a coin the exchange does not list): repeat those notes as they are. A risk
-  score says how much a part can lose, never how likely it is to win; do not present a low score as a good trade.
+  `risk_allowed`, a short-term trade opened at an activity outside the activity allowed, a coin not in `coins`, a coin
+  the exchange does not list) and, in `waiting`, each coin whose trend part is not opened or enlarged now because of its
+  activity: repeat those notes as they are. A risk score says how much a part can lose, never how likely it is to win;
+  do not present a low score as a good trade. The activity score says how busy a market is, never how likely a trade is
+  to win; do not present busy or quiet hours as better.
 - When something looks wrong, call `pause` (holds) or `flatten` (closes all), then explain to the user how to undo it
   themselves in a terminal. On Lighter, `pause` leaves each short-term trade's take profit and stop loss resting on the
   exchange; `flatten` cancels them and closes everything.

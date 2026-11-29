@@ -16,6 +16,7 @@ and a running agent resizes your held position to it within seconds; raising one
 | Daily loss stop | `--daily-loss` | 1 to 50 (percent) | 10 | If the balance falls this much in a UTC day, everything closes until the next UTC day |
 | Close after no signal | `--stale-flat-min` | off, or minutes | off | Close everything after this long without a live signal (`fuze limits` only) |
 | Risk allowed | `--risk-allowed` | 0 to 100, whole numbers | 60 | A part of a position is followed when its risk score is at or under this (below) |
+| Activity allowed | `--activity-min`, `--activity-max` | 0 to 100, whole numbers, lowest not above highest | 0 and 100 | The agent opens or enlarges a part only while its coin's activity score is in this range (below) |
 | Coins | `--coins` | among BTC, ETH, HYPE, LIT, XMR, or `all` | all five | The coins the agent follows; any other is closed and never opened (below) |
 
 When a cap cuts a coin's position, its short-term part (with its take profit and stop loss) shrinks in the same
@@ -46,6 +47,53 @@ closes the parts that now score above it, within seconds.
 
 **The score orders how much a part can lose. It does not say how likely a part is to win; nothing we measured does.** A
 lower risk allowed means smaller possible losses on a bad day, and it also skips those parts' gains.
+
+## Activity allowed
+
+The signal carries an activity score for each coin, from 0 to 100: how busy that coin's market is now, compared with
+its own last six days. It is the share, in percent, of the coin's closed hours in about the last six days that traded
+fewer dollars than its last hour. 0 means the last hour was quieter than every one of those hours, 100 busier than
+every one. Each coin is ranked against its own hours only, so a quiet coin and a busy coin both use the whole range.
+Each short-term trade also carries the activity its coin had when it opened, fixed for that trade like its risk score.
+
+The activity allowed is two settings: `activity_min` (standard 0) and `activity_max` (standard 100), whole numbers from
+0 to 100, the lowest not above the highest. It says **when the agent opens trades**.
+
+| Activity allowed | What the agent does |
+|---|---|
+| From 0 to 100 (standard) | Opens at any activity, known or not, like our own account. Nothing changes for you |
+| From 30 to 100 | Stays out of quiet hours: `fuze limits --activity-min 30` |
+| From 0 to 40 | Opens only in quiet hours: `fuze limits --activity-max 40` |
+
+With a range narrower than 0 to 100:
+
+- **A short-term trade** is followed whole when the activity it opened at is inside your range, and skipped whole
+  otherwise. This is decided once, like the risk rule: it never flips while the trade is open. A short-term trade
+  whose activity the signal does not carry is skipped.
+- **The trend part** is held for days and has no opening moment of its own. While its coin's activity now is outside
+  your range, the agent does not open it or make it larger. It keeps what it already holds of it, and still makes it
+  smaller or closes it when the signal does. When the activity is back inside your range the agent catches up, at the
+  next new revision of the signal or at its own [five-minute re-check](#the-slow-re-check). A coin whose activity the
+  signal does not carry counts as outside.
+- **Nothing is ever closed because of activity.** It decides only whether a part is opened or made larger.
+
+Each skip and each wait is said in plain words, in `fuze status`, the MCP `status` tool and the local page, for
+example:
+
+- "The Bitcoin short-term trade opened at activity 12, under your lowest of 30: not followed."
+- "The Bitcoin short-term trade opened at activity 91, above your highest of 60: not followed."
+- "The Bitcoin short-term trade opened at activity not known, and you allow only 30 to 100: not followed."
+- "Bitcoin: activity 12, under your lowest of 30, so its trend part is not opened or enlarged now."
+
+`fuze status` and the local page also show your range and each coin's activity as the signal carries it.
+
+Narrowing the range (raising `activity_min` or lowering `activity_max`) applies at once. Widening it (lowering
+`activity_min` or raising `activity_max`) lets the agent open more, so it counts as raising risk: it asks you to type
+`RAISE` at a terminal, exactly like raising the risk allowed.
+
+**The activity score says how busy a market is. It does not say how likely a trade is to win; nothing we measured
+does.** Nothing we measured says that busy or quiet hours trade better. The range is your choice of when the agent
+opens. A narrower range opens fewer trades: it skips their losses and their gains alike.
 
 ## Coins
 
@@ -84,8 +132,8 @@ it any time with `fuze limits --max-balance-usd 1000`; raising or removing it as
 | Change | How |
 |---|---|
 | Lower any limit, add a cap per position | `fuze limits --percent 5`, or your AI tool's `lower_limits` tool. The running agent resizes the held position within seconds, on the same signal revision |
-| Lower the risk allowed, remove a coin | `fuze limits --risk-allowed 30` or `--coins BTC,ETH`, or your AI tool's `lower_limits` tool |
-| Raise a share, fixed amount, `max_x`, daily loss stop, `stale_flat_min` or the risk allowed; add a coin; raise or remove the cap per position; switch to the sizing choice that gives a larger position | `fuze limits ...` in a terminal, then type `RAISE` |
+| Lower the risk allowed, remove a coin, narrow the activity allowed | `fuze limits --risk-allowed 30`, `--coins BTC,ETH` or `--activity-min 30`, or your AI tool's `lower_limits` tool |
+| Raise a share, fixed amount, `max_x`, daily loss stop, `stale_flat_min` or the risk allowed; add a coin; widen the activity allowed; raise or remove the cap per position; switch to the sizing choice that gives a larger position | `fuze limits ...` in a terminal, then type `RAISE` |
 | Replace the whole config | `fuze init --force`; if it raises anything, you type `RAISE` |
 
 A raise you confirmed also applies to the running agent within seconds, without a restart. Only the amount that sizes

@@ -7,8 +7,8 @@ is free, public and read-only: anyone can read it, nobody needs an account, and 
 
 Every 5 seconds, and the moment anything changes, our signer publishes a small message: per coin (BTC, ETH, HYPE, LIT
 and XMR, that is Monero), what the account holds as a multiple of its balance, the price it was computed at, how that splits into the slow
-trend part and at most one short-term trade with its take profit and stop loss, a risk score for each part, and a
-sentence saying the same in plain words. Each message is signed with a private key that never leaves
+trend part and at most one short-term trade with its take profit and stop loss, a risk score for each part, an
+activity score for each coin, and a sentence saying the same in plain words. Each message is signed with a private key that never leaves
 our trading side. Anyone can check the signature against the public key printed in these docs and built into the agent.
 
 The signal does not know who follows it. It carries no dollar amount, no number of coins and nothing about any
@@ -24,6 +24,16 @@ tenths of a percent. A score of 20 means 2% of the balance. Your agent follows a
 your **risk allowed** (standard 60) and skips it whole above it (see [Limits](../agent/limits.md#risk-allowed)).
 
 The score orders how much a part can lose. It does not say how likely a part is to win; nothing we measured does.
+
+## The activity score
+
+Each coin also carries an activity score from 0 to 100: how busy its market is now against its own last six days. 0
+means its last hour was quieter than every one of those hours, 100 busier than every one. Each short-term trade carries
+the activity its coin had when it opened. Your agent opens at any activity unless you choose an **activity allowed**,
+for example from 30 to 100 to stay out of quiet hours (see [Limits](../agent/limits.md#activity-allowed)). Both fields
+are optional: an agent that does not know them ignores them.
+
+The activity score says how busy a market is. It does not say how likely a trade is to win; nothing we measured does.
 
 ## Where to read it
 
@@ -43,7 +53,8 @@ curl -s https://fuze.trade/v3/signal
 Agent 0.7.0 reads version 3. Version 2 (`/v2/signal`, `/v2/stream`: Bitcoin, Ether, HYPE and LIT) is still served,
 unchanged, for agents 0.6.x, and version 1 (`/v1/signal`, `/v1/stream`: Bitcoin and Ether only, no scores) for agents
 0.4.x and 0.5.0. Version 3 adds Monero and one rule: an agent ignores a coin it does not know instead of refusing the
-message, so a coin added later needs a newer agent, not a new version.
+message, so a coin added later needs a newer agent, not a new version. Agent 0.8.0 also reads the optional activity
+score; agents 0.7.x ignore it.
 
 ## Pages
 

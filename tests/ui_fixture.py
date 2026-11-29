@@ -20,7 +20,7 @@ def mainnet_home(now: float | None = None, pid: int | None = None, key_file: boo
     now = time.time() if now is None else now
     h = config.ensure_home()
     config.save({**config.DEFAULTS, "mode": "mainnet", "mainnet_account": 281474, "testnet_account": 1207,
-                 "percent": 5.0, "max_position_usd": 400.0, "daily_loss_frac": 0.05})
+                 "percent": 5.0, "max_position_usd": 400.0, "daily_loss_frac": 0.05, "activity_min": 20})
     if key_file:  # the key in a 0600 file, as without a keyring
         config.atomic_write(h / "lighter-mainnet.key", SECRET)
         config.write_json(h / "keys.json", {"mainnet": "file", "testnet": "keyring"})
@@ -30,13 +30,15 @@ def mainnet_home(now: float | None = None, pid: int | None = None, key_file: boo
                                              "version": __version__, "t": now - 86400,
                                              "steps": [{"step": s, "ok": True} for s in modes.STEPS]})
     link = "https://app.lighter.xyz/explorer/accounts/281474"
-    sig = {"v": 2, "seq": 90211, "rev": 412, "ts": now - 3, "expires": now + 57, "source": "paper", "state": "live",
-           "targets": {"BTC": {"x": -1.69, "px": 58520.0, "trend": {"x": -0.4, "score": 14}},
-                       "ETH": {"x": 0.33, "px": 1642.4, "trend": {"x": 0.33, "score": 9}},
-                       "HYPE": {"x": -0.2, "px": 34.12, "trend": {"x": -0.1, "score": 6}},
-                       "LIT": {"x": 0.0, "px": 2.59, "trend": {"x": 0.0, "score": 0}}},
-           "scalps": [{"coin": "BTC", "x": -1.29, "tp": 58029.0, "sl": 59442.0, "id": 796, "score": 13},
-                      {"coin": "HYPE", "x": -0.1, "tp": 33.8, "sl": 34.4, "id": 797, "score": 1}],
+    sig = {"v": 3, "seq": 90211, "rev": 412, "ts": now - 3, "expires": now + 57, "source": "paper", "state": "live",
+           "targets": {"BTC": {"x": -1.69, "px": 58520.0, "trend": {"x": -0.4, "score": 14}, "activity": 63},
+                       "ETH": {"x": 0.33, "px": 1642.4, "trend": {"x": 0.33, "score": 9}, "activity": 48},
+                       "HYPE": {"x": -0.2, "px": 34.12, "trend": {"x": -0.1, "score": 6}, "activity": 12},
+                       "LIT": {"x": 0.0, "px": 2.59, "trend": {"x": 0.0, "score": 0}, "activity": 31},
+                       "XMR": {"x": 0.0, "px": 416.25, "trend": {"x": 0.0, "score": 0}}},  # its activity: not known
+           "scalps": [{"coin": "BTC", "x": -1.29, "tp": 58029.0, "sl": 59442.0, "id": 796, "score": 13,
+                       "activity": 71},
+                      {"coin": "HYPE", "x": -0.1, "tp": 33.8, "sl": 34.4, "id": 797, "score": 1, "activity": 12}],
            "why": "We hold short 1.69 times the balance on Bitcoin, long 0.33 times on Ether and short 0.20 times on "
                   "HYPE."}
     day = time.strftime("%Y-%m-%d", time.gmtime(now))
@@ -51,7 +53,10 @@ def mainnet_home(now: float | None = None, pid: int | None = None, key_file: boo
         "limits": {}, "started": now - 3 * 3600 - 420,
         "book": {"BTC": {"entry": 58911.0, "mark": 58520.0}, "ETH": {"entry": 1630.1, "mark": 1642.4}},
         "protected": {"BTC": {"coin": "BTC", "units": -0.0027, "tp": 58029.0, "sl": 59442.0, "id": 796, "score": 13}},
-        "day": day, "day_start": 2460.0, "stopped_day": None})
+        "day": day, "day_start": 2460.0, "stopped_day": None, "min_change_usd": 48.64,
+        "wanted": {"BTC": -0.0035, "ETH": 0.0244, "HYPE": 0.0, "LIT": 0.0, "XMR": 0.0},
+        "waiting": {"HYPE": "HYPE: activity 12, under your lowest of 20, so its trend part is not opened or enlarged "
+                            "now."}})
     tx = "0x" + "c3" * 32
     rows = [{"t": now - 3 * 3600, "mode": "mainnet", "coin": "BTC", "asked": -0.0035, "units": -0.0035,
              "worst": 58620.0, "reduce_only": False, "kind": "market", "result": "filled", "tx": tx,

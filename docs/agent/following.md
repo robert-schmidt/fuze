@@ -17,7 +17,8 @@ Every message is checked in this order; anything that fails is dropped without a
 5. Every field has the right type and a sane range: coin names of 1 to 20 letters and digits (at most 32 coins), sizes
    within 50 times the balance, known states, at most one short-term trade per coin that belongs to its coin's
    position, each trend part equal to its coin's x less its short-term trade, and risk scores that are whole numbers
-   from 0 to 100. One malformed coin drops the whole message.
+   from 0 to 100. An activity score, on a coin or on a short-term trade, is optional; when it is there it must be a
+   whole number from 0 to 100. One malformed coin drops the whole message.
 6. A coin the agent does not trade (anything but Bitcoin, Ether, HYPE, LIT and Monero) passes the same checks and is
    then ignored: the agent never opens it and says so once in its log, "The signal names DOGE, which this agent does
    not know; it is ignored. A newer agent may trade it."
@@ -49,8 +50,19 @@ Each coin's position comes in parts: the trend part, and at most one short-term 
 - among your coins: it wants the trend part if its score is at or under your risk allowed, plus the short-term trade if
   there is one and its score is at or under your risk allowed. A part is followed whole or skipped whole.
 
-Each skip is said in plain words in `fuze status`, for example "The Ether trend part scores 70, above your risk allowed
-of 60: not followed." The score says how much a part can lose, not how likely it is to win.
+Then your activity allowed decides when it opens (see [Limits: Activity allowed](limits.md#activity-allowed)). With the
+standard, from 0 to 100, it opens at any activity. With a narrower range:
+
+- a short-term trade is followed whole when the activity its coin had when it opened is inside your range, and skipped
+  whole otherwise (or when the signal does not carry that activity). This never flips while the trade is open;
+- the trend part is not opened or made larger while its coin's activity now is outside your range (or not carried).
+  The agent keeps what it holds of it and still makes it smaller or closes it with the signal. When the activity is
+  back inside, it catches up at the next revision or at the 5-minute re-check.
+
+Nothing is closed because of activity. Each skip and wait is said in plain words in `fuze status`, for example "The
+Ether trend part scores 70, above your risk allowed of 60: not followed." or "Bitcoin: activity 12, under your lowest
+of 30, so its trend part is not opened or enlarged now." The risk score says how much a part can lose, and the activity
+score how busy a market is; neither says how likely a part is to win.
 
 ## 4. Size your position
 

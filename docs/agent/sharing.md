@@ -53,6 +53,7 @@ and the agent's public key with the signature.
 | `settings.daily_loss_frac` | Your daily loss stop (0.1 is 10%) |
 | `settings.risk_allowed` | Your risk allowed, 0 to 100 (see [Limits](limits.md#risk-allowed)) |
 | `settings.coins` | The coins you follow, for example `["BTC", "ETH", "HYPE", "LIT", "XMR"]` |
+| `settings.activity_min`, `settings.activity_max` | Your activity allowed, each 0 to 100 (see [Limits](limits.md#activity-allowed)) |
 | `settings.ceiling` | Yes or no: whether a balance ceiling is set (never its amount) |
 | `settings.cap` | Yes or no: whether a cap per position is set (never its amount) |
 | `handle` | Your X or GitHub profile link. Only when public and set |

@@ -214,7 +214,8 @@ class Agent:
             "limits": {k: self.cfg[k] for k in LIMITS}, "started": self.started, "book": self.book(),
             "protected": self.memory.get("prots") or {}, "day": self.memory.get("day"),
             "day_start": self.memory.get("day_start"), "stopped_day": self.memory.get("stopped_day"),
-            "wanted": self.memory.get("wanted"), "min_change_usd": self.memory.get("min_change")})
+            "wanted": self.memory.get("wanted"), "min_change_usd": self.memory.get("min_change"),
+            "waiting": self.memory.get("waiting") or {}})
 
     def book(self) -> dict:
         """Entry and mark price per held coin, for `fuze ui`. Never stops a step."""

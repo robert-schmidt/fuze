@@ -125,3 +125,18 @@ def test_a_stored_four_coin_config_keeps_four_and_a_fresh_one_has_five(fuze_home
     (fuze_home / "config.json").unlink()
     assert config.load()["coins"] == ["BTC", "ETH", "HYPE", "LIT", "XMR"]
     assert config.validate({"coins": ["XMR"]})["coins"] == ["XMR"]
+
+
+def test_the_activity_range_is_two_whole_numbers_from_0_to_100_lowest_first():
+    cfg = config.validate({})
+    assert (cfg["activity_min"], cfg["activity_max"]) == (0, 100)  # the standard: the agent opens at any activity
+    assert {"activity_min", "activity_max"} <= set(config.LIMITS)  # a change reaches the running agent
+    ok = config.validate({"activity_min": 30.0, "activity_max": 80})
+    assert (ok["activity_min"], ok["activity_max"]) == (30, 80) and type(ok["activity_min"]) is int
+    assert config.validate({"activity_min": 50, "activity_max": 50})["activity_min"] == 50
+    for bad in ({"activity_min": -1}, {"activity_max": 101}, {"activity_min": 30.5}, {"activity_min": True},
+                {"activity_max": "80"}, {"activity_min": None}):
+        with pytest.raises(ValueError, match="whole number from 0 to 100"):
+            config.validate(bad)
+    with pytest.raises(ValueError, match="activity_min must not be above activity_max"):
+        config.validate({"activity_min": 60, "activity_max": 40})

@@ -40,6 +40,7 @@ def test_describe_in_plain_words():
     ({"risk_allowed": 61}, ["risk_allowed"]),  # parts with higher scores would be followed
     ({"risk_allowed": 20}, []),
     ({"coins": ["BTC", "ETH"]}, []),  # fewer coins
+    ({"activity_min": 30, "activity_max": 80}, []),  # a narrower range of activity: the agent opens less often
 ])
 def test_what_raises_risk(change, up):
     assert raised(BASE, cfg(**change), 1000.0) == up
@@ -93,3 +94,14 @@ def test_xmr_is_held_at_no_more_than_10_times_the_balance():
     f, notes = fit({"XMR": 12000.0, "BTC": 1000.0}, cfg(max_x=25), 1000.0)
     assert f["XMR"] == pytest.approx(10000 / 12000) and f["BTC"] == 1.0
     assert notes == ["Cut XMR to 10 times your balance, the highest leverage Lighter allows on it."]
+
+
+def test_widening_the_activity_range_raises_risk_and_narrowing_does_not():
+    cur = cfg(activity_min=30, activity_max=80)
+    assert raised(cur, cfg(activity_min=29, activity_max=80), 1000.0) == ["activity_min"]  # quieter hours too
+    assert raised(cur, cfg(activity_min=30, activity_max=81), 1000.0) == ["activity_max"]  # busier hours too
+    assert raised(cur, cfg(activity_min=0, activity_max=100), 1000.0) == ["activity_min", "activity_max"]
+    assert raised(cur, cfg(activity_min=40, activity_max=70), 1000.0) == []
+    from fuze.sizing import activity_words, describe
+    assert activity_words(cfg()) == "Activity allowed: any (0 to 100). The agent opens at any hour, busy or quiet."
+    assert activity_words(cur).startswith("Activity allowed: 30 to 80.") and activity_words(cur) in describe(cur, 1000.0)

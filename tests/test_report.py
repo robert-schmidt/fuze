@@ -20,7 +20,8 @@ BASE = {"v", "seq", "ts", "kind", "ver", "mode", "public"}
 CONTRACT = {"hello": BASE | {"settings", "handle"}, "beat": BASE | {"equity", "x", "state"},
             "trade": BASE | {"coin", "side", "why", "part", "risk", "x", "px", "ref", "rev", "late", "result"},
             "prove": BASE | {"wallet"}, "bye": BASE}
-SETTINGS = {"size_mode", "percent", "max_x", "daily_loss_frac", "ceiling", "cap", "risk_allowed", "coins"}
+SETTINGS = {"size_mode", "percent", "max_x", "daily_loss_frac", "ceiling", "cap", "risk_allowed", "coins",
+            "activity_min", "activity_max"}
 
 
 class Wire:
@@ -80,7 +81,7 @@ def test_envelopes_verify_and_carry_only_fields_from_the_contract(fuze_home):
         assert hashlib.sha256(raw).hexdigest()[:16] == r.id
         p = json.loads(env["payload"])
         assert set(p) <= CONTRACT[p["kind"]], p
-        assert p["v"] == 1 and p["ver"] == "0.7.0" and p["mode"] == "simulation" and p["public"] is True
+        assert p["v"] == 1 and p["ver"] == "0.8.0" and p["mode"] == "simulation" and p["public"] is True
         assert env["payload"] == json.dumps(p, separators=(",", ":")) and len(json.dumps(env)) <= report.MAX_BODY
         assert "1234" not in env["payload"] and "500" not in env["payload"]  # no balance, no dollar cap
     hello, beat, trade = wire.payloads()[:3]
@@ -445,7 +446,7 @@ def test_share_prove_github_and_lighter(fuze_home, monkeypatch, wire, capsys):
 
 def test_init_asks_public_or_private_and_says_what_is_sent(fuze_home, monkeypatch, capsys):
     from test_cli import answers
-    answers(monkeypatch, "", "", "", "", "", "", "", "", "yes", "github.com/octo", "")
+    answers(monkeypatch, "", "", "", "", "", "", "", "", "", "", "yes", "github.com/octo", "")
     assert cli.main(["init"]) == 0
     c = config.load()
     assert c["public"] is True and c["handle"] == "https://github.com/octo"

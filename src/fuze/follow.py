@@ -7,10 +7,18 @@ of them (`done`), so that trade is never opened again.
 Which parts of the signal are followed (followed()): per coin, the trend part when its risk score is at or under the
 user's `risk_allowed`, plus the coin's short-term trade (scalp) on the same rule; a coin not in the user's `coins`, or
 one the exchange lists no market for, is wanted at 0. Then every limit applies as before (sizing.fit).
+
+When the agent opens (outside(), waiting()): the user's `activity_min` to `activity_max` is the range of a coin's
+activity score in which a part may be opened. A short-term trade carries the activity its coin had when the trade
+opened, fixed like its risk score, so it is opened whole or not at all (one already held is kept when the range is
+narrowed). The trend part has no opening moment of
+its own: while its coin's activity now is outside the range, decide() does not open or enlarge it, keeps what the
+account holds of it, and still makes it smaller or closes it with the signal.
 """
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 from datetime import datetime, timezone
 
@@ -67,12 +75,43 @@ def migrate(memory) -> dict:
     return m
 
 
-def followed(signal, cfg, absent=(), held=None) -> tuple:
+def outside(cfg, activity) -> str:
+    """Empty when a part may be opened at this activity score; otherwise why not, in plain words.
+
+    The whole range, 0 to 100, allows every activity, known or not. With a narrower range an activity the signal does
+    not carry counts as outside: opening nothing is the careful side."""
+    lo, hi = cfg["activity_min"], cfg["activity_max"]
+    if (lo, hi) == (0, 100):
+        return ""
+    if activity is None:
+        return f"activity not known, and you allow only {lo} to {hi}"
+    if activity < lo:
+        return f"activity {activity}, under your lowest of {lo}"
+    if activity > hi:
+        return f"activity {activity}, above your highest of {hi}"
+    return ""
+
+
+def waiting(signal, cfg) -> dict:
+    """Coin -> why its trend part is not opened or enlarged now: the coin's activity now is outside the user's range."""
+    out = {}
+    for c, t in signal["targets"].items():
+        why = outside(cfg, t.get("activity")) if c in cfg["coins"] else ""
+        if why:
+            out[c] = why
+    return out
+
+
+def followed(signal, cfg, absent=(), held=None, opened=None) -> tuple:
     """The parts of a live signal this agent follows: ({coin: trend x, 0 when skipped}, {coin: scalp}, notes).
 
     Per coin, as docs/PROTOCOL.md says: not in the user's `coins` (or no market for it on this exchange): 0, and the
     coin's scalp is ignored; otherwise its trend part when the part's score is at or under `risk_allowed`, plus its
-    scalp on the same rule. A part is followed whole or skipped whole. The notes say each skip in plain words."""
+    scalp on the same rule and when the activity it opened at is in the user's range (outside()). A part is followed
+    whole or skipped whole. The notes say each skip in plain words. (The trend part and the activity now: decide().)
+
+    opened: {coin: id} of the short-term trades this agent holds under their own pair. Activity decides only whether a
+    trade is opened, so one already held is kept when the user narrows the range: nothing closes because of it."""
     trend, scalps, notes, held = {}, {}, [], held or {}
     ra, mine = cfg["risk_allowed"], cfg["coins"]
     for c, t in signal["targets"].items():
@@ -91,11 +130,14 @@ def followed(signal, cfg, absent=(), held=None) -> tuple:
             trend[c] = tr["x"]
         elif tr["x"]:
             notes.append(f"The {name} trend part scores {tr['score']}, above your risk allowed of {ra}: not followed.")
-        if sc and sc["score"] <= ra:
-            scalps[c] = sc
-        elif sc:
+        quiet = outside(cfg, sc.get("activity")) if sc and (opened or {}).get(c) != sc["id"] else ""
+        if sc and sc["score"] > ra:
             notes.append(f"The {name} short-term trade scores {sc['score']}, above your risk allowed of {ra}: "
                          "not followed.")
+        elif sc and quiet:
+            notes.append(f"The {name} short-term trade opened at {quiet}: not followed.")
+        elif sc:
+            scalps[c] = sc
     return trend, scalps, notes
 
 
@@ -230,7 +272,7 @@ def decide(signal, received_at, now, account, cfg, flags, memory) -> Decision:
     m["prots"], m["done"] = prots, done
 
     def close(reason):
-        m.update(rev=None, set={c: 0.0 for c in COINS}, wanted={c: 0.0 for c in COINS}, parts={})
+        m.update(rev=None, set={c: 0.0 for c in COINS}, wanted={c: 0.0 for c in COINS}, parts={}, waiting={})
         return Decision(True, {c: 0.0 for c in COINS}, {}, {}, reason, m, {})
 
     def hold(reason):
@@ -279,7 +321,8 @@ def decide(signal, received_at, now, account, cfg, flags, memory) -> Decision:
         notes.append("Your limits changed: resized to them.")
     elif same and drift:
         notes.append("Resync: the held position no longer matched what we last set.")
-    trend, scalps, skipped = followed(signal, cfg, account.get("absent") or (), held)
+    opened = {c: p["id"] for c, p in prots.items() if shown.get(c) == p["id"]}  # the short-term trades held now
+    trend, scalps, skipped = followed(signal, cfg, account.get("absent") or (), held, opened)
     notes += skipped
     usd = {c: (x + (scalps[c]["x"] if c in scalps else 0.0)) * base for c, x in trend.items()}  # before caps
     scalp_usd = {}
@@ -296,6 +339,21 @@ def decide(signal, received_at, now, account, cfg, flags, memory) -> Decision:
     notes += cut
 
     wanted = {c: usd.get(c, 0.0) * k[c] / px[c] if c in px else 0.0 for c in COINS}
+    late = {}  # coin -> why its trend part waits: the coin's activity now is outside the user's range
+    for c, why in waiting(signal, cfg).items():
+        part = scalp_usd.get(c, 0.0) * k[c] / px[c]  # the short-term part wanted, in units
+        want = wanted[c] - part  # the trend part wanted
+        p = prots.get(c)
+        have = held.get(c, 0.0) - (p["units"] if p and shown.get(c) == p["id"] else 0.0)  # the trend part held
+        keep = math.copysign(min(abs(want), abs(have)), want) if want * have > 0 else 0.0  # never more, never flipped
+        if abs(keep - want) * px[c] >= NOISE_USD:
+            trend[c] *= keep / want
+            wanted[c] = keep + part
+            if abs(wanted[c] - held.get(c, 0.0)) * px[c] < 1e-6:  # the same position: no order for a rounding hair
+                wanted[c] = held.get(c, 0.0)
+            late[c] = f"{NAMES[c]}: {why}, so its trend part is not opened or enlarged now."
+    notes += late.values()
+    m["waiting"] = late
     targets = {}
     for c in COINS:
         want, h = wanted[c], held.get(c, 0.0)

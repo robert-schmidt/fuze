@@ -13,6 +13,11 @@ message because it names a coin the agent does not know; it checks that coin lik
 new version of the protocol. Agent 0.7.0 and later read version 3 only. Versions 1 and 2 are still served, unchanged,
 for older agents (see [Older versions](#older-versions) below).
 
+Since 29 November 2026 a version 3 message may also carry an **activity score**: on each coin, how busy its market is
+now, and on each short-term trade, how busy its coin's market was when the trade opened. These are two optional fields,
+not a new version: an agent that does not know them ignores them (see
+[What the activity score means](#what-the-activity-score-means)). Agent 0.8.0 reads them.
+
 Reading the signal sends nothing: these endpoints take no input. The agent reports its trades and results on a
 separate endpoint, signed with a key of its own, never with a key, a balance or a dollar amount; see
 [What your agent reports](agent/sharing.md). Nothing in a report reaches the signal or the signer.
@@ -43,13 +48,13 @@ The signature covers the payload **text**. Verify first, parse after. Never re-s
 {"v": 3, "seq": 812, "rev": 57, "ts": 1795860000.123, "expires": 1795860060.123,
  "source": "paper", "state": "live",
  "targets": {
-   "BTC":  {"x": -0.4712, "px": 90950.0, "trend": {"x": -0.0212, "score": 20}},
-   "ETH":  {"x": -0.0331, "px": 3010.5,  "trend": {"x": -0.0331, "score": 20}},
-   "HYPE": {"x": 0.0,     "px": 34.12,   "trend": {"x": 0.0,     "score": 0}},
-   "LIT":  {"x": 0.021,   "px": 2.59,    "trend": {"x": 0.021,   "score": 13}},
-   "XMR":  {"x": 0.2273,  "px": 416.25,  "trend": {"x": 0.2273,  "score": 16}}},
- "scalps": [{"coin": "BTC", "x": -0.45, "tp": 90500.0, "sl": 91400.0, "id": 4411, "score": 5, "lev": 20,
-             "entry": 90950.0}],
+   "BTC":  {"x": -0.4712, "px": 90950.0, "trend": {"x": -0.0212, "score": 20}, "activity": 58},
+   "ETH":  {"x": -0.0331, "px": 3010.5,  "trend": {"x": -0.0331, "score": 20}, "activity": 41},
+   "HYPE": {"x": 0.0,     "px": 34.12,   "trend": {"x": 0.0,     "score": 0},  "activity": 23},
+   "LIT":  {"x": 0.021,   "px": 2.59,    "trend": {"x": 0.021,   "score": 13}, "activity": 9},
+   "XMR":  {"x": 0.2273,  "px": 416.25,  "trend": {"x": 0.2273,  "score": 16}, "activity": 64}},
+ "scalps": [{"coin": "BTC", "x": -0.45, "tp": 90500.0, "sl": 91400.0, "id": 4411, "score": 5, "activity": 71,
+             "lev": 20, "entry": 90950.0}],
  "why": "We hold short 0.47 times the balance on Bitcoin, ..."}
 ```
 
@@ -57,7 +62,7 @@ The signature covers the payload **text**. Verify first, parse after. Never re-s
 |---|---|
 | `v` | protocol version: `3`. Ignore a message whose `v` you do not know |
 | `seq` | rises by one with every signed message, heartbeats included. For spotting gaps; it may restart if the signer is rebuilt, so it is not the replay guard |
-| `rev` | rises only when our position, a stop loss / take profit, or `state` changed. **Act on a new `rev`**, not on every message: `x` drifts with the price while our position does not |
+| `rev` | rises only when our position, a stop loss / take profit, or `state` changed. **Act on a new `rev`**, not on every message: `x` drifts with the price while our position does not. `px` and a coin's `activity` change without a new `rev` |
 | `ts`, `expires` | unix seconds. `ts` rises with every message and **is the replay guard**. A message is valid until `expires` (60 s after `ts`); a heartbeat comes every 5 s |
 | `source` | the account we trade: `paper` (practice money), `testnet`, `mainnet`. Independent of the follower's own mode: since `x` is a ratio, a follower in any mode (simulation, testnet, mainnet) can follow any source; an agent should say so when its mode risks more real money than the source |
 | `state` | `live`: follow `targets`. `flat`: we closed everything and are staying out; close and stay out. `offline`: we have no fresh reading; hold what you have, open nothing new |
@@ -65,7 +70,9 @@ The signature covers the payload **text**. Verify first, parse after. Never re-s
 | `targets[coin].x` | the whole position on that coin, divided by our balance. Negative is short. `0` means none |
 | `targets[coin].px` | the price `x` was computed at. While the coin has a short-term trade it is in Lighter's prices, the same prices as that trade's `tp` and `sl` |
 | `targets[coin].trend` | `{"x", "score"}`: the part of the coin's position with no take profit and stop loss of its own (the slow trend part). It carries the emergency stop only |
+| `targets[coin].activity` | optional: a whole number from 0 to 100, how busy the coin's market is now against its own last six days (see [What the activity score means](#what-the-activity-score-means)). It moves with the hour and makes no new `rev`, as `px` does not. Left out when the server does not know it |
 | `scalps` | the short-term trades: a list, possibly empty, at most one per coin. Each is the part of that coin's position with its own take profit `tp` and stop loss `sl` (prices on Lighter, where our account trades: the levels our own account rests there), with its `x`, its `id` (a new one for every new trade) and its `score`. `lev` (the leverage the trade was opened with) and `entry` (its average entry price) are for people reading the page; a follower sizes from `x` alone and ignores them |
+| `scalps[i].activity` | optional: the activity its coin had when that short-term trade opened. Fixed for its `id`, like its `score`: later adds never change it. Left out when the server does not know it, for example for a trade that opened before the score existed |
 | `why` | the same thing in plain words |
 
 ## Rules
@@ -84,6 +91,9 @@ An agent refuses a message that breaks any of these, as it refuses a message wit
 - `score`: a whole number from 0 to 100. A part with `x == 0` has score 0. A scalp's score is **fixed for its `id`**: it
   is set when the trade opens and never changed by later adds. A trend part's score changes only when the trend book
   decides (every 4 hours), not with the price.
+- `activity`, on a target or on a scalp: optional. When it is present it is a whole number from 0 to 100, or the
+  message is refused. A scalp's activity is **fixed for its `id`**, like its score. A target's activity moves with the
+  hour and makes no new `rev`.
 
 These rules hold for every coin in the message, known to the agent or not: a message with one malformed coin is
 refused whole.
@@ -113,20 +123,54 @@ the balance.
 **The score orders how much a part can lose. It does not say how likely a part is to win; nothing we measured does.**
 A low score is not a sign of a good trade, and a high score is not a sign of a bad one.
 
+## What the activity score means
+
+How busy a coin's market is now, compared with its own last six days. Exactly: the share, in percent, of the coin's
+closed hours in about the last six days (its hourly candles) that traded fewer dollars than its last hour. Its last
+hour is the twelve five-minute slots before the current one; a slot with no trade counts as 0. It is measured on the
+coin's futures market.
+
+- 0 means the last hour was quieter than every one of those hours; 100 means it was busier than every one.
+- Each coin is ranked against its own hours only, so a quiet coin and a busy coin both use the whole range. The
+  calculation is the same for every coin.
+- It moves as the hour goes on and makes no new `rev`.
+- A short-term trade carries the activity its coin had when the trade opened, fixed for its `id`.
+- The server leaves the field out when it does not know the value: a coin with under three days of hourly history, a
+  coin whose last measurement is more than 15 minutes old, or a trade that opened before the score existed.
+
+**The activity score says how busy a market is. It does not say how likely a trade is to win; nothing we measured
+does.** Nothing we measured says that trading in busy hours or in quiet hours does better. Choosing when the agent
+opens is the user's choice.
+
 ## How an agent uses it
 
-Each agent has two settings: `risk_allowed` (0 to 100, standard 60) and `coins` (a list among BTC, ETH, HYPE, LIT,
-XMR, standard all five). For each coin:
+Each agent has four settings for this: `risk_allowed` (0 to 100, standard 60), `coins` (a list among BTC, ETH, HYPE,
+LIT, XMR, standard all five), and the activity allowed, `activity_min` and `activity_max` (whole numbers from 0 to 100,
+standard 0 and 100, `activity_min` not above `activity_max`). For each coin:
 
 - not known to the agent: ignored, as above; the agent wants 0 of it and never opens it.
 - not in `coins`: the agent wants 0 of it. It never opens it, closes what it holds of it, and ignores its scalp.
 - in `coins`: `want = (trend.x if trend.score <= risk_allowed else 0) + (scalp.x if there is one and scalp.score <=
-  risk_allowed else 0)`. A part is followed whole or skipped whole. A scalp the agent takes keeps its take profit and
-  stop loss; a scalp it skips gets none. The part left without a take profit and stop loss carries the emergency stop.
+  risk_allowed and activity_min <= scalp.activity <= activity_max else 0)`. A part is followed whole or skipped whole.
+  A scalp the agent takes keeps its take profit and stop loss; a scalp it skips gets none. The part left without a take
+  profit and stop loss carries the emergency stop.
+
+The activity allowed decides when the agent opens:
+
+- From 0 to 100 (the standard), the agent opens at any activity, known or not.
+- With a narrower range, a scalp is followed whole when the activity it opened at is inside the range and skipped
+  whole otherwise. This is decided once, like the risk rule, and it never flips while the trade is open. A scalp whose
+  `activity` the message does not carry is skipped.
+- The trend part has no opening moment of its own. While the coin's `activity` now is outside the range, the agent
+  does not open the trend part or make it larger: it keeps what it already holds of it, on the same side, and still
+  makes it smaller or closes it when the signal does. When the activity is back inside the range the agent catches up,
+  at the next new `rev` or at its own five-minute re-check. A coin whose `activity` the message does not carry counts as
+  outside.
+- The activity score never closes anything: it decides only whether a part is opened or made larger.
 
 Then the agent's own limits apply exactly as before: share of balance or fixed amount, cap per position, exposure cap,
-balance ceiling, daily loss stop and the smallest order. Our own account takes every part: it is the source, and an
-agent set to 100 does the same.
+balance ceiling, daily loss stop and the smallest order. Our own account takes every part, at every activity: it is the
+source, and an agent with a risk allowed of 100 and an activity allowed from 0 to 100 does the same.
 
 ## What an agent must check, in this order
 
@@ -156,7 +200,7 @@ The server still serves versions 1 and 2, unchanged, beside version 3, signed in
 
 | Version | Paths | Coins | Read by |
 |---|---|---|---|
-| 3 | `/v3/signal`, `/v3/stream` | BTC, ETH, HYPE, LIT, XMR; any coin an agent does not know is ignored | agent 0.7.0 and later |
+| 3 | `/v3/signal`, `/v3/stream` | BTC, ETH, HYPE, LIT, XMR; any coin an agent does not know is ignored. May carry the optional activity score | agent 0.7.0 and later (0.8.0 also reads the activity score; 0.7.x ignores it) |
 | 2 | `/v2/signal`, `/v2/stream` | BTC, ETH, HYPE, LIT only (a coin outside them refuses the message) | agents 0.6.x |
 | 1 | `/v1/signal`, `/v1/stream` | BTC and ETH only, one `scalp` (on Bitcoin, or `null`) instead of `scalps`, no scores | agents 0.4.x and 0.5.0 |
 
@@ -164,6 +208,10 @@ Version 2 is version 3 without XMR and without the rule for coins an agent does 
 only. Agent 0.7.0 refuses a version 1 or 2 message and says why: "a version 2 message: this agent reads version 3 of the
 signal (/v3/signal)" (or "a version 1 message: ..."). Agents 0.6.x read version 2, agents 0.4.x and 0.5.0 version 1,
 and they keep working; they never see Monero.
+
+The activity score is two optional fields of version 3, not a new version. Agents 0.7.x keep only the fields they know,
+so they ignore it and keep working. Agent 0.8.0 reads it. Versions 1 and 2 are byte for byte unchanged and never carry
+it.
 
 ## Test vectors
 
@@ -174,6 +222,8 @@ and they keep working; they never see Monero.
 - `tampered`: the first one with its payload changed after signing;
 - `unknown_coin`: a valid version 3 envelope that also names DOGE, with a target and a short-term trade. It is accepted
   and DOGE is ignored;
+- `activity`: a valid version 3 envelope that carries the activity score on two coins and on their short-term trades,
+  and none on the other three coins;
 - `v2`, `v1`: the version 2 and version 1 envelopes that earlier releases tested with. This agent refuses them.
 
 Never pin the test key in a release.

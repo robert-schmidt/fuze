@@ -6,7 +6,7 @@ from fuze.protocol import clean
 
 CFG = {"size_mode": "percent", "percent": 10.0, "fixed_usd": 100.0, "max_position_usd": None, "max_x": 3.0,
        "max_balance_usd": None, "daily_loss_frac": 0.1, "stale_flat_min": None, "risk_allowed": 60,
-       "coins": ["BTC", "ETH", "HYPE", "LIT", "XMR"]}
+       "coins": ["BTC", "ETH", "HYPE", "LIT", "XMR"], "activity_min": 0, "activity_max": 100}
 ZERO = {"BTC": 0.0, "ETH": 0.0, "HYPE": 0.0, "LIT": 0.0, "XMR": 0.0}
 DAY = 86400.0 * 20000  # a UTC midnight
 
@@ -441,3 +441,92 @@ def test_the_part_that_explains_a_change_is_named_for_the_report():
     d2 = run(sig(seq=2, rev=2, targets={"BTC": {"x": -0.6, "px": 60000.0}, "ETH": {"x": -0.4, "px": 2000.0}},
                  scalp=None), pos=dict(d.targets), brackets={"BTC": 7}, memory=placed(d))
     assert d2.parts == {"BTC": ("scalp", 12)}  # the short-term trade ended: its score at the time
+
+
+# --- activity: when the agent opens ------------------------------------------------------------------------------
+
+def busy(btc=None, eth=None, opened=None, rev=1, eth_x=-0.4):
+    """The usual signal (Bitcoin -1.8 with a -1.2 short-term trade, Ether a trend part), with activity scores: each
+    coin's now, and the one Bitcoin's trade opened at. None leaves the field out, as the server does when not known."""
+    def act(v):
+        return {} if v is None else {"activity": v}
+
+    return sig(rev=rev, targets={"BTC": {"x": -1.8, "px": 60000.0, **act(btc)},
+                                 "ETH": {"x": eth_x, "px": 2000.0, **act(eth)}},
+               scalps=[{"coin": "BTC", "x": -1.2, "tp": 59400.0, "sl": 60420.0, "id": 7, **act(opened)}])
+
+
+BTC_OPENED = {"coin": "BTC", "x": -1.2, "tp": 59400.0, "sl": 60420.0, "id": 7}
+
+
+def test_the_whole_activity_range_changes_nothing_known_or_not():
+    plain = run(sig())
+    for s in (busy(), busy(0, 100, 0), busy(55, 55, 55)):
+        d = run(s)
+        assert d.targets == plain.targets and d.brackets == plain.brackets and d.memory["waiting"] == {}
+        assert "activity" not in d.reason
+
+
+def test_a_short_term_trade_is_followed_by_the_activity_it_opened_at_whole_or_not_at_all():
+    s = busy(btc=50, eth=50, opened=12)  # busy enough now; the trade opened in a quiet hour
+    d = run(s, cfg={"activity_min": 30})
+    assert d.brackets == {} and d.targets["BTC"] * 60000 == pytest.approx(-0.6 * 100)  # the trend part only
+    assert "The Bitcoin short-term trade opened at activity 12, under your lowest of 30: not followed." in d.reason
+    d = run(s, cfg={"activity_min": 12})  # at the bound: followed
+    assert set(d.brackets) == {"BTC"} and d.targets["BTC"] * 60000 == pytest.approx(-180)
+    d = run(s, cfg={"activity_max": 11})
+    assert d.brackets == {} and "opened at activity 12, above your highest of 11: not followed." in d.reason
+    d = run(busy(btc=50, eth=50), cfg={"activity_min": 1})  # the signal does not say: not opened on a narrowed range
+    assert d.brackets == {} and "opened at activity not known, and you allow only 1 to 100: not followed." in d.reason
+    # the activity now does not matter to a trade: it opened in range, the hour has gone quiet since
+    d = run(busy(btc=5, eth=50, opened=80), cfg={"activity_min": 30})
+    assert set(d.brackets) == {"BTC"} and d.targets["BTC"] * 60000 == pytest.approx(-0.002 * 60000)
+
+
+def test_the_trend_part_is_not_opened_outside_the_range_and_opens_once_inside():
+    cfg = {"activity_min": 30}
+    d = run(busy(btc=10, eth=None, opened=80), cfg=cfg)
+    assert d.targets["BTC"] == pytest.approx(-0.002) and d.targets["ETH"] == 0.0  # Bitcoin's trade only
+    assert "Bitcoin: activity 10, under your lowest of 30, so its trend part is not opened or enlarged now." in d.reason
+    assert "Ether: activity not known, and you allow only 30 to 100, so its trend part is not opened" in d.reason
+    assert set(d.memory["waiting"]) == {"BTC", "ETH"}
+    pos, m = {"BTC": -0.002}, placed(d)
+    # the same revision, the hour got busy: the five-minute re-check opens what waited
+    later = DAY + 1010.0 + RECHECK_S
+    s = clean(payload(ts=later - 5, expires=later + 55, seq=3, scalps=[{**BTC_OPENED, "activity": 80}], targets={
+        "BTC": {"x": -1.8, "px": 60000.0, "activity": 45}, "ETH": {"x": -0.4, "px": 2000.0, "activity": 31}}))
+    d = run(s, now=later, received=later - 1, cfg=cfg, pos=pos, brackets={"BTC": 7}, memory=m)
+    assert d.act and d.targets["BTC"] == pytest.approx(-0.003) and d.targets["ETH"] == pytest.approx(-0.02)
+    assert d.memory["waiting"] == {} and set(d.brackets) == {"BTC"}
+
+
+def test_outside_the_range_what_is_held_is_kept_made_smaller_and_closed_but_never_enlarged_or_flipped():
+    d = run(busy(50, 50, 50))  # everything opened at the standard range
+    pos, m, cfg = {c: v for c, v in d.targets.items() if v}, placed(d), {"activity_min": 30}  # BTC -0.003, ETH -0.02
+    kw = {"cfg": cfg, "brackets": {"BTC": 7}}
+    d = run(busy(10, 10, 50), pos=pos, memory=m, **kw)  # the range narrowed on the same revision, the hour quiet
+    assert d.targets == {**ZERO, **pos} and set(d.brackets) == {"BTC"}  # nothing is closed because of activity
+    d = run(busy(10, 10, 5), pos=pos, memory=m, **kw)  # ... not the held trade either, whatever it opened at
+    assert d.targets == {**ZERO, **pos} and set(d.brackets) == {"BTC"} and "not followed" not in d.reason
+    d = run(busy(10, 10, 50), pos=pos, memory=m, **kw)
+    d = run(busy(10, 10, 50, rev=2, eth_x=-0.8), pos=pos, memory=placed(d), **kw)  # we doubled Ether
+    assert d.targets["ETH"] == -0.02 and d.targets["BTC"] == pos["BTC"]
+    assert "Ether: activity 10, under your lowest of 30, so its trend part is not opened or enlarged now." in d.reason
+    d = run(busy(10, 10, 50, rev=3, eth_x=-0.2), pos=pos, memory=placed(d), **kw)  # we halved it: followed
+    assert d.targets["ETH"] == pytest.approx(-0.01) and "Ether: activity" not in d.reason
+    pos = {**pos, "ETH": -0.01}
+    d = run(busy(10, 10, 50, rev=4, eth_x=0.4), pos=pos, memory=placed(d), **kw)  # we turned long: closed, not opened
+    assert d.targets["ETH"] == 0.0 and "Ether: activity 10" in d.reason
+    pos = {**pos, "ETH": 0.0}
+    d = run(busy(10, 60, 50, rev=5, eth_x=0.4), pos=pos, memory=placed(d), **kw)  # Ether busy again: the long opens
+    assert d.targets["ETH"] == pytest.approx(0.02) and d.targets["BTC"] == pos["BTC"]
+
+
+def test_a_closing_short_term_trade_leaves_the_held_trend_part_alone_in_a_quiet_hour():
+    d = run(busy(50, 50, 50))
+    pos, m = {c: v for c, v in d.targets.items() if v}, placed(d)
+    s = sig(rev=2, targets={"BTC": {"x": -0.6, "px": 60000.0, "activity": 3}, "ETH": {"x": -0.4, "px": 2000.0,
+                                                                                    "activity": 3}}, scalps=[])
+    d = run(s, pos=pos, brackets={"BTC": 7}, memory=m, cfg={"activity_min": 30})
+    assert d.targets["BTC"] == pytest.approx(-0.001) and d.targets["ETH"] == -0.02 and d.brackets == {}
+    assert d.memory["waiting"] == {}  # nothing waits: the agent holds all the signal asks for

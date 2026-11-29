@@ -140,7 +140,7 @@ def test_init_force_refuses_while_in_a_live_mode(fuze_home):
 
 
 def test_init_asks_on_a_terminal(fuze_home, monkeypatch, capsys):
-    answers(monkeypatch, "", "fixed", "250", "none", "", "5", "", "", "", "")  # the mode first (Enter keeps
+    answers(monkeypatch, "", "fixed", "250", "none", "", "5", "", "", "", "", "", "")  # the mode first (Enter keeps
     #               simulation), then the sizing, risk allowed and coins (Enter keeps both), private, save (Enter)
     assert cli.main(["init"]) == 0
     cfg = config.load()
@@ -153,7 +153,7 @@ def test_init_asks_on_a_terminal(fuze_home, monkeypatch, capsys):
 
 def test_init_asks_risk_allowed_and_coins_in_one_plain_sentence_each(fuze_home, monkeypatch, capsys):
     asked = []
-    answers(monkeypatch, "", "", "", "", "", "", "101", "20", "doge", "eth btc", "", "")
+    answers(monkeypatch, "", "", "", "", "", "", "101", "20", "doge", "eth btc", "", "", "", "")
     monkeypatch.setattr("builtins.input", lambda q="", _f=__import__("builtins").input: (asked.append(q), _f(q))[1])
     assert cli.main(["init"]) == 0
     cfg = config.load()
@@ -166,7 +166,7 @@ def test_init_asks_risk_allowed_and_coins_in_one_plain_sentence_each(fuze_home, 
 
 
 def test_init_asks_again_after_a_bad_answer_and_can_be_declined(fuze_home, monkeypatch, capsys):
-    answers(monkeypatch, "", "", "500", "abc", "20", "", "", "", "", "", "", "n")
+    answers(monkeypatch, "", "", "500", "abc", "20", "", "", "", "", "", "", "", "", "n")
     assert cli.main(["init"]) == 1 and not (fuze_home / "config.json").exists()
     out = capsys.readouterr().out
     assert "between 1 and 100" in out and "not a number" in out and "Not saved" in out
@@ -331,3 +331,39 @@ def test_the_lock_file_is_private(fuze_home):
         assert stat.S_IMODE((config.home() / "agent.lock").stat().st_mode) == 0o600
     finally:
         lock.close()
+
+
+def test_the_activity_range_narrows_at_once_and_widens_only_with_raise(fuze_home, monkeypatch, capsys):
+    cli.main(["init"])
+    monkeypatch.setattr("sys.stdin", io.StringIO(""))  # not a terminal
+    assert cli.main(["limits", "--activity-min", "30", "--activity-max", "80"]) == 0  # narrower: applies at once
+    cfg = config.load()
+    assert (cfg["activity_min"], cfg["activity_max"]) == (30, 80)
+    assert cli.main(["limits", "--activity-min", "10"]) == 2 and config.load()["activity_min"] == 30  # wider: refused
+    assert cli.main(["limits", "--activity-min", "90"]) != 0 and config.load()["activity_min"] == 30  # above the top
+    capsys.readouterr()
+    answers(monkeypatch, "RAISE")
+    assert cli.main(["limits", "--activity-min", "10", "--activity-max", "100"]) == 0
+    out = capsys.readouterr().out
+    raising = next(line for line in out.splitlines() if line.startswith("You are RAISING"))
+    assert "lowest activity allowed 30 -> 10" in raising and "highest activity allowed 80 -> 100" in raising
+    cfg = config.load()
+    assert (cfg["activity_min"], cfg["activity_max"]) == (10, 100)
+    capsys.readouterr()
+    assert cli.main(["limits"]) == 0
+    assert "Activity allowed: 10 to 100." in capsys.readouterr().out
+
+
+def test_status_says_each_coins_activity_and_what_waits_for_it(fuze_home, capsys):
+    cli.main(["init", "--activity-min", "30"])
+    sig = {**SIGNAL, "targets": {c: {**t, "activity": 12} for c, t in SIGNAL["targets"].items()}}
+    late = "Bitcoin: activity 12, under your lowest of 30, so its trend part is not opened or enlarged now."
+    config.write_json(fuze_home / "status.json", {
+        "t": 0, "mode": "simulation", "reason": "Following revision 5: ...", "flags": {},
+        "account": {"balance": 1000.0, "positions": {}, "brackets": {}}, "signal": sig, "min_change_usd": 20.0,
+        "wanted": {"BTC": 0.0}, "waiting": {"BTC": late}})
+    capsys.readouterr()
+    assert cli.main(["status"]) == 0
+    out = capsys.readouterr().out
+    assert "  Waiting: " + late in out and "BTC 12" in out and "You allow 30 to 100." in out
+    assert "Activity allowed: 30 to 100." in out

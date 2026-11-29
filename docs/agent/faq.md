@@ -37,6 +37,14 @@ agent follows a part whole when its score is at or under your risk allowed (stan
 score orders how much a part can lose; it does not say how likely a part is to win. See
 [Limits: Risk allowed](limits.md#risk-allowed).
 
+**Can I keep the agent out of quiet hours?**
+Yes. Each coin in the signal carries an activity score from 0 to 100: how busy its market is now against its own last
+six days. `fuze limits --activity-min 30` makes the agent open trades only while a coin's activity is 30 or more;
+`fuze limits --activity-max 40` opens only in quiet hours. Outside your range a short-term trade is skipped whole and
+the trend part is not opened or enlarged; nothing held is closed because of it. The standard, 0 to 100, opens at any
+activity. The score says how busy a market is, not how likely a trade is to win: nothing we measured says busy or
+quiet hours trade better. See [Limits: Activity allowed](limits.md#activity-allowed).
+
 **Why only Lighter?**
 Lighter charges no trading fee on regular orders on a standard account, and costs decide whether short-term trading
 loses. See [Why costs decide](../research/costs.md). Lighter describes itself as "a zero-knowledge rollup on top of
@@ -55,8 +63,8 @@ Within seconds, if the agent is running: it notices the changed settings on its 
 signal revision. A raise you confirmed with `RAISE` applies the same way, without a restart.
 
 **Can I follow only the slow trend?**
-Not by choosing a part by name. You choose a risk allowed and coins; the agent skips any part, trend or short-term,
-that scores above your risk allowed.
+Not by choosing a part by name. You choose a risk allowed, coins and an activity allowed; the agent skips any part,
+trend or short-term, that scores above your risk allowed.
 
 **What happens if my computer sleeps or the agent stops?**
 Positions stay as they are. On Lighter each short-term trade keeps its take profit and stop loss on the exchange, and

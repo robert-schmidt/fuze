@@ -42,7 +42,8 @@ def setup_report(read_account: bool = False) -> list:
                                           f"cap per position {fmt('max_position_usd', cfg['max_position_usd'])}, "
                                           f"cap {cfg['max_x']:g}x, balance ceiling {fmt('max_balance_usd', cfg['max_balance_usd'])}, "
                                           f"daily loss stop {cfg['daily_loss_frac']:.0%}, "
-                                          f"risk allowed {cfg['risk_allowed']}, coins {fmt('coins', cfg['coins'])}")
+                                          f"risk allowed {cfg['risk_allowed']}, coins {fmt('coins', cfg['coins'])}, "
+                                          f"activity allowed {cfg['activity_min']} to {cfg['activity_max']}")
     except (ValueError, OSError) as e:
         cfg = None
         add(False, "config.json is valid", str(e))

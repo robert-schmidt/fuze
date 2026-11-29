@@ -60,5 +60,10 @@
    "sig": "kK6kLLwGm2iwFUBW7QJChKwNdzcqvY4iv1aBwJtuPsO2eLkcaYIL7ZAOQKjd3jQp4NJDLhpRc7fBUmx45FCGCA==",
    "kid": "test"
   }
- ]
+ ],
+ "activity": {
+  "payload": "{\"v\":3,\"seq\":1,\"rev\":1,\"ts\":1000.0,\"expires\":1060.0,\"source\":\"paper\",\"state\":\"live\",\"targets\":{\"BTC\":{\"x\":-0.54,\"px\":90000.0,\"trend\":{\"x\":-0.09,\"score\":4},\"activity\":37},\"ETH\":{\"x\":-0.3,\"px\":3000.0,\"trend\":{\"x\":-0.3,\"score\":17}},\"HYPE\":{\"x\":0.0,\"px\":34.0,\"trend\":{\"x\":0.0,\"score\":0}},\"LIT\":{\"x\":0.02,\"px\":2.5,\"trend\":{\"x\":0.02,\"score\":2}},\"XMR\":{\"x\":0.4992,\"px\":416.0,\"trend\":{\"x\":0.208,\"score\":11},\"activity\":81}},\"scalps\":[{\"coin\":\"BTC\",\"x\":-0.45,\"tp\":89100.0,\"sl\":90900.0,\"id\":4411,\"score\":5,\"activity\":37,\"lev\":20,\"entry\":90000.0},{\"coin\":\"XMR\",\"x\":0.2912,\"tp\":422.24,\"sl\":412.09,\"id\":12,\"score\":3,\"activity\":81,\"lev\":10,\"entry\":416.0}],\"why\":\"We hold short 0.54 times the balance on Bitcoin, short 0.30 times the balance on Ether, long 0.02 times the balance on LIT and long 0.50 times the balance on Monero; the scalp part on Bitcoin has its take profit at 89,100 and stop loss at 90,900; the scalp part on Monero has its take profit at 422.2 and stop loss at 412.1.\"}",
+  "sig": "baj8XwqSjrhZNNfYt5xUO8jHI66rFf8/KW/06tpDcKS9756AFWV0aAlVo8GzmcjXinTWq9UN0yP8beLPqSdqBw==",
+  "kid": "test"
+ }
 }

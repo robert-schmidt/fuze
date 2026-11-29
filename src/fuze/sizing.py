@@ -8,7 +8,8 @@ Then the caps: `max_position_usd` on any one coin, the highest leverage Lighter 
 (MAX_LEVERAGE) × the counted balance, and `max_x` × the counted balance across coins.
 
 Which parts of the signal follow at all is decided before (follow.decide): a part whose risk score is above
-`risk_allowed`, or a coin not in `coins`, is wanted at 0.
+`risk_allowed`, or a coin not in `coins`, is wanted at 0; a part is not opened or enlarged while its coin's activity
+is outside `activity_min` to `activity_max`.
 """
 
 from __future__ import annotations
@@ -25,7 +26,8 @@ MAX_LEVERAGE = {"HYPE": 20.0, "LIT": 5.0, "XMR": 10.0}
 LABELS = {"size_mode": "sizing", "percent": "share of your balance", "fixed_usd": "fixed amount",
           "max_position_usd": "cap per position", "max_x": "exposure cap", "max_balance_usd": "balance ceiling",
           "daily_loss_frac": "daily loss stop",
-          "stale_flat_min": "close after no signal for", "risk_allowed": "risk allowed", "coins": "coins"}
+          "stale_flat_min": "close after no signal for", "risk_allowed": "risk allowed", "coins": "coins",
+          "activity_min": "lowest activity allowed", "activity_max": "highest activity allowed"}
 
 
 def counted(cfg, bal: float) -> float:
@@ -95,6 +97,17 @@ def fmt(name: str, value) -> str:
     return str(value)
 
 
+def activity_words(cfg) -> str:
+    """The activity range in plain words: when the agent opens."""
+    lo, hi = cfg["activity_min"], cfg["activity_max"]
+    if (lo, hi) == (0, 100):
+        return "Activity allowed: any (0 to 100). The agent opens at any hour, busy or quiet."
+    return (f"Activity allowed: {lo} to {hi}. A coin's activity score says how busy its market is now against its own "
+            "last six days: 0 is its quietest hour, 100 its busiest. The agent opens or enlarges a position only "
+            "while the coin's score is in that range. Outside it, it keeps what it holds and still closes with the "
+            "signal. The score says nothing about how likely a trade is to win.")
+
+
 def describe(cfg, bal: float) -> list:
     """The sizing and its limits in plain words, with the worked example at this balance."""
     if cfg["size_mode"] == "fixed":
@@ -114,6 +127,7 @@ def describe(cfg, bal: float) -> list:
             f"{cfg['risk_allowed']} or less, and skipped whole above it. A score of 20 means the part can lose 2% of "
             "the balance on a bad day; it says nothing about how likely the part is to win.",
             f"Coins: {', '.join(cfg['coins'])}. Any other coin is not opened, and what is held of it is closed.",
+            activity_words(cfg),
             example(cfg, bal)]
 
 
@@ -132,4 +146,8 @@ def raised(cur, new, bal: float) -> list:
         up.append("risk_allowed")
     if set(new["coins"]) - set(cur["coins"]):  # one more coin can be held
         up.append("coins")
+    if new["activity_min"] < cur["activity_min"]:  # the agent then opens in quieter hours too
+        up.append("activity_min")
+    if new["activity_max"] > cur["activity_max"]:  # ... and in busier ones
+        up.append("activity_max")
     return up

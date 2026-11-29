@@ -24,6 +24,11 @@ DEFAULTS = {
     "stale_flat_min": None,
     "risk_allowed": 60,  # a part of a position is followed when its risk score is at or under this, skipped otherwise
     "coins": ["BTC", "ETH", "HYPE", "LIT", "XMR"],  # the coins followed, in protocol.COINS order; any other: held at 0
+    # When the agent opens: a coin's activity score (0 to 100: how busy its market is now against its own last six
+    # days) must be from activity_min to activity_max. Outside it nothing is opened or enlarged on that coin; what is
+    # held is kept and still closes with the signal. 0 and 100: at any activity (follow.outside).
+    "activity_min": 0,
+    "activity_max": 100,
     "testnet_account": None,  # Lighter account index (public: it is in the explorer's address); set with `fuze keys`
     "testnet_key_index": 4,  # the API key's index on that account; Lighter keeps 0 to 3 for its own apps
     "mainnet_account": None,
@@ -38,9 +43,10 @@ RANGES = {"percent": (1.0, 100.0), "fixed_usd": (10.0, 1e6), "max_position_usd":
 SIZE_MODES = ("percent", "fixed")
 # Every setting that sizes or bounds what the agent holds. A change to one reaches the running agent at its next step
 # and resizes the held position (follow.decide); raising one needs RAISE typed at a terminal (sizing.raised).
-# risk_allowed and coins are here too: a higher risk allowed or one more coin lets the agent hold more.
+# risk_allowed, coins and the activity range are here too: a higher risk allowed, one more coin or a wider range of
+# activity lets the agent hold more.
 LIMITS = ("size_mode", "percent", "fixed_usd", "max_position_usd", "max_x", "max_balance_usd", "daily_loss_frac",
-          "stale_flat_min", "risk_allowed", "coins")
+          "stale_flat_min", "risk_allowed", "coins", "activity_min", "activity_max")
 LOCAL_HOSTS = ("localhost", "127.0.0.1")
 MODES = ("simulation", "testnet", "mainnet")  # in order of how real the money is
 NETS = ("testnet", "mainnet")
@@ -166,13 +172,17 @@ def _whole(v) -> bool:
     return isinstance(v, int) and not isinstance(v, bool)
 
 
-def risk_allowed(v) -> int:
+def score(name: str, v) -> int:
     """A whole number from 0 to 100 (20.0 is taken as 20)."""
     if isinstance(v, float) and v.is_integer():
         v = int(v)
     if not _whole(v) or not 0 <= v <= 100:
-        raise ValueError("risk_allowed must be a whole number from 0 to 100")
+        raise ValueError(f"{name} must be a whole number from 0 to 100")
     return v
+
+
+def risk_allowed(v) -> int:
+    return score("risk_allowed", v)
 
 
 def coins(v) -> list:
@@ -222,6 +232,10 @@ def validate(cfg) -> dict:
             out[name] = _number(name, out[name])
     out["risk_allowed"] = risk_allowed(out["risk_allowed"])
     out["coins"] = coins(out["coins"])
+    for name in ("activity_min", "activity_max"):
+        out[name] = score(name, out[name])
+    if out["activity_min"] > out["activity_max"]:
+        raise ValueError("activity_min must not be above activity_max")
     if not isinstance(out["public"], bool):
         raise ValueError("public must be true or false")
     if out["handle"] is not None:
