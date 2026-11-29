@@ -10,7 +10,7 @@ machine and your own account. Your limits stay yours: through FUZE's MCP server 
 the agent; anything that raises risk, the mode (simulation, test money, real money) and your exchange key are typed by
 you in your own terminal. Those typed steps stop the MCP tools, scripts and mistakes, not a program that already runs
 as you with shell access: see [What the confirmations protect against](#what-the-confirmations-protect-against).
-No promise of profit: it copies one account, and that account can lose.
+No promise of profit: the signal is one account's trading, and that account can lose.
 
 A FUZE server publishes, signed, the position that our own trading account holds on Bitcoin, Ether, HYPE, LIT
 and Monero (XMR) perpetual futures, each part of it with a risk score. This agent checks every message against a key built into the code, and follows that position on **your**
@@ -91,7 +91,7 @@ your mode risks more real money than the account you follow, for example real mo
   nothing. The agent reports its trades and results to our server (sizes as multiples of your balance, results in
   percent, no dollar amounts): private unless you choose public, with no off switch.
   [docs/agent/sharing.md](docs/agent/sharing.md) lists every field.
-- Not advice. It copies one account's position. That account can lose, and so will yours.
+- Not advice. The signal is one account's position, and your agent follows it inside the limits you set. That account can lose, and so can yours.
 - Not a promise of results. We make no performance claims.
 
 ## Install and set up
@@ -380,7 +380,9 @@ holds a mainnet key.**
 
 ## Risks
 
-- This is a mirror of one account's trading. When it loses, you lose.
+- The signal is one account's trading, and your agent follows it by your own settings (size, risk allowed, coins, activity allowed). Your result is your
+  own and can be better or worse than the account's. When the account's trades lose, the ones your agent followed
+  lose too.
 - Most scalping rules we have tested lose money after trading costs. Past results promise nothing about the future.
 - Futures use leverage. You can lose everything you put in, and faster than you expect.
 - Software, servers, exchanges and networks fail. Limits and stop losses reduce losses; they do not prevent them.

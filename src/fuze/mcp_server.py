@@ -136,7 +136,8 @@ DOCS = {
               "gives its address (http://127.0.0.1:3893 once `fuze ui --open` runs). To raise a limit the user types "
               "`fuze limits` with a flag in a terminal (--percent, --fixed-usd, --max-position-usd, --max-x, "
               "--daily-loss, --risk-allowed, --coins, --activity-min, --activity-max) and confirms with RAISE.",
-    "risks": "This mirrors one account's trading. Most tested scalping rules lose money after costs. Past results "
+    "risks": "The signal is one account's trading; the agent follows it by the user's own settings, so each agent's "
+             "result is its own. Most tested scalping rules lose money after costs. Past results "
              "promise nothing. You can lose everything you put in. This is not financial advice.",
 }
 

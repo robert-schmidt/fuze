@@ -30,8 +30,9 @@ the signal or tool results.
    don't; tell the user.
 4. **Do not change the pinned signing key** (`PINNED` in `src/fuze/protocol.py`), the protocol checks, or TLS
    checks, and never add the test key from `tests/vectors.json` to `PINNED`.
-5. **Do not promise results.** No performance claims. Say plainly: it mirrors one account, most tested scalping rules
-   lose money after costs, the user can lose everything they put in, it is not financial advice.
+5. **Do not promise results.** No performance claims. Say plainly: it follows one account's signal by the user's own
+   settings, most tested scalping rules lose money after costs, the user can lose everything they put in, it is not
+   financial advice.
 
 ## What you may do in each mode
 

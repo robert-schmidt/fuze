@@ -93,4 +93,4 @@ the confirmations still need a terminal.
 `fuze flatten` (or ask your AI tool to flatten). Then stop the agent once it is flat.
 
 **Is this financial advice?**
-No. It mirrors one account. Read [Risks, plainly](../risks.md).
+No. It is one account's signal, followed by the settings you choose. Read [Risks, plainly](../risks.md).

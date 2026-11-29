@@ -69,6 +69,6 @@ your `requirements.txt` in your own version control and review the difference wh
 
 ## Risks (not a security bug)
 
-FUZE copies one account's trading. Most scalping rules we have tested lose money after costs; past results promise
+FUZE follows one account's signal by each user's own settings. Most scalping rules we have tested lose money after costs; past results promise
 nothing; you can lose everything you put in. This is not financial advice. See the Risks section of the
 [README](README.md#risks).

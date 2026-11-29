@@ -5,7 +5,9 @@ install anything.
 
 ## The strategy
 
-- **You copy one account.** If it loses, you lose in the same proportion. There is no second opinion and no hedge.
+- **You follow one account's signal.** There is no second opinion and no hedge: when its trades lose, the ones your
+  agent followed lose too. What your agent follows is set by you (size, risk allowed, coins, activity allowed, daily
+  loss stop), so your result is your own and can be better or worse than the account's.
 - **The short-term trades have no proven edge.** About 10,000 rule variants and a machine-learning study found nothing
   short-term that beats trading costs. On three years of history the short-term trades lost a little after costs.
   See [What the tests found](research/findings.md).
@@ -29,8 +31,9 @@ install anything.
 ## Following is not the same as holding
 
 - Your fills will differ from ours: a different moment, a different price, different exchange conditions.
-- Your limits change the copy on purpose. A cap per position, an exposure cap or the rule that skips tiny changes all
-  make your result differ from the account's, in either direction.
+- Your settings change what you follow on purpose. The size, the risk allowed, the coins, the activity allowed, a cap
+  per position, an exposure cap or the rule that skips tiny changes all make your result differ from the account's,
+  in either direction.
 
 ## Software and services
 
