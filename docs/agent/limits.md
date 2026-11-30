@@ -1,7 +1,7 @@
 # Limits and safety switches
 
 This page lists every limit the agent enforces, what it does, and the two emergency switches. Lowering a limit is free
-and a running agent resizes your held position to it within seconds; raising one needs you at a terminal.
+and a running agent resizes your held position to it within seconds; raising one is confirmed with `RAISE`: typed at a terminal, or `--confirm RAISE` when you ask your AI tool to do it.
 
 ## Your limits
 
@@ -133,8 +133,8 @@ it any time with `fuze limits --max-balance-usd 1000`; raising or removing it as
 |---|---|
 | Lower any limit, add a cap per position | `fuze limits --percent 5`, or your AI tool's `lower_limits` tool. The running agent resizes the held position within seconds, on the same signal revision |
 | Lower the risk allowed, remove a coin, narrow the activity allowed | `fuze limits --risk-allowed 30`, `--coins BTC,ETH` or `--activity-min 30`, or your AI tool's `lower_limits` tool |
-| Raise a share, fixed amount, `max_x`, daily loss stop, `stale_flat_min` or the risk allowed; add a coin; widen the activity allowed; raise or remove the cap per position; switch to the sizing choice that gives a larger position | `fuze limits ...` in a terminal, then type `RAISE` |
-| Replace the whole config | `fuze init --force`; if it raises anything, you type `RAISE` |
+| Raise a share, fixed amount, `max_x`, daily loss stop, `stale_flat_min` or the risk allowed; add a coin; widen the activity allowed; raise or remove the cap per position; switch to the sizing choice that gives a larger position | `fuze limits ...` in a terminal, then type `RAISE`; or ask your AI tool, which runs `fuze limits ... --confirm RAISE` |
+| Replace the whole config | `fuze init --force`; if it raises anything, you type `RAISE` (or add `--confirm RAISE`) |
 
 A raise you confirmed also applies to the running agent within seconds, without a restart. Only the amount that sizes
 your positions counts: in percent mode a higher fixed amount raises nothing until you switch to fixed, and the switch

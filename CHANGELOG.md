@@ -3,6 +3,16 @@
 What changed in each version of the FUZE agent. Every new version asks for a new testnet rehearsal (`fuze rehearse`)
 before mainnet unlocks on a computer again; the entries say whether it changes how orders are sent.
 
+## 0.8.1 (30 November 2026)
+
+Orders are sent as in 0.8.0. Like every version it asks for a new testnet rehearsal (`fuze rehearse`) on each computer
+before mainnet. The real-money locks are unchanged.
+
+- **Your AI tool may raise a limit when you ask it to.** `fuze limits` and `fuze init --force` take `--confirm RAISE`:
+  the raise is shown as before ("You are RAISING ...") and saved without a terminal. Typing `RAISE` at a terminal works
+  as before. `AGENTS.md` now lets a coding agent run it only when you asked for that raise in the chat. The MCP server
+  still only lowers risk; resuming, unflattening, the mode and your keys are still typed by you.
+
 ## 0.8.0 (29 November 2026)
 
 Orders are sent as in 0.7.0; this version changes when the agent opens. Like every version it asks for a new testnet

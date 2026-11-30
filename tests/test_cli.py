@@ -200,11 +200,22 @@ def test_every_raise_needs_confirmation(fuze_home, monkeypatch, capsys, flags):
     before = config.load()
     monkeypatch.setattr("sys.stdin", io.StringIO("RAISE\n"))
     assert cli.main(["limits"] + flags) == 2 and config.load() == before
-    assert "not a terminal" in capsys.readouterr().out
+    assert "--confirm RAISE" in capsys.readouterr().out
+    assert cli.main(["limits"] + flags + ["--confirm", "raise"]) == 1 and config.load() == before   # the word, exactly
     answers(monkeypatch, "raise")
     assert cli.main(["limits"] + flags) == 1 and config.load() == before
     answers(monkeypatch, "RAISE")
     assert cli.main(["limits"] + flags) == 0 and config.load() != before
+
+
+def test_confirm_flag_raises_without_a_terminal(fuze_home, monkeypatch, capsys):
+    """Owner 2026-11-30: an AI tool may apply a raise the user asked for, with --confirm RAISE (no terminal needed)."""
+    cli.main(["init"])
+    monkeypatch.setattr("sys.stdin", io.StringIO(""))  # not a terminal
+    assert cli.main(["limits", "--risk-allowed", "80", "--confirm", "RAISE"]) == 0 and config.load()["risk_allowed"] == 80
+    assert "You are RAISING" in capsys.readouterr().out
+    assert cli.main(["init", "--force", "--yes", "--risk-allowed", "90"]) == 2 and config.load()["risk_allowed"] == 80
+    assert cli.main(["init", "--force", "--yes", "--risk-allowed", "90", "--confirm", "RAISE"]) == 0 and config.load()["risk_allowed"] == 90
 
 
 def test_switching_mode_to_a_larger_position_needs_confirmation(fuze_home, monkeypatch):

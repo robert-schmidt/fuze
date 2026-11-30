@@ -6,9 +6,9 @@
 
 **Vibe trading, with your limits.** Tell your AI coding tool (Claude Code, Codex, GitHub Copilot, Cursor and others),
 in plain words, "follow the FUZE signal with 5% of my balance". It installs and sets up this agent for you, on your
-machine and your own account. Your limits stay yours: through FUZE's MCP server the AI can only lower them and stop
-the agent; anything that raises risk, the mode (simulation, test money, real money) and your exchange key are typed by
-you in your own terminal. Those typed steps stop the MCP tools, scripts and mistakes, not a program that already runs
+machine and your own account. Your limits stay yours: you can raise or lower them at any time, yourself or by asking
+your AI tool (a raise is confirmed with `RAISE`). FUZE's MCP server can only lower them and stop the agent. The mode
+(simulation, test money, real money) and your exchange key are typed by you in your own terminal. Those typed steps stop the MCP tools, scripts and mistakes, not a program that already runs
 as you with shell access: see [What the confirmations protect against](#what-the-confirmations-protect-against).
 No promise of profit: the signal is one account's trading, and that account can lose.
 
@@ -308,8 +308,9 @@ is between a share of your balance and a fixed amount, and both shrink when we s
 | `activity_min`, `activity_max` | 0 – 100, the lowest not above the highest | 0 and 100 | the activity allowed: a coin's activity score (how busy its market is now against its own last six days) must be in this range for the agent to open or enlarge a part on it. Outside it, what is held is kept and still closes with the signal. The standard opens at any activity |
 
 `fuze limits` shows them with the worked example at your current balance. Lower any time: `fuze limits --percent 5`,
-`fuze limits --max-position-usd 300`; a running agent resizes to it within seconds. Anything that can raise risk is
-only possible in a terminal and asks you to type `RAISE` (it also applies without a restart): a higher percent, fixed amount, `max_x`, daily loss stop, `stale_flat_min` or `risk_allowed`; adding a coin; a lower `activity_min` or a higher `activity_max`; removing or raising the cap per
+`fuze limits --max-position-usd 300`; a running agent resizes to it within seconds. Anything that can raise risk
+asks you to type `RAISE` at a terminal, or takes `--confirm RAISE` on the command line, for example when you ask your
+AI tool to raise it (it also applies without a restart): a higher percent, fixed amount, `max_x`, daily loss stop, `stale_flat_min` or `risk_allowed`; adding a coin; a lower `activity_min` or a higher `activity_max`; removing or raising the cap per
 position or the balance ceiling; switching to the other choice when it gives a larger position at your current balance. `fuze init --force`
 replaces an existing config under the same rule. Emergency controls: `fuze pause` (hold, no new orders),
 `fuze flatten` (close all and stay out); `fuze resume` and `fuze unflatten` undo them, only at a terminal and after you

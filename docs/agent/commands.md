@@ -9,7 +9,7 @@ This page lists every `fuze` command with its options, as printed by `fuze --hel
 | `fuze run` | Run the agent in the mode set with `fuze mode` | |
 | `fuze status` | What the agent holds and why: per coin, what the signal asks for and what you hold, in dollars; each coin's activity score; each part it skips or does not enlarge and why; a line for each take profit and stop loss pair | |
 | `fuze check` | Check the local setup; in testnet or mainnet also reads your account (no order) | |
-| `fuze limits` | Show or change your sizing and limits | Raising asks you to type `RAISE` |
+| `fuze limits` | Show or change your sizing and limits | Raising asks you to type `RAISE`, or takes `--confirm RAISE` |
 | `fuze pause` / `fuze resume` | Hold with no new orders / undo | Undoing: yes, type `RESUME` |
 | `fuze flatten` / `fuze unflatten` | Close everything and stay out / undo | Undoing: yes, type `UNFLATTEN` |
 | `fuze mode` | Show or change the mode | Changing: yes |
@@ -49,7 +49,7 @@ fuze init [--size-mode {percent,fixed}] [--percent PERCENT] [--fixed-usd FIXED_U
 | `--activity-min` | 0 to 100, standard 0: the lowest activity score at which the agent opens or enlarges a part (see [Limits](limits.md#activity-allowed)) |
 | `--activity-max` | 0 to 100, standard 100: the highest activity score at which the agent opens or enlarges a part; not under `--activity-min` |
 | `--yes` | Ask no questions; use the flags and the safe defaults |
-| `--force` | Replace an existing config (raising anything asks you to type `RAISE`) |
+| `--force` | Replace an existing config (raising anything asks you to type `RAISE`, or takes `--confirm RAISE`) |
 | `--mode` | Where to trade (default simulation); testnet and mainnet ask you to confirm at a terminal |
 
 At a terminal it also asks "How much risk may a part of a position carry? 0 to 100, standard 60. A part scores how much

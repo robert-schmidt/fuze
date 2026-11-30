@@ -19,7 +19,7 @@ is doing; it does not make the trades win, and anything that raises your risk is
 |---|---|---|
 | The account | One account that trades Bitcoin, Ether, HYPE, LIT and Monero (XMR) perpetual futures: short-term trades on top of a slow trend position. Today it trades practice money at a real exchange's prices | [Part 1](account/README.md) |
 | The signal | What that account holds, published every few seconds with a digital signature, free and public | [The signal](signal/README.md) |
-| The agent | A small program on your computer that checks the signature and follows the position on your own account, inside the limits you set. An MCP server lets your AI coding tool watch it and make it safer; raising risk is up to you, in your own terminal | [Part 2](agent/README.md) |
+| The agent | A small program on your computer that checks the signature and follows the position on your own account, inside the limits you set. An MCP server lets your AI coding tool watch it and make it safer; raising risk is your call, typed yourself or asked of your AI tool | [Part 2](agent/README.md) |
 
 ## What it costs
 

@@ -110,7 +110,7 @@ DOCS = {
              "(percent), --risk-allowed (0 to 100), --coins (for example BTC,ETH), --activity-min and "
              "--activity-max (0 to 100), --yes. Without a terminal it "
              "always saves mode simulation. It never replaces an existing "
-             "config without --force, and replacing one with more risk needs the user to type RAISE. The mode and "
+             "config without --force, and replacing one with more risk needs RAISE (typed, or --confirm RAISE when the user asked). The mode and "
              "the keys are the user's own terminal actions (see the modes topic).",
     "modes": "Three modes. simulation (default): a simulated account on this computer, no money. testnet: Lighter's "
              "test exchange, test money. mainnet: Lighter, real money. Start in simulation, then testnet with small "
@@ -135,7 +135,8 @@ DOCS = {
               "on, and the limits in words. The same is shown on a read-only page on the user's computer: the ui tool "
               "gives its address (http://127.0.0.1:3893 once `fuze ui --open` runs). To raise a limit the user types "
               "`fuze limits` with a flag in a terminal (--percent, --fixed-usd, --max-position-usd, --max-x, "
-              "--daily-loss, --risk-allowed, --coins, --activity-min, --activity-max) and confirms with RAISE.",
+              "--daily-loss, --risk-allowed, --coins, --activity-min, --activity-max) and confirms with RAISE; "
+              "when the user asks an AI tool to raise one, it runs the same command with --confirm RAISE.",
     "risks": "The signal is one account's trading; the agent follows it by the user's own settings, so each agent's "
              "result is its own. Most tested scalping rules lose money after costs. Past results "
              "promise nothing. You can lose everything you put in. This is not financial advice.",
@@ -321,8 +322,8 @@ def build() -> MCPServer:
             flags = " ".join(f"{FLAG[k]} {_flag_value(k, new[k])}" for k in up if k in asked)
             raise ToolError("This would raise " + "; ".join(f"{LABELS[k]} from {fmt(k, cfg[k])} to {fmt(k, new[k])}"
                                                             for k in up) +
-                            f". This server can only lower limits; to raise one the user types `fuze limits {flags}`"
-                            " in a terminal, which asks them to type RAISE.")
+                            f". This server can only lower limits. If the user asked for this raise, run `fuze limits {flags}"
+                            f" --confirm RAISE`; or the user types `fuze limits {flags}` in a terminal and types RAISE.")
         saved = config.save(new)
         return {**{k: saved[k] for k in asked}, "sizing": describe(saved, config.current_balance(saved)),
                 "applies": "A running agent resizes the held position to these limits within seconds; check with "

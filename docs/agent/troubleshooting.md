@@ -25,7 +25,7 @@ This page lists messages and situations you may meet, what they mean, and what t
 | `No FUZE agent is set up in <folder>` (from `status`, `pause`, `flatten` or `lower_limits`) | The MCP server looks in a folder with no `config.json`, usually because the tool passes no `FUZE_HOME` | Run `fuze mcp-config` in the terminal where the agent runs, paste its output, restart the tool. Nothing was paused or changed |
 | `status` says "No status yet" while `fuze run` is running | The MCP server looks in a different folder | Run `fuze mcp-config` and use its `FUZE_HOME` |
 | `The ... tool does not take ...` | The AI tool passed an argument the tool does not have (for example `mode` or `api_key`) | Nothing was changed. The mode and keys are yours to change in a terminal; never paste a key into a chat |
-| "This would raise ... This server can only lower limits" | Working as designed | Type the `fuze limits` command yourself |
+| "This would raise ... This server can only lower limits" | Working as designed | Type the `fuze limits` command yourself, or let your AI tool run it with `--confirm RAISE` |
 
 ## Following
 
@@ -51,7 +51,7 @@ This page lists messages and situations you may meet, what they mean, and what t
 
 | You see | Meaning | Do this |
 |---|---|---|
-| `... needs you at a terminal; refusing because input is not a terminal` | A risk-raising action, `fuze resume` or `fuze unflatten` was run by a script or AI tool | Type it yourself in a terminal |
+| `... needs you at a terminal; refusing because input is not a terminal` | A risk-raising action, `fuze resume` or `fuze unflatten` was run by a script or AI tool | Type it yourself in a terminal; a raise can also take `--confirm RAISE` |
 | `the Lighter SDK is not installed` | Installed without `[lighter]` | Run the command the message names: the same install with `[mcp,lighter]` (see [The extras](start/install.md#the-extras)) |
 | `that is not a Lighter API private key: those are 80 hexadecimal characters ...` | What you pasted has the wrong length or is not hexadecimal; nothing was saved | Paste the API private key (80 hex characters), never a wallet key |
 | `the stored ... API key is not a Lighter API private key` or `the Lighter SDK could not use the stored ... API key` | A key stored earlier has the wrong shape | Enter it again with `fuze keys testnet` (or `mainnet`) |

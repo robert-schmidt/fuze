@@ -101,17 +101,25 @@ def _show(cfg, bal: float) -> None:
         print("  " + line)
 
 
-def _confirm_raise(cur, new, up, bal: float) -> int:
-    """0 when the user typed RAISE at a terminal; otherwise the exit code to return. Nothing is saved here."""
-    if not sys.stdin.isatty():
-        print("Raising risk needs you at a terminal; refusing because input is not a terminal. Nothing was changed.")
-        return 2
+def _confirm_raise(cur, new, up, bal: float, confirm: str | None = None) -> int:
+    """0 when the raise is confirmed: RAISE typed at a terminal, or `--confirm RAISE` on the command line (owner
+    2026-11-30: the user may have their AI tool raise a limit when they ask for it). Otherwise the exit code to return.
+    Nothing is saved here."""
     print("You are RAISING: " + "; ".join(f"{LABELS[k]} {fmt(k, cur[k])} -> {fmt(k, new[k])}" for k in up))
     if "size_mode" in up:
         k = "percent" if new["size_mode"] == "percent" else "fixed_usd"
         print(f"  ({LABELS[k]} after the change: {fmt(k, new[k])})")
     print("After the change: " + example(new, bal))
     print("This lets the agent take more risk with your money.")
+    if confirm is not None:
+        if confirm != "RAISE":
+            print("Not changed: --confirm takes the word RAISE.")
+            return 1
+        print("Confirmed with --confirm RAISE.")
+        return 0
+    if not sys.stdin.isatty():
+        print("Raising risk needs RAISE, and input is not a terminal: type it at one, or add --confirm RAISE to the command. Nothing was changed.")
+        return 2
     if input("Type RAISE to confirm: ").strip() != "RAISE":
         print("Not changed.")
         return 1
@@ -127,11 +135,11 @@ def cmd_limits(args) -> int:
         _show(cfg, bal)
         print(f"  Close everything after no live signal for: {fmt('stale_flat_min', cfg['stale_flat_min'])}.")
         print("Change with `fuze limits --percent 5` and the like (see `fuze limits -h`). Lowering applies at once; "
-              "raising asks you to type RAISE.")
+              "raising asks you to type RAISE (or add --confirm RAISE).")
         return 0
     new = config.validate({**cfg, **asked})
     up = raised(cfg, new, bal)
-    if up and (code := _confirm_raise(cfg, new, up, bal)):
+    if up and (code := _confirm_raise(cfg, new, up, bal, args.confirm)):
         return code
     config.save(new)
     print("Saved: " + ", ".join(f"{LABELS[k]} {fmt(k, new[k])}" for k in asked))
@@ -954,7 +962,7 @@ def cmd_init(args) -> int:
             cur = config.validate({})
         up = raised(cur, new, config.current_balance(cur))
     if up:
-        if code := _confirm_raise(cur, new, up, new["dry_balance"]):
+        if code := _confirm_raise(cur, new, up, new["dry_balance"], args.confirm):
             return code
     elif ask and input("Save this? [Y/n] ").strip().lower() not in ("", "y", "yes"):
         print("Not saved.")
@@ -1095,6 +1103,7 @@ def main(argv=None) -> int:
     init = sub.add_parser("init", help=f"create {config.home()} and set how big your positions are")
     _sizing_args(init)
     init.add_argument("--yes", action="store_true", help="ask no questions; use the flags and the safe defaults")
+    init.add_argument("--confirm", metavar="RAISE", help="with --force: confirm a raise without a terminal: --confirm RAISE")
     init.add_argument("--force", action="store_true", help="replace an existing config.json")
     init.add_argument("--mode", choices=config.MODES, help="where to trade (default simulation); testnet and "
                                                            "mainnet ask you to confirm at a terminal")
@@ -1117,6 +1126,7 @@ def main(argv=None) -> int:
         sub.add_parser(name, help=text)
     lim = sub.add_parser("limits", help="show or change your sizing and limits (raising asks you to type RAISE)")
     _sizing_args(lim)
+    lim.add_argument("--confirm", metavar="RAISE", help="confirm a raise without a terminal: --confirm RAISE")
     lim.add_argument("--stale-flat-min", dest="stale_flat_min", help='minutes, or "off"')
     sub.add_parser("check", help="check the local setup")
     sh = sub.add_parser("share", help="what the agent reports to the FUZE server; public or private (terminal only)")
