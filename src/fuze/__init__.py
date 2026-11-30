@@ -1,3 +1,3 @@
 """FUZE agent: follow a signed position signal, on your own account."""
 
-__version__ = "0.8.1"
+__version__ = "0.8.2"

@@ -17,6 +17,7 @@ and a running agent resizes your held position to it within seconds; raising one
 | Close after no signal | `--stale-flat-min` | off, or minutes | off | Close everything after this long without a live signal (`fuze limits` only) |
 | Risk allowed | `--risk-allowed` | 0 to 100, whole numbers | 60 | A part of a position is followed when its risk score is at or under this (below) |
 | Activity allowed | `--activity-min`, `--activity-max` | 0 to 100, whole numbers, lowest not above highest | 0 and 100 | The agent opens or enlarges a part only while its coin's activity score is in this range (below) |
+| Short-term wait | `--scalp-wait` | 0 to 10 (percent) | 0 | A short-term trade is opened only once the price has moved this far against it from the signal's entry (below) |
 | Coins | `--coins` | among BTC, ETH, HYPE, LIT, XMR, or `all` | all five | The coins the agent follows; any other is closed and never opened (below) |
 
 When a cap cuts a coin's position, its short-term part (with its take profit and stop loss) shrinks in the same
@@ -177,3 +178,23 @@ the signal says flat, and only then follows the signal.
 
 10% of the balance or less (or a fixed amount no larger than a tenth of what you put in), `max_x` 3 or lower, a daily
 loss stop of 10% or lower, a cap per position, and a risk allowed no higher than 60.
+
+## The short-term wait
+
+`scalp_wait` (standard 0, from 0 to 10 percent) makes the agent wait for a better price before it opens a short-term
+trade. A short is opened only once the price has bounced up that far from the signal's entry, a long only once it has
+dipped that far. `fuze limits --scalp-wait 0.3` on a Bitcoin short entered at 58,120 waits for 58,294.
+
+- The point is measured from the trade's `entry` in the signal (or from the price when the agent first saw the trade).
+- A trade that reaches its take profit, or closes in the signal, before the price comes back is never opened. A wait
+  as far as the trade's stop loss or beyond never opens it.
+- Once the point is reached the agent follows the trade as usual, adds included, with the signal's own take profit and
+  stop loss. A trade already held is never held back.
+- The agent checks the price at each step, every few seconds: a wick between two steps is not seen.
+- The trend part is not affected.
+
+A wait trades less and at a better price, but the trades that come back to your point are more often the ones that go
+on to the stop loss, and the ones that run straight to the take profit are missed. Over our own account's 138
+short-term trades from 10 to 30 November 2026, no wait from 10% to 75% of the way to the stop loss, or from 0.1% to 0.5% of the price, did better than opening
+at once by more than chance. While the agent waits, `fuze status`, the MCP `status` tool and the local page say so.
+

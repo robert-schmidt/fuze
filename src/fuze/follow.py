@@ -141,6 +141,33 @@ def followed(signal, cfg, absent=(), held=None, opened=None) -> tuple:
     return trend, scalps, notes
 
 
+def wait_check(signal, cfg, m, opened, px) -> tuple:
+    """The user's `scalp_wait`: a short-term trade is opened only once the price has moved scalp_wait% against it from
+    the signal's entry (a short waits for a bounce up, a long for a dip), measured from the scalp's `entry`, or from
+    the price when this agent first saw it. Updates m["armed"] (coin -> id of a trade whose point was reached) and
+    m["seen"]; returns ({coin: point price not reached yet}, a point was reached on this step).
+
+    The price is checked at each step, so a wick between two steps is not seen (ponytail: a resting limit order on the
+    exchange would catch it; add one if the steps prove too coarse). A trade held already is never held back."""
+    w = cfg.get("scalp_wait") or 0.0
+    live = {sc["coin"]: sc for sc in signal["scalps"]}
+    seen = {c: v for c, v in (m.get("seen") or {}).items() if c in live and live[c]["id"] == v[0]}
+    armed = {c: i for c, i in (m.get("armed") or {}).items() if c in live and live[c]["id"] == i}
+    late, new = {}, False
+    for c, sc in live.items():
+        seen.setdefault(c, [sc["id"], px[c]])
+        if not w or opened.get(c) == sc["id"] or armed.get(c) == sc["id"]:
+            continue
+        s = 1 if sc["x"] > 0 else -1
+        point = (sc.get("entry") or seen[c][1]) * (1 - s * w / 100)
+        if s * (px[c] - point) <= 0:
+            armed[c], new = sc["id"], True
+        else:
+            late[c] = point
+    m["seen"], m["armed"] = seen, armed
+    return late, new
+
+
 def min_change(bal: float) -> float:
     """The smallest change in dollars the agent makes on a coin (except closing it): the larger of $10 and 2%."""
     return max(MIN_DIFF_USD, MIN_DIFF_FRAC * bal)
@@ -313,7 +340,9 @@ def decide(signal, received_at, now, account, cfg, flags, memory) -> Decision:
     same = m.get("rev") == rev
     changed = same and m.get("limits") not in (None, limits)  # `fuze limits` or the MCP tool changed them
     recheck = same and not drift and not changed and now - m.get("checked", 0.0) >= RECHECK_S
-    if same and not drift and not changed and not recheck:
+    opened = {c: p["id"] for c, p in prots.items() if shown.get(c) == p["id"]}  # the short-term trades held now
+    pending, reached = wait_check(signal, cfg, m, opened, px)
+    if same and not drift and not changed and not recheck and not reached:
         return hold(f"Following revision {rev}; nothing to change.")
 
     notes = []
@@ -321,9 +350,14 @@ def decide(signal, received_at, now, account, cfg, flags, memory) -> Decision:
         notes.append("Your limits changed: resized to them.")
     elif same and drift:
         notes.append("Resync: the held position no longer matched what we last set.")
-    opened = {c: p["id"] for c, p in prots.items() if shown.get(c) == p["id"]}  # the short-term trades held now
     trend, scalps, skipped = followed(signal, cfg, account.get("absent") or (), held, opened)
     notes += skipped
+    wait = {}
+    for c in [c for c in scalps if c in pending]:
+        del scalps[c]
+        wait[c] = (f"{NAMES[c]}: the short-term trade waits for the price to reach {pending[c]:,.6g} "
+                   f"(your wait of {cfg['scalp_wait']:g}%).")
+    notes += wait.values()
     usd = {c: (x + (scalps[c]["x"] if c in scalps else 0.0)) * base for c, x in trend.items()}  # before caps
     scalp_usd = {}
     for c, sc in scalps.items():
@@ -353,7 +387,7 @@ def decide(signal, received_at, now, account, cfg, flags, memory) -> Decision:
                 wanted[c] = held.get(c, 0.0)
             late[c] = f"{NAMES[c]}: {why}, so its trend part is not opened or enlarged now."
     notes += late.values()
-    m["waiting"] = late
+    m["waiting"] = {**late, **{c + " scalp": w for c, w in wait.items()}}
     targets = {}
     for c in COINS:
         want, h = wanted[c], held.get(c, 0.0)

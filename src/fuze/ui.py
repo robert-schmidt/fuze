@@ -250,9 +250,9 @@ def snapshot(now: float | None = None, peeker: Peeker | None = None) -> dict:
     exposure = sum(p["usd"] or 0 for p in positions)
     from fuze.follow import describe_compare, from_status
     rows, tol = from_status(s) if running else ([], None)
-    late = s.get("waiting") if running and isinstance(s.get("waiting"), dict) else {}  # parts held back by activity
+    late = s.get("waiting") if running and isinstance(s.get("waiting"), dict) else {}  # parts held back by activity or the short-term wait
     asked = {"rows": rows, "lines": [_text(x, 400) for x in describe_compare(rows, tol)]
-             + [_text(x, 400) for c, x in late.items() if c in COINS and isinstance(x, str)],
+             + [_text(x, 400) for c, x in late.items() if c.split(" ")[0] in COINS and isinstance(x, str)],
              "min_change": _num(tol) or None}
     day_start = _num(s.get("day_start"))
     today_known = bool(bal and day_start and s.get("day") == _utc_day(now))

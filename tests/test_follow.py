@@ -530,3 +530,21 @@ def test_a_closing_short_term_trade_leaves_the_held_trend_part_alone_in_a_quiet_
     d = run(s, pos=pos, brackets={"BTC": 7}, memory=m, cfg={"activity_min": 30})
     assert d.targets["BTC"] == pytest.approx(-0.001) and d.targets["ETH"] == -0.02 and d.brackets == {}
     assert d.memory["waiting"] == {}  # nothing waits: the agent holds all the signal asks for
+
+
+def test_scalp_wait_opens_the_short_only_after_the_bounce():
+    s = sig(scalp={"coin": "BTC", "x": -1.2, "tp": 59400.0, "sl": 60420.0, "id": 7, "entry": 60000.0})
+    d = run(s, cfg={"scalp_wait": 0.3})  # a short waits for 60,180
+    assert d.brackets == {} and "60,180" in d.reason and "BTC scalp" in d.memory["waiting"]
+    assert d.targets["BTC"] == pytest.approx(-0.6 * 0.1 * 1000 / 60000)  # the trend part goes at once
+    held = dict(d.targets)
+    below = sig(seq=2, targets={"BTC": {"x": -1.8, "px": 60100.0}, "ETH": {"x": -0.4, "px": 2000.0}},
+                scalp={"coin": "BTC", "x": -1.2, "tp": 59400.0, "sl": 60420.0, "id": 7, "entry": 60000.0})
+    d2 = run(below, pos=held, cfg={"scalp_wait": 0.3}, memory=d.memory)
+    assert not d2.act  # same revision, not reached: nothing to do
+    up = sig(seq=3, targets={"BTC": {"x": -1.8, "px": 60200.0}, "ETH": {"x": -0.4, "px": 2000.0}},
+             scalp={"coin": "BTC", "x": -1.2, "tp": 59400.0, "sl": 60420.0, "id": 7, "entry": 60000.0})
+    d3 = run(up, pos=held, cfg={"scalp_wait": 0.3}, memory=d2.memory)
+    assert d3.act and d3.brackets["BTC"]["id"] == 7 and d3.memory["armed"] == {"BTC": 7}
+    assert d3.targets["BTC"] == pytest.approx(-1.8 * 0.1 * 1000 / 60200)
+    assert run(up, cfg={"scalp_wait": 0.4}).brackets == {}  # 60,240 not reached

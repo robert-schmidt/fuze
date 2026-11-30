@@ -3,6 +3,15 @@
 What changed in each version of the FUZE agent. Every new version asks for a new testnet rehearsal (`fuze rehearse`)
 before mainnet unlocks on a computer again; the entries say whether it changes how orders are sent.
 
+## 0.8.2 (30 November 2026)
+
+Orders are sent as in 0.8.1; this version can change when a short-term trade opens. Like every version it asks for a
+new testnet rehearsal (`fuze rehearse`) on each computer before mainnet. The real-money locks are unchanged.
+
+- **Short-term wait.** `fuze limits --scalp-wait 0.3` opens a short-term trade only once the price has moved 0.3%
+  against it from the signal's entry: a short after a bounce up, a long after a dip. Standard 0: at once, as before.
+  See [Limits](docs/agent/limits.md#the-short-term-wait). The signal's `entry` of a short-term trade is now read for it.
+
 ## 0.8.1 (30 November 2026)
 
 Orders are sent as in 0.8.0. Like every version it asks for a new testnet rehearsal (`fuze rehearse`) on each computer

@@ -81,7 +81,7 @@ def _coins(text: str) -> list:
 def _asked(args) -> dict:
     """The config fields given as flags (to `fuze init` or `fuze limits`)."""
     out = {k: getattr(args, k) for k in ("size_mode", "percent", "fixed_usd", "max_x", "risk_allowed", "activity_min",
-                                         "activity_max")
+                                         "activity_max", "scalp_wait")
            if getattr(args, k) is not None}
     if args.coins is not None:
         out["coins"] = _coins(args.coins)
@@ -1093,6 +1093,9 @@ def _sizing_args(p) -> None:
                         "busiest")
     p.add_argument("--activity-max", dest="activity_max", type=int,
                    help="0 to 100 (standard 100): ... and at or under this")
+    p.add_argument("--scalp-wait", dest="scalp_wait", type=float,
+                   help="0 to 10 (standard 0), in percent: open a short-term trade only once the price has moved this "
+                        "far against it from the signal's entry (a short after a bounce up); 0 opens at once")
 
 
 def main(argv=None) -> int:

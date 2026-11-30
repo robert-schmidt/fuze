@@ -27,7 +27,8 @@ LABELS = {"size_mode": "sizing", "percent": "share of your balance", "fixed_usd"
           "max_position_usd": "cap per position", "max_x": "exposure cap", "max_balance_usd": "balance ceiling",
           "daily_loss_frac": "daily loss stop",
           "stale_flat_min": "close after no signal for", "risk_allowed": "risk allowed", "coins": "coins",
-          "activity_min": "lowest activity allowed", "activity_max": "highest activity allowed"}
+          "activity_min": "lowest activity allowed", "activity_max": "highest activity allowed",
+          "scalp_wait": "short-term wait"}
 
 
 def counted(cfg, bal: float) -> float:
@@ -128,6 +129,10 @@ def describe(cfg, bal: float) -> list:
             "the balance on a bad day; it says nothing about how likely the part is to win.",
             f"Coins: {', '.join(cfg['coins'])}. Any other coin is not opened, and what is held of it is closed.",
             activity_words(cfg),
+            *([f"Short-term wait: {cfg['scalp_wait']:g}%. A short-term trade is opened only once the price has moved "
+               f"{cfg['scalp_wait']:g}% against it from the signal's entry (a short after a bounce up, a long after a "
+               "dip). A trade that reaches its take profit or stop loss first is never opened."]
+              if cfg.get("scalp_wait") else []),
             example(cfg, bal)]
 
 

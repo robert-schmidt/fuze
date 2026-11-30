@@ -100,7 +100,7 @@ def test_the_v3_vector_cleans_to_the_known_fields():
     assert list(msg["targets"]) == list(COINS) == ["BTC", "ETH", "HYPE", "LIT", "XMR"]
     assert msg["targets"]["LIT"] == {"x": 0.021, "px": 2.59, "trend": {"x": 0.021, "score": 13}}
     assert msg["targets"]["XMR"] == {"x": -0.05, "px": 416.25, "trend": {"x": -0.05, "score": 2}}
-    assert msg["scalps"] == [{"coin": "BTC", "x": -1.2, "tp": 59400.0, "sl": 60420.0, "id": 7, "score": 12}]  # no lev
+    assert msg["scalps"] == [{"coin": "BTC", "x": -1.2, "tp": 59400.0, "sl": 60420.0, "id": 7, "score": 12, "entry": 60000.0}]  # no lev; entry kept for scalp_wait
     assert msg["v"] == 3 and "scalp" not in msg and msg["ignored"] == []
 
 

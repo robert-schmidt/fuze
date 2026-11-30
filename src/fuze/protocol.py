@@ -92,8 +92,8 @@ def _score(v) -> bool:
 
 def clean(msg: dict) -> dict | None:
     """Strict shape check of a verified v3 payload, every rule of docs/PROTOCOL.md. Returns only the known fields, or
-    None. `lev` and `entry` of a scalp are for people reading the page: a follower sizes from `x` alone, so they are
-    dropped here and never reach a decision.
+    None. `lev` of a scalp is for people reading the page and is dropped; a follower sizes from `x` alone. `entry` (our
+    average entry, optional) is kept only as the point a `scalp_wait` is measured from (follow.wait_check).
 
     Every coin is checked by every rule, known or not. A coin not in COINS is then left out of `targets` and `scalps`
     (the agent wants 0 of it and never opens it) and named in `ignored`, in the order the message gives them, so the
@@ -144,7 +144,8 @@ def clean(msg: dict) -> dict | None:
             return None
         out_s.append({"coin": sc["coin"], "x": float(x), "tp": float(sc["tp"]), "sl": float(sc["sl"]),
                       "id": sc["id"], "score": sc["score"],
-                      **({"activity": sc["activity"]} if "activity" in sc else {})})
+                      **({"activity": sc["activity"]} if "activity" in sc else {}),
+                      **({"entry": float(sc["entry"])} if _price(sc.get("entry")) else {})})
     scalp_x = {s["coin"]: s["x"] for s in out_s}
     for coin, t in out_t.items():  # the trend part is what is left of the coin's position without its scalp
         if abs(t["trend"]["x"] - (t["x"] - scalp_x.get(coin, 0.0))) > TREND_SLACK:

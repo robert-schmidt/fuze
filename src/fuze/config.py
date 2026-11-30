@@ -29,6 +29,9 @@ DEFAULTS = {
     # held is kept and still closes with the signal. 0 and 100: at any activity (follow.outside).
     "activity_min": 0,
     "activity_max": 100,
+    # A short-term trade is opened only once the price has moved this many percent against it from the signal's entry
+    # (a short waits for a bounce up, a long for a dip): a better price, fewer trades (follow.wait_check). 0: at once.
+    "scalp_wait": 0.0,
     "testnet_account": None,  # Lighter account index (public: it is in the explorer's address); set with `fuze keys`
     "testnet_key_index": 4,  # the API key's index on that account; Lighter keeps 0 to 3 for its own apps
     "mainnet_account": None,
@@ -39,7 +42,7 @@ DEFAULTS = {
 RANGES = {"percent": (1.0, 100.0), "fixed_usd": (10.0, 1e6), "max_position_usd": (10.0, 1e6),
           "max_balance_usd": (10.0, 1e9),
           "max_x": (0.1, 25.0), "daily_loss_frac": (0.01, 0.5), "dry_balance": (10.0, 1e9),
-          "stale_flat_min": (1.0, 10080.0)}
+          "stale_flat_min": (1.0, 10080.0), "scalp_wait": (0.0, 10.0)}
 SIZE_MODES = ("percent", "fixed")
 # Every setting that sizes or bounds what the agent holds. A change to one reaches the running agent at its next step
 # and resizes the held position (follow.decide); raising one needs RAISE typed at a terminal (sizing.raised).
@@ -225,7 +228,7 @@ def validate(cfg) -> dict:
                              "(Lighter keeps 0 to 3 for its own apps)")
     if out["size_mode"] not in SIZE_MODES:
         raise ValueError('size_mode must be "percent" (a share of your balance) or "fixed" (a fixed amount)')
-    for name in ("dry_balance", "percent", "fixed_usd", "max_x", "daily_loss_frac"):
+    for name in ("dry_balance", "percent", "fixed_usd", "max_x", "daily_loss_frac", "scalp_wait"):
         out[name] = _number(name, out[name])
     for name in ("max_position_usd", "max_balance_usd", "stale_flat_min"):
         if out[name] is not None:
