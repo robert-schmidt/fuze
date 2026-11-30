@@ -3,6 +3,17 @@
 What changed in each version of the FUZE agent. Every new version asks for a new testnet rehearsal (`fuze rehearse`)
 before mainnet unlocks on a computer again; the entries say whether it changes how orders are sent.
 
+## 0.8.3 (30 November 2026)
+
+Orders are sent as in 0.8.2, with fewer of them. Like every version it asks for a new testnet rehearsal
+(`fuze rehearse`) on each computer before mainnet. The real-money locks are unchanged.
+
+- **The take profit and stop loss of a short-term trade stay put between revisions.** The size of the short-term part
+  moves a little with the price at every new revision of the signal. Before, that was enough to cancel the resting pair
+  and place it again, leaving the part without its stop for a moment each time. The pair is now kept while its take
+  profit, stop loss and trade are the same and its size is within 2% of what is wanted; what it leaves out rests under
+  the emergency stop. A moved stop or take profit still replaces it at once.
+
 ## 0.8.2 (30 November 2026)
 
 Orders are sent as in 0.8.1; this version can change when a short-term trade opens. Like every version it asks for a

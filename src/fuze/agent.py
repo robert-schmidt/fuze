@@ -447,7 +447,7 @@ class Agent:
                                   "one.")
                 continue
             placed, br, held = prots.get(c), brackets.get(c), self.acct["positions"].get(c, 0.0)
-            if (placed and (not br or _pair(br) != _pair(placed))) or (abs(want[c]) < 1e-12 and abs(held) > 1e-12):
+            if (placed and (not br or not _same(br, placed))) or (abs(want[c]) < 1e-12 and abs(held) > 1e-12):
                 ex.cancel(c)  # whatever pair rests on this coin, before any order on it
                 prots.pop(c, None)
             ref = d.px.get(c) or ex.price(c)
@@ -468,7 +468,7 @@ class Agent:
             return
         want, prots = {**br, "units": units}, m.setdefault("prots", {})
         placed = prots.get(c)
-        if placed and _pair(placed) == _pair(want) and (self.acct.get("brackets") or {}).get(c) == placed["id"]:
+        if placed and _same(want, placed) and (self.acct.get("brackets") or {}).get(c) == placed["id"]:
             return
         ex.cancel(c)  # whatever rests on this coin; the pair is placed fresh
         prots.pop(c, None)
@@ -589,8 +589,16 @@ class Agent:
             log.debug("Report not queued: %s", type(e).__name__)
 
 
-def _pair(p: dict) -> tuple:
-    return p["coin"], round(p["units"], 10), p["tp"], p["sl"], p["id"]
+PAIR_SLACK = 0.02  # a resting pair is kept while the size wanted is within 2% of it
+
+
+def _same(a: dict, b: dict) -> bool:
+    """The same pair: coin, take profit, stop loss and id, and the size within PAIR_SLACK. The size wanted moves with the
+    price at every revision (x times the balance over the price) and the held size can be a step under it; replacing
+    the pair for that left it cancelled for a moment at every revision. What it leaves out rests under the emergency
+    stop (follow.guard_plan)."""
+    return ((a["coin"], a["tp"], a["sl"], a["id"]) == (b["coin"], b["tp"], b["sl"], b["id"])
+            and abs(a["units"] - b["units"]) <= PAIR_SLACK * abs(b["units"]) + 1e-12)
 
 
 def _plain(e: Exception) -> str:

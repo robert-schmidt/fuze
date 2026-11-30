@@ -185,3 +185,28 @@ def test_a_stop_moved_into_profit_and_an_added_entry_are_followed(fuze_home, sig
     assert agent.acct["brackets"] == {} and agent.acct["positions"]["BTC"] == pytest.approx(-60 / 59640, rel=5e-2)
     step(5, 3, 59700.0, -1.8, 59850.0)  # still the same revision: the closed scalp part stays closed
     assert agent.acct["brackets"] == {} and agent.acct["positions"]["BTC"] == pytest.approx(-60 / 59640, rel=5e-2)
+
+
+def test_a_new_revision_with_the_same_levels_keeps_the_resting_pair(fuze_home, signer):
+    """Each revision resizes the scalp part a hair with the price; the pair resting under it stays put (it was
+    cancelled and placed again at every revision before 0.8.3). A moved stop still replaces it."""
+    from conftest import payload
+    config.save(dict(config.DEFAULTS))
+    now = [1010.0]
+    agent = Agent(home=config.ensure_home(), keys=signer.keys, clock=lambda: now[0])
+    calls, place = [], agent.ex.protect
+    agent.ex.protect = lambda *a: (calls.append(a), place(*a))[1]
+
+    def step(seq, rev, px, eth, sl=60600.0):
+        now[0] = 1005.0 + 5 * seq
+        agent.handle(json.dumps(signer.envelope(payload(
+            seq=seq, rev=rev, ts=now[0], expires=now[0] + 60,
+            targets={"BTC": {"x": -1.8, "px": px}, "ETH": {"x": eth, "px": 2000.0}},
+            scalp={"coin": "BTC", "x": -1.2, "tp": 59100.0, "sl": sl, "id": 7}))))
+
+    step(1, 1, 60000.0, -0.4)
+    step(2, 2, 60130.0, -0.6)  # another coin changed: a new revision, BTC's size moves with its price
+    step(3, 3, 59870.0, -0.4)
+    assert len(calls) == 1 and agent.acct["brackets"] == {"BTC": 7}
+    step(4, 4, 59870.0, -0.4, sl=60300.0)  # the stop moved
+    assert len(calls) == 2 and agent.memory["prots"]["BTC"]["sl"] == 60300.0
