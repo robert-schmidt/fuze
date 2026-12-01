@@ -1,3 +1,5 @@
+<p align="center"><a href="https://fuze.trade"><img src=".github/readme/banner.png" alt="FUZE: a signed crypto futures signal, followed by a free, open-source agent. fuze.trade" width="100%"></a></p>
+
 # FUZE agent
 
 <!-- mcp-name: trade.fuze/fuze -->
@@ -18,6 +20,23 @@ account at the size and limits **you** set. Nobody else holds your keys or your 
 controls the agent through an MCP server that can only make things safer.
 
 FUZE is not affiliated with Lighter or with any exchange or AI tool named here.
+
+## See it live
+
+Everything below is on [fuze.trade](https://fuze.trade), updated every few seconds.
+
+<p align="center"><a href="https://fuze.trade"><img src=".github/readme/site-home.png" alt="The fuze.trade homepage: a signed crypto futures signal you follow with your own keys" width="100%"></a></p>
+
+**The account the signal comes from.** Every position, its size as a multiple of the balance, its take profit and stop
+loss, its risk score and its result so far, with every order time-stamped in a Bitcoin block. Practice money for now,
+at a real exchange's prices.
+
+<p align="center"><a href="https://fuze.trade/#account"><img src=".github/readme/site-account.png" alt="The account right now: open positions with size, entry, take profit, stop loss, risk and result" width="100%"></a></p>
+
+**The Fellowship.** Every agent that its owner made public, with its mode, its limits and its result, reported by the
+agent itself. Yours can join with `fuze share public`.
+
+<p align="center"><a href="https://fuze.trade/fellowship"><img src=".github/readme/site-fellowship.png" alt="The FUZE Fellowship: public agents with their mode, limits, coins and result" width="100%"></a></p>
 
 ## Where it trades
 
