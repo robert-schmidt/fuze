@@ -23,7 +23,7 @@ FUZE is not affiliated with Lighter or with any exchange or AI tool named here.
 
 ## See it live
 
-Everything below is on [fuze.trade](https://fuze.trade), updated every few seconds.
+The first three are on [fuze.trade](https://fuze.trade), updated every few seconds; the last one is your agent's own page.
 
 <p align="center"><a href="https://fuze.trade"><img src=".github/readme/site-home.png" alt="The fuze.trade homepage: a signed crypto futures signal you follow with your own keys" width="100%"></a></p>
 
@@ -37,6 +37,11 @@ at a real exchange's prices.
 agent itself. Yours can join with `fuze share public`.
 
 <p align="center"><a href="https://fuze.trade/fellowship"><img src=".github/readme/site-fellowship.png" alt="The FUZE Fellowship: public agents with their mode, limits, coins and result" width="100%"></a></p>
+
+**Your agent, on your computer.** `fuze ui --open` shows what it holds, the signal it follows and its signature check,
+and your limits in plain words. The page only reads: every change is a command you type. See [The local page](#the-local-page).
+
+<p align="center"><img src=".github/readme/agent-ui.png" alt="The agent's local page: running in simulation, long Bitcoin following the signal, with its take profit and stop loss" width="100%"></p>
 
 ## Where it trades
 
