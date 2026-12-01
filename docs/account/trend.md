@@ -10,36 +10,39 @@ Every 4 hours (00:00, 04:00, 08:00 ... 20:00 UTC), for each coin:
 
 1. **Direction.** Look at the coin's return over the last 14, 30 and 60 days. Each one is up (+1) or down (-1). The
    direction is their average: +1 (all up), -1 (all down), or +1/3 or -1/3 when they disagree.
-2. **Size.** The position is the direction times a volatility adjustment: 0.5 divided by the coin's annualised 30-day
-   volatility, at most 2. Calm markets get larger positions, wild ones smaller. The result is split five ways, one
-   fifth for each coin.
-3. **Mood.** The size is then paced by the daily Fear & Greed index (0 to 100). In extreme fear (below 25) longs are
-   1.5 times larger and shorts half the size; in extreme greed (above 75) shorts are 1.5 times larger and longs half.
-   In between, nothing changes.
+2. **Size.** Since 1 December 2026 each coin uses 10% of the balance as margin at 10x leverage: a position worth 1 times
+   the balance, on the side of the direction (long when it is above 0, short below). The size does not depend on how
+   strong the direction is, on the coin's volatility or on market mood. With all five coins on, the trend book holds up
+   to 5 times the balance.
+3. **No pacing.** Until 1 December 2026 the size was the direction times 0.5 divided by the coin's annualised 30-day
+   volatility (at most 2), split five ways and paced by the daily Fear & Greed index. That sizing is retired.
 4. **Only meaningful changes.** The account moves to the new size only when the change is at least 5% of the balance,
    or the side flips.
 5. **A coin that snaps back holds nothing.** Once a day, at the first check after midnight UTC, each coin is measured the
    same way: over its last 730 days, did its moves over 2, 5, 10 and 20 days travel as far as single days would add up to,
    or did they tend to turn back? The measure is the average variance ratio at those four spans: 1 means neither, below 1
    the moves snap back, above 1 they continue. Below 0.85 the trend rule is held back on that coin: it holds no trend
-   position there, and its fifth of the size stays as cash (the other coins keep their fifth). A coin with less than 730
+   position there, and its slot stays as cash (the other coins keep their size). A coin with less than 730
    days of prices, or whose prices cannot be read that day, follows the rule as in steps 1 to 4. On 28 November 2026 this
    holds Monero back (0.805); Bitcoin (0.95) and Ether (1.01) trade, and HYPE and LIT do not yet have 730 days.
 
-The rule and its settings were frozen when it went live. They are not tuned to recent results.
+The direction rule and its lookbacks were frozen when it went live. They are not tuned to recent results.
 
 ## Worked example
 
-Balance $1,000. Bitcoin is down over 14, 30 and 60 days, so the direction is -1. Its 30-day volatility is 50% a year,
-so the adjustment is 0.5 / 0.5 = 1. Split over five coins: -1 times 1 divided by 5 = -0.2, a short worth $200. The Fear &
-Greed index is 20 (extreme fear), so the short is halved: -0.1, a short worth $100.
+Balance $1,000. Bitcoin is down over 14 and 30 days and up over 60, so the direction is -1/3: short. Margin 10% of the
+balance is $100, at 10x a short worth $1,000 (x = -1). Ether is up over all three, so it is long $1,000. Monero is held
+back (step 5), so it holds nothing.
 
 ## What it is like to hold
 
 - Positions last days (about five on average in history) and change size every 4 hours.
 - In history about one position in four made money; a few large ones carried the result.
-- It went through drops of about 30% and long stretches below its previous high. It needs to be judged over months,
-  not days.
+- At this size the swings are large. On April 2020 to November 2026, with costs and funding, the five-coin book at 1 times
+  the balance a coin returned 27.5% a year, with a worst drop of 96% and a worst day of -41% (190 days below -10%).
+  By year: 2020 +60%, 2021 -62%, 2022 +14%, 2023 +176%, 2024 -33%, 2025 +68%, 2026 +136%. The earlier volatility
+  sizing returned 28.9% a year on the same history, with a worst drop of 13%.
+- It needs to be judged over months, not days.
 
 ## What the tests found, and what they do not say
 

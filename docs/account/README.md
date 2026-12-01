@@ -21,7 +21,7 @@ A **book** here means one set of trading rules and the position it wants.
 | Book | Holds | Decided by | Changes |
 |---|---|---|---|
 | [Short-term trades](short-term/README.md) (the "scalping book") | Bitcoin, Ether, HYPE, LIT and Monero, one trade per coin, minutes to hours | On each busy 5-minute candle, an AI (Claude Opus) reads the market and answers long, short or skip; one call answers every coin whose candle was busy at that close, and our own hand-written algorithm answers when the AI gives none | When a trade opens, adds, or ends at its take profit, stop loss or time limit |
-| [Slow trend](trend.md) (the "trend book") | Bitcoin, Ether, HYPE, LIT and Monero (XMR), days to weeks | One fixed rule for every coin, on the last two weeks to two months of prices, paced by market mood; a coin whose moves tend to snap back holds nothing | Every 4 hours, when the change is large enough |
+| [Slow trend](trend.md) (the "trend book") | Bitcoin, Ether, HYPE, LIT and Monero (XMR), days to weeks | One fixed rule for every coin, on the last two weeks to two months of prices; 1 times the balance a coin (10% margin at 10x); a coin whose moves tend to snap back holds nothing | Every 4 hours, when the change is large enough |
 
 Both books size their positions on the same balance. The account holds their **sum**: one position per coin. How that
 works, and what protects each part, is on [How the two books become one account](netting.md).
