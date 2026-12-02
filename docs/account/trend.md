@@ -42,6 +42,9 @@ back (step 5), so it holds nothing.
   the balance a coin returned 27.5% a year, with a worst drop of 96% and a worst day of -41% (190 days below -10%).
   By year: 2020 +60%, 2021 -62%, 2022 +14%, 2023 +176%, 2024 -33%, 2025 +68%, 2026 +136%. The earlier volatility
   sizing returned 28.9% a year on the same history, with a worst drop of 13%.
+- Since 2 December 2026 each position also has a trailing stop (below). With it, the same history returned 73% a year,
+  with a worst drop of 67% and a worst day of -34%. Most of that gain comes from being out of the market more often:
+  half the size with no exit did about as well (62% a year, worst drop 69%).
 - It needs to be judged over months, not days.
 
 ## What the tests found, and what they do not say
@@ -63,12 +66,17 @@ coins. History is not a forecast. Details: [What the tests found](../research/fi
 We also tested giving the rule a stop of its own: a stop that follows the price 2 to 5 daily ranges behind, a breakout
 version of the rule, adding in steps, and cutting the size after losses. Chosen on 2020 to 2023 and judged on 2024 to
 2026, none beat the rule as it is. The rule returned 65% a year in the first period and 50% in the second, with a
-worst drop of 29% in both; the best following stop returned 37% and 40%. So the rule keeps no stop of its own.
+worst drop of 29% in both; the best following stop returned 37% and 40%. That was at the earlier volatility
+sizing. At 1 times the balance a coin a 15% trailing stop did help, see [In the account](#in-the-account).
 
 ## In the account
 
 The trend book is one of the [two books](README.md). How its position combines with the short-term trades is on
-[How the two books become one account](netting.md). The trend part has no take profit or stop loss: the rule above
-is its only exit. On the exchange it rests under an emergency stop, about 20% from the price, which is moved as the
+[How the two books become one account](netting.md). The trend part has no take profit. It has one exit
+besides the rule: a trailing stop. Once an hour the price is compared with the best price since the position opened;
+15% worse closes it, and the coin stays out on that side until a 4-hour decision shows it flat or the other way. In a
+pre-registered test of 23 exits (take profits from 10% to 50%, trailing stops from 10% to 30%, stop losses and a
+half-size rule after a drop), chosen on 2020 to 2023 and checked on 2024 to November 2026, this one did best. No take
+profit fixed the worst drop. On the exchange it rests under an emergency stop, about 20% from the price, which is moved as the
 price moves and fills only when nothing is there to move it. See
 [the emergency stop](../agent/following.md#6-the-emergency-stop).
