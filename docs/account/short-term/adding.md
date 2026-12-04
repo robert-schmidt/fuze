@@ -56,4 +56,4 @@ closing early made no measurable difference. See [What the tests found](../../re
 
 ## In the account
 
-Only the short-term book adds this way. The [slow trend position](../trend.md) is resized every 4 hours by its own rule.
+Only the short-term book adds this way. The [slow trend position](../trend.md) is sized once when it opens and then held.

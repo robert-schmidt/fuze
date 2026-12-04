@@ -30,6 +30,7 @@ MIN_DIFF_USD = 10.0  # ignore changes smaller than this ...
 MIN_DIFF_FRAC = 0.02  # ... or than 2% of the balance, unless the target is zero
 NOISE_USD = 1.0  # a difference under a dollar (balance and price wiggle) is not worth a word
 RECHECK_S = 300.0  # on the same revision, compare what the signal asks for with what is held this often
+SLOW_OVER = 2.0  # a held slow part more than this many times what the signal asks for now is sized again (a withdrawal)
 RECHECK_FRAC = 0.10  # ... and correct only a coin that is off by more than this share of its size (and the band
 #                      above): x drifting with the price alone must not cause small orders every few minutes
 STALE_S = 60.0  # no valid message for this long = offline
@@ -283,6 +284,25 @@ def _explain(before, after) -> tuple | None:
     return part, after[part][1] if after[part][0] else before[part][1]
 
 
+def hold_slow(signal, trend, base, px, kept, changed) -> dict:
+    """The slow (trend) part is sized once and then held, as the server holds its own: while the signal's `trend.id` and
+    side are the same, the part keeps the units it was given, so its entry stays the price it was opened at (the multiple
+    `trend.x` moves with the server's balance and the price; following it would buy and sell small pieces for weeks). It
+    is sized again on a new id, a new side, changed limits, or when what is held is over SLOW_OVER times what is asked.
+    Changes `trend` ({coin: multiple}) in place; -> {coin: {"id", "units"}} to remember. No id: sized as before."""
+    out = {}
+    for c, x in trend.items():
+        tid = signal["targets"][c]["trend"].get("id")
+        if tid is None or not x:
+            continue
+        s = kept.get(c)
+        if s and s["id"] == tid and not changed and s["units"] * x > 0 and abs(s["units"]) * px[c] <= SLOW_OVER * abs(x) * base:
+            trend[c], out[c] = s["units"] * px[c] / base, s
+        else:
+            out[c] = {"id": tid, "units": x * base / px[c]}
+    return out
+
+
 def decide(signal, received_at, now, account, cfg, flags, memory) -> Decision:
     m = migrate(memory)
     real, held = account["balance"], account["positions"]
@@ -299,7 +319,7 @@ def decide(signal, received_at, now, account, cfg, flags, memory) -> Decision:
     m["prots"], m["done"] = prots, done
 
     def close(reason):
-        m.update(rev=None, set={c: 0.0 for c in COINS}, wanted={c: 0.0 for c in COINS}, parts={}, waiting={})
+        m.update(rev=None, set={c: 0.0 for c in COINS}, wanted={c: 0.0 for c in COINS}, parts={}, waiting={}, slow={})
         return Decision(True, {c: 0.0 for c in COINS}, {}, {}, reason, m, {})
 
     def hold(reason):
@@ -352,6 +372,7 @@ def decide(signal, received_at, now, account, cfg, flags, memory) -> Decision:
         notes.append("Resync: the held position no longer matched what we last set.")
     trend, scalps, skipped = followed(signal, cfg, account.get("absent") or (), held, opened)
     notes += skipped
+    slow = hold_slow(signal, trend, base, px, m.get("slow") or {}, m.get("limits") not in (None, limits))
     wait = {}
     for c in [c for c in scalps if c in pending]:
         del scalps[c]
@@ -385,6 +406,7 @@ def decide(signal, received_at, now, account, cfg, flags, memory) -> Decision:
             wanted[c] = keep + part
             if abs(wanted[c] - held.get(c, 0.0)) * px[c] < 1e-6:  # the same position: no order for a rounding hair
                 wanted[c] = held.get(c, 0.0)
+            slow.pop(c, None)  # sized when it may be opened
             late[c] = f"{NAMES[c]}: {why}, so its trend part is not opened or enlarged now."
     notes += late.values()
     m["waiting"] = {**late, **{c + " scalp": w for c, w in wait.items()}}
@@ -415,7 +437,7 @@ def decide(signal, received_at, now, account, cfg, flags, memory) -> Decision:
         why = _explain((m.get("parts") or {}).get(c) or {"trend": [0.0, 0], "scalp": [0.0, 0]}, parts[c])
         if why:
             explained[c] = why
-    m.update(rev=rev, set=targets, limits=limits, parts=parts)
+    m.update(rev=rev, set=targets, limits=limits, parts=parts, slow=slow)
 
     def words(v):
         return "none" if abs(v) < 0.005 else f"{'short' if v < 0 else 'long'} ${abs(v):,.0f}"

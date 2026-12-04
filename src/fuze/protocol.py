@@ -122,10 +122,12 @@ def clean(msg: dict) -> dict | None:
             return None
         if tr["x"] == 0 and tr["score"] != 0:  # a part with x == 0 has score 0
             return None
+        if "id" in tr and not _int(tr["id"]):  # optional: changes only when the server changes its slow part
+            return None
         if "activity" in t and not _score(t["activity"]):  # optional: left out when the server does not know it
             return None
         out_t[coin] = {"x": float(t["x"]), "px": float(t["px"]),
-                       "trend": {"x": float(tr["x"]), "score": tr["score"]},
+                       "trend": {"x": float(tr["x"]), "score": tr["score"], **({"id": tr["id"]} if "id" in tr else {})},
                        **({"activity": t["activity"]} if "activity" in t else {})}
     if msg["state"] == "live" and not out_t:
         return None

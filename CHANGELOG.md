@@ -3,6 +3,19 @@
 What changed in each version of the FUZE agent. Every new version asks for a new testnet rehearsal (`fuze rehearse`)
 before mainnet unlocks on a computer again; the entries say whether it changes how orders are sent.
 
+## 0.9.0 (4 December 2026)
+
+This version changes which orders are sent: far fewer for the slow part. Like every version it asks for a new testnet
+rehearsal (`fuze rehearse`) on each computer before mainnet. The real-money locks are unchanged.
+
+- **The slow part is sized once and then held.** The signal now carries `targets[coin].trend.id`, which changes only
+  when our own slow part changes (see [the protocol](docs/PROTOCOL.md)). While a coin's `id` and side are the same, the
+  agent keeps the units it gave the part, so its entry stays the price it was opened at. Before, it followed the
+  multiple `trend.x`, which moves with the price and our balance, and bought and sold small pieces for weeks, so the
+  average entry drifted. It sizes the part again on a new `id` or side, on changed limits, or when what is held is over
+  twice what the signal asks for (after a withdrawal). Your caps and the daily loss stop work as before. Earlier agents
+  keep working: they ignore the field.
+
 ## 0.8.3 (30 November 2026)
 
 Orders are sent as in 0.8.2, with fewer of them. Like every version it asks for a new testnet rehearsal

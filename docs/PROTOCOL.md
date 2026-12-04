@@ -69,7 +69,7 @@ The signature covers the payload **text**. Verify first, parse after. Never re-s
 | `targets` | one entry per coin, keyed by its symbol: BTC, ETH, HYPE, LIT, XMR. A coin is present when the server has its price |
 | `targets[coin].x` | the whole position on that coin, divided by our balance. Negative is short. `0` means none |
 | `targets[coin].px` | the price `x` was computed at. While the coin has a short-term trade it is in Lighter's prices, the same prices as that trade's `tp` and `sl` |
-| `targets[coin].trend` | `{"x", "score"}`: the part of the coin's position with no take profit and stop loss of its own (the slow trend part). It carries the emergency stop only |
+| `targets[coin].trend` | `{"x", "score"}`: the part of the coin's position with no take profit and stop loss of its own (the slow trend part). It carries the emergency stop only. Optional `id`: a whole number that changes only when the server changes its slow part (opens, closes, turns or cuts it). While it and the side are the same, hold the units you gave the part: `trend.x` also moves with the price and the server's balance |
 | `targets[coin].activity` | optional: a whole number from 0 to 100, how busy the coin's market is now against its own last six days (see [What the activity score means](#what-the-activity-score-means)). It moves with the hour and makes no new `rev`, as `px` does not. Left out when the server does not know it |
 | `scalps` | the short-term trades: a list, possibly empty, at most one per coin. Each is the part of that coin's position with its own take profit `tp` and stop loss `sl` (prices on Lighter, where our account trades: the levels our own account rests there), with its `x`, its `id` (a new one for every new trade) and its `score`. `lev` (the leverage the trade was opened with) is for people reading the page; `entry` (its average entry price, optional) is where a follower's `scalp_wait` is measured from; a follower sizes from `x` alone |
 | `scalps[i].activity` | optional: the activity its coin had when that short-term trade opened. Fixed for its `id`, like its `score`: later adds never change it. Left out when the server does not know it, for example for a trade that opened before the score existed |
@@ -82,7 +82,7 @@ An agent refuses a message that breaks any of these, as it refuses a message wit
 - `seq`, `rev`: whole numbers from 0. `ts`, `expires`: finite, `expires` after `ts` and at most 60 s after it.
   `source` and `state`: one of the values above. `why`: text of at most 2,000 characters.
 - `targets`: at most 32 coins, each named by 1 to 20 ASCII letters and digits (BTC, ETH, HYPE, LIT, XMR today). Each
-  has `x` (from -50 to 50), `px` (more than 0) and `trend: {"x", "score"}`. `state: "live"` needs at least one target,
+  has `x` (from -50 to 50), `px` (more than 0) and `trend: {"x", "score"}`, with an optional `id` (a whole number) in `trend`. `state: "live"` needs at least one target,
   counting coins the agent does not know.
 - `scalps`: a list, possibly empty, **at most one per coin**, each coin present in `targets`. Each has `coin`, `x` (not
   0, the same sign as the coin's `x`, `|x|` not larger than the coin's `|x|` + 0.000001), `tp` and `sl` (more than 0),

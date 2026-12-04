@@ -548,3 +548,26 @@ def test_scalp_wait_opens_the_short_only_after_the_bounce():
     assert d3.act and d3.brackets["BTC"]["id"] == 7 and d3.memory["armed"] == {"BTC": 7}
     assert d3.targets["BTC"] == pytest.approx(-1.8 * 0.1 * 1000 / 60200)
     assert run(up, cfg={"scalp_wait": 0.4}).brackets == {}  # 60,240 not reached
+
+
+def test_slow_part_is_held_as_sized_while_its_id_and_side_are_the_same():
+    """0.9.0: the server changes `trend.x` with its balance and the price; a part with the same `id` keeps its units."""
+    part = lambda x, tid, px=60000.0, seq=1: sig(seq=seq, rev=seq, scalp=None, targets={
+        "BTC": {"x": x, "px": px, "trend": {"x": x, "score": 10, "id": tid}}})
+    first = run(part(-1.0, 100), cfg={"max_x": 10.0})
+    units = first.targets["BTC"]
+    assert units == pytest.approx(-1.0 * 0.1 * 1000 / 60000)
+    later = run(part(-1.4, 100, 50000.0, 2), pos={"BTC": units}, cfg={"max_x": 10.0}, memory=first.memory)
+    assert later.targets["BTC"] == units  # a fall in the price and a larger multiple: nothing is sold
+    new = run(part(-1.4, 200, 50000.0, 3), pos={"BTC": units}, cfg={"max_x": 10.0}, memory=later.memory)
+    assert new.targets["BTC"] == pytest.approx(-1.4 * 0.1 * 1000 / 50000)  # the server changed its part: sized again
+    cut = run(part(-0.4, 100, 60000.0, 2), pos={"BTC": units}, cfg={"max_x": 10.0}, memory=first.memory)
+    assert cut.targets["BTC"] == pytest.approx(-0.4 * 0.1 * 1000 / 60000)  # held over twice what is asked: cut back
+    lowered = run(part(-1.0, 100, 50000.0, 2), pos={"BTC": units}, cfg={"max_x": 10.0, "percent": 5.0},
+                  memory=first.memory)
+    assert lowered.targets["BTC"] == pytest.approx(-1.0 * 0.05 * 1000 / 50000)  # changed limits: sized again
+    flipped = run(part(1.0, 100, 60000.0, 2), pos={"BTC": units}, cfg={"max_x": 10.0}, memory=first.memory)
+    assert flipped.targets["BTC"] > 0
+    lost = run(part(-1.4, 100, 50000.0, 2), pos={}, cfg={"max_x": 10.0}, memory=first.memory)
+    assert lost.targets["BTC"] == units  # gone from the account: restored at the size it was given
+    assert run(part(-1.0, 100), cfg={"max_x": 10.0}, flags={"flatten": True}, memory=first.memory).memory["slow"] == {}

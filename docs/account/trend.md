@@ -16,8 +16,11 @@ Every 4 hours (00:00, 04:00, 08:00 ... 20:00 UTC), for each coin:
    to 5 times the balance.
 3. **No pacing.** Until 1 December 2026 the size was the direction times 0.5 divided by the coin's annualised 30-day
    volatility (at most 2), split five ways and paced by the daily Fear & Greed index. That sizing is retired.
-4. **Only meaningful changes.** The account moves to the new size only when the change is at least 5% of the balance,
-   or the side flips.
+4. **Sized once.** Since 4 December 2026 a position is opened at that size and then left as it was opened: nothing is
+   bought or sold while the side holds, so its entry is the price it was opened at. It changes when the side turns, when
+   it closes, or if the balance falls so far that it is worth more than twice its size, when it is cut back. Before
+   4 December the position was brought back to 1 times the balance every 4 hours, which sold more after a fall and
+   bought back after a bounce, so the average entry drifted away from the opening price.
 5. **A coin that snaps back holds nothing.** Once a day, at the first check after midnight UTC, each coin is measured the
    same way: over its last 730 days, did its moves over 2, 5, 10 and 20 days travel as far as single days would add up to,
    or did they tend to turn back? The measure is the average variance ratio at those four spans: 1 means neither, below 1
@@ -31,20 +34,19 @@ The direction rule and its lookbacks were frozen when it went live. They are not
 ## Worked example
 
 Balance $1,000. Bitcoin is down over 14 and 30 days and up over 60, so the direction is -1/3: short. Margin 10% of the
-balance is $100, at 10x a short worth $1,000 (x = -1). Ether is up over all three, so it is long $1,000. Monero is held
+balance is $100, at 10x a short worth $1,000 (x = -1) when it opens. If Bitcoin then falls 10%, the same units are worth
+$900 and nothing is traded. Ether is up over all three, so it is long $1,000. Monero is held
 back (step 5), so it holds nothing.
 
 ## What it is like to hold
 
-- Positions last days (about five on average in history) and change size every 4 hours.
+- Positions last days to weeks, and their size in coins stays the same while they last.
 - In history about one position in four made money; a few large ones carried the result.
 - At this size the swings are large. On April 2020 to November 2026, with costs and funding, the five-coin book at 1 times
-  the balance a coin returned 27.5% a year, with a worst drop of 96% and a worst day of -41% (190 days below -10%).
-  By year: 2020 +60%, 2021 -62%, 2022 +14%, 2023 +176%, 2024 -33%, 2025 +68%, 2026 +136%. The earlier volatility
-  sizing returned 28.9% a year on the same history, with a worst drop of 13%.
-- Since 2 December 2026 each position also has a trailing stop (below). With it, the same history returned 73% a year,
-  with a worst drop of 67% and a worst day of -34%. Most of that gain comes from being out of the market more often:
-  half the size with no exit did about as well (62% a year, worst drop 69%).
+  the balance a coin, sized once and with the trailing stop below, returned 90% a year, with a worst drop of 60% and a
+  worst day of -31%. Re-sized every 4 hours, as it was before 4 December 2026, the same history returned 73% a year with
+  a worst drop of 67%; without the trailing stop 27.5% a year with a worst drop of 96%. The earlier volatility sizing
+  returned 28.9% a year, with a worst drop of 13%.
 - It needs to be judged over months, not days.
 
 ## What the tests found, and what they do not say

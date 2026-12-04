@@ -38,8 +38,10 @@ Every 5 minutes it also re-checks: it compares what the signal asks for at your 
 a coin only when the difference is over the step below **and** over 10% of that coin's position. That corrects drift
 (for example a balance that grew a lot in percent mode) without small orders every few minutes.
 
-It never trades just because the price moved: `x` moves with the price while our position does not, and the re-check's
-10% band is wider than that drift.
+It never trades just because the price moved. `x` moves with the price while our position does not. The slow (trend)
+part is sized once: while the signal's `trend.id` and side are the same, the agent keeps the units it gave that part, so
+its entry stays the price it was opened at. It sizes the part again when we change ours (a new `id` or side), when you
+change your limits, or if what you hold is over twice what the signal asks for (after a withdrawal).
 
 ## 3. Choose the parts
 
