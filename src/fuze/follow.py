@@ -21,7 +21,7 @@ every step. One position per coin, as the exchange holds it.
 
 The horizon (widen()): from 1 (scalper) to 10 (slow). At 1 the agent holds the call as our account does, under our take
 profit and stop loss as they move. Above 1 it opens the call the same way, at a smaller size, with its own take profit
-and stop loss further from the price (wider()); from then on that pair alone closes it: our moves, adds, turns and
+and stop loss further from our entry (wider()); from then on that pair alone closes it: our moves, adds, turns and
 close no longer change it, and our next call on that coin is not followed while it is open. A position keeps the
 horizon it opened at when the user changes the setting.
 
@@ -44,7 +44,7 @@ MIN_DIFF_FRAC = 0.02  # ... or than 2% of the balance, unless the target is zero
 NOISE_USD = 1.0  # a difference under a dollar (balance and price wiggle) is not worth a word
 STALE_S = 60.0  # no valid message for this long = offline
 SCALP_SL_MAX = 0.015  # a call whose stop loss is further than 1.5% from the price is not opened or added to
-WIDEST = 10.0  # horizon 10: take profit and stop loss ten times as far from the price as ours (stop 1% -> 10%)
+WIDEST = 10.0  # horizon 10: take profit and stop loss ten times as far from our entry as ours (stop 1% -> 10%)
 SIZE_POW = 0.3  # ... at that factor ** -0.3 of the size: half at horizon 10, so leverage falls, but far less than the
 #                 stop widens: a full stop loss costs factor ** 0.7 times as much (5 times at 10)
 FAR = 0.5  # no widened level further than half the price away (a short's take profit stays above 0)
@@ -112,26 +112,31 @@ def outside(cfg, activity) -> str:
 
 
 def widen(h: int) -> tuple:
-    """(how many times as far from the price the take profit and stop loss rest, the size factor) at horizon h:
+    """(how many times as far from our entry the take profit and stop loss rest, the size factor) at horizon h:
     (1, 1) at 1, (10, 0.5) at 10, evenly on a log scale between."""
     m = WIDEST ** ((h - 1) / 9)
     return m, m ** -SIZE_POW
 
 
-def wider(call: dict, px: float, m: float) -> tuple:
-    """(tp, sl) of a call at m times its distances from `px`, no further than FAR of the price."""
-    s = 1 if call["side"] == "long" else -1
+def wider(call: dict, m: float) -> tuple:
+    """(tp, sl) of a call at m times their distances from our entry, no further than FAR of it. From our entry, not
+    from the price the agent opens at (owner 2026-12-06): a position opened after a wait (scalp_wait) or late keeps
+    its full width; a price between our take profit and stop loss is always inside the wider pair."""
+    e, s = call["entry"], (1 if call["side"] == "long" else -1)
 
     def far(level):
-        return min(FAR, m * abs(level - px) / px)
+        return min(FAR, m * abs(level - e) / e)
 
-    return px * (1 + s * far(call["tp"])), px * (1 - s * far(call["sl"]))
+    return e * (1 + s * far(call["tp"])), e * (1 - s * far(call["sl"]))
 
 
 def entry_units(call: dict, px: float, cfg, bal: float, h: int) -> float:
-    """One entry of a call in coin units, signed: sized on the distance from `px` to our stop loss (sizing.entry_usd),
-    times the horizon's size factor."""
-    usd = entry_usd(cfg, bal, call["confidence"], abs(px - call["sl"]) / px, widen(h)[1])
+    """One entry of a call in coin units, signed: sized on the distance from `px` to the stop loss it rests under (ours,
+    or at a horizon above 1 the wider one, over its widening m: so an entry loses risk_per_trade x m x the size factor
+    at its own stop wherever it opens), times the horizon's size factor (sizing.entry_usd)."""
+    m, f = widen(h)
+    sl = call["sl"] if h == 1 else wider(call, m)[1]
+    usd = entry_usd(cfg, bal, call["confidence"], abs(px - sl) / px / m, f)
     return (1 if call["side"] == "long" else -1) * usd / px
 
 
@@ -446,7 +451,7 @@ def decide(signal, received_at, now, account, cfg, flags, memory) -> Decision:
         k = calls[c]
         tp, sl = (k["tp"], k["sl"]) if cur["h"] == 1 else \
             (prots[c]["tp"], prots[c]["sl"]) if (prots.get(c) or {}).get("id") == k["id"] else \
-            wider(k, px[c], widen(cur["h"])[0])
+            wider(k, widen(cur["h"])[0])
         cur["risk"] = at_stop(wanted[c] * px[c], abs(px[c] - sl) / px[c], bal)
         # the pair is the call's size (agent.protect: never more than is held); what else is held, a piece added by
         # hand or a step under the smallest change, rests under the emergency stop

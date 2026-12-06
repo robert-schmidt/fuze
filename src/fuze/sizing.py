@@ -140,7 +140,7 @@ def horizon_words(cfg) -> str:
                 "when we close.")
     m, f = widen(h)
     return (f"Horizon: {h} of 10, {'slow' if h == 10 else 'between scalper and slow'}. A trade opens on our signal at "
-            f"{f:.0%} of the size, with its take profit and stop loss {m:.1f} times as far from the price as ours "
+            f"{f:.0%} of the size, with its take profit and stop loss {m:.1f} times as far from our entry as ours "
             f"(a 1% stop becomes {m:g}%), and is held until one of them fills, whatever our account does: it does "
             f"not add, and an opposite call does not turn it. A full stop loss costs {m * f:.1f} times what it does at "
             f"horizon 1.").replace(f"{m:g}%", f"{m:.1f}%")

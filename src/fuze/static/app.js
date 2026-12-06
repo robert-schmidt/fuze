@@ -65,7 +65,7 @@ const TIPS = {
   act: "How busy the coin's market is against its own last six days: 0 is its quietest hour, 100 its busiest. A call keeps the score its coin had when we opened it, and your agent opens the call only when that score is inside your activity allowed. It says nothing about how likely a win is.",
   ourentries: "How many times our account has bought into this call (sold, for a short): the first entry and each add. When it adds, your agent adds one entry too, up to your adds per call, at horizon 1 only.",
   entry: "The average price of all entries. For one of our calls, our account's; for your position, your own, as the exchange shows it.",
-  tpsl: "Two orders that close the whole position: the take profit in profit, the stop loss at a loss. When one fills, the other is cancelled. At horizon 1 they are our call's and move when ours move; above 1 they are your agent's own, further from the price, and stay where they were placed. On Lighter they rest on the exchange, so they work while your agent is off.",
+  tpsl: "Two orders that close the whole position: the take profit in profit, the stop loss at a loss. When one fills, the other is cancelled. At horizon 1 they are our call's and move when ours move; above 1 they are your agent's own, further from our entry, and stay where they were placed. On Lighter they rest on the exchange, so they work while your agent is off.",
   rev: "Goes up each time one of our calls opens, adds, moves its take profit or stop loss, or closes. Your agent acts on each new revision.",
   size: "What your agent holds of this coin, in coins and in dollars at the price now. Your agent sized it itself, from your risk per trade, the call's stop loss and confidence, your horizon and your caps. The signal carries no size.",
   margin: "The money this position ties up on Lighter: its value at the entry divided by its market's leverage. Your agent sets each market to the highest leverage Lighter allows there, in cross margin: all positions draw on the one account balance, so a loss on one is paid from the whole balance.",
@@ -199,7 +199,7 @@ function position(d, p, box) {
   if (num(p.tp) && num(p.sl)) card.append(rail(d, p, box));
   const cap = h("p", {className: "cap"});
   if (num(p.tp) && num(p.sl)) cap.append(h("b", {text: !p.protected ? "Its take profit and stop loss are not shown on the exchange right now." : live ? "Its take profit and stop loss rest on the exchange." : d.agent.running ? "Its take profit and stop loss are set in the simulated account." : "Its take profit and stop loss are set in the simulated account, which checks them only while your agent runs."}),
-    H === 1 ? " Our call's levels: they move when ours move, and your agent adds, turns and closes with our account." : ` Its own levels, ${far.toFixed(1)} times as far from the price as our call's: held until one of them fills, whatever our account does.`);
+    H === 1 ? " Our call's levels: they move when ours move, and your agent adds, turns and closes with our account." : ` Its own levels, ${far.toFixed(1)} times as far from our entry as our call's: held until one of them fills, whatever our account does.`);
   else cap.append(h("b", {text: "No take profit or stop loss of its own"}), num(p.stop) ? ": the emergency stop covers it." : ".");
   card.append(cap);
   return card;

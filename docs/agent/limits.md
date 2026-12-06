@@ -48,7 +48,7 @@ see [Sizing: Leverage and margin on Lighter](sizing.md#leverage-and-margin-on-li
 - **1, the scalper (standard):** each call is held as our account holds it, under our take profit and stop loss as they
   move: the agent adds when we add (up to your adds per call), turns when we turn, and closes when we close.
 - **2 to 10, slower:** a call opens at a smaller size, with its own take profit and stop loss m = 10^((h-1)/9) times
-  as far from the price as ours, and is held until one of them fills, whatever our account does: it does not add, and
+  as far from our entry as ours, and is held until one of them fills, whatever our account does: it does not add, and
   an opposite call does not turn it. Our next call on that coin is not followed while it is open.
 
 | Horizon | Take profit and stop loss, times ours | Size | Loss at a full stop loss, times horizon 1 |

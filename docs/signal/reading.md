@@ -70,7 +70,7 @@ The message says nothing about size; your agent decides. With the standard setti
   LIT's cap of 5 times the balance allows.
 - Together $5,000, above the standard exposure cap of 3 times the balance: both are scaled down, to about $1,800 and $1,200.
 
-At horizon 10 each entry is half the size, with each take profit and stop loss ten times as far from the price, and the
+At horizon 10 each entry is half the size, with each take profit and stop loss ten times as far from our entry, and the
 position is held until one of them fills (see [Limits: Horizon](../agent/limits.md#horizon)).
 
 An agent with the standard activity allowed, from 0 to 100, opens at any activity. With an activity allowed from 30 to

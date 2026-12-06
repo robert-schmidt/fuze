@@ -171,7 +171,7 @@ smallest order. On Lighter the agent sets each market to that leverage, cross ma
 At horizon 1 the agent rests the call's own `tp` and `sl` on the exchange for the whole position and moves them when the
 signal does. From the horizon `h` it takes a bracket factor `m = 10^((h-1)/9)` and a size factor `f = m^-0.3`: 1 and 1
 at horizon 1, 10 and 0.5 at horizon 10. Above horizon 1 the agent opens at `f` of the size and rests its own `tp` and
-`sl`, each `m` times as far from the price at which it opens as the call's (and at most half the price away). It holds
+`sl`, each `m` times as far from our entry as the call's (and at most half the price away). It holds
 that position until one of them fills: later revisions of the call (adds, moved levels, a turn, its close) and the next
 call on that coin do not change it. A position keeps the horizon it opened at. A `flat` state, removing the coin from
 `coins`, and the agent's own daily loss stop, `stale_flat_min` and flatten close it. Anything a pair does not cover

@@ -90,7 +90,9 @@ def test_a_wide_position_cut_by_the_caps_stays_at_what_its_pair_covers():
     d = run(sig(call=K877, prices={"BTC": 43817.0, "ETH": 2000.0}), **FOLLOW2)  # bounced past 43,809: opened
     b = d.brackets["BTC"]
     assert d.targets["BTC"] * 43817 == pytest.approx(-1000.0) and b["units"] == d.targets["BTC"]
-    assert b["sl"] == pytest.approx(44142.56, abs=0.01) and b["h"] == 5  # 2.78 times ours, from the price it opened at
+    # 2.78 times ours from our entry 43,678 (since 0.13.2; 0.11 to 0.13.1 widened from the price it opened at, 44,142.56,
+    # so the 0.3% wait left the stop at 0.74% instead of the full width)
+    assert b["sl"] == pytest.approx(43678 + widen(5)[0] * 256, abs=0.01) and b["h"] == 5
     held = {"BTC": d.targets["BTC"]}
     added = sig(seq=2, rev=2, call={**K877, "entries": 2}, prices={"BTC": 43962.0, "ETH": 2000.0})
     d2 = run(added, pos=held, brackets={"BTC": 877}, memory=placed(d), **FOLLOW2)
@@ -110,7 +112,7 @@ def test_the_simulated_agent_closes_a_capped_wide_position_whole_at_its_own_stop
             return lambda *a, **k: None
 
     a = Agent(home=config.ensure_home(), keys=signer.keys, clock=lambda: t[0], sleep=lambda s: None, reporter=Rec())
-    for px, rev, n in ((43817.0, 1, 1), (43962.0, 2, 2), (44145.0, 2, 2)):  # opened, our account adds, its stop
+    for px, rev, n in ((43817.0, 1, 1), (43962.0, 2, 2), (44400.0, 2, 2)):  # opened, our account adds, its stop (44,390)
         t[0] += 300
         a.handle(json.dumps(signer.envelope(payload(seq=int(t[0]), rev=rev, ts=t[0], expires=t[0] + 60,
                                                     prices={"BTC": px, "ETH": 2000.0}, call={**K877, "entries": n}))))
@@ -219,3 +221,15 @@ def test_a_wide_position_from_0_10_reports_its_risk_at_its_own_stop():
     # 0.0814 BTC with its stop 4,200 above 60,000, on $1,000: 34.19% of the balance
     assert d.memory["calls"]["BTC"]["risk"] == pytest.approx(34.19, abs=0.01) and "34.19% of the balance" in d.reason
     assert d.brackets["BTC"]["tp"] == 54000.0 and d.targets["BTC"] == -0.0814  # its own pair, held as it was
+
+
+def test_a_wide_pair_is_measured_from_our_entry_and_risks_the_same_after_a_bounce():
+    """Owner 2026-12-06 ("fix it"): the wider pair is m times our distances from our entry, not from the price the
+    agent opens at, so a position opened after a wait keeps its full width; it is sized on its own stop, so it risks
+    the same share of the balance wherever it opens."""
+    at, later = run(sig()), run(sig(prices={"BTC": 60200.0, "ETH": 2000.0}))  # opened at our entry; after a bounce up
+    for d in (at, later):
+        b = d.brackets["BTC"]
+        assert b["tp"] == pytest.approx(60000 * (1 - 0.10)) and b["sl"] == pytest.approx(60000 * (1 + 0.07))
+    assert later.brackets["BTC"]["risk"] == pytest.approx(at.brackets["BTC"]["risk"], rel=1e-9)
+    assert abs(later.targets["BTC"]) > abs(at.targets["BTC"])  # closer to its stop, so a larger size for the same risk

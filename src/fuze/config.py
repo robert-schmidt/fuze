@@ -35,7 +35,7 @@ DEFAULTS = {
     # (a short waits for a bounce up, a long for a dip): a better price, fewer trades (follow.wait_check). 0: at once.
     "scalp_wait": 0.0,
     # Scalper or slow, from 1 to 10 (follow.widen): a position opened at horizon h rests its take profit and stop loss
-    # 10^((h-1)/9) times as far from the price as ours (1: ours, 10: ten times), at a smaller size (10: half), and is
+    # 10^((h-1)/9) times as far from our entry as ours (1: ours, 10: ten times), at a smaller size (10: half), and is
     # held until one of them fills. 1 follows our account's trade, its moves and its close.
     "horizon": 1,
     "testnet_account": None,  # Lighter account index (public: it is in the explorer's address); set with `fuze keys`

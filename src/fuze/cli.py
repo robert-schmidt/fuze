@@ -880,7 +880,7 @@ def _interview(cfg) -> dict:
                 print(f"  {e}")
 
     ask("Scalper or slow? Horizon 1 to 10. 1, the scalper: each call is held as our account holds it: the agent adds "
-        "when we add, turns when we turn and closes when we close. 10, slow: the take profit and stop loss rest ten times as far from the price (a 1% stop becomes 10%), at "
+        "when we add, turns when we turn and closes when we close. 10, slow: the take profit and stop loss rest ten times as far from our entry (a 1% stop becomes 10%), at "
         "half the size, and the position is held until one of them fills. Between: in between.", f"{cfg['horizon']}",
         lambda t: {"horizon": _whole(t, "horizon")})
     ask("Risk per trade: how much of your balance may one entry lose if its stop loss fills, in percent (0.1 to 10, "

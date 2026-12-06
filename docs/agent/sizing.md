@@ -25,6 +25,9 @@ entry value = risk_per_trade% × your balance ÷ distance to the stop loss × co
 - **Confidence factor:** 1 at confidence 0.50, rising in a straight line to 2 at 0.60 and above (1.5 at 0.55). Our own
   account takes more leverage on a surer call in the same way.
 - **Horizon factor:** 1 at horizon 1, smaller above it (half at 10). See [Limits: Horizon](limits.md#horizon).
+- **Distance to the stop loss** at a horizon above 1: the agent's own stop loss rests m times as far from our entry as
+  ours (m = 10 at horizon 10); the distance counted is the one from the price to that stop loss, divided by m. An entry
+  opened after a wait or a bounce therefore keeps the full width and risks the same share of your balance at its stop.
 
 | Setting | Flag | Range | Default |
 |---|---|---|---|

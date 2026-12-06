@@ -82,7 +82,8 @@ the activity score say nothing certain about whether a call wins; nothing we mea
 ## 4. Size each entry
 
 One entry's value is your risk per trade, in percent of your balance, divided by the distance from the price to our stop
-loss (never counted under 0.5%), times the confidence factor (1 at confidence 0.50, rising to 2 at 0.60 and above),
+loss (never counted under 0.5%; at a horizon above 1, the distance to its own wider stop loss divided by how many times
+wider it is, so it risks the same share wherever it opens), times the confidence factor (1 at confidence 0.50, rising to 2 at 0.60 and above),
 times your horizon's size factor (1 at horizon 1, half at 10). See [Sizing](sizing.md) for worked examples. A position
 is the sum of its entries. Then, every step:
 
@@ -110,7 +111,7 @@ rest, and how long the position is held, is your **horizon**: a whole number fro
   loss, moved when we move them, our adds followed up to your adds per call, turned when we turn and closed when we
   close.
 - **Horizon 2 to 10, slower.** The agent opens on our call the same way, but its take profit and stop loss rest
-  m = 10^((h-1)/9) times as far from the price as ours, at m^-0.3 of the size. From then on that pair alone closes
+  m = 10^((h-1)/9) times as far from our entry as ours, at m^-0.3 of the size. From then on that pair alone closes
   it: our moves, adds, turns and close no longer change it, and while it is open our next call on that coin is not
   followed ("Bitcoin: the position opened on call 4411 is held until its own take profit or stop loss; call 4420 is not
   followed."). When one end fills, the next call on that coin is followed again.

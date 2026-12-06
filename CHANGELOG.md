@@ -3,6 +3,15 @@
 What changed in each version of the FUZE agent. Every new version asks for a new testnet rehearsal (`fuze rehearse`)
 before mainnet unlocks on a computer again; the entries say whether it changes how orders are sent.
 
+## 0.13.2 (6 December 2026)
+
+This version changes which orders are sent at a horizon above 1: the agent's own take profit and stop loss now rest m
+times our distances from **our entry**, not from the price at which the agent opens (owner, 6 December 2026). A
+position opened after a wait (`scalp_wait`) or a bounce keeps its full width: on our follower at horizon 5 the stop was
+0.74% away after a 0.3% wait instead of 1.6%. An entry is sized on the distance to that stop over m, so it risks the
+same share of your balance at its stop wherever it opens; closer to the stop, the size is larger. Positions already
+held keep the pair they rest under.
+
 ## 0.13.1 (6 December 2026)
 
 This version changes which orders are sent in one case. A position opened at a horizon above 1 that a cap cut at its
