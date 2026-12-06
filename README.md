@@ -6,19 +6,27 @@
 
 **F**utures signals, **U**ser-side, **Z**ero-custody **E**xecution.
 
-**Vibe trading, with your limits.** Tell your AI coding tool (Claude Code, Codex, GitHub Copilot, Cursor and others),
-in plain words, "follow the FUZE signal with 5% of my balance". It installs and sets up this agent for you, on your
-machine and your own account. Your limits stay yours: you can raise or lower them at any time, yourself or by asking
-your AI tool (a raise is confirmed with `RAISE`). FUZE's MCP server can only lower them and stop the agent. The mode
-(simulation, test money, real money) and your exchange key are typed by you in your own terminal. Those typed steps stop the MCP tools, scripts and mistakes, not a program that already runs
-as you with shell access: see [What the confirmations protect against](#what-the-confirmations-protect-against).
-No promise of profit: the signal is one account's trading, and that account can lose.
+FUZE publishes signed trading calls on Bitcoin, Ether, HYPE, LIT and Monero (XMR) perpetual futures. Each call is
+one coin, long or short, with a confidence from 0.50 to 1, its entries, its average entry, its take profit and its stop
+loss, and never an amount.
 
-A FUZE server publishes, signed, the position that our own trading account holds on Bitcoin, Ether, HYPE, LIT
-and Monero (XMR) perpetual futures: short-term trades, one per coin at most, each with its take profit, stop loss and risk score. This agent checks every message against a key built into the code, and follows that position on **your**
-account at the size, limits and horizon **you** set: from 1, the scalper, which holds each trade as we do, to 10,
-slow, which holds it longer under a take profit and stop loss further out. Nobody else holds your keys or your money. The AI tool watches and
-controls the agent through an MCP server that can only make things safer.
+Our algorithm and an AI make the calls. Every call is traded first on our own account (practice money at a real
+exchange's prices for now), so each one has a public result, with its orders time-stamped in a Bitcoin block. The
+account is the calls' track record, not a position to copy.
+
+This agent never copies our position or our size. It checks every message against a key built into its code, reads
+each call, and decides on **your** account, by **your** settings, whether to open, add, turn or close, and how big:
+each entry is sized from your risk per trade, inside your limits, at your horizon (from 1, the scalper, which adds,
+turns and closes with each call, to 10, slow, which holds it longer under a take profit and stop loss further out).
+Nobody else holds your keys or your money. No promise of profit: the calls can lose, and so can you.
+
+**Vibe trading, with your limits.** Tell your AI coding tool (Claude Code, Codex, GitHub Copilot, Cursor and others),
+in plain words, "follow the FUZE signal, risking 1% of my balance per trade". It installs and sets up this agent for
+you, on your machine and your own account. Your limits stay yours: you can raise or lower them at any time, yourself or
+by asking your AI tool (a raise is confirmed with `RAISE`). FUZE's MCP server can only lower them and stop the agent.
+The mode (simulation, test money, real money) and your exchange key are typed by you in your own terminal. Those typed
+steps stop the MCP tools, scripts and mistakes, not a program that already runs as you with shell access: see
+[What the confirmations protect against](#what-the-confirmations-protect-against).
 
 FUZE is not affiliated with Lighter or with any exchange or AI tool named here.
 
@@ -28,9 +36,9 @@ The first three are on [fuze.trade](https://fuze.trade), updated every few secon
 
 <p align="center"><a href="https://fuze.trade"><img src=".github/readme/site-home.png" alt="The fuze.trade homepage: a signed crypto futures signal you follow with your own keys" width="100%"></a></p>
 
-**The account the signal comes from.** Every position, its size as a multiple of the balance, its take profit and stop
-loss, its risk score and its result so far, with every order time-stamped in a Bitcoin block. Practice money for now,
-at a real exchange's prices.
+**The calls' track record.** Every call as our own account traded it: its side, its confidence, its take profit and
+stop loss, our size and its result so far, with every order time-stamped in a Bitcoin block. Practice money for now, at
+a real exchange's prices.
 
 <p align="center"><a href="https://fuze.trade/#account"><img src=".github/readme/site-account.png" alt="The account right now: open positions with size, entry, take profit, stop loss, risk and result" width="100%"></a></p>
 
@@ -57,12 +65,13 @@ including order matching and liquidations" (https://lighter.xyz). A standard acc
 orders (https://docs.lighter.xyz/trading/trading-fees.md).
 
 Start in simulation, then testnet with small sizes, and watch it; mainnet after that. The signal server is
-https://fuze.trade (`/v3/signal`, `/v3/stream`; agent 0.7.0 and later read version 3 only, older agents keep reading `/v2/signal` or `/v1/signal`); the code is at https://github.com/robert-schmidt/fuze.
+https://fuze.trade (`/v4/signal`, `/v4/stream`; agent 0.11.0 and later read version 4, and earlier versions are no
+longer served); the code is at https://github.com/robert-schmidt/fuze.
 
 ## Three modes
 
-The signal is the same in every mode: per coin, our position divided by our balance (`x`). Because it is a ratio, any
-mode follows any of our accounts (`source` in the signal: our practice account `paper`, `testnet` or `mainnet`). When
+The signal is the same in every mode: per coin, our call, with no size. Because each agent sizes from its own balance,
+any mode follows any of our accounts (`source` in the signal: our practice account `paper`, `testnet` or `mainnet`). When
 your mode risks more real money than the account you follow, for example real money following our practice account,
 `fuze status`, `fuze check` and the MCP `status` tool say so in plain words.
 
@@ -104,8 +113,9 @@ your mode risks more real money than the account you follow, for example real mo
   anything else and never sends a blind second order; an order in flight is written to disk first, so a restart reads
   the account instead of sending it again; reductions are reduce-only; every market order has a worst price (0.5%
   past the signal's price to open, 2% to close); sizes and prices are rounded to the decimals and minimum order
-  Lighter publishes; each trade rests under its own take profit and stop loss on the exchange, sized to it, re-placed
-  when it changes and cancelled when it closes, and if the exchange does not show them, the trade is closed; anything
+  Lighter publishes; each position rests under its own take profit and stop loss on the exchange, sized to it,
+  re-placed when it changes and cancelled before any order that closes or turns it, and if the exchange does not show
+  them, the position is closed; anything
   no pair covers rests under an emergency stop about 20% from the price, moved with the price while a live signal is
   followed, so a position nobody is watching has an order behind it
   ([docs/agent/following.md](docs/agent/following.md#6-the-emergency-stop)).
@@ -116,7 +126,7 @@ your mode risks more real money than the account you follow, for example real mo
   nothing. The agent reports its trades and results to our server (sizes as multiples of your balance, results in
   percent, no dollar amounts): private unless you choose public, with no off switch.
   [docs/agent/sharing.md](docs/agent/sharing.md) lists every field.
-- Not advice. The signal is one account's position, and your agent follows it inside the limits you set. That account can lose, and so can yours.
+- Not advice. The signal is our calls, and your agent decides on them by the settings you choose. The calls can lose, and so can you.
 - Not a promise of results. We make no performance claims.
 
 ## Install and set up
@@ -256,108 +266,109 @@ where a key is stored. Links lead to [fuze.trade](https://fuze.trade) (our publi
 ## How following works
 
 1. Every message is checked in this order: the key is pinned in this code and the signature is valid; protocol
-   version 3 (a version 1 or 2 message is refused; a coin this agent does not know is checked like the others, then
-   ignored and named once in the log); its time stamp `ts` is later than the last one accepted (kept on disk in `guard.json`, so a restart
-   cannot be replayed); it has not expired (a message lives at most 60 s after `ts`) and is not more than 30 s in the
-   future. Then every field is checked for type and range. Anything that fails is dropped. See
-   [docs/PROTOCOL.md](docs/PROTOCOL.md).
-2. The agent acts when our position changes (a new revision), on the first message after it starts, when your
-   position no longer matches what it last set, and when your limits change: `fuze limits` or the MCP tool
-   `lower_limits` resize the held position within seconds, on the same revision (a lowered limit shrinks every coin,
-   even by less than the smallest change below). Every 5 minutes it also compares
-   what the signal asks for with what you hold and corrects a coin only when it is more than 10% off (and over the
-   smallest change below), so `x` moving with the price alone never causes a trade.
-3. Our account holds one short-term trade per coin at most, and since 6 December 2026 nothing else (the signal's trend
-   part is 0 on every coin, and this agent ignores it). For each coin among your `coins`, the agent takes our
-   short-term trade whole when its risk score at your horizon is at or under your `risk_allowed`, and skips it whole
-   otherwise; a coin not among your coins is closed and never opened. With an activity allowed narrower than the
-   standard 0 to 100 (`activity_min`, `activity_max`), a short-term trade opened at an activity outside it is skipped
-   whole; nothing is closed because of activity. `fuze status` says each skip in plain words. The score says how much
-   of the balance a trade can lose on a bad day, in tenths of a percent; it does not say how likely it is to win.
-   Your position per coin is sized as you chose (see [How big are my positions](#how-big-are-my-positions)), then
-   cut to your cap per position (and HYPE to 20, LIT to 5, XMR to 10 times your balance, the highest leverage Lighter
-   allows on them), then the total across coins is cut down to your `max_x` if it is larger. Changes
-   smaller than the larger of $10 and 2% of your balance are skipped, unless the target is zero. So a small size can
-   mean nothing is held: with a fixed $10 the signal may ask for $17 of Bitcoin, under the $20 step of a $1,000
-   balance. `fuze status`, the MCP `status` tool and the local page show, per coin, what the signal asks for and what
-   you hold in dollars, and say when the difference is under that step; `fuze limits` warns when a size can never
-   open anything at the current signal.
-4. Each short-term trade followed gets its own take profit and stop loss, one pair per coin (on Lighter: resting on
-   the exchange). If our stop loss is on the wrong side of the price or more than 1.5% away, or our take profit is on
-   the wrong side, or the trade is under the exchange's smallest order, it is not opened (the other coins are). Your
-   **horizon** (1 to 10, standard 1) decides where the pair rests and how long the position is held:
-   - at 1, the scalper, it is our take profit and stop loss, moved when we move them; adds are followed and the
-     position closes when ours does;
-   - above 1 the agent opens on our trade at a smaller size, with its own take profit and stop loss further out, and
-     holds the position until one of them fills, whatever our account does after; our next trade on that coin is not
+   version 4 (a message of an earlier version is refused; a coin this agent does not know is checked like the others,
+   then ignored and named once in the log); its time stamp `ts` is later than the last one accepted (kept on disk in
+   `guard.json`, so a restart cannot be replayed); it has not expired (a message lives at most 60 s after `ts`) and is
+   not more than 30 s in the future. Then every field is checked for type and range. Anything that fails is dropped.
+   See [docs/PROTOCOL.md](docs/PROTOCOL.md).
+2. The agent acts when a call changes (a new revision: a call opened, added, moved its take profit or stop loss, or
+   closed), on the first message after it starts, when your position no longer matches what it last set, and when
+   your limits change: `fuze limits` or the MCP tool `lower_limits` apply your caps to what you hold within seconds, on
+   the same revision, and a new risk per trade to the next entry. It never trades because the price moved: a size is
+   fixed when each entry is taken.
+3. For each coin among your `coins`, the agent decides on its own:
+   - **open** a call it does not hold, with one entry;
+   - **add** one entry when our account adds to the call, up to your `max_adds` (standard 4, horizon 1 only);
+   - **turn** when a new call is on the other side (horizon 1): cancel the take profit and stop loss, close with a
+     reduce-only order, then open the new side;
+   - **close** when our call ends (horizon 1).
+
+   A coin not among your coins is closed and never opened. With an activity allowed narrower than the standard 0 to
+   100 (`activity_min`, `activity_max`), a call opened at an activity outside it is skipped whole; nothing is closed
+   because of activity. If our stop loss is on the wrong side of the price or more than 1.5% away, or our take profit
+   is on the wrong side, a call is not opened and an add not followed. `fuze status` says each skip in plain words.
+4. Each entry is sized from your **risk per trade** (see [How big are my positions](#how-big-are-my-positions)), then
+   the position is cut to your cap per position (and HYPE to 20, LIT to 5, XMR to 10 times your balance, the highest
+   leverage Lighter allows on them), then the total across coins is cut down to your `max_x` if it is larger. Changes
+   smaller than the larger of $10 and 2% of your balance are skipped, unless the target is zero. `fuze status`, the MCP
+   `status` tool and the local page show, per coin, what the agent aims for and what you hold in dollars.
+5. Each call held gets its own take profit and stop loss for the whole position, one pair per coin (on Lighter:
+   resting on the exchange), placed again after an add. Your **horizon** (1 to 10, standard 1) decides where the pair
+   rests and how long the position is held:
+   - at 1, the scalper, it is our take profit and stop loss, moved when we move them; adds and turns are followed and
+     the position closes when ours does;
+   - above 1 the agent opens on our call at a smaller size, with its own take profit and stop loss further out, and
+     holds the position until one of them fills, whatever our account does after; our next call on that coin is not
      followed meanwhile. At horizon 10 the pair rests ten times as far as ours and the size is half: our stop 1% and
-     take profit 1.5% become 10% and 15%. A trade's risk score at your horizon grows with the wider stop and shrinks
-     with the smaller size (5 times ours at 10), and your `risk_allowed` applies to that score.
+     take profit 1.5% become 10% and 15%, and a full stop loss costs 5 times what it does at horizon 1.
 
    Anything no pair covers rests under an emergency stop 20% from the price, which the agent moves with the price and
    which fills only when the agent is off, paused or without a live signal.
-5. Signal says `flat`: close everything and stay out. Signal `offline`, expired, or nothing valid for 60 seconds: hold
+6. Signal says `flat`: close everything and stay out. Signal `offline`, expired, or nothing valid for 60 seconds: hold
    what you have, open nothing new. With `stale_flat_min` set, close everything after that many minutes without a
    live signal.
 
 ## How big are my positions
 
-The signal says, per coin, how big our position is compared with our balance: `x`, for example 1.8 when we hold
-Bitcoin worth 1.8 times our balance (negative is short). You choose how much of your money follows that, at
-`fuze init` (it asks; Enter keeps the default) and later with `fuze limits`:
+The signal carries no size: per coin it gives our call, how sure it is (confidence 0.50 to 1) and where its stop loss
+rests. You choose how much one entry may lose, your **risk per trade**, at `fuze init` (it asks; Enter keeps
+the default) and later with `fuze limits`:
 
-| Choice | Setting | Your position on a coin | With $1,000 and our position at 1.8 times our balance |
+```
+entry value = risk per trade × your balance ÷ distance to the stop loss × confidence factor × horizon factor
+```
+
+The distance to the stop loss is never counted under 0.5%. The confidence factor is 1 at confidence 0.50, rising to 2
+at 0.60 and above. The horizon factor is 1 at horizon 1, half at 10.
+
+| Setting | Flag | What it does | With $1,000, a Bitcoin call at confidence 0.55, stop loss 1% away |
 |---|---|---|---|
-| **A share of your balance** (default) | `--percent 10` (1 to 100, default 10) | x × 10% × your balance. Grows and shrinks with your balance | $180 of Bitcoin; $360 once your balance is $2,000 |
-| **A fixed amount** | `--size-mode fixed --fixed-usd 500` (10 to 1,000,000) | x × $500, whatever your balance is: the size your position has when ours equals our whole balance. Does not grow with your balance | $900 of Bitcoin, also at $2,000 |
-| Cap per position (optional) | `--max-position-usd 300` (10 to 1,000,000, or `off`) | no coin above $300 | $300 instead of $900 in the fixed example |
-| Exposure cap | `--max-x 3` (0.1 to 25) | everything together at most 3 times your **real** balance, in both choices | a fixed amount larger than your balance is cut down here |
+| Risk per trade | `--risk-per-trade 1` (0.1 to 10 percent, standard 1) | what one entry loses at its stop loss, at confidence 0.50 | $1,500 of Bitcoin; a full stop loss loses $15. At 0.5%: $750 |
+| Adds per call | `--max-adds 4` (0 to 10, standard 4) | one entry more each time our account adds, up to this many; 0 never adds | up to five entries |
+| Cap per position (optional) | `--max-position-usd 300` (10 to 1,000,000, or `off`) | no coin above $300 | $300 instead of $1,500 |
+| Exposure cap | `--max-x 3` (0.1 to 25) | everything together at most 3 times your **real** balance | at most $3,000 across coins |
 | Daily loss stop | `--daily-loss 10` (percent, 1 to 50) | if the balance falls 10% in a UTC day, everything closes until the next UTC day | |
-| Horizon | `--horizon 1` (1 to 10, standard 1) | 1, the scalper: each trade held as ours. Higher: a smaller size (half at 10) under a take profit and stop loss further out (ten times ours at 10), held until one fills | at horizon 10 and 10%: $90 of Bitcoin |
-| Risk allowed | `--risk-allowed 60` (0 to 100) | a short-term trade is followed when its risk score at your horizon is at or under this | |
+| Horizon | `--horizon 1` (1 to 10, standard 1) | 1, the scalper: each call held as ours. Higher: a smaller size (half at 10) under a take profit and stop loss further out (ten times ours at 10), held until one fills | at horizon 10: $752, its stop loss 10% away |
 | Coins | `--coins BTC,ETH` (or `all`, standard) | only these coins are followed; any other is closed | |
-| Activity allowed | `--activity-min 30`, `--activity-max 100` (0 to 100, standard 0 and 100) | the agent opens a short-term trade only when the activity its coin had when it opened is in this range | |
-| Short-term wait | `--scalp-wait 0.3` (0 to 10 percent, standard 0) | a short-term trade opens only once the price has moved this far against it from our entry | |
+| Activity allowed | `--activity-min 30`, `--activity-max 100` (0 to 100, standard 0 and 100) | the agent opens a call only when the activity its coin had when it opened is in this range | |
+| Short-term wait | `--scalp-wait 0.3` (0 to 10 percent, standard 0) | a call opens only once the price has moved this far against it from our entry | |
 
-When a cap cuts a coin's position, its take profit and stop loss are sized to what is held.
-
-There is no "same dollar size for every position" choice, on purpose. When our trade closes, our position goes to 0;
-a follower whose every position had the same size whatever our `x` would not know what to hold. So the choice is
-between a share of your balance and a fixed amount, and both size on our `x`.
+A position is the sum of its entries, each fixed when taken. When a cap cuts a coin's position, its take profit and
+stop loss are sized to what is held. More in [docs/agent/sizing.md](docs/agent/sizing.md).
 
 ## Your limits
 
 | Setting | Range | Default | Meaning |
 |---|---|---|---|
-| `size_mode` | `percent` or `fixed` | `percent` | how your size is set (above) |
-| `percent` | 1 – 100 | 10 | share of your balance that follows the signal (percent mode) |
-| `fixed_usd` | 10 – 1,000,000 | 100 | dollars that follow the signal (fixed mode) |
+| `risk_per_trade` | 0.1 – 10 percent | 1 | what one entry loses if its stop loss fills, at confidence 0.50 (twice that at 0.60 and above) |
+| `max_adds` | 0 – 10 | 4 | entries added when our account adds to a call, horizon 1 only; 0 never adds |
 | `max_position_usd` | off, or 10 – 1,000,000 | off | largest position on one coin, in dollars |
 | `max_x` | 0.1 – 25 | 3 | most you hold across coins, as a multiple of your balance |
 | `max_balance_usd` | off, or 10 and up | off | balance ceiling: the agent counts no more than this as your balance, whatever the account holds |
 | `daily_loss_frac` | 1% – 50% | 10% | if the balance falls this much in a UTC day, close everything until the next UTC day |
 | `stale_flat_min` | off, or minutes | off | close everything after this long without a live signal |
-| `horizon` | 1 – 10 | 1 | 1, the scalper: each trade held as our account holds it. Higher: opened at a smaller size (half at 10) under its own take profit and stop loss further out (ten times ours at 10) and held until one fills. Not a raise either way: `risk_allowed` applies to the trade's score at the horizon. A new horizon applies to the next trades |
-| `risk_allowed` | 0 – 100 | 60 | a short-term trade is followed whole when its risk score at your horizon is at or under this, skipped whole above it |
+| `horizon` | 1 – 10 | 1 | 1, the scalper: each call held as our account holds it. Higher: opened at a smaller size (half at 10) under its own take profit and stop loss further out (ten times ours at 10) and held until one fills. A new horizon applies to the next calls |
 | `coins` | among BTC, ETH, HYPE, LIT, XMR | all five | the coins followed; any other is wanted at 0 |
-| `activity_min`, `activity_max` | 0 – 100, the lowest not above the highest | 0 and 100 | the activity allowed: a coin's activity score (how busy its market is now against its own last six days) when a short-term trade opened must be in this range for the agent to open it. Nothing held is closed because of it. The standard opens at any activity |
-| `scalp_wait` | 0 – 10 percent | 0 | open a short-term trade only once the price has moved this far against it from our entry |
+| `activity_min`, `activity_max` | 0 – 100, the lowest not above the highest | 0 and 100 | the activity allowed: a coin's activity score (how busy its market is now against its own last six days) when a call opened must be in this range for the agent to open it. Nothing held is closed because of it. The standard opens at any activity |
+| `scalp_wait` | 0 – 10 percent | 0 | open a call only once the price has moved this far against it from our entry |
 
-`fuze limits` shows them with the worked example at your current balance. Lower any time: `fuze limits --percent 5`,
-`fuze limits --max-position-usd 300`; a running agent resizes to it within seconds (a position held at a horizon above
-1 stays as it was opened). `fuze limits --horizon 10` makes the agent slow from its next trade on; it asks for nothing. Anything that can raise risk
-asks you to type `RAISE` at a terminal, or takes `--confirm RAISE` on the command line, for example when you ask your
-AI tool to raise it (it also applies without a restart): a higher percent, fixed amount, `max_x`, daily loss stop, `stale_flat_min` or `risk_allowed`; adding a coin; a lower `activity_min` or a higher `activity_max`; removing or raising the cap per
-position or the balance ceiling; switching to the other choice when it gives a larger position at your current balance. `fuze init --force`
-replaces an existing config under the same rule. Emergency controls: `fuze pause` (hold, no new orders),
-`fuze flatten` (close all and stay out); `fuze resume` and `fuze unflatten` undo them, only at a terminal and after you
-type `RESUME` or `UNFLATTEN`, like raising. The signal can never loosen your limits.
+`fuze limits` shows them with the worked example at your current balance. Lower any time: `fuze limits
+--risk-per-trade 0.5` (from the next entry), `fuze limits --max-position-usd 300` (a running agent cuts what you hold
+within seconds; a position held at a horizon above 1 stays as it was opened). Anything that can raise risk asks you to
+type `RAISE` at a terminal, or takes `--confirm RAISE` on the command line, for example when you ask your AI tool to
+raise it (it also applies without a restart): a higher risk per trade, adds per call, horizon, `max_x`, daily loss stop
+or `stale_flat_min`; adding a coin; a lower `activity_min` or a higher `activity_max`; removing or raising the cap per
+position or the balance ceiling. `fuze init --force` replaces an existing config under the same rule. Emergency
+controls: `fuze pause` (hold, no new orders), `fuze flatten` (close all and stay out); `fuze resume` and
+`fuze unflatten` undo them, only at a terminal and after you type `RESUME` or `UNFLATTEN`, like raising. The signal can
+never loosen your limits: it carries no size at all.
 
 Setting up without questions (for scripts, or an AI coding tool doing what you asked):
-`fuze init --yes --size-mode percent --percent 5 --max-position-usd 300 --max-x 2 --daily-loss 5`. With no terminal
+`fuze init --yes --risk-per-trade 0.5 --max-position-usd 300 --max-x 2 --daily-loss 5`. With no terminal
 and no flags it writes the safe defaults. It never replaces an existing config without `--force`, and a new config
 is saved in mode `simulation` unless you confirm another mode at a terminal. A config written by an older version
-still loads: mode `dry` is `simulation`, `scale` 0.1 becomes 10%.
+still loads: mode `dry` is `simulation`; a share of the balance (`percent`) becomes a risk per trade of a tenth of it
+(10% becomes 1%), a fixed amount the standard 1%, and the risk allowed is dropped.
 
 ## Use it from an AI coding tool
 
@@ -366,7 +377,7 @@ still loads: mode `dry` is `simulation`, `scale` 0.1 becomes 10%.
 silently ignores `mode` or `api_key`), and `pause`, `flatten` and `lower_limits` answer an error, naming the folder, when
 no agent is set up in the folder the server looks at. Ask your AI tool "open the FUZE page": `ui` gives
 the local page's address and whether it is running (start it with `fuze ui --open`). No tool resumes, unflattens, raises a limit, removes
-the cap per position, switches between a share of your balance and a fixed amount, changes the server or mode, takes
+the cap per position, changes the server or mode, takes
 or shows a key, places an order, or touches files outside `~/.fuze`. `status` reports the mode, your exchange
 account's public explorer link and whether keys are "set" or "missing"; `setup_check` covers what testnet and mainnet
 need; `docs` has a `modes` topic.
@@ -418,9 +429,9 @@ holds a mainnet key.**
 
 ## Risks
 
-- The signal is one account's trading, and your agent follows it by your own settings (size, risk allowed, coins, activity allowed). Your result is your
-  own and can be better or worse than the account's. When the account's trades lose, the ones your agent followed
-  lose too.
+- The signal is our calls, made by our algorithm and an AI, and your agent decides on them by your own settings (risk
+  per trade, adds, horizon, coins, activity allowed). Your result is your own and can be better or worse than the calls'
+  track record on our account. When the calls lose, the ones your agent followed lose too.
 - Most scalping rules we have tested lose money after trading costs. Past results promise nothing about the future.
 - Futures use leverage. You can lose everything you put in, and faster than you expect.
 - Software, servers, exchanges and networks fail. Limits and stop losses reduce losses; they do not prevent them.

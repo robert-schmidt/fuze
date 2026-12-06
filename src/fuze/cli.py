@@ -54,10 +54,10 @@ def _num(text: str) -> float:
         raise ValueError(f"{text!r} is not a number") from None
 
 
-def _whole(text: str, what: str = "risk allowed") -> int:
+def _whole(text: str, what: str) -> int:
     v = _num(text)
     if not v.is_integer():
-        raise ValueError(f"{what} is a whole number" + ("" if what == "horizon" else " from 0 to 100"))
+        raise ValueError(f"{what} is a whole number" + (" from 0 to 100" if what == "activity" else ""))
     return int(v)
 
 
@@ -80,8 +80,8 @@ def _coins(text: str) -> list:
 
 def _asked(args) -> dict:
     """The config fields given as flags (to `fuze init` or `fuze limits`)."""
-    out = {k: getattr(args, k) for k in ("size_mode", "percent", "fixed_usd", "max_x", "risk_allowed", "activity_min",
-                                         "activity_max", "scalp_wait", "horizon")
+    out = {k: getattr(args, k) for k in ("risk_per_trade", "max_adds", "max_x", "activity_min", "activity_max",
+                                         "scalp_wait", "horizon")
            if getattr(args, k) is not None}
     if args.coins is not None:
         out["coins"] = _coins(args.coins)
@@ -106,9 +106,6 @@ def _confirm_raise(cur, new, up, bal: float, confirm: str | None = None) -> int:
     2026-11-30: the user may have their AI tool raise a limit when they ask for it). Otherwise the exit code to return.
     Nothing is saved here."""
     print("You are RAISING: " + "; ".join(f"{LABELS[k]} {fmt(k, cur[k])} -> {fmt(k, new[k])}" for k in up))
-    if "size_mode" in up:
-        k = "percent" if new["size_mode"] == "percent" else "fixed_usd"
-        print(f"  ({LABELS[k]} after the change: {fmt(k, new[k])})")
     print("After the change: " + example(new, bal))
     print("This lets the agent take more risk with your money.")
     if confirm is not None:
@@ -134,7 +131,7 @@ def cmd_limits(args) -> int:
         print(f"Sizing and limits (balance ${bal:,.2f}):")
         _show(cfg, bal)
         print(f"  Close everything after no live signal for: {fmt('stale_flat_min', cfg['stale_flat_min'])}.")
-        print("Change with `fuze limits --percent 5` and the like (see `fuze limits -h`). Lowering applies at once; "
+        print("Change with `fuze limits --risk-per-trade 0.5` and the like (see `fuze limits -h`). Lowering applies at once; "
               "raising asks you to type RAISE (or add --confirm RAISE).")
         return 0
     new = config.validate({**cfg, **asked})
@@ -146,7 +143,7 @@ def cmd_limits(args) -> int:
     _show(new, bal)
     _warn_too_small(new, bal)
     if _agent_running():
-        print("The running agent resizes to this within seconds.")
+        print("The running agent applies the caps within seconds, the rest from its next entry.")
     return 0
 
 
@@ -279,33 +276,36 @@ def cmd_status(args) -> int:
                                      "account still stands behind its positions." if top and bal > top else ""))
     rows, tol = from_status(s)
     if rows:
-        print("Positions (what the signal asks for at your limits, and what you hold):")
+        print("Positions (what the agent aims for at your settings, and what you hold):")
         for line in describe_compare(rows, tol):
             print("  " + line)
     else:
         held = {c: u for c, u in (a.get("positions") or {}).items() if u}
         print("Positions: " + (", ".join(f"{c} {u:+g}" for c, u in held.items()) or "none"))
     for line in (s.get("waiting") or {}).values() if isinstance(s.get("waiting"), dict) else ():
-        print("  Waiting: " + str(line))  # a short-term trade waiting for its price (scalp_wait, follow.decide)
+        print("  Waiting: " + str(line))  # a call waiting for its price (scalp_wait, follow.decide)
     stops = {c: g for c, g in (a.get("guards") or {}).items() if isinstance(g, dict)
              and all(isinstance(g.get(k), (int, float)) and not isinstance(g.get(k), bool) for k in ("units", "stop"))}
     num = (int, float)
     pairs = {c: p for c, p in (s.get("protected") or {}).items() if isinstance(p, dict) and all(
         isinstance(p.get(k), num) and not isinstance(p.get(k), bool) for k in ("units", "tp", "sl"))}
     if pairs:
-        print("Take profit and stop loss (each short-term part): "
+        print("Take profit and stop loss (each call held): "
               + ", ".join(f"{c} {p['units']:+g}, take profit {p['tp']:,.2f}, stop loss {p['sl']:,.2f}"
                           + (f" (horizon {p['h']}: held until one of them fills)" if p.get("h", 1) > 1 else "")
                           for c, p in pairs.items()))
     if stops:
-        print("Emergency stops (for the part with no take profit or stop loss of its own): "
+        print("Emergency stops (for what has no take profit or stop loss of its own): "
               + ", ".join(f"{c} {g['units']:+g} at {g['stop']:,.2f}" for c, g in stops.items()))
     if sig:
         src = modes.SOURCE_NAMES.get(sig.get("source"), sig.get("source"))
         print(f"Signal: revision {sig['rev']}, {sig['state']}, from our {src} account. Why (data from the server): "
               f"{sig['why']}")
-        busy = [f"{c} {t['activity']}" for c, t in (sig.get("targets") or {}).items()
-                if isinstance(t, dict) and isinstance(t.get("activity"), int)]
+        calls = [f"{k['coin']} {k['side']} (call {k['id']}, confidence {k['confidence']:.2f}, {k['entries']} "
+                 f"entr{'ies' if k['entries'] > 1 else 'y'})" for k in sig.get("calls") or [] if isinstance(k, dict)
+                 and all(k.get(f) is not None for f in ("coin", "side", "id", "confidence", "entries"))]
+        print("Our calls: " + (", ".join(calls) or "none"))
+        busy = [f"{c} {v}" for c, v in (sig.get("activity") or {}).items() if isinstance(v, int)]
         if busy:
             print("Activity now (0 is a coin's quietest hour of its last six days, 100 its busiest): "
                   + ", ".join(busy) + f". You allow {cfg['activity_min']} to {cfg['activity_max']}.")
@@ -879,18 +879,16 @@ def _interview(cfg) -> dict:
             except ValueError as e:
                 print(f"  {e}")
 
-    ask("Scalper or slow? Horizon 1 to 10. 1, the scalper: each trade is held as our account holds it and closes with "
-        "it. 10, slow: the take profit and stop loss rest ten times as far from the price (a 1% stop becomes 10%), at "
+    ask("Scalper or slow? Horizon 1 to 10. 1, the scalper: each call is held as our account holds it: the agent adds "
+        "when we add, turns when we turn and closes when we close. 10, slow: the take profit and stop loss rest ten times as far from the price (a 1% stop becomes 10%), at "
         "half the size, and the position is held until one of them fills. Between: in between.", f"{cfg['horizon']}",
         lambda t: {"horizon": _whole(t, "horizon")})
-    ask("Size by a share of your balance (percent) or by a fixed amount (fixed)?", cfg["size_mode"],
-        lambda t: {"size_mode": {"p": "percent", "f": "fixed"}.get(t.lower()[:1], t)})
-    if cfg["size_mode"] == "percent":
-        ask("Share of your balance that follows the signal, in percent (1 to 100)", f"{cfg['percent']:g}",
-            lambda t: {"percent": _num(t)})
-    else:
-        ask("Amount of money that follows the signal, in dollars (10 to 1,000,000)", f"{cfg['fixed_usd']:g}",
-            lambda t: {"fixed_usd": _num(t)})
+    ask("Risk per trade: how much of your balance may one entry lose if its stop loss fills, in percent (0.1 to 10, "
+        "standard 1)? The signal carries no size: the agent sizes each entry from this and the call's stop loss. A "
+        "call at confidence 0.60 or more takes twice this.", f"{cfg['risk_per_trade']:g}",
+        lambda t: {"risk_per_trade": _num(t)})
+    ask("Adds per call: when our account adds to a call, the agent adds one entry too, up to this many (0 to 10, "
+        "standard 4, 0 never adds; horizon 1 only)", f"{cfg['max_adds']}", lambda t: {"max_adds": _whole(t, "max_adds")})
     cap = cfg["max_position_usd"]
     ask("Largest position on one coin, in dollars, or none", "none" if cap is None else f"{cap:g}",
         lambda t: {"max_position_usd": _cap(t)})
@@ -898,9 +896,6 @@ def _interview(cfg) -> dict:
         lambda t: {"max_x": _num(t)})
     ask("Daily loss stop, in percent of the balance (1 to 50)", f"{cfg['daily_loss_frac'] * 100:g}",
         lambda t: {"daily_loss_frac": _loss(_num(t))})
-    ask("How much risk may a part of a position carry? 0 to 100, standard 60. A part scores how much of the balance it "
-        "can lose on a bad day, in tenths of a percent: 20 means 2%.", f"{cfg['risk_allowed']}",
-        lambda t: {"risk_allowed": _whole(t)})
     ask("Which coins? BTC, ETH, HYPE, LIT, XMR, standard all five", ",".join(cfg["coins"]),
         lambda t: {"coins": _coins(t)})
     ask("Lowest activity at which the agent opens? 0 to 100, standard 0 (any hour). A coin's activity score says how "
@@ -1077,34 +1072,33 @@ def cmd_mcp_config(args) -> int:
 
 
 def _sizing_args(p) -> None:
-    p.add_argument("--size-mode", dest="size_mode", choices=config.SIZE_MODES,
-                   help="percent: a share of your balance follows the signal (default); fixed: a fixed amount does")
-    p.add_argument("--percent", type=float, help="share of your balance that follows the signal, 1 to 100")
-    p.add_argument("--fixed-usd", dest="fixed_usd", type=float,
-                   help="dollars that follow the signal in fixed mode, 10 to 1,000,000")
+    p.add_argument("--risk-per-trade", dest="risk_per_trade", type=float,
+                   help="0.1 to 10 (standard 1), in percent: what one entry loses if its stop loss fills, at "
+                        "confidence 0.50 (twice that at 0.60 or more); the agent sizes each entry from it")
+    p.add_argument("--max-adds", dest="max_adds", type=int,
+                   help="0 to 10 (standard 4): when our account adds to a call, the agent adds one entry too, up to "
+                        "this many (horizon 1 only); 0 never adds")
     p.add_argument("--max-position-usd", dest="max_position_usd",
                    help='largest position on one coin in dollars, or "off"')
     p.add_argument("--max-x", dest="max_x", type=float, help="most you hold across coins, times your balance")
     p.add_argument("--max-balance-usd", dest="max_balance_usd",
                    help='balance ceiling: the most of the account the agent counts as your balance, or "off"')
     p.add_argument("--daily-loss", dest="daily_loss", type=float, help="daily loss stop in percent, 1 to 50")
-    p.add_argument("--risk-allowed", dest="risk_allowed", type=int,
-                   help="0 to 100 (standard 60): a part of a position is followed when its risk score is at or under "
-                        "this; 20 means it can lose 2%% of the balance on a bad day")
     p.add_argument("--coins", help='the coins to follow, among BTC, ETH, HYPE, LIT, XMR: "BTC,ETH", or "all"')
     p.add_argument("--activity-min", dest="activity_min", type=int,
-                   help="0 to 100 (standard 0): the agent opens or enlarges a position only while the coin's activity "
-                        "score is at or above this; 0 is the coin's quietest hour of its last six days, 100 its "
+                   help="0 to 100 (standard 0): the agent opens a call only when its coin's activity score was at "
+                        "or above this when we opened it; 0 is the coin's quietest hour of its last six days, 100 its "
                         "busiest")
     p.add_argument("--activity-max", dest="activity_max", type=int,
                    help="0 to 100 (standard 100): ... and at or under this")
     p.add_argument("--horizon", type=int,
-                   help="1 to 10 (standard 1): 1 is the scalper (each trade held as our account holds it); higher "
-                        "rests the take profit and stop loss further from the price, up to 10 times ours at 10, at a "
-                        "smaller size (half at 10), and holds the position until one of them fills")
+                   help="1 to 10 (standard 1): 1 is the scalper (each call held as our account holds it: added to, "
+                        "turned and closed with ours); higher rests the take profit and stop loss further from the "
+                        "price, up to 10 times ours at 10, at a smaller size (half at 10), and holds the position until "
+                        "one of them fills")
     p.add_argument("--scalp-wait", dest="scalp_wait", type=float,
-                   help="0 to 10 (standard 0), in percent: open a short-term trade only once the price has moved this "
-                        "far against it from the signal's entry (a short after a bounce up); 0 opens at once")
+                   help="0 to 10 (standard 0), in percent: open a call only once the price has moved this far "
+                        "against it from our entry (a short after a bounce up); 0 opens at once")
 
 
 def main(argv=None) -> int:

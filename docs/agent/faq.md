@@ -17,7 +17,8 @@ trend made money in history, and the account no longer holds it since 6 December
 short-term trades only. See [What the tests found](../research/findings.md).
 
 **Does FUZE see my account, balance or keys?**
-Not your balance and not your keys. Your key stays on your machine and orders are signed there. The agent reports its
+Not your balance and not your keys. Your key stays on your machine and orders are signed there. The signal knows
+nothing about you either: it carries our calls, never a size, and each agent sizes on its own. The agent reports its
 trades and results to our server: sizes as multiples of your balance, results in percent, never a dollar amount. Only
 FUZE sees them unless you choose public; your Lighter account number is sent only if you prove it with
 `fuze share prove`. See [What your agent reports](sharing.md).
@@ -32,23 +33,34 @@ names that your agent does not know is ignored and said once in its log, so a co
 a newer agent trades it. You can follow fewer with `fuze limits --coins BTC,ETH`; a coin you leave out is closed and
 never opened. See [Limits: Coins](limits.md#coins).
 
-**What is the risk score?**
-Each short-term trade scores 0 to 100: how much of the balance it can lose on a bad day, in tenths of a percent. At a
-horizon above 1 your agent multiplies it by the wider stop and the smaller size (5 times at horizon 10). It follows a
-trade whole when that score is at or under your risk allowed (standard 60) and skips it otherwise. The score orders how
-much a trade can lose; it does not say how likely it is to win. See [Limits: Risk allowed](limits.md#risk-allowed).
+**How big are my trades?**
+You choose your risk per trade: how much of your balance one entry loses if its stop loss fills (standard 1%, from 0.1
+to 10). The agent sizes each entry from it and the call's stop loss: with $1,000 at 1% and a stop loss 1% away, an
+entry is $1,000 of the coin at confidence 0.50, twice that at 0.60 or more. When our account adds to a call, your agent
+adds one entry, up to your adds per call (standard 4). See [Sizing](sizing.md).
+
+**What is the confidence?**
+Each call carries one, from 0.50 to 1: how sure the call that opened it, or last added to it, was. Our account takes
+more leverage on a surer call, and your agent sizes the same way. It is our call's own measure, not a probability of
+winning; nothing we measured says how likely a trade is to win.
+
+**What happens when the account turns from short to long?**
+At horizon 1 your agent turns too: it cancels the take profit and stop loss, closes the short with a reduce-only order,
+then opens one long entry. At a horizon above 1 it keeps its short under its own take profit and stop loss until one of
+them fills, and does not open the long. See [How following works](following.md#3-choose-what-to-do-on-each-coin).
 
 **Scalper or slow?**
 That is your horizon, from 1 to 10, asked at `fuze init` and changed with `fuze limits --horizon N`. At 1, the scalper
-and the standard, your agent holds each trade as our account does and closes with it. Higher, it opens on our trade at a
-smaller size, with its own take profit and stop loss further out (ten times ours and half the size at 10), and holds it
-until one of them fills. A new horizon applies to the next trades. Nothing we measured says one horizon does better. See
+and the standard, your agent holds each call as our account does: it adds, turns and closes with it. Higher, it opens
+on our call at a smaller size, with its own take profit and stop loss further out (ten times ours and half the size at
+10), and holds it until one of them fills; a full stop loss then costs more (5 times at 10), so raising the horizon
+asks you to type `RAISE`. A new horizon applies to the next calls. Nothing we measured says one horizon does better. See
 [Limits: Horizon](limits.md#horizon).
 
 **Can I keep the agent out of quiet hours?**
 Yes. Each coin in the signal carries an activity score from 0 to 100: how busy its market is now against its own last
-six days. `fuze limits --activity-min 30` makes the agent open trades only while a coin's activity is 30 or more;
-`fuze limits --activity-max 40` opens only in quiet hours. Outside your range a short-term trade is skipped whole;
+six days. `fuze limits --activity-min 30` makes the agent open a call only when its coin's activity was 30 or more
+when we opened it; `fuze limits --activity-max 40` opens only in quiet hours. Outside your range a call is skipped whole;
 nothing held is closed because of it. The standard, 0 to 100, opens at any
 activity. The score says how busy a market is, not how likely a trade is to win: nothing we measured says busy or
 quiet hours trade better. See [Limits: Activity allowed](limits.md#activity-allowed).
@@ -62,13 +74,14 @@ publicly on Ethereum" (https://lighter.xyz); its sequencer first gives "soft fin
 some countries; check yours.
 
 **Why does my position differ from the account's?**
-Your fills come at a different moment and price, your caps can cut it, and changes under the larger of $10 and 2% of
-your balance are skipped: a very small size can mean nothing is held. `fuze status` shows per coin what the signal asks
-for and what you hold. See [How following works](following.md).
+It is sized from your own balance and risk per trade, not from ours. Your fills also come at a different moment and
+price, your caps can cut it, your adds per call can stop short of ours, and changes under the larger of $10 and 2% of
+your balance are skipped. `fuze status` shows per coin what the agent aims for and what you hold. See [How following works](following.md).
 
 **I lowered a limit. When does my position shrink?**
-Within seconds, if the agent is running: it notices the changed settings on its next step and resizes, on the same
-signal revision. A raise you confirmed with `RAISE` applies the same way, without a restart. A position held at a
+A lowered cap (cap per position, exposure cap, balance ceiling) applies within seconds, if the agent is running: it
+notices the changed settings on its next step and cuts what you hold, on the same signal revision. A lowered risk per
+trade or adds per call applies to the next entry; what is held keeps its size. A raise you confirmed with `RAISE` applies the same way, without a restart. A position held at a
 horizon above 1 is the exception: it stays as it was opened until its own take profit or stop loss fills.
 
 **Can I follow only the slow trend?**
@@ -76,9 +89,10 @@ No. Since 6 December 2026 the account holds no slow trend position, and the sign
 choose a higher horizon.
 
 **What happens if my computer sleeps or the agent stops?**
-Positions stay as they are. On Lighter each trade keeps its take profit and stop loss on the exchange, and anything no
+Positions stay as they are. On Lighter each position keeps its take profit and stop loss on the exchange, and anything no
 pair covers keeps its [emergency stop](following.md#6-the-emergency-stop), about 20% from the price the agent last
-saw. When the agent starts again it reads the account and catches up with the latest signal.
+saw. When the agent starts again it reads the account, reports a take profit or stop loss that filled meanwhile,
+and catches up with the latest signal.
 
 **What happens if the FUZE server goes down?**
 After 60 seconds without a valid message the agent holds and opens nothing new. Set `stale_flat_min` to close everything
@@ -102,4 +116,4 @@ the confirmations still need a terminal.
 `fuze flatten` (or ask your AI tool to flatten). Then stop the agent once it is flat.
 
 **Is this financial advice?**
-No. It is one account's signal, followed by the settings you choose. Read [Risks, plainly](../risks.md).
+No. It is our calls, decided on by the settings you choose. Read [Risks, plainly](../risks.md).

@@ -154,6 +154,10 @@ cd fuze && git pull && ~/.fuze-venv/bin/pip install '.[mcp]'   # a clone (add li
 Read the release notes before you update. After an update, mainnet asks for a new testnet rehearsal: the version that
 will trade real money must have worked on testnet first.
 
+An agent older than 0.11.0 reads version 3 of the signal, which is no longer served: it holds what it has and opens
+nothing new until you update (with `stale_flat_min` set, it closes everything after that many minutes). 0.11.0 reads your settings unchanged and converts the retired sizing ones (see
+[Sizing: settings from an earlier agent](../sizing.md#settings-from-an-earlier-agent)).
+
 ## Removing
 
 Stop the agent. If you stored a Lighter key, run `fuze keys testnet --delete` (and `mainnet`) first, and replace the key

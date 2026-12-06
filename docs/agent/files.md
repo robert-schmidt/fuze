@@ -7,7 +7,7 @@ folder is private to your user. No file in it is sent anywhere; the reports the 
 | File | What it holds | Modes |
 |---|---|---|
 | `config.json` | Your mode, sizing, limits, Lighter account and key indexes, and public or private with your handle. No secret | All |
-| `status.json` | What the agent last did: balance, positions, what the signal asks for per coin, the latest signal, its reason, flags | All |
+| `status.json` | What the agent last did: balance, positions, what it aims for per coin, the latest signal, its reason, flags | All |
 | `trades.jsonl` | One line per order or fill, with explorer links on Lighter | All |
 | `state.json` | The agent's memory between steps: the revision it follows, what it last set, the day's starting balance | All |
 | `guard.json` | The timestamp of the newest signal accepted (the replay guard) | All |

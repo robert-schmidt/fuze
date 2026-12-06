@@ -7,9 +7,9 @@ One code path for every mode. The order step follows these rules on every venue:
   - an order in flight is written to pending.json before it is sent, so a restart reads the account first and never
     sends it again;
   - reductions are reduce-only and every market order has a worst price (venue.SLIP_ADD / SLIP_REDUCE);
-  - each coin's scalp part rests under its own take profit and stop loss on the venue (one pair per coin), sized to
-    that part, never larger than the position nor on the other side of it, re-placed when its size or levels change and
-    cancelled when it closes; if the venue does not show them after placing, that scalp part is closed;
+  - each call the agent holds rests under its own take profit and stop loss on the venue (one pair per coin), sized to
+    the position, never larger than it nor on the other side of it, re-placed when its size or levels change and
+    cancelled before any order that closes or turns it; if the venue does not show them after placing, it is closed;
   - a position opened at a horizon above 1 rests under its own, wider pair (follow.wider) and is held until one end
     fills;
   - anything held that no pair covers (a slow part an older agent opened) rests under an emergency stop on the venue,
@@ -169,7 +169,7 @@ class Agent:
             self.signal, self.received_at, self.last_error = msg, self.clock(), None
             if msg.get("rev") != self.rev_seen[0]:  # for the trade report: how late an order came after its revision
                 self.rev_seen = (msg.get("rev"), self.received_at)
-            self.ex.mark({c: t["px"] for c, t in msg["targets"].items()})
+            self.ex.mark(msg["prices"])
             for c in msg.get("ignored") or []:
                 if c not in self.unknown_said:
                     self.unknown_said.add(c)
@@ -236,7 +236,7 @@ class Agent:
             self.acct = self.ex.account(fresh=bool(self.pending))
             if self.pending:
                 self.settle(self.acct, now)
-            elif prev:
+            else:
                 self._found_fills(prev)
         except Exception as e:
             return f"Could not read the account ({_plain(e)}): no orders until it can be read."
@@ -264,6 +264,10 @@ class Agent:
             self.memory["guard_retry"] = now + MISS_WAIT_S
             self.notes.append(f"The emergency stop could not be set ({_plain(e)}); the next try is in "
                               f"{MISS_WAIT_S:g} s.")
+        # each coin's average entry at the end of the step: what a take profit or stop loss that fills before the next
+        # read is measured against (_found_fills), also across a restart
+        self.memory["entries"] = {c: b["entry"] for c, b in self.book().items()
+                                  if isinstance(b, dict) and isinstance(b.get("entry"), (int, float)) and b["entry"] > 0}
         return " ".join([d.reason] + self.notes)
 
     def keep_guards(self, now: float, flags: dict) -> None:
@@ -289,7 +293,7 @@ class Agent:
             px, held = ex.price(c), acct["positions"].get(c, 0.0)
             if not px:
                 continue
-            p = prots.get(c)  # the coin's own pair covers its scalp part only while the exchange shows it
+            p = prots.get(c)  # the coin's own pair covers what it holds only while the exchange shows it
             covered = p["units"] if p and shown.get(c) == p["id"] else 0.0
             what, g = guard_plan(held, covered, px, resting.get(c), now, following,
                                  min_change(counted(self.cfg, acct["balance"])) / px)
@@ -381,8 +385,8 @@ class Agent:
         self.notes.append(f"Lighter refused the {NAMES[c]} order ({_plain(e)}); the other coins carry on.")
 
     def send(self, coin: str, units: float, ref: float, reduce_only: bool, part=None, risk=None) -> bool:
-        """One market order, read back. True if it filled in full. part / risk: the part of the signal that explains
-        it and that part's score, for the trade report only."""
+        """One market order, read back. True if it filled in full. part / risk: "scalp" and what the position this
+        order makes loses at its stop loss, in percent of the balance, for the trade report only."""
         held = self.acct["positions"].get(coin, 0.0)
         worst = self.ex.worst(ref, units, reduce_only)
         self.pending = {"t": self.clock(), "coin": coin, "units": units, "before": held, "worst": worst,
@@ -423,9 +427,9 @@ class Agent:
         return True
 
     def apply(self, d, now: float) -> None:
-        """Coin by coin, the coins with a short-term part first (the urgent part): cancel the coin's take profit / stop
+        """Coin by coin, the coins with a call first (the urgent part): cancel the coin's take profit / stop
         loss when it changes or ends, trade the coin, then place its pair. So a pair is always cancelled before any
-        order on its coin, and a new short-term part waits for its pair only as long as its own trade takes. An order
+        order on its coin, and a new call waits for its pair only as long as its own trade takes. An order
         that does not fill in full ends the step there: what is held of that coin is protected, and the coins not
         reached keep what rests on them until the next try, sized from a new account read. Except an order the
         exchange refused with nothing filled: that coin is set aside for MISS_WAIT_S and the other coins carry on."""
@@ -440,7 +444,7 @@ class Agent:
             if abs(want[c] - self.acct["positions"].get(c, 0.0)) > 1e-12:  # too small to rest under its own stop loss
                 want[c] -= d.brackets[c]["units"]
                 m["set"] = {**m.get("set", {}), c: want[c]}
-            self.notes.append(f"The {NAMES[c]} short-term trade is not opened: it is under the exchange's smallest "
+            self.notes.append(f"The {NAMES[c]} call is not opened: it is under the exchange's smallest "
                               "order, so it could not rest under its own stop loss.")
         prots = m.setdefault("prots", {})
         for c in sorted(COINS, key=lambda c: c not in brackets):
@@ -460,8 +464,8 @@ class Agent:
                 break  # not filled in full: no further orders now
 
     def protect(self, br: dict, ref) -> None:
-        """Rest the coin's take profit and stop loss for its scalp part: at most what is held, only on the side held.
-        If the exchange does not show them after placing, the scalp part is closed: it may not stay open unprotected."""
+        """Rest the coin's take profit and stop loss for its call: at most what is held, only on the side held.
+        If the exchange does not show them after placing, the position is closed: it may not stay open unprotected."""
         m, ex, c = self.memory, self.ex, br["coin"]
         held = self.acct["positions"].get(c, 0.0)
         units = ex.round(c, min(abs(br["units"]), abs(held)) * (1 if br["units"] > 0 else -1)) \
@@ -482,14 +486,14 @@ class Agent:
         self.acct = ex.account(fresh=True)
         if (self.acct.get("brackets") or {}).get(c) == br["id"]:
             prots[c] = want
-            log.info("Protected the %s scalp part %+.6f: take profit %g, stop loss %g.", c, units, br["tp"], br["sl"])
+            log.info("Protected %s %+.6f (call %s): take profit %g, stop loss %g.", c, units, br["id"], br["tp"], br["sl"])
             return
-        log.error("The take profit / stop loss for the %s scalp part are not on the exchange: closing that part.", c)
-        self.notes.append(f"The {NAMES[c]} short-term part's take profit and stop loss could not be placed, so that "
-                          "part was closed.")
+        log.error("The take profit / stop loss for %s are not on the exchange: closing the position.", c)
+        self.notes.append(f"The {NAMES[c]} take profit and stop loss could not be placed, so the position was "
+                          "closed.")
         ex.cancel(c)
         m["done"] = {**(m.get("done") or {}), c: br["id"]}
-        if self.send(c, -units, ref, True, part="scalp", risk=br.get("score")):
+        if self.send(c, -units, ref, True, part="scalp", risk=br.get("risk")):
             m["set"] = {**m.get("set", {}), c: self.acct["positions"].get(c, 0.0)}
 
     # --- reporting (report.py): every call is wrapped; nothing here may stop, delay or change a step ----------------
@@ -504,7 +508,7 @@ class Agent:
     def _prices(self) -> dict:
         """Prices for the reports, without a request: the exchange's mark from the last account read, else the
         signal's."""
-        px = {c: t["px"] for c, t in ((self.signal or {}).get("targets") or {}).items()}
+        px = dict((self.signal or {}).get("prices") or {})
         for c, b in self.book().items():
             if isinstance(b, dict) and isinstance(b.get("mark"), (int, float)) and b["mark"] > 0:
                 px[c] = b["mark"]
@@ -560,15 +564,20 @@ class Agent:
         except Exception as e:
             log.debug("Report not queued: %s", type(e).__name__)
 
-    def _found_fills(self, prev: dict) -> None:
+    def _found_fills(self, prev) -> None:
         """A take profit, stop loss or emergency stop that filled on the exchange since the last step: the order was
         resting at the last read, is gone now, and the position shrank by about its size. One that was cancelled on the
-        exchange (the position did not move) is no trade."""
+        exchange (the position did not move) is no trade. Its result is measured from the coin's average entry at the
+        end of the last step. On the first step after a start the last read is what the memory kept (what was set, the
+        pairs placed), so a fill while the agent was off is reported too."""
         if self.reporter is None:
             return
         try:
             m, acct, px = self.memory, self.acct, self._prices()
+            prev = prev or {"balance": acct.get("balance"), "positions": m.get("set") or {}, "guards": m.get("guards"),
+                            "brackets": {c: p["id"] for c, p in (m.get("prots") or {}).items()}}
             bal, h0, h1 = prev.get("balance"), prev.get("positions") or {}, acct.get("positions") or {}
+            entry = m.get("entries") or {}
             found = []
             was, shown = prev.get("brackets") or {}, acct.get("brackets") or {}
             for c, pr in (m.get("prots") or {}).items():
@@ -577,16 +586,17 @@ class Agent:
                     long = u > 0
                     why = "close" if not now else ("tp" if (now >= pr["tp"] if long else now <= pr["tp"]) else
                                                    "sl" if (now <= pr["sl"] if long else now >= pr["sl"]) else "close")
-                    found.append((c, u, {"tp": pr["tp"], "sl": pr["sl"]}.get(why, now), why, "scalp", pr.get("score")))
+                    found.append((c, u, {"tp": pr["tp"], "sl": pr["sl"]}.get(why, now), why, "scalp", pr.get("risk")))
             for c, g in (m.get("guards") or {}).items():
                 if c in (prev.get("guards") or {}) and c not in (acct.get("guards") or {}):
-                    trend = ((m.get("parts") or {}).get(c) or {}).get("trend") or [0.0, None]
-                    found.append((c, g["units"], g["stop"], "stop", "trend", trend[1] if trend[0] else None))
+                    found.append((c, g["units"], g["stop"], "stop", None, None))
             for c, u, at, why, part, risk in found:
                 moved = (h0.get(c, 0.0) - h1.get(c, 0.0)) * (1 if u > 0 else -1)  # how much the position shrank
                 if at and bal and bal > 0 and moved >= 0.5 * abs(u):
-                    self._report("trade", c, "sell" if u > 0 else "buy", why, min(abs(u), moved) * at / bal, at,
-                                 part=part, risk=risk, snap=self._snap())
+                    q = min(abs(u), moved) * (1 if u > 0 else -1)  # the units closed, signed as held
+                    result = q * (at - entry[c]) / bal * 100 if entry.get(c) else None
+                    self._report("trade", c, "sell" if u > 0 else "buy", why, abs(q) * at / bal, at,
+                                 part=part, risk=risk, result=result, snap=self._snap())
         except Exception as e:
             log.debug("Report not queued: %s", type(e).__name__)
 

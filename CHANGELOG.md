@@ -3,6 +3,50 @@
 What changed in each version of the FUZE agent. Every new version asks for a new testnet rehearsal (`fuze rehearse`)
 before mainnet unlocks on a computer again; the entries say whether it changes how orders are sent.
 
+## 0.11.0 (6 December 2026)
+
+This version changes which orders are sent: the signal carries our calls and no size, and the agent decides on each
+call and sizes it from your own risk per trade. Like every version it asks for a new testnet rehearsal
+(`fuze rehearse`) on each computer before mainnet. The real-money locks are unchanged.
+
+- **Signal version 4: calls, never sizes.** FUZE publishes signed trading calls at `/v4/signal` and `/v4/stream`: per
+  coin, long or short, a confidence from 0.50 to 1, the entries, the average entry, the take profit and the stop loss,
+  in our account's prices, with each coin's price. No amount, no multiple of our balance, no leverage, nothing about any
+  follower. Our algorithm and an AI make the calls, and our account trades each one first, as its track record. Versions
+  1 to 3 are no longer served (their paths answer 404), and this agent refuses a message of any of them in plain words:
+  "a version 3 message: this agent reads version 4 of the signal (/v4/signal)". Every check is in
+  [the protocol](docs/PROTOCOL.md).
+- **The agent decides: open, add, turn, close.** A call it does not hold is opened with one entry. When our account
+  adds to a call, the agent adds one entry, up to your adds per call, at horizon 1 only. A call on the other side is a
+  turn at horizon 1: the agent cancels the take profit and stop loss, closes with a reduce-only order, then opens one
+  entry. When the call ends, the agent closes. Above horizon 1 a position keeps its own take profit and stop loss until
+  one of them fills; our adds, turns and closes do not change it. See
+  [How following works](docs/agent/following.md).
+- **Sized by your risk per trade.** One entry = risk per trade × your balance ÷ the distance to the call's stop loss
+  (at least 0.5%), times 1 at confidence 0.50 rising to 2 at 0.60 and above, times the horizon's size (half at 10).
+  With $1,000, the standard 1%, a stop loss 1% away and confidence 0.55, an entry is $1,500; if that stop loss fills it
+  loses $15. Then your caps. A size is fixed when its entry is taken: later prices and a changed balance do not resize
+  it, and the 5-minute re-check is gone. A lowered cap still applies within seconds. See
+  [Sizing](docs/agent/sizing.md).
+- **New settings, retired settings.** `risk_per_trade` (0.1 to 10, standard 1) and `max_adds` (0 to 10, standard 4)
+  replace `size_mode`, `percent`, `fixed_usd` and `risk_allowed`, in `fuze init`, `fuze limits`, the MCP server and the
+  reports. An earlier config loads unchanged and is converted: a share of the balance becomes a risk per trade of a
+  tenth of it (10% becomes 1%, clamped to 0.1 to 10); a fixed amount takes the standard 1%; the risk allowed is dropped.
+  A position an earlier agent holds under its take profit and stop loss is taken as the call it follows, at its size
+  and horizon, and the update itself never adds to it.
+- **Raising the horizon is a raise.** A higher horizon loses more at a full stop loss (about 5 times at horizon 10),
+  so `fuze limits --horizon N` above your current horizon asks you to type `RAISE` (or `--confirm RAISE` when you
+  asked your AI tool). Lowering it needs nothing.
+- **Reports.** The hello carries `risk_per_trade` and `max_adds` instead of `percent` and `risk_allowed`. A trade's
+  `risk` is what the position loses at its stop loss, in percent of the balance. A take profit or stop loss found
+  filled on the exchange carries its result, also one that filled while the agent was off (reported on its first step).
+  The result index counts the whole balance change when the coins held changed between two steps, and a new mode starts
+  its own index at 1.0. See [What your agent reports](docs/agent/sharing.md).
+- **MCP.** `lower_limits` takes `risk_per_trade` and `max_adds` and no longer `percent`, `fixed_usd` or `risk_allowed`.
+  `status` adds `calls`, `risk_per_trade`, `max_adds` and `horizon`, and says per coin what the agent aims for.
+- **Update.** An agent older than 0.11.0 reads version 3, which is no longer served: it holds what it has and opens
+  nothing new until it is updated.
+
 ## 0.10.1 (6 December 2026)
 
 Reporting only; orders are sent as in 0.10.0. A changed horizon is reported to the FUZE Fellowship at the running

@@ -23,7 +23,7 @@ An exchange account holds one position per coin, at one leverage per coin (Light
 position and the short-term trades therefore netted on each coin: a short-term trade against the slow position only
 shrank it, its stop loss covered only part of what the account held, and both sets of figures were hard to follow. Since
 6 December 2026 the account holds the short-term trades alone, and each follower chooses how slow it is in its own
-agent, with its [horizon](../agent/following.md#5-the-short-term-trades-and-your-horizon).
+agent, with its [horizon](../agent/following.md#5-take-profit-stop-loss-and-your-horizon).
 
 The slow positions held that day were closed. Agents of version 0.10.0 ignore the trend part of the signal; agents of
 0.9.x close theirs, because the signal's trend part is 0 on every coin from that day.

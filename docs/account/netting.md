@@ -49,7 +49,7 @@ position on the account is a short-term trade under its own take profit and stop
 Balance $1,000. A short-term short of $1,290 on Bitcoin opens. The account sends one order to sell $1,290 of Bitcoin,
 then places a take profit and stop loss for those $1,290. When either fills, the account is flat in Bitcoin.
 
-## This is what the signal publishes
+## What the signal publishes of it
 
-The signal is this one account: per coin, what it holds as a multiple of the balance, with each trade's take profit and
-stop loss. See [The signal](../signal/README.md).
+The call behind each position: per coin, its side, confidence, entries, average entry, take profit and stop loss, never
+the $1,290. See [The signal](../signal/README.md).

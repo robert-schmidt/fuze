@@ -4,7 +4,7 @@ import json
 
 import pytest
 
-from conftest import payload
+from conftest import call, payload
 from fake_lighter import FakeLighter
 from fuze import config
 from fuze.agent import INFLIGHT_WAIT_S, MISS_WAIT_S, Agent
@@ -32,29 +32,33 @@ def venue(fake, clock=None, home=None):
     return v
 
 
+CAP = {"max_position_usd": 120.0}  # every entry below is cut to $120: 0.002 BTC, 0.06 ETH, 3.52 HYPE, 48 LIT, 0.288 XMR
+
+
 def agent(fake, signer, clock, cfg=None):
-    cfg = config.validate({"mode": "testnet", "testnet_account": 77, **(cfg or {})})
+    cfg = config.validate({"mode": "testnet", "testnet_account": 77, **CAP, **(cfg or {})})
     return Agent(cfg, home=config.ensure_home(), keys=signer.keys, clock=clock, exchange=venue(fake, clock),
                  sleep=lambda s: None)
 
 
-BTC_SC = {"coin": "BTC", "x": -1.2, "tp": 59400.0, "sl": 60420.0, "id": 7}
-ETH_SC = {"coin": "ETH", "x": -0.4, "tp": 1980.0, "sl": 2014.0, "id": 8}
+BTC_CALL = call()  # a Bitcoin short, take profit 59,400, stop loss 60,420
+ETH_CALL = call(coin="ETH", id=8, entry=2000.0, tp=1980.0, sl=2014.0)
+XMR_CALL = call(coin="XMR", id=5, entry=416.0, tp=412.0, sl=420.0)
 
 
 def send(a, signer, clock, **kw):
-    """Feed one signed signal, valid at the clock's time. Without targets or scalps: Bitcoin -1.8 and Ether -0.4 with
-    a short-term trade on each (-1.2 and -0.4), so both coins are traded, each under its own pair."""
+    """Feed one signed signal, valid at the clock's time. Without calls: a short call on Bitcoin and one on Ether, so
+    both coins are traded, each under its own pair."""
     t = clock.t - 5
-    if not {"targets", "scalp", "scalps"} & set(kw):
-        kw["scalps"] = [BTC_SC, ETH_SC]
+    if not {"call", "calls"} & set(kw):
+        kw["calls"] = [BTC_CALL, ETH_CALL]
     a.handle(json.dumps(signer.envelope(payload(ts=t, expires=t + 60, **kw))))
 
 
 BTC_SELL = ("market", 1, 200, 597000, True, False)  # 0.002 BTC short at a worst price 0.5% under $60,000
-ETH_SELL = ("market", 0, 200, 199000, True, False)  # 0.02 ETH short at a worst price 0.5% under $2,000
+ETH_SELL = ("market", 0, 600, 199000, True, False)  # 0.06 ETH short at a worst price 0.5% under $2,000
 PAIR = ("tp_sl", 1, 200, False, 594000, 596970, 604200, 616284)  # 0.002 BTC: buy back at 59,400 / 60,420
-ETH_PAIR = ("tp_sl", 0, 200, False, 198000, 198990, 201400, 205428)  # 0.02 ETH: buy back at 1,980 / 2,014
+ETH_PAIR = ("tp_sl", 0, 600, False, 198000, 198990, 201400, 205428)  # 0.06 ETH: buy back at 1,980 / 2,014
 HAND = -0.0003  # a piece added by hand beside the agent's 0.002 BTC short: no pair covers it
 BTC_GUARD = ("stop", 1, 30, False, 720000, 748800)  # ... so it rests under an emergency stop at $72,000, 20% away,
 #                                                     never over 4% past it
@@ -122,8 +126,8 @@ def test_a_coin_the_network_does_not_list_is_not_traded_there(fake, signer, caps
     assert v.account(fresh=True)["absent"] == ["LIT"]
     c = Clock()
     a = agent(fake, signer, c)
-    send(a, signer, c, targets={"BTC": {"x": -0.6, "px": 60000.0}, "LIT": {"x": 2.0, "px": 2.5}},
-         scalps=[{**BTC_SC, "x": -0.6}, {"coin": "LIT", "x": 2.0, "tp": 2.53, "sl": 2.47, "id": 9}])
+    send(a, signer, c, prices={"BTC": 60000.0, "LIT": 2.5},
+         calls=[BTC_CALL, call(coin="LIT", id=9, side="long", entry=2.5, tp=2.53, sl=2.47)])
     assert [s[1] for s in fake.markets_sent()] == [1]  # Bitcoin only
     assert "The exchange lists no LIT market here: LIT is not traded." in a.last_reason
 
@@ -143,14 +147,14 @@ def test_links():
 
 # --- following on Lighter: the same agent code path as the simulation ----------------------------------------------
 
-def test_follows_and_protects_the_scalp_part(fake, signer):
+def test_follows_and_protects_each_call(fake, signer):
     c = Clock()
     a = agent(fake, signer, c)
     send(a, signer, c)
     # each coin, then its pair right after it; every position rests under its own pair, so no emergency stop
     assert fake.sent == [BTC_SELL, PAIR, ETH_SELL, ETH_PAIR]
     st = config.read_json(config.home() / "status.json")
-    assert st["account"]["positions"] == {"BTC": -0.002, "ETH": -0.02}
+    assert st["account"]["positions"] == {"BTC": -0.002, "ETH": -0.06}
     assert st["account"]["brackets"] == {"BTC": 7, "ETH": 8} and st["account"]["guards"] == {}
     assert st["mode"] == "testnet" and st["account_link"].endswith("/accounts/77")
     rows = [json.loads(x) for x in (config.home() / "trades.jsonl").read_text().splitlines()]
@@ -178,7 +182,7 @@ def test_partial_fill_stops_the_step_and_protects_what_is_held(fake, signer):
     # the next try: from a new account read, only the rest; the pair is re-placed at the scalp part's full size
     assert [s[0] for s in fake.sent[n:]] == ["cancel", "cancel", "market", "tp_sl", "market", "tp_sl"]
     assert fake.sent[n + 2][2] == 100 and fake.sent[n + 3] == PAIR and fake.sent[n + 4:] == [ETH_SELL, ETH_PAIR]
-    assert fake.pos == {0: -0.02, 1: -0.002}
+    assert fake.pos == {0: -0.06, 1: -0.002}
 
 
 def test_missing_fill_sends_nothing_else(fake, signer):
@@ -197,8 +201,8 @@ def test_a_lost_answer_is_not_sent_twice(fake, signer):
     a = agent(fake, signer, c)
     fake.fill = "lost"  # the order fills but the call raises
     send(a, signer, c)
-    assert [s[2] for s in fake.markets_sent()] == [200, 200]  # BTC once, then ETH once
-    assert fake.pos == {0: -0.02, 1: -0.002}
+    assert [s[2] for s in fake.markets_sent()] == [200, 600]  # BTC once, then ETH once
+    assert fake.pos == {0: -0.06, 1: -0.002}
 
 
 def test_restart_mid_order_reads_the_account_and_never_resends(fake, signer):
@@ -218,7 +222,7 @@ def test_restart_mid_order_reads_the_account_and_never_resends(fake, signer):
 
 
 @pytest.mark.parametrize("trouble", ["hidden", "refused"])
-def test_an_unprotected_scalp_part_is_closed(fake, signer, trouble):
+def test_an_unprotected_position_is_closed(fake, signer, trouble):
     c = Clock()
     a = agent(fake, signer, c)
     fake.pair = trouble
@@ -230,27 +234,26 @@ def test_an_unprotected_scalp_part_is_closed(fake, signer, trouble):
     c.t += 5
     n = len(fake.sent)
     send(a, signer, c, seq=2)
-    assert len(fake.sent) == n  # that scalp is not opened again
+    assert len(fake.sent) == n  # that call is not opened again
 
 
-def test_pair_replaced_when_levels_change_and_cancelled_when_the_scalp_closes(fake, signer):
+def test_pair_replaced_when_levels_change_and_cancelled_when_the_call_closes(fake, signer):
     c = Clock()
     a = agent(fake, signer, c)
     send(a, signer, c)
     c.t += 5
     n = len(fake.sent)
-    send(a, signer, c, seq=2, rev=2, scalps=[{**BTC_SC, "tp": 59300.0, "sl": 60300.0}, ETH_SC])
+    send(a, signer, c, seq=2, rev=2, calls=[call(tp=59300.0, sl=60300.0), ETH_CALL])
     assert [s[0] for s in fake.sent[n:]] == ["cancel", "cancel", "tp_sl"] and fake.sent[-1][4] == 593000
     c.t += 5
     n = len(fake.sent)
-    send(a, signer, c, seq=3, rev=3, scalps=[ETH_SC],
-         targets={"BTC": {"x": -0.6, "px": 60000.0}, "ETH": {"x": -0.4, "px": 2000.0}})
+    send(a, signer, c, seq=3, rev=3, calls=[ETH_CALL])
     assert [s[0] for s in fake.sent[n:]] == ["cancel", "cancel", "market"]  # cancelled before the close
     assert fake.sent[-1] == ("market", 1, 200, 612000, False, True)
     assert fake.pos[1] == 0.0 and {o["market_index"] for o in fake.orders.values()} == {0}  # Ether's pair stays
 
 
-def test_the_exchange_firing_the_stop_ends_that_scalp(fake, signer):
+def test_the_exchange_firing_the_stop_ends_that_call(fake, signer):
     c = Clock()
     a = agent(fake, signer, c)
     send(a, signer, c)
@@ -264,20 +267,20 @@ def test_the_exchange_firing_the_stop_ends_that_scalp(fake, signer):
 def by_hand(a, signer, c, fake, seq=2):
     """The agent's 0.002 BTC short under its pair, then 0.0003 BTC more added by hand ($18, under the $20 smallest
     change, so the agent keeps it): the next step rests an emergency stop for that piece."""
-    send(a, signer, c, scalp=BTC_SC)
+    send(a, signer, c, call=BTC_CALL)
     fake.pos[1] = round(fake.pos[1] + HAND, 10)
     c.t += 6
-    send(a, signer, c, seq=seq, scalp=BTC_SC)
+    send(a, signer, c, seq=seq, call=BTC_CALL)
 
 
-def test_the_scalp_stop_firing_is_seen_beside_a_resting_emergency_stop(fake, signer):
+def test_the_pair_firing_is_seen_beside_a_resting_emergency_stop(fake, signer):
     c = Clock()
     a = agent(fake, signer, c)
     by_hand(a, signer, c, fake)
     assert fake.stops_sent() == [BTC_GUARD] and len(fake.orders) == 3  # the pair, and the emergency stop beside it
     fake.stop_out(1)
     c.t += 6
-    send(a, signer, c, seq=3, scalp=BTC_SC)
+    send(a, signer, c, seq=3, call=BTC_CALL)
     st = config.read_json(config.home() / "status.json")["account"]
     assert st["brackets"] == {} and a.memory["done"]["BTC"] == 7  # the emergency stop is not taken for the pair
     assert fake.stops_sent() == [BTC_GUARD]  # ... nor placed again
@@ -292,7 +295,7 @@ def test_emergency_stop_moves_with_the_price_only_while_the_signal_is_live(fake,
     assert fake.stops_sent() == [BTC_GUARD]
     fake.px["BTC"] = 63600.0  # 6% against the short
     c.t += 31  # the exchange's price is read every 30 seconds: the emergency stop is 20% away, it can wait
-    send(a, signer, c, seq=3, scalp=BTC_SC)
+    send(a, signer, c, seq=3, call=BTC_CALL)
     assert fake.sent[-2:] == [("cancel", 1, 103), ("stop", 1, 30, False, 763200, 793728)]  # 20% over $63,600
     fake.px["BTC"] = 70000.0  # the signal goes quiet and the price runs on
     c.t += 300
@@ -313,7 +316,7 @@ def test_a_filled_emergency_stop_is_said(fake, signer):
     fake.stop_out(1, "guard")  # a wick to $72,000 between two steps
     assert fake.pos[1] == pytest.approx(-0.002)
     c.t += 6
-    send(a, signer, c, seq=3, scalp=BTC_SC)
+    send(a, signer, c, seq=3, call=BTC_CALL)
     assert "BTC emergency stop at 72,000.00 is no longer on the exchange" in a.last_reason
     assert fake.pos[1] == pytest.approx(-0.002) and fake.markets_sent() == [BTC_SELL]  # the trade is as it was
     assert config.read_json(config.home() / "status.json")["account"]["guards"] == {}
@@ -329,10 +332,10 @@ def test_an_emergency_stop_that_cannot_rest_is_tried_again_and_stops_nothing_els
     fake.stop = "ok"
     c.t += 5
     n = len(fake.stops_sent())
-    send(a, signer, c, seq=3, scalp=BTC_SC)
+    send(a, signer, c, seq=3, call=BTC_CALL)
     assert len(fake.stops_sent()) == n  # not on every step
     c.t += MISS_WAIT_S
-    send(a, signer, c, seq=4, scalp=BTC_SC)
+    send(a, signer, c, seq=4, call=BTC_CALL)
     assert fake.stops_sent()[-1] == BTC_GUARD
 
 
@@ -352,7 +355,7 @@ def test_an_emergency_stop_left_without_its_record_is_found_and_replaced(fake, s
     (config.home() / "lighter-testnet-guards.json").unlink()
     c.t += 6
     b = agent(fake, signer, c)  # a restart without the record
-    send(b, signer, c, seq=3, scalp=BTC_SC)
+    send(b, signer, c, seq=3, call=BTC_CALL)
     assert [o["type"] for o in fake.orders.values()].count("stop-loss") == 1 and len(fake.stops_sent()) == 2  # one
 
 
@@ -374,25 +377,23 @@ def test_daily_loss_stop_closes_everything_reduce_only(fake, signer):
 def test_flip_closes_reduce_only_then_opens(fake, signer):
     c = Clock()
     a = agent(fake, signer, c)
-    send(a, signer, c, scalp=BTC_SC)
+    send(a, signer, c, call=BTC_CALL)
     c.t += 5
     n = len(fake.sent)
-    send(a, signer, c, seq=2, rev=2, targets={"BTC": {"x": 1.2, "px": 60000.0}},
-         scalp={"coin": "BTC", "x": 1.2, "tp": 60600.0, "sl": 59580.0, "id": 8})
+    send(a, signer, c, seq=2, rev=2, call=call(id=8, side="long", tp=60600.0, sl=59580.0))
     # the short's pair goes, the short is closed reduce-only, the long opens, and its pair sells: $60,600 / $59,580
     assert [s[0] for s in fake.sent[n:]] == ["cancel", "cancel", "market", "market", "tp_sl"]
     assert fake.sent[n + 2:n + 4] == [("market", 1, 200, 612000, False, True), ("market", 1, 200, 603000, False, False)]
     assert fake.sent[-1][:5] == ("tp_sl", 1, 200, True, 606000) and fake.pos[1] == pytest.approx(0.002)
 
 
-def test_scalp_part_under_the_smallest_order_is_not_opened(fake, signer):
+def test_a_call_under_the_smallest_order_is_not_opened(fake, signer):
     c = Clock()
     fake.bal = 80.0
-    a = agent(fake, signer, c)
-    small = {"targets": {"BTC": {"x": -3.0, "px": 60000.0}, "ETH": {"x": -0.4, "px": 2000.0}},
-             "scalp": {**BTC_SC, "x": -1.35}}
+    a = agent(fake, signer, c, {"max_position_usd": 10.8})
+    small = {"call": BTC_CALL}
     send(a, signer, c, **small)
-    # BTC: the short-term trade is $10.80, 0.00018 BTC, under Lighter's smallest 0.0002 BTC: it is left out
+    # BTC: the call is cut to $10.80, 0.00018 BTC, under Lighter's smallest 0.0002 BTC: it is left out
     assert fake.sent == []
     assert "under the exchange's smallest order" in a.last_reason
     c.t += 5
@@ -412,12 +413,9 @@ def test_an_unreadable_account_sends_nothing(fake, signer):
     assert fake.sent == [] and "Could not read the account" in a.last_reason
 
 
-FOUR = {"BTC": {"x": -1.8, "px": 60000.0}, "ETH": {"x": -0.4, "px": 2000.0}, "HYPE": {"x": -1.0, "px": 34.0},
-        "LIT": {"x": 1.0, "px": 2.5}}
-FOUR_SCALPS = [{"coin": "BTC", "x": -1.2, "tp": 59400.0, "sl": 60420.0, "id": 7},
-               {"coin": "ETH", "x": -0.2, "tp": 1980.0, "sl": 2014.0, "id": 8},
-               {"coin": "HYPE", "x": -0.5, "tp": 33.66, "sl": 34.24, "id": 9},
-               {"coin": "LIT", "x": 0.5, "tp": 2.525, "sl": 2.482, "id": 10}]
+FOUR = {"BTC": 60000.0, "ETH": 2000.0, "HYPE": 34.0, "LIT": 2.5}
+FOUR_CALLS = [BTC_CALL, ETH_CALL, call(coin="HYPE", id=9, entry=34.0, tp=33.66, sl=34.24),
+              call(coin="LIT", id=10, side="long", entry=2.5, tp=2.525, sl=2.482)]
 
 
 def quiet_minute(fake, signer, monkeypatch, **kw) -> dict:
@@ -444,33 +442,33 @@ def test_a_quiet_minute_leaves_half_of_lighters_request_limit_for_orders(fake, s
     assert got["account"] == 12 and got["active_orders"] == 12 and got["markets"] <= 2 and sum(got.values()) <= 27
 
 
-def test_a_quiet_minute_with_four_scalps_still_leaves_half_for_orders(fake, signer, monkeypatch):
+def test_a_quiet_minute_with_four_calls_still_leaves_half_for_orders(fake, signer, monkeypatch):
     """Four coins, each with its own take profit and stop loss: each coin's orders are read every 4 x 5 s, so the total
     stays where one scalp was."""
-    got = quiet_minute(fake, signer, monkeypatch, targets=FOUR, scalps=FOUR_SCALPS)
+    got = quiet_minute(fake, signer, monkeypatch, prices=FOUR, calls=FOUR_CALLS)
     assert len([o for o in fake.orders.values() if o["type"] != "stop-loss"]) == 8  # four pairs
     assert len([o for o in fake.orders.values() if o["type"] == "stop-loss"]) == 0  # nothing left uncovered
     assert got["account"] == 12 and got["active_orders"] == 12 and got["markets"] <= 2 and sum(got.values()) <= 30
 
 
-def test_a_filled_pair_is_seen_at_the_next_account_read_with_four_scalps(fake, signer):
+def test_a_filled_pair_is_seen_at_the_next_account_read_with_four_calls(fake, signer):
     """The slower check of four pairs (each every 20 s) does not slow down seeing a fill: the position moves."""
     c = Clock()
     a = agent(fake, signer, c)
-    send(a, signer, c, targets=FOUR, scalps=FOUR_SCALPS)
+    send(a, signer, c, prices=FOUR, calls=FOUR_CALLS)
     assert a.acct["brackets"] == {"BTC": 7, "ETH": 8, "HYPE": 9, "LIT": 10}
     c.t += 6
-    send(a, signer, c, seq=2, targets=FOUR, scalps=FOUR_SCALPS)  # the orders of every coin were read just now
+    send(a, signer, c, seq=2, prices=FOUR, calls=FOUR_CALLS)  # the orders of every coin were read just now
     fake.stop_out(24)  # the HYPE stop loss fills
     c.t += 5
-    send(a, signer, c, seq=3, targets=FOUR, scalps=FOUR_SCALPS)
+    send(a, signer, c, seq=3, prices=FOUR, calls=FOUR_CALLS)
     assert a.acct["brackets"] == {"BTC": 7, "ETH": 8, "LIT": 10} and a.memory["done"]["HYPE"] == 9
 
 
-def test_four_scalps_each_under_its_own_pair_never_larger_than_the_position(fake, signer):
+def test_four_calls_each_under_its_own_pair_never_larger_than_the_position(fake, signer):
     c = Clock()
     a = agent(fake, signer, c)
-    send(a, signer, c, targets=FOUR, scalps=FOUR_SCALPS)
+    send(a, signer, c, prices=FOUR, calls=FOUR_CALLS)
     pairs = {s[1]: s for s in fake.sent if s[0] == "tp_sl"}
     assert set(pairs) == {0, 1, 24, 120}
     for m, p in pairs.items():
@@ -483,17 +481,17 @@ def test_four_scalps_each_under_its_own_pair_never_larger_than_the_position(fake
     assert fake.stops_sent() == []  # every position rests whole under its own pair: no emergency stop
 
 
-def test_lowering_risk_allowed_closes_the_parts_above_it(fake, signer):
+def test_removing_a_coin_closes_it_and_keeps_the_others(fake, signer):
     c = Clock()
     a = agent(fake, signer, c)
-    send(a, signer, c, targets=FOUR, scalps=FOUR_SCALPS)
-    config.save({**a.cfg, "risk_allowed": 11})  # the BTC scalp scores 12, the others 2 to 5
+    send(a, signer, c, prices=FOUR, calls=FOUR_CALLS)
+    config.save({**a.cfg, "coins": ["ETH", "HYPE", "LIT"]})
     a.fixed_cfg = False
     c.t += 6
     n = len(fake.sent)
-    send(a, signer, c, seq=2, targets=FOUR, scalps=FOUR_SCALPS)
+    send(a, signer, c, seq=2, prices=FOUR, calls=FOUR_CALLS)
     assert fake.sent[n:n + 3] == [("cancel", 1, 101), ("cancel", 1, 102), ("market", 1, 200, 612000, False, True)]
-    assert fake.pos[1] == 0.0 and "scores 12, above your risk allowed of 11" in a.last_reason
+    assert fake.pos[1] == 0.0 and "Bitcoin is not among your coins: what you hold of it is closed." in a.last_reason
     assert set(a.acct["brackets"]) == {"ETH", "HYPE", "LIT"}
 
 
@@ -516,26 +514,27 @@ def test_a_running_0_5_0_agents_memory_keeps_its_open_pair(fake, signer):
     known: not placed twice, and not taken for a closed trade. (0.5.0 traded Bitcoin's short-term trades only.)"""
     c = Clock()
     a = agent(fake, signer, c)
-    send(a, signer, c, scalp=BTC_SC)
+    send(a, signer, c, call=BTC_CALL)
     path = config.home() / "state.json"
     m = config.read_json(path)
-    prot = {k: v for k, v in m.pop("prots")["BTC"].items() if k != "score"}
+    prot = {k: v for k, v in m.pop("prots")["BTC"].items() if k != "risk"}
     m.pop("done", None)
+    m.pop("calls", None)
     config.write_json(path, {**m, "prot": prot, "scalp": {"id": 7, "coin": "BTC"}, "scalp_done": 5})
     c.t += 6
     n = len(fake.sent)
     b = agent(fake, signer, c)  # the restart after the update
     assert b.memory["prots"] == {"BTC": prot} and b.memory["done"] == {"BTC": 5} and "prot" not in b.memory
-    send(b, signer, c, seq=2, scalp=BTC_SC)
+    send(b, signer, c, seq=2, call=BTC_CALL)
     assert fake.sent[n:] == []  # the same position, the same pair
     assert b.memory["prots"]["BTC"]["id"] == 7 and b.acct["brackets"] == {"BTC": 7}
     fake.stop_out(1)  # and when it fills, that trade is closed for good
     c.t += 6
-    send(b, signer, c, seq=3, scalp=BTC_SC)
+    send(b, signer, c, seq=3, call=BTC_CALL)
     assert b.memory["done"]["BTC"] == 7 and fake.markets_sent() == [BTC_SELL] and fake.pos[1] == 0.0
 
 
-def test_an_unprotected_scalp_part_is_closed_on_its_own_coin_only(fake, signer):
+def test_an_unprotected_position_is_closed_on_its_own_coin_only(fake, signer):
     c = Clock()
     a = agent(fake, signer, c)
     real = fake.tp_sl
@@ -546,12 +545,12 @@ def test_an_unprotected_scalp_part_is_closed_on_its_own_coin_only(fake, signer):
         return real(market_id, *rest)
 
     fake.tp_sl = refuse_hype
-    send(a, signer, c, targets=FOUR, scalps=FOUR_SCALPS)
+    send(a, signer, c, prices=FOUR, calls=FOUR_CALLS)
     hype = [s for s in fake.markets_sent() if s[1] == 24]
-    assert hype[0][:3] == ("market", 24, 147) and hype[1] == ("market", 24, 147, 346800, False, True)  # opened, closed
+    assert hype[0][:3] == ("market", 24, 352) and hype[1] == ("market", 24, 352, 346800, False, True)  # opened, closed
     assert fake.pos[24] == 0.0 and a.memory["done"] == {"HYPE": 9}
     assert set(a.acct["brackets"]) == {"BTC", "ETH", "LIT"}  # the other coins keep their pairs
-    assert "The HYPE short-term part's take profit and stop loss could not be placed" in a.last_reason
+    assert "The HYPE take profit and stop loss could not be placed, so the position was closed." in a.last_reason
     assert fake.stops_sent() == []
 
 
@@ -575,12 +574,11 @@ def test_xmr_is_found_by_its_symbol_and_sized_on_lighters_grid(fake):
 def test_the_agent_trades_xmr_with_its_own_pair(fake, signer):
     c = Clock()
     a = agent(fake, signer, c)
-    send(a, signer, c, targets={"XMR": {"x": -1.0, "px": 416.0}},
-         scalps=[{"coin": "XMR", "x": -0.5, "tp": 412.0, "sl": 420.0, "id": 5}])
-    assert fake.markets_sent() == [("market", 77, 120, 413920, True, False)]  # $50 at $416: 0.120 XMR, the trade only
-    assert [s[:3] for s in fake.sent if s[0] == "tp_sl"] == [("tp_sl", 77, 120)]  # all of it under its pair
+    send(a, signer, c, prices={"XMR": 416.0}, call=XMR_CALL)
+    assert fake.markets_sent() == [("market", 77, 288, 413920, True, False)]  # $120 at $416: 0.288 XMR
+    assert [s[:3] for s in fake.sent if s[0] == "tp_sl"] == [("tp_sl", 77, 288)]  # all of it under its pair
     assert fake.stops_sent() == []
-    assert fake.pos[77] == pytest.approx(-0.12) and a.acct["brackets"] == {"XMR": 5}
+    assert fake.pos[77] == pytest.approx(-0.288) and a.acct["brackets"] == {"XMR": 5}
 
 
 def test_a_testnet_without_xmr_hype_and_lit_skips_them_with_one_clear_line(fake, signer, caplog):
@@ -593,8 +591,7 @@ def test_a_testnet_without_xmr_hype_and_lit_skips_them_with_one_clear_line(fake,
     assert a.ex.absent == ["HYPE", "LIT", "XMR"]
     said = [r.getMessage() for r in caplog.records if "lists no" in r.getMessage()]
     assert said == ["Lighter testnet lists no HYPE or LIT or XMR market: the agent does not trade them there."]
-    send(a, signer, c, targets={"BTC": {"x": -0.6, "px": 60000.0}, "XMR": {"x": -1.0, "px": 416.0}},
-         scalps=[{**BTC_SC, "x": -0.6}, {"coin": "XMR", "x": -0.5, "tp": 412.0, "sl": 420.0, "id": 5}])
+    send(a, signer, c, prices={"BTC": 60000.0, "XMR": 416.0}, calls=[BTC_CALL, XMR_CALL])
     assert [s[1] for s in fake.markets_sent()] == [1] and [s[1] for s in fake.sent if s[0] == "tp_sl"] == [1]
     assert "The exchange lists no XMR market here: Monero is not traded." in a.last_reason
     assert a.acct["absent"] == ["HYPE", "LIT", "XMR"] and 77 not in fake.pos
@@ -604,17 +601,17 @@ def test_a_coin_the_agent_does_not_know_is_said_once_and_never_traded(fake, sign
     caplog.set_level("INFO", logger="fuze")
     c = Clock()
     a = agent(fake, signer, c)
-    doge = {"x": 0.3, "px": 0.18, "trend": {"x": 0.1, "score": 2}}
-    scalp = {"coin": "DOGE", "x": 0.2, "tp": 0.182, "sl": 0.178, "id": 8, "score": 2}
+    doge = {"coin": "DOGE", "id": 8, "side": "long", "confidence": 0.6, "entries": 1, "entry": 0.18, "tp": 0.182,
+            "sl": 0.178, "opened": 990.0}
     for seq in (1, 2):
         c.t += 6
         p = payload(seq=seq, ts=c.t - 5, expires=c.t + 55)
-        p["targets"]["DOGE"], p["scalps"] = doge, p["scalps"] + [scalp]
+        p["prices"]["DOGE"], p["calls"] = 0.18, p["calls"] + [doge]
         a.handle(json.dumps(signer.envelope(p)))
-        assert a.signal["ignored"] == ["DOGE"] and "DOGE" not in a.signal["targets"]
+        assert a.signal["ignored"] == ["DOGE"] and "DOGE" not in a.signal["prices"]
     said = [r.getMessage() for r in caplog.records if "DOGE" in r.getMessage()]
     assert said == ["The signal names DOGE, which this agent does not know; it is ignored. A newer agent may trade it."]
-    assert {s[1] for s in fake.markets_sent()} == {1}  # Bitcoin's short-term trade only (Ether has a trend part only)
+    assert {s[1] for s in fake.markets_sent()} == {1}  # Bitcoin's call only
 
 
 # --- a refused market: only that coin waits ------------------------------------------------------------------------
@@ -631,8 +628,7 @@ def test_a_refused_coin_waits_and_the_others_reach_their_target(fake, signer, ca
     fake.pos[1] = -0.003  # an older agent's slow part: nothing wants it now
     c = Clock()
     a = agent(fake, signer, c)
-    xmr = {"targets": {"BTC": {"x": -1.8, "px": 60000.0}, "XMR": {"x": -1.0, "px": 416.0}},
-           "scalps": [{"coin": "XMR", "x": -0.5, "tp": 412.0, "sl": 420.0, "id": 5}]}  # XMR's scalp goes first
+    xmr = {"prices": {"BTC": 60000.0, "XMR": 416.0}, "calls": [XMR_CALL]}  # XMR's call goes first
     send(a, signer, c, **xmr)
     assert [s[1] for s in fake.markets_sent()] == [77, 1]
     assert fake.pos[1] == 0.0 and fake.pos.get(77, 0.0) == 0.0
@@ -649,7 +645,7 @@ def test_a_refused_coin_waits_and_the_others_reach_their_target(fake, signer, ca
     fake.refuse = {}
     c.t += MISS_WAIT_S
     send(a, signer, c, seq=4, **xmr)
-    assert fake.pos[77] == pytest.approx(-0.12) and fake.pos[1] == 0.0
+    assert fake.pos[77] == pytest.approx(-0.288) and fake.pos[1] == 0.0
 
 
 def test_a_refused_close_is_tried_again_and_reported_every_time(fake, signer, caplog):
@@ -658,14 +654,14 @@ def test_a_refused_close_is_tried_again_and_reported_every_time(fake, signer, ca
     c = Clock()
     a = agent(fake, signer, c)
     for seq in (1, 2):
-        send(a, signer, c, seq=seq, scalp=BTC_SC)  # the signal holds no XMR: close it
+        send(a, signer, c, seq=seq, call=BTC_CALL)  # the signal has no XMR call: close it
         c.t += MISS_WAIT_S
     closes = [s for s in fake.markets_sent() if s[1] == 77]
     assert closes == [("market", 77, 240, closes[0][3], False, True)] * 2  # tried again after the wait
     said = [r.getMessage() for r in caplog.records if "reduces or closes the XMR position" in r.getMessage()]
     assert len(said) == 2 and fake.pos[1] == pytest.approx(-0.002)  # reported each time; Bitcoin was not held up
     fake.refuse = {}
-    send(a, signer, c, seq=3, scalp=BTC_SC)
+    send(a, signer, c, seq=3, call=BTC_CALL)
     assert fake.pos[77] == 0.0
 
 
@@ -674,9 +670,8 @@ def test_without_a_refusal_an_order_that_did_not_fill_still_stops_the_step(fake,
     still ends the step for every coin (the fill state is not known)."""
     c = Clock()
     a = agent(fake, signer, c)
-    send(a, signer, c, targets={"BTC": {"x": -1.8, "px": 60000.0}, "XMR": {"x": -1.0, "px": 416.0}},
-         scalps=[BTC_SC, {"coin": "XMR", "x": -0.5, "tp": 412.0, "sl": 420.0, "id": 5}])
-    assert fake.pos[1] == pytest.approx(-0.002) and fake.pos[77] == pytest.approx(-0.12) and a.aside == {}
+    send(a, signer, c, prices={"BTC": 60000.0, "XMR": 416.0}, calls=[BTC_CALL, XMR_CALL])
+    assert fake.pos[1] == pytest.approx(-0.002) and fake.pos[77] == pytest.approx(-0.288) and a.aside == {}
     for knob in ("none", OSError("connection reset")):
         fake.pos, a.memory = {0: 0.0, 1: 0.0}, {"rev": None, "mode": a.mode}
         fake.fill, fake.refuse = ("none", {}) if knob == "none" else ("full", {1: knob})

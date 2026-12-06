@@ -1,7 +1,9 @@
 # The account
 
-This page gives the overall picture of the account FUZE publishes: one balance, short-term trades, one position per
-coin.
+This page explains where FUZE's calls come from and how their results are kept. Our algorithm and an AI make the
+calls; every call is traded first on our own account (one balance, short-term trades, one position per coin), so each
+one has a public, time-stamped result. The account is the calls' track record, not a position to copy: the signal
+publishes the calls, never the account's sizes, and each follower's agent decides by its own settings.
 
 ## What the account trades
 
@@ -30,7 +32,7 @@ account holds one position per coin at one leverage (Lighter's documentation: on
 account, and the leverage is set per market for the whole account, not per order). So a short-term trade against the
 slow position only shrank it, its stop loss covered only part of what the account held, and the figures of both were
 hard to read. Now the account holds the short-term trades alone, and each follower chooses in its own agent how slow it
-wants to be: its [horizon](../agent/following.md#5-the-short-term-trades-and-your-horizon), from 1 (scalper) to 10
+wants to be: its [horizon](../agent/following.md#5-take-profit-stop-loss-and-your-horizon), from 1 (scalper) to 10
 (slow).
 
 The trend book's direction is still worked out every 4 hours. It is one of the inputs the AI and our algorithm read
@@ -40,8 +42,9 @@ The trend book's direction is still worked out every 4 hours. It is one of the i
 
 With a $1,000 balance: a short-term short on Bitcoin opens at $1,290 (x = -1.29), at 26x leverage, with its own take
 profit and stop loss. The account holds short $1,290 of Bitcoin and nothing on the other coins. The signal publishes
-that position and its take profit and stop loss. A follower at horizon 1 holds the same trade at its own size; a follower
-at a higher horizon opens it smaller, with its own take profit and stop loss further out.
+the call (Bitcoin, short, its confidence, one entry, its take profit and stop loss), never the $1,290. A follower at
+horizon 1 holds the same call at the size its own risk per trade gives; a follower at a higher horizon opens it smaller,
+with its own take profit and stop loss further out.
 
 ## What makes money, and what does not
 

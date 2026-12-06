@@ -1,21 +1,23 @@
-"""How big the follower's positions are. Pure functions, no I/O; used by follow, the CLI and the MCP server.
+"""How big the agent's positions are. Pure functions, no I/O; used by follow, the CLI and the MCP server.
 
-The signal gives, per coin, `x` = our position value divided by our balance. The follower picks how much money
-follows that signal:
-  percent: `percent`% of its balance (grows and shrinks with the balance), position value = x × percent/100 × balance
-  fixed:   `fixed_usd`, whatever the balance is (does not compound),   position value = x × fixed_usd
+The signal carries no size (protocol v4, owner 2026-12-06): a call says which coin, which side, how sure we are, where
+its take profit and stop loss rest. The agent sizes each entry itself (entry_units):
+  risk_per_trade% of the counted balance is what one entry loses if the price goes from here to the call's stop loss,
+  times the confidence factor (1 at confidence 0.50, rising to 2 at 0.60 and above, as our own leverage does),
+  times the horizon's size factor (follow.widen: 1 at horizon 1, half at 10, where the stop rests ten times as far).
 Then the caps: `max_position_usd` on any one coin, the highest leverage Lighter allows on that coin's market
 (MAX_LEVERAGE) × the counted balance, and `max_x` × the counted balance across coins.
 
-Which trades of the signal follow at all is decided before (follow.decide): a trade whose risk score at the user's
-horizon is above `risk_allowed`, or a coin not in `coins`, is wanted at 0; a trade is not opened while the activity it
-opened at is outside `activity_min` to `activity_max`. Above horizon 1 a trade is opened smaller (follow.widen).
+Which calls are followed at all is decided before (follow.decide): a coin not in `coins` is wanted at 0, and a call is
+not opened while the activity it opened at is outside `activity_min` to `activity_max`.
 """
 
 from __future__ import annotations
 
-SIZE_FIELD = {"percent": "percent", "fixed_usd": "fixed"}  # the field that sizes each mode
-EXAMPLE_X = 1.8  # our position, as a multiple of our balance, in the worked example
+STOP_FLOOR = 0.005  # ponytail: an entry is sized as if its stop were at least 0.5% away, so a stop moved close to the
+#                     price (our stop ladder) never makes a huge entry; the caps bound the rest
+CONF_FULL = 0.60  # the confidence at which the size doubles (our account: leverage from 20x at 0.50 to 40x at 0.60)
+EXAMPLE = {"confidence": 0.55, "stop": 0.01}  # the worked example: a call at confidence 0.55 with its stop 1% away
 # The highest leverage Lighter allows on a market, where it is under the exposure cap's highest value of 25 (as of
 # 28 November 2026: HYPE 20 times, LIT 5 times, XMR 10 times; Bitcoin and Ether allow more, so the exposure cap bounds
 # them). FUZE
@@ -23,10 +25,9 @@ EXAMPLE_X = 1.8  # our position, as a multiple of our balance, in the worked exa
 # balance, so the market's own margin rule is not the reason an order fails. The same in every mode, so a simulation
 # shows what Lighter would take.
 MAX_LEVERAGE = {"HYPE": 20.0, "LIT": 5.0, "XMR": 10.0}
-LABELS = {"size_mode": "sizing", "percent": "share of your balance", "fixed_usd": "fixed amount",
-          "max_position_usd": "cap per position", "max_x": "exposure cap", "max_balance_usd": "balance ceiling",
+LABELS = {"risk_per_trade": "risk per trade", "max_adds": "adds per call", "max_position_usd": "cap per position", "max_x": "exposure cap", "max_balance_usd": "balance ceiling",
           "daily_loss_frac": "daily loss stop",
-          "stale_flat_min": "close after no signal for", "risk_allowed": "risk allowed", "coins": "coins",
+          "stale_flat_min": "close after no signal for", "coins": "coins",
           "activity_min": "lowest activity allowed", "activity_max": "highest activity allowed",
           "scalp_wait": "short-term wait", "horizon": "horizon"}
 
@@ -38,9 +39,21 @@ def counted(cfg, bal: float) -> float:
     return min(bal, cap) if cap else bal
 
 
-def base_usd(cfg, bal: float) -> float:
-    """The money that follows the signal: a position of x times our balance becomes x times this."""
-    return cfg["fixed_usd"] if cfg["size_mode"] == "fixed" else cfg["percent"] / 100 * counted(cfg, bal)
+def conf_factor(confidence: float) -> float:
+    """1 at confidence 0.50, rising in a straight line to 2 at CONF_FULL and above."""
+    return 1.0 + min(1.0, max(0.0, (confidence - 0.5) / (CONF_FULL - 0.5)))
+
+
+def entry_usd(cfg, bal: float, confidence: float, stop: float, size: float = 1.0) -> float:
+    """One entry's value in dollars, before the caps: risk_per_trade% of the counted balance lost over `stop` (the
+    fraction from the price to the call's stop loss, never under STOP_FLOOR), times the confidence factor, times `size`
+    (the horizon's size factor)."""
+    return cfg["risk_per_trade"] / 100 * counted(cfg, bal) / max(stop, STOP_FLOOR) * conf_factor(confidence) * size
+
+
+def at_stop(usd: float, stop: float, bal: float) -> float:
+    """What a position of `usd` loses at a stop `stop` away, in percent of the balance (the trade report's risk)."""
+    return round(min(100.0, abs(usd) * stop / bal * 100), 2) if bal > 0 else 100.0
 
 
 def fit(usd: dict, cfg, bal: float, taken: float = 0.0) -> tuple:
@@ -66,24 +79,26 @@ def fit(usd: dict, cfg, bal: float, taken: float = 0.0) -> tuple:
 
 
 def example(cfg, bal: float) -> str:
-    """The worked example: what one Bitcoin position would be at this balance, caps included."""
-    def usd(b):
-        v = EXAMPLE_X * base_usd(cfg, b)
-        return v, v * fit({"BTC": v}, cfg, b)[0]["BTC"]
-
-    raw, got = usd(bal)
-    text = (f"With ${bal:,.0f} and our position at {EXAMPLE_X:g} times our balance, yours would be "
-            f"${got:,.0f} of Bitcoin" + (f" (${raw:,.0f} before your caps)." if got < raw - 0.005 else "."))
-    return text + f" With ${2 * bal:,.0f} it would be ${usd(2 * bal)[1]:,.0f}."
+    """The worked example: one Bitcoin entry at this balance, caps included."""
+    from fuze.follow import widen
+    m, f = widen(cfg.get("horizon", 1))
+    raw = entry_usd(cfg, bal, EXAMPLE["confidence"], EXAMPLE["stop"], f)
+    got = raw * fit({"BTC": raw}, cfg, bal)[0]["BTC"]
+    stop = EXAMPLE["stop"] * m
+    return (f"With ${bal:,.0f}, a call at confidence {EXAMPLE['confidence']:.2f} with its stop loss "
+            f"{EXAMPLE['stop']:.0%} away opens ${got:,.0f} of Bitcoin"
+            + (f" (${raw:,.0f} before your caps)" if got < raw - 0.005 else "")
+            + (f", under your own stop loss {stop:.1%} away" if m > 1 else "")
+            + f"; if that stop loss fills it loses ${got * stop:,.2f}, {got * stop / counted(cfg, bal):.2%} of the balance.")
 
 
 def fmt(name: str, value) -> str:
     """One setting in plain words."""
-    if name == "size_mode":
-        return "a share of your balance" if value == "percent" else "a fixed amount"
-    if name == "percent":
-        return f"{value:g}%"
-    if name in ("fixed_usd", "max_position_usd"):
+    if name == "risk_per_trade":
+        return f"{value:g}% of the balance at the stop loss"
+    if name == "max_adds":
+        return "never adds" if value == 0 else f"up to {value} add{'s' if value > 1 else ''} per call"
+    if name == "max_position_usd":
         return "no cap" if value is None else f"${value:,.0f}"
     if name == "max_balance_usd":
         return "none (the whole account)" if value is None else f"${value:,.0f}"
@@ -93,8 +108,6 @@ def fmt(name: str, value) -> str:
         return f"{value:.0%}"
     if name == "stale_flat_min":
         return "off" if value is None else f"{value:g} minutes"
-    if name == "risk_allowed":
-        return f"{value} (a part that can lose {value / 10:g}% of the balance on a bad day, or less)"
     if name == "coins":
         return ", ".join(value)
     if name == "horizon":
@@ -107,13 +120,15 @@ def horizon_words(cfg) -> str:
     from fuze.follow import widen
     h = cfg.get("horizon", 1)
     if h == 1:
-        return ("Horizon: 1, scalper. Each short-term trade is held as our account holds it, under our take profit and "
-                "stop loss as they move, and closed when we close it.")
+        return ("Horizon: 1, scalper. Each call is held as our account holds it, under our take profit and stop loss "
+                "as they move: the agent adds when we add (up to your adds per call), turns when we turn, and closes "
+                "when we close.")
     m, f = widen(h)
     return (f"Horizon: {h} of 10, {'slow' if h == 10 else 'between scalper and slow'}. A trade opens on our signal at "
             f"{f:.0%} of the size, with its take profit and stop loss {m:.1f} times as far from the price as ours "
-            f"(a 1% stop becomes {m:g}%), and is held until one of them fills, whatever our account does. Its risk "
-            f"score is ours times {m * f:.1f}, and risk allowed applies to that.").replace(f"{m:g}%", f"{m:.1f}%")
+            f"(a 1% stop becomes {m:g}%), and is held until one of them fills, whatever our account does: it does "
+            f"not add, and an opposite call does not turn it. A full stop loss costs {m * f:.1f} times what it does at "
+            f"horizon 1.").replace(f"{m:g}%", f"{m:.1f}%")
 
 
 def activity_words(cfg) -> str:
@@ -129,28 +144,23 @@ def activity_words(cfg) -> str:
 
 def describe(cfg, bal: float) -> list:
     """The sizing and its limits in plain words, with the worked example at this balance."""
-    if cfg["size_mode"] == "fixed":
-        head = (f"A fixed ${cfg['fixed_usd']:,.0f} follows the signal, whatever your balance is: the size your "
-                "position has when ours equals our whole balance. It does not grow with your balance.")
-    else:
-        head = (f"{cfg['percent']:g}% of your balance follows the signal. Your positions grow and shrink with "
-                "your balance.")
-    cap, top = cfg.get("max_position_usd"), cfg.get("max_balance_usd")
-    return [head,
+    r, cap, top = cfg["risk_per_trade"], cfg.get("max_position_usd"), cfg.get("max_balance_usd")
+    return [f"Risk per trade: {r:g}%. An entry loses about {r:g}% of your balance if its stop loss fills, at "
+            f"confidence 0.50; at 0.60 or more twice that, {2 * r:g}%. The signal carries no size: the agent sizes "
+            "each entry from this, the call's stop loss and your balance.",
+            f"Adds per call: {fmt('max_adds', cfg['max_adds'])}. When our account adds to a call, the agent adds one "
+            "entry too, sized the same way, while it follows that call at horizon 1.",
             f"Largest position on one coin: {fmt('max_position_usd', cap)}.",
             f"Most you hold across coins: {cfg['max_x']:g} times your balance.",
             f"Daily loss stop: {cfg['daily_loss_frac']:.0%} of the balance in a UTC day closes everything.",
             *([f"Balance ceiling: ${top:,.0f}. The agent counts no more than this as your balance, whatever the "
                "account holds."] if top else []),
-            f"Risk allowed: {cfg['risk_allowed']}. A trade is followed whole when its risk score is "
-            f"{cfg['risk_allowed']} or less, and skipped whole above it. A score of 20 means the trade can lose 2% of "
-            "the balance on a bad day; it says nothing about how likely it is to win.",
             horizon_words(cfg),
             f"Coins: {', '.join(cfg['coins'])}. Any other coin is not opened, and what is held of it is closed.",
             activity_words(cfg),
-            *([f"Short-term wait: {cfg['scalp_wait']:g}%. A short-term trade is opened only once the price has moved "
-               f"{cfg['scalp_wait']:g}% against it from the signal's entry (a short after a bounce up, a long after a "
-               "dip). A trade that reaches its take profit or stop loss first is never opened."]
+            *([f"Short-term wait: {cfg['scalp_wait']:g}%. A call is opened only once the price has moved "
+               f"{cfg['scalp_wait']:g}% against it from our entry (a short after a bounce up, a long after a "
+               "dip). A call that reaches its take profit or stop loss first is never opened."]
               if cfg.get("scalp_wait") else []),
             example(cfg, bal)]
 
@@ -158,22 +168,16 @@ def describe(cfg, bal: float) -> list:
 def raised(cur, new, bal: float) -> list:
     """Names of the settings whose change lets the agent take more risk. Anything listed needs the user's
     typed confirmation in a terminal; the MCP server refuses it outright."""
-    same = new["size_mode"] == cur["size_mode"]  # the amount of the mode not in use raises nothing by itself
-    up = [k for k in ("percent", "fixed_usd") if same and new["size_mode"] == SIZE_FIELD[k] and new[k] > cur[k]]
-    up += [k for k in ("max_x", "daily_loss_frac") if new[k] > cur[k]]
+    up = [k for k in ("risk_per_trade", "max_adds", "max_x", "daily_loss_frac") if new[k] > cur[k]]
     for k in ("max_position_usd", "max_balance_usd", "stale_flat_min"):  # None (no cap, never) is the riskiest
         if cur.get(k) is not None and (new.get(k) is None or new[k] > cur[k]):
             up.append(k)
-    if new["size_mode"] != cur["size_mode"] and base_usd(new, bal) > base_usd(cur, bal):
-        up.append("size_mode")
-    if new["risk_allowed"] > cur["risk_allowed"]:  # parts with higher scores are then followed
-        up.append("risk_allowed")
     if set(new["coins"]) - set(cur["coins"]):  # one more coin can be held
         up.append("coins")
     if new["activity_min"] < cur["activity_min"]:  # the agent then opens in quieter hours too
         up.append("activity_min")
     if new["activity_max"] > cur["activity_max"]:  # ... and in busier ones
         up.append("activity_max")
-    # horizon is not here: a wider stop comes with a smaller size, and a trade's score at the horizon must still be
-    # under risk_allowed, so the most a trade can lose stays what the user allowed
+    if new.get("horizon", 1) > cur.get("horizon", 1):  # a wider stop at a size that shrinks less: more lost at a stop
+        up.append("horizon")
     return up

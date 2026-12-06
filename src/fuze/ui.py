@@ -132,12 +132,12 @@ def _signal(sig) -> dict | None:
     """The fields of a verified, cleaned signal that the page shows."""
     if not isinstance(sig, dict):
         return None
-    scalps = [sc for sc in sig.get("scalps") or [] if isinstance(sc, dict) and sc.get("coin") in COINS] \
-        if isinstance(sig.get("scalps"), list) else []
-    targets = sig.get("targets") if isinstance(sig.get("targets"), dict) else {}
+    calls = [k for k in sig.get("calls") or [] if isinstance(k, dict) and k.get("coin") in COINS] \
+        if isinstance(sig.get("calls"), list) else []
+    prices = sig.get("prices") if isinstance(sig.get("prices"), dict) else {}
+    act = sig.get("activity") if isinstance(sig.get("activity"), dict) else {}
 
-    def score(part):
-        v = part.get("score") if isinstance(part, dict) else None
+    def score(v):
         return v if isinstance(v, int) and not isinstance(v, bool) else None
 
     return {"state": sig.get("state") if sig.get("state") in ("live", "flat", "offline") else None,
@@ -146,12 +146,13 @@ def _signal(sig) -> dict | None:
             "ts": _num(sig.get("ts")), "expires": _num(sig.get("expires")),
             "source": sig.get("source") if sig.get("source") in modes.SOURCE_RANK else None,
             "why": _text(sig.get("why"), 600),
-            "targets": [{"coin": c, "name": NAMES[c], "x": _num(t.get("x")), "px": _num(t.get("px")),
-                         "trend_score": score(t.get("trend")), "activity": score({"score": t.get("activity")})}
-                        for c, t in targets.items() if c in COINS and isinstance(t, dict)],
-            "scalps": [{"coin": sc["coin"], "name": NAMES[sc["coin"]], "x": _num(sc.get("x")), "tp": _num(sc.get("tp")),
-                        "sl": _num(sc.get("sl")), "id": sc.get("id") if isinstance(sc.get("id"), int) else None,
-                        "score": score(sc), "activity": score({"score": sc.get("activity")})} for sc in scalps]}
+            "prices": [{"coin": c, "name": NAMES[c], "px": _num(v), "activity": score(act.get(c))}
+                       for c, v in prices.items() if c in COINS],
+            "calls": [{"coin": k["coin"], "name": NAMES[k["coin"]], "side": k.get("side") if k.get("side") in
+                       ("long", "short") else None, "confidence": _num(k.get("confidence")),
+                       "entries": score(k.get("entries")), "entry": _num(k.get("entry")), "tp": _num(k.get("tp")),
+                       "sl": _num(k.get("sl")), "id": score(k.get("id")), "activity": score(k.get("activity"))}
+                      for k in calls]}
 
 
 def peek(server: str, timeout: float = 4.0) -> dict | None:
@@ -232,7 +233,7 @@ def snapshot(now: float | None = None, peeker: Peeker | None = None) -> dict:
     guards = a.get("guards") if isinstance(a.get("guards"), dict) else {}
     sig = _signal(s.get("signal"))
     received = _num(s.get("received_at"))
-    sig_px = {x["coin"]: x["px"] for x in (sig or {}).get("targets", [])}
+    sig_px = {x["coin"]: x["px"] for x in (sig or {}).get("prices", [])}
     positions = []
     for c in COINS:
         units = _num(held.get(c))
@@ -250,7 +251,7 @@ def snapshot(now: float | None = None, peeker: Peeker | None = None) -> dict:
     exposure = sum(p["usd"] or 0 for p in positions)
     from fuze.follow import describe_compare, from_status
     rows, tol = from_status(s) if running else ([], None)
-    late = s.get("waiting") if running and isinstance(s.get("waiting"), dict) else {}  # parts held back by activity or the short-term wait
+    late = s.get("waiting") if running and isinstance(s.get("waiting"), dict) else {}  # calls held back by the wait
     asked = {"rows": rows, "lines": [_text(x, 400) for x in describe_compare(rows, tol)]
              + [_text(x, 400) for c, x in late.items() if c.split(" ")[0] in COINS and isinstance(x, str)],
              "min_change": _num(tol) or None}
@@ -263,7 +264,7 @@ def snapshot(now: float | None = None, peeker: Peeker | None = None) -> dict:
         daily = {"day_start": day_start, "floor": day_start - allowed, "allowed": allowed, "lost": lost,
                  "used": min(1.0, lost / allowed) if allowed else None}
 
-    # the short-term parts, one per coin: what the agent placed (memory "prots"), else what the signal has
+    # the calls, one per coin: what the agent placed (memory "prots"), else what the signal has
     prots = s.get("protected") if isinstance(s.get("protected"), dict) else {}
     if "coin" in prots:  # a status.json written by agent 0.5.0: one pair, and the ids the exchange showed as a list
         prots = {prots["coin"]: prots} if prots.get("coin") in COINS else {}
@@ -277,15 +278,14 @@ def snapshot(now: float | None = None, peeker: Peeker | None = None) -> dict:
             shorts.append({"coin": c, "name": NAMES[c], "side": "short" if prot["units"] < 0 else "long",
                            "units": _num(prot["units"]), "usd": abs(prot["units"]) * mark if mark else None,
                            "tp": _num(prot.get("tp")), "sl": _num(prot.get("sl")), "mark": mark,
-                           "protected": brackets.get(c) == prot.get("id"), "held": True, "score": prot.get("score"),
-                           "activity": None, "horizon": prot.get("h") if isinstance(prot.get("h"), int) else 1})
+                           "protected": brackets.get(c) == prot.get("id"), "held": True,
+                           "risk": _num(prot.get("risk")) or None, "confidence": None, "activity": None, "horizon": prot.get("h") if isinstance(prot.get("h"), int) else 1})
         elif sig and running:
-            sc = next((x for x in sig["scalps"] if x["coin"] == c), None)
-            if sc:
-                shorts.append({"coin": c, "name": NAMES[c], "side": "short" if (sc["x"] or 0) < 0 else "long",
-                               "units": None, "usd": None, "tp": sc["tp"], "sl": sc["sl"], "mark": sig_px.get(c),
-                               "protected": False, "held": False, "score": sc["score"],
-                               "activity": sc["activity"]})
+            k = next((x for x in sig["calls"] if x["coin"] == c), None)
+            if k and k["side"]:
+                shorts.append({"coin": c, "name": NAMES[c], "side": k["side"], "units": None, "usd": None,
+                               "tp": k["tp"], "sl": k["sl"], "mark": sig_px.get(c), "protected": False, "held": False,
+                               "risk": None, "confidence": k["confidence"], "activity": k["activity"]})
 
     # the signal: the agent's last verified one, or (agent not running) the public one read by this page
     origin = "agent"
@@ -322,8 +322,8 @@ def snapshot(now: float | None = None, peeker: Peeker | None = None) -> dict:
                     "today_pct": (bal - day_start) / day_start * 100 if today_known else None,
                     "exposure": exposure, "exposure_x": exposure / bal if bal else None},
         "positions": positions, "asked": asked, "shorts": shorts, "signal": sig,
-        "limits": {"lines": describe(cfg, sizing_bal), "balance": sizing_bal, "size_mode": cfg["size_mode"],
-                   "percent": cfg["percent"], "fixed_usd": cfg["fixed_usd"], "risk_allowed": cfg["risk_allowed"],
+        "limits": {"lines": describe(cfg, sizing_bal), "balance": sizing_bal, "risk_per_trade": cfg["risk_per_trade"],
+                   "max_adds": cfg["max_adds"],
                    "coins": list(cfg["coins"]), "activity_min": cfg["activity_min"], "horizon": cfg["horizon"],
                    "activity_max": cfg["activity_max"],
                    "values": {k: fmt(k, cfg[k]) for k in LABELS}, "labels": dict(LABELS), "daily": daily,

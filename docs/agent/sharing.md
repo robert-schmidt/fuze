@@ -47,11 +47,10 @@ and the agent's public key with the signature.
 
 | Field | What it is |
 |---|---|
-| `settings.size_mode` | `percent` (a share of your balance follows the signal) or `fixed` (a fixed amount does) |
-| `settings.percent` | The share, in percent. Only in percent mode; the fixed amount is dollars and is never sent |
+| `settings.risk_per_trade` | Your risk per trade, in percent of your balance (see [Sizing](sizing.md)) |
+| `settings.max_adds` | Your adds per call, 0 to 10 |
 | `settings.max_x` | Your exposure cap, as a multiple of your balance |
 | `settings.daily_loss_frac` | Your daily loss stop (0.1 is 10%) |
-| `settings.risk_allowed` | Your risk allowed, 0 to 100 (see [Limits](limits.md#risk-allowed)) |
 | `settings.coins` | The coins you follow, for example `["BTC", "ETH", "HYPE", "LIT", "XMR"]` |
 | `settings.activity_min`, `settings.activity_max` | Your activity allowed, each 0 to 100 (see [Limits](limits.md#activity-allowed)) |
 | `settings.horizon` | Your horizon, 1 (scalper) to 10 (slow), since agent 0.10.0 (see [Limits](limits.md#horizon)) |
@@ -75,13 +74,13 @@ filled on the exchange.
 | `coin` | `BTC`, `ETH`, `HYPE`, `LIT` or `XMR` |
 | `side` | `buy` or `sell` |
 | `why` | `open`, `add`, `reduce`, `close`, `tp` (take profit), `sl` (stop loss), `stop` (emergency stop) or `flatten`. When the agent cannot tell a take profit from a stop loss it says `close` |
-| `part` | `scalp` (a short-term trade), or `trend` when the agent closes a slow part an older agent opened |
-| `risk` | That trade's risk score at your horizon, 0 to 100, when one part explains the trade |
+| `part` | `scalp`: the order is on a call the agent follows (opening, adding to, turning or closing it). Left out for an emergency stop |
+| `risk` | What the call's position loses if its stop loss fills, in percent of your balance (0 to 100): the position held after an open or add, the one closed on a close |
 | `x` | The trade's size as a multiple of your balance |
 | `px` | The fill price; where the agent cannot know it, the price the order was sent at |
 | `ref`, `rev` | The signal's price and revision the order followed |
 | `late` | Seconds between first seeing that revision and the order |
-| `result` | On a trade that reduces or closes a position: its result in percent of your balance, when the agent knows the entry |
+| `result` | On a trade that reduces or closes a position: its result in percent of your balance, measured from the average entry. A take profit or stop loss that filled on the exchange carries it too, also one that filled while the agent was off (reported on its first step after it starts) |
 
 **bye**: when the agent stops cleanly (Ctrl+C). It carries nothing else.
 
@@ -93,8 +92,11 @@ and a read-only token that lasts one minute.
 The agent keeps a result index on your computer (`equity.json`) that starts at 1.0. At each step it works out the
 change the prices explain: the coins held at the last step times the price change. When the balance changed by more
 than that, and the difference is more than $5 or 2% of the balance, it is counted as a deposit or withdrawal and left
-out. Anything smaller counts in full: fees, funding and slippage are part of the result. The index and the multiples
-are worked out on the whole account balance, also when you set a balance ceiling.
+out. Anything smaller counts in full: fees, funding and slippage are part of the result. When the coins held changed
+since the last step, a trade filled in between (a take profit, a stop loss, an order of the agent's) at a price the two
+steps do not show, so the whole change counts. A new mode (simulation, testnet, mainnet) starts its own index at 1.0:
+a result in simulation is never carried into real money. The index and the multiples are worked out on the whole
+account balance, also when you set a balance ceiling.
 
 ## What is never sent
 

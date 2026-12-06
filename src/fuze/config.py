@@ -14,15 +14,17 @@ DEFAULTS = {
     "server": "https://fuze.trade",
     "mode": "simulation",  # "simulation" (no money), "testnet" (Lighter, test money), "mainnet" (Lighter, real money)
     "dry_balance": 1000.0,
-    "size_mode": "percent",  # "percent": a share of the balance follows the signal; "fixed": a fixed amount does
-    "percent": 10.0,
-    "fixed_usd": 100.0,
+    # How big a trade is (sizing.entry_units, owner 2026-12-06): the share of the counted balance, in percent, that one
+    # entry loses if its stop loss fills, at confidence 0.50 and horizon 1. The signal carries no size: each agent
+    # sizes its own trades from this. Confidence 0.60 or more doubles it; a higher horizon is wider and smaller.
+    "risk_per_trade": 1.0,
+    # When our account adds to a call it holds, the agent adds one entry too, up to this many adds (horizon 1 only).
+    "max_adds": 4,
     "max_position_usd": None,
     "max_x": 3.0,
     "max_balance_usd": None,  # the most of the account's balance the agent counts; None: all of it
     "daily_loss_frac": 0.1,
     "stale_flat_min": None,
-    "risk_allowed": 60,  # a part of a position is followed when its risk score is at or under this, skipped otherwise
     "coins": ["BTC", "ETH", "HYPE", "LIT", "XMR"],  # the coins followed, in protocol.COINS order; any other: held at 0
     # When the agent opens: a coin's activity score (0 to 100: how busy its market is now against its own last six
     # days) must be from activity_min to activity_max. Outside it nothing is opened or enlarged on that coin; what is
@@ -43,17 +45,18 @@ DEFAULTS = {
     "public": False,  # the agent reports either way (report.py); public: listed in the FUZE Fellowship on the site
     "handle": None,  # shown with a public agent: an X or GitHub profile link (report.handle), stored as rebuilt there
 }
-RANGES = {"percent": (1.0, 100.0), "fixed_usd": (10.0, 1e6), "max_position_usd": (10.0, 1e6),
+RANGES = {"risk_per_trade": (0.1, 10.0), "max_position_usd": (10.0, 1e6),
           "max_balance_usd": (10.0, 1e9),
           "max_x": (0.1, 25.0), "daily_loss_frac": (0.01, 0.5), "dry_balance": (10.0, 1e9),
           "stale_flat_min": (1.0, 10080.0), "scalp_wait": (0.0, 10.0)}
-SIZE_MODES = ("percent", "fixed")
+MAX_ADDS = 10
+RETIRED = ("size_mode", "percent", "fixed_usd", "risk_allowed")  # agent 0.10.x and before (validate() migrates them)
 # Every setting that sizes or bounds what the agent holds. A change to one reaches the running agent at its next step
-# and resizes the held position (follow.decide); raising one needs RAISE typed at a terminal (sizing.raised).
-# risk_allowed, coins and the activity range are here too: a higher risk allowed, one more coin or a wider range of
-# activity lets the agent hold more.
-LIMITS = ("size_mode", "percent", "fixed_usd", "max_position_usd", "max_x", "max_balance_usd", "daily_loss_frac",
-          "stale_flat_min", "risk_allowed", "coins", "activity_min", "activity_max")
+# (follow.decide): a cap applies at once, risk_per_trade and max_adds to the next entry. Raising one needs RAISE typed at
+# a terminal (sizing.raised). Coins and the activity range are here too: one more coin or a wider range of activity lets
+# the agent hold more. The horizon is not, since it never resizes what is held, but raising it is a raise too.
+LIMITS = ("risk_per_trade", "max_adds", "max_position_usd", "max_x", "max_balance_usd", "daily_loss_frac",
+          "stale_flat_min", "coins", "activity_min", "activity_max")
 LOCAL_HOSTS = ("localhost", "127.0.0.1")
 MODES = ("simulation", "testnet", "mainnet")  # in order of how real the money is
 NETS = ("testnet", "mainnet")
@@ -197,8 +200,35 @@ def horizon(v) -> int:
     return v
 
 
-def risk_allowed(v) -> int:
-    return score("risk_allowed", v)
+def max_adds(v) -> int:
+    """A whole number from 0 (never add) to MAX_ADDS."""
+    if isinstance(v, float) and v.is_integer():
+        v = int(v)
+    if not _whole(v) or not 0 <= v <= MAX_ADDS:
+        raise ValueError(f"max_adds must be a whole number from 0 to {MAX_ADDS}")
+    return v
+
+
+def migrate(cfg: dict) -> dict:
+    """A config.json written by agent 0.10.x or before: its sizing becomes risk_per_trade (0.11.0), scale to scale:
+    `percent` 1 to 100 (standard 10) becomes 0.1 to 10 (standard 1), so the standard stays the standard and the most
+    the most; a fixed amount, or no sizing at all, takes the standard 1%. It is not the same risk: a share of our
+    position risked that share of what our entry risked at its stop (up to about 6% of our balance), so 10% risked up
+    to about 0.6% where 1% now risks 1% to 2%. risk_allowed has no successor: the agent works out its own risk."""
+    if not any(k in cfg for k in RETIRED + ("scale",)):
+        return cfg
+    cfg = dict(cfg)
+    if "scale" in cfg:  # files written before sizing modes: scale 0.1 meant 10% of the balance
+        scale = cfg.pop("scale")
+        if isinstance(scale, bool) or not isinstance(scale, (int, float)):
+            raise ValueError("scale must be a number")
+        cfg.setdefault("percent", scale * 100)
+    pct, mode = cfg.get("percent"), cfg.get("size_mode", "percent")
+    if "risk_per_trade" not in cfg and mode == "percent" and isinstance(pct, (int, float)) and not isinstance(pct, bool):
+        cfg["risk_per_trade"] = round(min(10.0, max(0.1, pct / 10)), 2)
+    for k in RETIRED:
+        cfg.pop(k, None)
+    return cfg
 
 
 def coins(v) -> list:
@@ -217,12 +247,7 @@ def coins(v) -> list:
 def validate(cfg) -> dict:
     if not isinstance(cfg, dict):
         raise ValueError("config must be a JSON object")
-    if "scale" in cfg:  # files written before sizing modes: scale 0.1 meant 10% of the balance
-        cfg = dict(cfg)
-        scale = cfg.pop("scale")
-        if isinstance(scale, bool) or not isinstance(scale, (int, float)):
-            raise ValueError("scale must be a number")
-        cfg.setdefault("percent", round(scale * 100, 6))
+    cfg = migrate(cfg)
     unknown = set(cfg) - set(DEFAULTS)
     if unknown:
         raise ValueError(f"unknown config fields: {', '.join(sorted(unknown))}")
@@ -239,14 +264,12 @@ def validate(cfg) -> dict:
         if not (_whole(idx) and 4 <= idx <= 254):
             raise ValueError(f"{net}_key_index must be a whole number from 4 to 254 "
                              "(Lighter keeps 0 to 3 for its own apps)")
-    if out["size_mode"] not in SIZE_MODES:
-        raise ValueError('size_mode must be "percent" (a share of your balance) or "fixed" (a fixed amount)')
-    for name in ("dry_balance", "percent", "fixed_usd", "max_x", "daily_loss_frac", "scalp_wait"):
+    for name in ("dry_balance", "risk_per_trade", "max_x", "daily_loss_frac", "scalp_wait"):
         out[name] = _number(name, out[name])
     for name in ("max_position_usd", "max_balance_usd", "stale_flat_min"):
         if out[name] is not None:
             out[name] = _number(name, out[name])
-    out["risk_allowed"] = risk_allowed(out["risk_allowed"])
+    out["max_adds"] = max_adds(out["max_adds"])
     out["coins"] = coins(out["coins"])
     for name in ("activity_min", "activity_max"):
         out[name] = score(name, out[name])

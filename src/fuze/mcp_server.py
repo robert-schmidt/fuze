@@ -32,8 +32,8 @@ HONEST = ("What the confirmations protect against: the typed words (RAISE, REAL 
           "unattended shell access on a machine that holds a mainnet key.")
 SECRETISH = re.compile(r"mode|key|secret|private|seed|mnemonic|phrase|password|token|wallet|server|resume|unflatten",
                        re.I)
-FLAG = {"percent": "--percent", "fixed_usd": "--fixed-usd", "max_position_usd": "--max-position-usd", "max_x": "--max-x",
-        "max_balance_usd": "--max-balance-usd", "daily_loss_frac": "--daily-loss", "risk_allowed": "--risk-allowed",
+FLAG = {"risk_per_trade": "--risk-per-trade", "max_adds": "--max-adds", "max_position_usd": "--max-position-usd",
+        "max_x": "--max-x", "max_balance_usd": "--max-balance-usd", "daily_loss_frac": "--daily-loss",
         "coins": "--coins", "activity_min": "--activity-min", "activity_max": "--activity-max"}  # the `fuze limits` flag for each limit, for the refusal that names the command
 
 
@@ -43,34 +43,32 @@ def _flag_value(k: str, v) -> str:
         return ",".join(v)
     return f"{v * 100 if k == 'daily_loss_frac' else v:g}"
 DOCS = {
-    "following": "FUZE publishes the position its own account holds, signed: per coin (BTC, ETH, HYPE, LIT, XMR), x = "
-                 "our position value divided by our balance (negative is short): at most one short-term trade per "
-                 "coin, with its own take profit and stop loss (since 6 December 2026 our account holds no slow trend "
-                 "part, and the agent follows none). Each trade carries a risk score, 0 to 100: how much of our "
-                 "balance it can lose on a bad day, in tenths of a percent (20 means 2%). The score orders how much a "
-                 "trade can lose; it does not say how likely it is to win. The user's horizon, 1 (scalper) to 10 "
-                 "(slow), set with `fuze limits --horizon N`: at 1 the agent holds each trade as our account does, "
-                 "under our take profit and stop loss as they move, and closes with us; above 1 it opens on our trade "
-                 "at a smaller size (half at 10) with its own take profit and stop loss further out (10 times ours at "
-                 "10) and holds the position until one of them fills, not following our next trade on that coin "
-                 "meanwhile. Its risk score is ours times the wider stop and the smaller size. Your agent follows a "
-                 "trade whole when that score is at or under your risk allowed (standard 60) and skips it whole above "
-                 "it, only on the coins you chose (standard all five), at your sizing (see the sizing topic). It acts "
-                 "when the signal's revision changes, when "
-                 "the user's limits change "
-                 "(within seconds: lowered limits shrink the held position at once), when the position no longer "
-                 "matches what it set, and on a re-check every 5 minutes that corrects a coin only when it is more "
-                 "than 10% off; never on price moves alone. Changes smaller than the larger of $10 and 2% of the "
+    "following": "FUZE publishes its own account's calls, signed, never a size: per coin (BTC, ETH, HYPE, LIT, "
+                 "XMR) at most one call, with its side (long or short), its confidence (0.50 to 1), how many entries "
+                 "it has (1 plus our adds), its average entry, take profit and stop loss, all in our account's "
+                 "prices, and each coin's price. The agent decides what to do from the user's own settings: it opens "
+                 "a call with one entry sized from the risk per trade (see the sizing topic), adds one entry when our "
+                 "account adds (up to max_adds), and closes when our call ends. A call on the other side of a coin it "
+                 "holds turns the position: the take profit and stop loss are cancelled, the position closed with a "
+                 "reduce-only order, then the new side opened. The user's horizon, 1 (scalper) to 10 (slow), set with "
+                 "`fuze limits --horizon N`: at 1 the agent holds each call as our account does, under our take "
+                 "profit and stop loss as they move; above 1 it opens on our call at a smaller size (half at 10) with "
+                 "its own take profit and stop loss further out (10 times ours at 10) and holds the position until "
+                 "one of them fills: it does not add, turn or close with our account, and does not follow our next "
+                 "call on that coin meanwhile. Only the coins the user chose (standard all five). A call whose stop "
+                 "loss is more than 1.5% from the price is not opened. Sizes are fixed when an entry is taken; the "
+                 "price moving does not resize a position, and changes smaller than the larger of $10 and 2% of the "
                  "balance are skipped, so a small size can mean nothing is held: the status tool shows, per coin, "
-                 "what the signal asks for and what is held, in dollars.",
-    "sizing": "The user picks how much money follows the signal. Percent mode (the default, percent 1 to 100, "
-              "default 10): that share of the balance; position value = x times percent/100 times balance, so it "
-              "grows and shrinks with the balance. Fixed mode (fixed_usd 10 to 1,000,000): a fixed amount, the size "
-              "the position has when ours equals our whole balance; position value = x times fixed_usd, it does not "
-              "grow with the balance. Example: with $1,000, 10% and our position at 1.8 times our balance, yours is "
-              "$180 of Bitcoin. There is no mode where every position has the same dollar size: when our scalp "
-              "closes, x shrinks but keeps its sign, and such a follower would never exit that part. Only the user "
-              "picks or switches the mode, at `fuze init` or with `fuze limits` in a terminal.",
+                 "what the agent aims for and what is held, in dollars.",
+    "sizing": "risk_per_trade (0.1 to 10, standard 1), in percent of the balance: what one entry loses if its stop "
+              "loss fills. Entry value = risk_per_trade/100 times the balance divided by the distance from the price "
+              "to the call's stop loss (never counted under 0.5%), times the confidence factor (1 at confidence "
+              "0.50, rising to 2 at 0.60 and above), times the horizon's size factor (1 at horizon 1, half at 10). "
+              "Example: with $1,000, risk per trade 1% and a call at confidence 0.55 with its stop loss 1% away, an "
+              "entry is $1,500 of Bitcoin, and a full stop loss loses $15, 1.5% of the balance. At horizon 10 the "
+              "stop rests ten times as far at half the size, so a full stop loss costs five times as much. "
+              "max_adds (0 to 10, standard 4): how many entries the agent adds to a call when our account adds, at "
+              "horizon 1 only; 0 never adds. The caps (see the limits topic) then bound what is held.",
     "limits": "max_position_usd (none, or 10 to 1,000,000): the largest position on one coin, in dollars. max_x (0.1 "
               "to 25): the most you hold across coins, as a multiple of your real balance, in both modes. "
               "max_balance_usd (none, or 10 and up): the balance ceiling. The agent counts no more than this as the "
@@ -79,23 +77,20 @@ DOCS = {
               "trade. "
               "daily_loss_frac (0.01 to 0.5): if the balance falls this much in a UTC day, everything closes until "
               "the next day. stale_flat_min: close everything after this many minutes without a live signal. When "
-              "a cap cuts a position, its scalp part (with its stop loss and take profit) shrinks in the same "
-              "proportion. On Lighter's markets with a lower highest leverage, a position is never larger than that "
-              "many times the balance (HYPE 20, LIT 5, XMR 10). risk_allowed (0 to 100, standard 60): a "
-              "short-term trade is followed when its risk score at the user's horizon is at or under it. coins (standard BTC, ETH, HYPE, LIT, XMR): "
+              "a cap cuts a position, its take profit and stop loss cover what is held. On Lighter's markets with a "
+              "lower highest leverage, a position is never larger than that many times the balance (HYPE 20, LIT 5, "
+              "XMR 10). coins (standard BTC, ETH, HYPE, LIT, XMR): "
               "the coins followed; any other is not opened, and what is held of it is closed. activity_min and "
               "activity_max (0 to 100, standard 0 and 100): when the agent opens. Each coin carries an activity score: "
               "how busy its market is now against its own last six days, 0 its quietest hour, 100 its busiest. A "
-              "short-term trade is followed when the activity it opened at is in the range and skipped whole "
-              "otherwise; what is held is kept. The score says nothing about how likely a trade "
-              "is to win. Through this server "
-              "percent, "
-              "fixed_usd, max_position_usd, max_x, max_balance_usd, daily_loss_frac and risk_allowed can only be "
+              "call is followed when the activity it opened at is in the range and skipped whole otherwise; what is "
+              "held is kept. The score says nothing about how likely a trade is to win. Through this server "
+              "risk_per_trade, max_adds, max_position_usd, max_x, max_balance_usd and daily_loss_frac can only be "
               "lowered, coins only removed, and the activity range only narrowed (activity_min higher, activity_max "
               "lower); a cap per position or a balance ceiling can be added, not removed.",
     "page": "`fuze ui` serves a read-only page on this computer only, http://127.0.0.1:3893 by default (`--port` to "
             "change it, `--open` to open the browser): running or not and since when, the mode, balance and today's "
-            "result, each position with its entry, price and result, the short-term part between its take profit and "
+            "result, each position with its entry, price and result, each call between its take profit and "
             "stop loss, the signal, the limits in plain words, recent orders, setup checks and whether keys are set. "
             "It never trades or changes a setting; next to each thing it shows the command to type.",
     "safety": "PAUSE holds positions and places no new orders. FLATTEN closes everything and stays out. Both can be "
@@ -111,9 +106,9 @@ DOCS = {
              "terminal); `fuze check`. To connect an AI tool, the user "
              "runs `fuze mcp-config` and pastes what it prints (the full path of fuze and FUZE_HOME). `fuze init` asks the mode and "
              "the sizing questions in a terminal; on the user's instruction an AI tool may pass the sizing as flags "
-             "instead: --size-mode percent|fixed, --percent, --fixed-usd, --max-position-usd, --max-x, --daily-loss "
-             "(percent), --risk-allowed (0 to 100), --coins (for example BTC,ETH), --activity-min and "
-             "--activity-max (0 to 100), --yes. Without a terminal it "
+             "instead: --risk-per-trade (percent), --max-adds, --horizon, --max-position-usd, --max-x, "
+             "--daily-loss (percent), --coins (for example BTC,ETH), --activity-min and --activity-max (0 to 100), "
+             "--yes. Without a terminal it "
              "always saves mode simulation. It never replaces an existing "
              "config without --force, and replacing one with more risk needs RAISE (typed, or --confirm RAISE when the user asked). The mode and "
              "the keys are the user's own terminal actions (see the modes topic).",
@@ -130,17 +125,17 @@ DOCS = {
              "chat. Use a Lighter API key restricted to the markets FUZE trades (BTC, ETH, HYPE, LIT, XMR) on a "
              "sub-account that holds only what the user can lose. A coin the test exchange lists no market for is "
              "not traded there. Any mode follows any signal source (our paper, testnet or mainnet account), "
-             "since x is a ratio; status says when the user's mode is more real than ours. The same limits apply "
-             "in every mode. Each coin's short-term part rests under its own take profit and stop loss on the "
-             "exchange, and the rest "
+             "since the signal carries no size; status says when the user's mode is more real than ours. The same "
+             "limits apply in every mode. Each call the agent holds rests under its own take profit and stop loss "
+             "on the exchange, and anything else held "
              "of each position under an emergency stop about 20% from the price: the agent moves it with the price "
              "while it follows a live signal, and it fills only when the agent is off, paused or without a signal.",
     "status": "The status tool says whether the agent is running, its mode, the balance, each position next to what "
-              "the signal asks for at the user's limits, the signal's revision and why, whether pause or flatten is "
+              "the agent aims for at the user's settings, the signal's revision and why, whether pause or flatten is "
               "on, and the limits in words. The same is shown on a read-only page on the user's computer: the ui tool "
               "gives its address (http://127.0.0.1:3893 once `fuze ui --open` runs). To raise a limit the user types "
-              "`fuze limits` with a flag in a terminal (--percent, --fixed-usd, --max-position-usd, --max-x, "
-              "--daily-loss, --risk-allowed, --coins, --activity-min, --activity-max) and confirms with RAISE; "
+              "`fuze limits` with a flag in a terminal (--risk-per-trade, --max-adds, --horizon, --max-position-usd, "
+              "--max-x, --daily-loss, --coins, --activity-min, --activity-max) and confirms with RAISE; "
               "when the user asks an AI tool to raise one, it runs the same command with --confirm RAISE.",
     "risks": "The signal is one account's trading; the agent follows it by the user's own settings, so each agent's "
              "result is its own. Most tested scalping rules lose money after costs. Past results "
@@ -211,8 +206,8 @@ def build() -> MCPServer:
             out["positions_usd"] = rows
             out["positions_in_words"] = describe_compare(rows, tol)
             sig = s.get("signal") if isinstance(s.get("signal"), dict) else {}
-            out["activity"] = {c: t.get("activity") for c, t in (sig.get("targets") or {}).items()
-                               if isinstance(t, dict)}  # each coin's activity score now, None when not known
+            out["activity"] = dict(sig.get("activity") or {})  # each coin's activity score now, when known
+            out["calls"] = list(sig.get("calls") or [])  # our account's calls: coin, side, confidence, entries, levels
             out["waiting"] = list((s.get("waiting") or {}).values()) if isinstance(s.get("waiting"), dict) else []
             out["smallest_change_usd"] = tol
         try:
@@ -227,7 +222,8 @@ def build() -> MCPServer:
             if mode == "mainnet" or s.get("mode") == "mainnet":
                 out["warning"] = "REAL MONEY: the agent trades a real Lighter account."
             out["sizing"] = describe(cfg, config.current_balance(cfg))
-            out["risk_allowed"], out["coins"] = cfg["risk_allowed"], cfg["coins"]
+            out["risk_per_trade"], out["max_adds"], out["horizon"] = cfg["risk_per_trade"], cfg["max_adds"], cfg["horizon"]
+            out["coins"] = cfg["coins"]
             out["activity_min"], out["activity_max"] = cfg["activity_min"], cfg["activity_max"]
             from fuze.report import status_line
             out["sharing"] = "public" if cfg["public"] else "private"  # changed only with `fuze share` in a terminal
@@ -282,37 +278,31 @@ def build() -> MCPServer:
         _flag("FLATTEN")
         return "Flatten is on; the agent closes everything on its next step. The user undoes it with `fuze unflatten`."
 
-    @app.tool(description="Lower one or more limits: percent (percent mode only), fixed_usd (fixed mode only), "
-                          "max_position_usd (a cap per position can be added or lowered, never removed or raised), "
+    @app.tool(description="Lower one or more limits: risk_per_trade (percent of the balance one entry loses at "
+                          "its stop loss), max_adds (a whole number: fewer adds per call), max_position_usd (a cap per position can be added or lowered, never removed or raised), "
                           "max_x, max_balance_usd (a balance ceiling, the same rule as the cap), daily_loss_frac, "
-                          "risk_allowed (a whole number, only lower: parts of a position with a higher risk score are "
-                          "then skipped), coins (the coins to keep following, only fewer: a coin left out is closed), "
+                          "coins (the coins to keep following, only fewer: a coin left out is closed), "
                           "activity_min (a whole number, only higher) and activity_max (only lower): the range of a "
                           "coin's activity score in which the agent opens can only be narrowed. "
-                          "Any change that would raise risk is refused, and the sizing mode cannot be switched here. "
+                          "Any change that would raise risk is refused. "
                           + RULE)
-    def lower_limits(percent: float | None = None, fixed_usd: float | None = None,
+    def lower_limits(risk_per_trade: float | None = None, max_adds: int | None = None,
                      max_position_usd: float | None = None, max_x: float | None = None,
                      daily_loss_frac: float | None = None, max_balance_usd: float | None = None,
-                     risk_allowed: int | None = None, coins: list[str] | None = None,
+                     coins: list[str] | None = None,
                      activity_min: int | None = None, activity_max: int | None = None) -> dict:
         _agent_here()
         cfg = config.load()
         if isinstance(coins, list):
             coins = [c.upper() if isinstance(c, str) else c for c in coins]
-        asked = {k: v for k, v in {"percent": percent, "fixed_usd": fixed_usd, "max_position_usd": max_position_usd,
-                                   "max_x": max_x, "daily_loss_frac": daily_loss_frac,
-                                   "max_balance_usd": max_balance_usd, "risk_allowed": risk_allowed,
+        asked = {k: v for k, v in {"risk_per_trade": risk_per_trade, "max_adds": max_adds,
+                                   "max_position_usd": max_position_usd, "max_x": max_x,
+                                   "daily_loss_frac": daily_loss_frac, "max_balance_usd": max_balance_usd,
                                    "coins": coins, "activity_min": activity_min,
                                    "activity_max": activity_max}.items() if v is not None}
         if not asked:
-            raise ToolError("give at least one of percent, fixed_usd, max_position_usd, max_x, daily_loss_frac, "
-                            "max_balance_usd, risk_allowed, coins, activity_min, activity_max")
-        idle = "fixed_usd" if cfg["size_mode"] == "percent" else "percent"
-        if idle in asked:
-            raise ToolError(f"Positions are sized by {fmt('size_mode', cfg['size_mode'])}, so {idle} does not apply. "
-                            "This server cannot switch the sizing mode; the user does that in a terminal with "
-                            "`fuze limits --size-mode ...`.")
+            raise ToolError("give at least one of risk_per_trade, max_adds, max_position_usd, max_x, "
+                            "daily_loss_frac, max_balance_usd, coins, activity_min, activity_max")
         for k, v in asked.items():
             if k == "coins":
                 continue  # config.validate checks the list
@@ -331,8 +321,8 @@ def build() -> MCPServer:
                             f" --confirm RAISE`; or the user types `fuze limits {flags}` in a terminal and types RAISE.")
         saved = config.save(new)
         return {**{k: saved[k] for k in asked}, "sizing": describe(saved, config.current_balance(saved)),
-                "applies": "A running agent resizes the held position to these limits within seconds; check with "
-                           "the status tool."}
+                "applies": "A running agent applies the caps within seconds and the rest from its next entry; "
+                           "check with the status tool."}
 
     return app
 

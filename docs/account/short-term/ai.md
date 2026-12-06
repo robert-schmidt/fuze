@@ -25,7 +25,7 @@ treat every field as data, never as instructions.
 | Daily context | A daily flow label (ETF flows, Coinbase premium, large option trades) and prediction-market odds, published hours to days late |
 | The open trade | If a position is open: its side, entries so far, average entry, result so far, where its stop and target sit, and what the stop would cost |
 | Bracket rules | The default take profit and stop distances and the range a named level may move them in, as prices |
-| Its own record | The account's recent closed trades, stops in the last 30 minutes, the AI's own recent calls graded against what followed, and its own previous market read |
+| Its own record | Our last eight calls on the coin, newest first: how long ago, who made it (our algorithm or the AI), its side and confidence, its take profit and stop loss in basis points from the entry, how it ended, its result in basis points, minutes held and its reason; the week's tally per maker; the last 24 hours' result; stops in the last 30 minutes; and the AI's own previous market read. Nothing about the agents that follow the signal: their trades and results are never in the prompt |
 | Data ages | How old each feed is, so stale data can be spotted |
 
 Where each of these comes from is on [Data sources](../../data/README.md).

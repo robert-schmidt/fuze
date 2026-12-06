@@ -1,59 +1,99 @@
 # Sizing
 
-This page explains how big your positions are compared with ours, with worked examples. You choose it at `fuze init` and
-can change it with `fuze limits`.
+This page explains how big your positions are, with worked examples. You choose it at `fuze init` and can change it
+with `fuze limits`.
 
 ## The idea
 
-The signal says, per coin, how big our position is compared with our balance: x. For example x = 1.8 when we hold
-Bitcoin worth 1.8 times our balance (negative is short). You choose how much of your money follows that x.
+The signal carries no size. It gives, per coin, our call if there is one: long or short, how sure we are of it (its
+confidence, from 0.50 to 1), and where its take profit and stop loss rest. Our account trades the call at its own size;
+your agent never copies that size. Your agent decides how much to put on it from
+your own settings, so an agent on $200 and an agent on $200,000 follow the same calls, each at its own size.
 
-## Two choices
+The setting is your **risk per trade**: how much of your balance one entry loses if the price goes from where it is
+opened to the call's stop loss.
 
-| Choice | Setting | Your position on a coin | $1,000 balance, our x = 1.8 |
+## How one entry is sized
+
+```
+entry value = risk_per_trade% × your balance ÷ distance to the stop loss × confidence factor × horizon factor
+```
+
+- **Distance to the stop loss:** from the price when the agent opens to the call's stop loss, as a share of the price.
+  A stop 1% away gives an entry worth 100 times your risk. It is never counted as less than 0.5%, so a stop that rests
+  very close to the price never makes a huge entry; the caps below bound the rest.
+- **Confidence factor:** 1 at confidence 0.50, rising in a straight line to 2 at 0.60 and above (1.5 at 0.55). Our own
+  account takes more leverage on a surer call in the same way.
+- **Horizon factor:** 1 at horizon 1, smaller above it (half at 10). See [Limits: Horizon](limits.md#horizon).
+
+| Setting | Flag | Range | Default |
 |---|---|---|---|
-| **A share of your balance** (default) | `--percent 10` (1 to 100, default 10) | x times 10% of your balance. Grows and shrinks with your balance | $180 of Bitcoin; $360 once your balance is $2,000 |
-| **A fixed amount** | `--size-mode fixed --fixed-usd 500` (10 to 1,000,000) | x times $500, whatever your balance: the size your position has when ours equals our whole balance | $900 of Bitcoin, also at $2,000 |
-
-The x that is sized is the coin's short-term trade, when you follow it: a trade whose risk score at your horizon is
-above your risk allowed, or a coin not among your coins, counts as 0 (see [Limits: Risk allowed](limits.md#risk-allowed)),
-and so does a trade opened at an activity outside your activity allowed (see
-[Limits: Activity allowed](limits.md#activity-allowed)). Above horizon 1 the trade is opened at a share of that size:
-93% at horizon 2, 74% at 5, half at 10 (see [Limits: Horizon](limits.md#horizon)). The examples below are at horizon 1
-and follow every trade. Then your caps apply (see [Limits and safety switches](limits.md)): a cap per position, and an exposure cap of at most
-`max_x` times your real balance across coins, in both choices.
+| Risk per trade | `--risk-per-trade` | 0.1 to 10 (percent of your balance) | 1 |
+| Adds per call | `--max-adds` | 0 to 10, whole numbers | 4 |
 
 ## Worked examples on a $1,000 balance
 
-A signal with two short-term trades: Bitcoin x = -1.30 and Ether x = -0.33.
+Risk per trade 1%, horizon 1, the standard caps (exposure cap 3 times the balance, no cap per position).
 
-| Your setting | Bitcoin | Ether | Total |
-|---|---|---|---|
-| 10% | short $130 | short $33 | $163 (0.16x your balance) |
-| 5% | short $65 | skipped ($16.50 is under the $20 minimum change) | $65 |
-| 10% at horizon 10, risk allowed 70 | short $65, with its own take profit and stop loss ten times as far (at the standard risk allowed of 60 it is skipped: it scores 65 at this horizon) | skipped ($16.50) | $65 |
-| Fixed $500 | short $650 | short $165 | $815 |
-| Fixed $500, cap $300 per position | short $300 | short $165 | $465 |
-| 100% with `max_x` 1.2 | $1,300 and $330 cut to fit $1,200 in all: about $957 | about $243 | $1,200 |
+| Call | Entry | If its stop loss fills |
+|---|---|---|
+| Bitcoin short, confidence 0.50, stop loss 1% away | $1,000 of Bitcoin | loses $10, 1% of the balance |
+| Bitcoin short, confidence 0.55, stop loss 1% away | $1,500 | loses $15, 1.5% |
+| Bitcoin short, confidence 0.60 or more, stop loss 1% away | $2,000 | loses $20, 2% |
+| Bitcoin short, confidence 0.55, stop loss 0.5% away | $3,000 | loses $15, 1.5% |
+| Bitcoin short, confidence 0.55, stop loss 1% away, at horizon 10 | $752, its stop loss 10% away | loses $75, 7.5% |
+| Bitcoin short at confidence 0.55 (stop 1%) and Ether long at 0.60 (stop 0.8%) | $1,500 and $2,500 ask $4,000; the exposure cap of $3,000 scales both by 0.75: $1,125 and $1,875 | each loses three quarters of what it would unscaled |
 
-## Small sizes can open nothing
+At 0.5% risk per trade every entry is half these sizes; at 2%, twice.
 
-A change smaller than **$10 or 2% of your balance** (whichever is larger) is skipped, unless the target is zero. On a
-$1,000 balance that is $20. So a very small share or fixed amount may never open a position on some coins. `fuze status`
-shows what the agent actually holds.
+## Adds
 
-## Why there is no "same dollar size every time" choice
+When our account adds to a call it holds (its entries go from 1 to 2, and so on), your agent adds one entry too, sized
+the same way at that moment, up to your adds per call. With the standard 4, a call can hold five entries. With 0 the
+agent never adds. Adds happen at horizon 1 only: above it a position is held under its own take profit and stop loss
+and our adds do not change it. An agent that first sees a call after we added to it opens one entry, not one for each
+of ours.
 
-When our short-term trade closes, our x on that coin goes to 0. A follower whose every position had the same dollar size
-whatever x is would not know how much to hold. Both choices size on x, and at horizon 1 shrink and close when we do.
+## Sizes are fixed when an entry is taken
+
+A position is the sum of its entries, each sized when it was taken. The price moving does not resize it, and neither
+does your balance moving. Lowering your risk per trade applies to the next entry; lowering a cap (below) applies at
+once.
+
+## Then your caps
+
+After the entries are added up, every step:
+
+1. a coin is cut to your cap per position, if you set one;
+2. HYPE is cut to 20 times your counted balance, LIT to 5 times and Monero (XMR) to 10 times, the highest leverage
+   Lighter allows on them;
+3. if the coins together exceed your exposure cap (`max_x` times your balance), all are scaled down; positions held at
+   a horizon above 1 count first.
+
+When a cap cuts a coin, its take profit and stop loss are sized to what is held. See [Limits and safety switches](limits.md).
+
+## Small sizes
+
+A change smaller than **$10 or 2% of your balance** (whichever is larger) is skipped, unless it closes the coin. Since
+no call is opened with its stop loss more than 1.5% away, an entry at the standard 1% and horizon 1 is at least two thirds of your
+balance, far above that step. At 0.1% on a balance of a few hundred dollars, or under a tight cap per position, an entry
+can fall under it and is then not taken; the exchange's own smallest order also applies. `fuze status` shows, per coin,
+what the agent aims for and what you hold, and says when a difference is under the step. `fuze limits` warns when the
+sizing you choose would open nothing on the calls in the signal now.
 
 ## Changing it
 
 ```sh
-fuze limits                    # shows your sizing and the worked example at your current balance
-fuze limits --percent 5        # lowering: applies within seconds
-fuze limits --percent 20       # raising: asks you to type RAISE
-fuze limits --size-mode fixed --fixed-usd 200
+fuze limits                          # shows your sizing and the worked example at your current balance
+fuze limits --risk-per-trade 0.5     # lowering: applies to the next entry
+fuze limits --risk-per-trade 2       # raising: asks you to type RAISE
+fuze limits --max-adds 0             # never add to a call
 ```
 
-Switching between the two choices counts as raising when it gives a larger position at your current balance.
+## Settings from an earlier agent
+
+A `config.json` written by agent 0.10.x or earlier sized by a share of the balance (`percent`) or a fixed amount, and
+had a risk allowed. It loads unchanged and is read this way: a share of the balance becomes a risk per trade of a tenth
+of it (10% becomes 1%, 100% becomes 10%, kept between 0.1 and 10), since our entries risked about a tenth of the share
+that followed them at our stop; a fixed amount takes the standard 1%. The risk allowed is dropped: the agent now works
+out each entry's risk itself. `fuze limits` shows the result; check it once after updating.

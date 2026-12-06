@@ -3,22 +3,28 @@
 This page explains what the agent does from the moment a message arrives to the moment your position changes, and when
 it deliberately does nothing.
 
+The signal carries **calls, never sizes**: per coin, our call if there is one (long or short), its confidence, how
+many entries it has, its average entry, take profit and stop loss, and each coin's price. Our account trades every call
+first, as its track record; your agent never copies that account's position or size. Everything about your money is
+decided in your agent, from your own settings.
+
 ## 1. Check the message
 
 Every message is checked in this order; anything that fails is dropped without acting:
 
 1. The key named in it is built into the agent's code, and the signature is valid over the exact payload text.
-2. Protocol version 3 (`/v3/signal`). A version 1 or 2 message is refused with, for example, "a version 2 message:
-   this agent reads version 3 of the signal (/v3/signal)". The server keeps serving versions 1 and 2 for older agents.
+2. Protocol version 4 (`/v4/signal`). A message of an earlier version is refused with, for example, "a version 3
+   message: this agent reads version 4 of the signal (/v4/signal)".
 3. Its timestamp is newer than the newest message already accepted. That timestamp is kept on disk, so a restart cannot
    be fed an old message.
 4. It has not expired, does not claim to live longer than 60 seconds after its timestamp, and is not from the future
    (more than 30 seconds ahead).
-5. Every field has the right type and a sane range: coin names of 1 to 20 letters and digits (at most 32 coins), sizes
-   within 50 times the balance, known states, at most one short-term trade per coin that belongs to its coin's
-   position, each trend part equal to its coin's x less its short-term trade (0 on every coin since 6 December 2026),
-   and risk scores that are whole numbers from 0 to 100. An activity score, on a coin or on a short-term trade, is optional; when it is there it must be a
-   whole number from 0 to 100. One malformed coin drops the whole message.
+5. Every field has the right type and a sane range: coin names of 1 to 20 letters and digits (at most 32 coins), each
+   price above 0, known states, at most one call per coin and only on a coin that has a price, a side of long or short,
+   a confidence from 0.50 to 1, at least one entry, the take profit on the winning side of the stop loss, and no call
+   at all when the state is flat or offline. An activity score, on a coin or on a call, is optional; when it is there it
+   must be a whole number from 0 to 100. One malformed coin drops the whole message. The full list is in
+   [the protocol](../PROTOCOL.md#rules).
 6. A coin the agent does not trade (anything but Bitcoin, Ether, HYPE, LIT and Monero) passes the same checks and is
    then ignored: the agent never opens it and says so once in its log, "The signal names DOGE, which this agent does
    not know; it is ignored. A newer agent may trade it."
@@ -27,73 +33,86 @@ Every message is checked in this order; anything that fails is dropped without a
 
 The agent acts when:
 
-- the signal's revision changes (our position, a bracket or the state changed),
-- it has just started (the first valid message), or
-- your position no longer matches what it last set (something closed it, for example a stop loss), or
-- your limits changed (`fuze limits`, or your AI tool's `lower_limits`): it resizes on its next step, within seconds,
-  on the same revision. A lowered limit shrinks every coin, even by less than the smallest change below (the exchange's
-  own smallest order still applies). A raise you confirmed with `RAISE` applies the same way, without a restart.
+- the signal's revision changes (a call opened, added, moved its take profit or stop loss, or closed, or the state
+  changed),
+- it has just started (the first valid message),
+- your position no longer matches what it last set (something closed it, for example its stop loss), or
+- your limits changed (`fuze limits`, or your AI tool's `lower_limits`): on its next step, within seconds, on the same
+  revision, it applies your caps to what you hold. A lowered cap shrinks every coin, even by less than the smallest
+  change below (the exchange's own smallest order still applies). A new risk per trade or adds per call applies to the
+  next entry. A raise you confirmed with `RAISE` applies the same way, without a restart.
 
-Every 5 minutes it also re-checks: it compares what the signal asks for at your limits with what you hold, and corrects
-a coin only when the difference is over the step below **and** over 10% of that coin's position. That corrects drift
-(for example a balance that grew a lot in percent mode) without small orders every few minutes.
+It never trades because the price moved: a position's size is fixed when each entry is taken.
 
-It never trades just because the price moved. `x` moves with the price while our position does not.
-
-A position your agent opened at a [horizon](#5-the-short-term-trades-and-your-horizon) above 1 is not acted on by any of
+A position your agent opened at a [horizon](#5-take-profit-stop-loss-and-your-horizon) above 1 is not acted on by any of
 this: it is held under its own take profit and stop loss until one of them fills (or something closes everything; see
 the table in section 7).
 
-## 3. Choose the trades
+## 3. Choose what to do on each coin
 
-Since 6 December 2026 our account holds only short-term trades: at most one per coin, each with its own take profit and
-stop loss. The signal still carries a trend part on every coin for version 3, at 0 with score 0; this agent ignores it.
-Each short-term trade carries a risk score (see [Limits: Risk allowed](limits.md#risk-allowed)). For each coin:
+For each coin:
 
-- not among your `coins`: the agent wants 0 of it, closes what it holds of it and never opens it;
-- among your coins: it follows the coin's short-term trade, if there is one, when the trade's risk score at your
-  horizon (below) is at or under your risk allowed. A trade is followed whole or skipped whole.
+| The signal | You hold | Your agent |
+|---|---|---|
+| A call on a coin among your `coins` | Nothing | **Opens** one entry, sized from your risk per trade (section 4) |
+| The same call, with more entries than before | That call, at horizon 1 | **Adds** one entry, sized the same way, up to your adds per call |
+| A new call on the other side | The old call, at horizon 1 | **Turns**: cancels the old take profit and stop loss, closes with a reduce-only order, then opens the new side with one entry |
+| A new call on the same side | The old call, at horizon 1 | Takes the new call as it opens: one entry at today's size, under its own take profit and stop loss |
+| No call | A call, at horizon 1 | **Closes** it: our account closed it, at its take profit, its stop loss or by hand |
+| Anything | A call held at a horizon above 1 | **Holds** it under its own take profit and stop loss until one of them fills; our adds, turns, closes and next call on that coin are not followed meanwhile |
+| A call on a coin not among your `coins` | Anything | Wants 0 of the coin: closes what it holds of it and never opens it |
 
 Then your activity allowed decides when it opens (see [Limits: Activity allowed](limits.md#activity-allowed)). With the
-standard, from 0 to 100, it opens at any activity. With a narrower range a short-term trade is followed whole when the
-activity its coin had when it opened is inside your range, and skipped whole otherwise (or when the signal does not
-carry that activity). This never flips while the trade is open, and nothing is closed because of activity.
+standard, from 0 to 100, it opens at any activity. With a narrower range a call is opened when the activity its coin had
+when we opened it is inside your range, and skipped whole otherwise (or when the signal does not carry that activity).
+This never flips while the call is open, and nothing is closed because of activity.
 
-Each skip is said in plain words in `fuze status`, for example "The Bitcoin short-term trade scores 72, above your
-risk allowed of 60: not followed." or "The Bitcoin short-term trade opened at activity 12, under your lowest of 30: not
-followed." The risk score says how much a trade can lose, and the activity score how busy a market is; neither says how
-likely a trade is to win.
+A call is **not opened**, and our add to it is **not followed**, if:
 
-## 4. Size your position
+- our stop loss is on the wrong side of the price, or more than 1.5% away,
+- our take profit is on the wrong side,
+- it already closed at its stop loss or take profit in your account (the same call is never opened again), or
+- the entry is smaller than the exchange's smallest order.
 
-For each coin, your position value is the trade's x times your amount (a share of your balance, or a fixed amount; see
-[Sizing](sizing.md)), times the size share of your horizon (all of it at horizon 1, half at 10). Then:
+Each skip is said in plain words in `fuze status`, for example "The Bitcoin call 4411 is not opened: its stop loss is
+more than 1.5% away from the price.", "Bitcoin: our account added to call 4411; the agent does not add (it has your 4
+adds already)." or "The Bitcoin call opened at activity 12, under your lowest of 30: not followed." The confidence and
+the activity score say nothing certain about whether a call wins; nothing we measured does.
+
+## 4. Size each entry
+
+One entry's value is your risk per trade, in percent of your balance, divided by the distance from the price to our stop
+loss (never counted under 0.5%), times the confidence factor (1 at confidence 0.50, rising to 2 at 0.60 and above),
+times your horizon's size factor (1 at horizon 1, half at 10). See [Sizing](sizing.md) for worked examples. A position
+is the sum of its entries. Then, every step:
 
 1. it is cut to your cap per position, if you set one;
 2. HYPE is cut to 20 times your counted balance, LIT to 5 times and Monero (XMR) to 10 times, the highest leverage
    Lighter allows on them;
 3. if the coins together exceed your exposure cap (`max_x` times your balance), all are scaled down; positions held at a
-   horizon above 1 count first, and only what is left goes to the trades being opened;
+   horizon above 1 count first, and only what is left goes to the calls being opened;
 4. a change smaller than **$10 or 2% of your balance** (whichever is larger) is skipped, unless the target is zero.
-   A small size can therefore hold nothing: `fuze status` shows, per coin, what the signal asks for and what you hold,
-   and says when the difference is under this step.
+   `fuze status` shows, per coin, what the agent aims for and what you hold, and says when the difference is under this
+   step.
 
-## 5. The short-term trades and your horizon
+## 5. Take profit, stop loss and your horizon
 
-Each short-term trade you follow gets its own take profit and stop loss, sized to it (shrunk in the same proportion if a
-cap cut the coin): one pair per coin. On Lighter they rest on the exchange as reduce-only orders. How far they rest, and
-how long the position is held, is your **horizon**: a whole number from 1 (scalper) to 10 (slow), set at `fuze init`
-and changed with `fuze limits --horizon N`.
+Each call you hold gets its own take profit and stop loss, sized to the whole position (shrunk if a cap cut the coin):
+one pair per coin. After an add the pair is placed again for the whole position. On Lighter they rest on the exchange
+as reduce-only orders, so they work when the agent is off. How far they rest, and how long the position is held, is
+your **horizon**: a whole number from 1 (scalper) to 10 (slow), set at `fuze init` and changed with
+`fuze limits --horizon N`.
 
-- **Horizon 1, the scalper (the standard).** The agent holds the trade as our account holds it: our take profit and stop
-  loss, moved when we move them, adds followed, and closed when we close it.
-- **Horizon 2 to 10, slower.** The agent opens on our trade the same way, but its take profit and stop loss rest
+- **Horizon 1, the scalper (the standard).** The agent holds the call as our account holds it: our take profit and stop
+  loss, moved when we move them, our adds followed up to your adds per call, turned when we turn and closed when we
+  close.
+- **Horizon 2 to 10, slower.** The agent opens on our call the same way, but its take profit and stop loss rest
   m = 10^((h-1)/9) times as far from the price as ours, at m^-0.3 of the size. From then on that pair alone closes
-  it: our moves, adds and close no longer change it, and while it is open our next trade on that coin is not followed
-  ("Bitcoin: the position opened on trade 4411 is held until its own take profit or stop loss; trade 4420 is not
-  followed."). When one end fills, the next trade on that coin is followed again.
+  it: our moves, adds, turns and close no longer change it, and while it is open our next call on that coin is not
+  followed ("Bitcoin: the position opened on call 4411 is held until its own take profit or stop loss; call 4420 is not
+  followed."). When one end fills, the next call on that coin is followed again.
 
-| Horizon | Take profit and stop loss, times ours | Size | A trade's risk score, times ours |
+| Horizon | Take profit and stop loss, times ours | Size | Loss at a full stop loss, times horizon 1 |
 |---|---|---|---|
 | 1 (scalper) | 1 | 100% | 1 |
 | 2 | 1.29 | 93% | 1.2 |
@@ -107,30 +126,20 @@ the short at half the size, with its stop loss 10% above the price and its take 
 price reaches one of them. At horizon 5: 2.78% and 4.17%, at 74% of the size.
 
 - The distances are measured from the price when your agent opens; no level is set more than half the price away.
-- A wider stop loses more when it fills, and a smaller size loses less, so a trade's risk score at your horizon is ours
-  times both (capped at 100), and your risk allowed applies to that score. At horizon 10 a trade that scores 12 for us
-  scores 60 for you. So the most a trade can lose stays what your risk allowed says, and changing the horizon, either
-  way, needs no `RAISE`.
-- A position keeps the horizon it opened at. A new horizon applies to the next trades; what is held stays as it was
-  opened.
+- A wider stop loses more when it fills, and a smaller size loses less: at horizon 10 a full stop loss costs 5 times
+  what it does at horizon 1. Raising the horizon therefore asks you to type `RAISE`.
+- A position keeps the horizon it opened at. A new horizon applies to the next calls.
 - A position held at a horizon above 1 is not resized or closed by a changed limit, except removing its coin from your
   `coins`. A flat signal, your daily loss stop, `stale_flat_min` and `FLATTEN` close it like everything else.
-- Nothing we measured says a wider or a narrower horizon does better. The horizon is your choice of how long a trade is
-  held and how much is at stake on it.
-
-A short-term trade is **not opened** if:
-
-- our stop loss is on the wrong side of the price, or more than 1.5% away,
-- our take profit is on the wrong side,
-- it already closed at its stop or target in your account (the same trade is never reopened), or
-- it is smaller than the exchange's smallest order.
+- Nothing we measured says a wider or a narrower horizon does better. The horizon is your choice of how long a position
+  is held and how much is at stake on it.
 
 ## 6. The emergency stop
 
 Everything the agent opens rests under its own take profit and stop loss. A position can still hold a part no pair
 covers: a slow part an agent of 0.9.x or earlier opened (this version closes it on its first step), a few units the
-resting pair leaves out (a pair is kept while its size is within 2% of what is wanted), or a trade whose pair is being
-placed again. So the agent rests one stop order for whatever no pair covers, the emergency stop:
+resting pair leaves out (a pair is kept while its size is within 2% of what is wanted), or a position whose pair is
+being placed again. So the agent rests one stop order for whatever no pair covers, the emergency stop:
 
 - **Where:** 20% from the price, on the losing side. One reduce-only order per coin, for exactly the part that has no
   take profit and stop loss of its own.
@@ -139,8 +148,8 @@ placed again. So the agent rests one stop order for whatever no pair covers, the
   price and is not part of how the account trades.
 - **When the agent is off, paused, or the signal is gone** nothing moves it, and it fills if the price reaches it. That
   is its job: a position nobody is watching loses a bounded amount.
-- **When it filled:** the agent says so in its status. With a live signal it brings the position back to what the
-  signal asks for and rests a new stop.
+- **When it filled:** the agent says so in its status and in its trade report. With a live signal it brings the
+  position back to what it aims for and rests a new stop.
 
 What it does not do:
 
@@ -165,16 +174,18 @@ What it does not do:
 
 ## Example
 
-You follow with 10% of a $1,000 balance ($100), the standard risk allowed of 60 and horizon 1. The signal says
-Bitcoin x = -1.30, all of it a short-term trade (score 13), and nothing else. Your target: Bitcoin short $130, under our
-take profit and stop loss. It is above $20 (2% of your balance), so it is opened.
+You follow with the standard settings on a $1,000 balance: risk per trade 1%, adds per call 4, horizon 1. The signal
+shows a Bitcoin short, call 4411, confidence 0.55, one entry, its stop loss 1% above the price. Your agent opens one
+entry: 1% of $1,000 over a 1% stop is $1,000, times 1.5 for the confidence: a $1,500 Bitcoin short, under our take
+profit and stop loss. If the stop loss fills it loses $15.
 
-At horizon 10 instead: the trade scores 65 for you (13 times 5.01), above your 60, so it is skipped. With a risk allowed
-of 70 it is followed: Bitcoin short $65 (half the size), with its stop loss and take profit ten times as far from the
-price as ours, held until one of them fills.
+Our account adds to it: the call now shows two entries, its stop loss again 1% above the new price. Your agent adds
+one entry of $1,500 and places the pair again for the whole $3,000 position. That is also your exposure cap, 3 times
+the balance, so a third entry would add nothing. Our account then turns: the signal shows call 4420, a Bitcoin long. Your agent cancels the pair, closes the
+short with a reduce-only order and opens one long entry, sized the same way.
 
-With 1% instead of 10% at horizon 1, Bitcoin would be $13: under the $20 threshold, so nothing is opened until the
-signal asks for more or your balance grows.
+At horizon 10 instead: the first entry is $752 with its stop loss 10% above the price and its take profit ten times as
+far as ours, our add and our turn are not followed, and the short is held until one of its own two orders fills.
 
 ## On Lighter, in addition
 
@@ -185,19 +196,20 @@ signal asks for more or your balance grows.
 - Reductions are reduce-only, and every market order has a worst price: 0.5% past the signal's price to open or add, 2%
   to reduce or close. On Lighter testnet, whose order book is thin, the bounds are 3% and 4%.
 - Sizes and prices are rounded to the decimals and smallest order Lighter publishes.
-- If a coin's take profit and stop loss cannot be seen on the exchange after placing them, that trade is closed with a
-  reduce-only order.
-- Coins are handled one at a time: cancel that coin's old pair if its trade changed or ended, trade the coin, then
-  place its new pair. If an order does not fill in full, the agent stops there, and the coins it did not reach keep
-  their pairs.
+- If a coin's take profit and stop loss cannot be seen on the exchange after placing them, that position is closed with
+  a reduce-only order.
+- Coins are handled one at a time, those with a call first: cancel that coin's old pair if its call changed or ended,
+  trade the coin, then place its new pair. A turn is two orders: a reduce-only close, then the new side. The pair is
+  always cancelled before any order on its coin, so an old take profit or stop loss can never fill against the new
+  side. If an order does not fill in full, the agent stops there, and the coins it did not reach keep their pairs.
 - Markets are found by their symbol on Lighter (mainnet: BTC 1, ETH 0, HYPE 24, LIT 120, XMR 77). A coin with no
   market on that network is said and not traded: on 28 November 2026 Lighter testnet listed Bitcoin and Ether but not
   HYPE, LIT or Monero.
 - Lighter allows 60 requests a minute per account, orders included. In a quiet minute the agent stays at 30 or fewer
-  with a short-term trade on every coin. With several pairs resting, it reads each coin's orders less often (with five
-  pairs, each every 25 seconds). A take profit or stop loss that fills is still seen within 5 seconds, because the
-  position moves; what can go unseen for up to 25 seconds is an order that went without a fill (cancelled or expired on
-  the exchange). When a busy minute reaches 45 requests, reads wait; orders never do.
+  with a call on every coin. With several pairs resting, it reads each coin's orders less often (with five pairs, each
+  every 25 seconds). A take profit or stop loss that fills is still seen within 5 seconds, because the position moves;
+  what can go unseen for up to 25 seconds is an order that went without a fill (cancelled or expired on the exchange).
+  When a busy minute reaches 45 requests, reads wait; orders never do.
 - The take profit, the stop loss and the emergency stop trigger on Lighter's mark price, not on the last trade. Lighter
   calls the mark price "the fair price of a perpetual contract" and builds it from its own order book, an index of spot
   prices and other exchanges' mark prices (https://docs.lighter.xyz/trading/fair-price-marking.md), so a stop can

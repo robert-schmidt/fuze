@@ -45,18 +45,15 @@ def test_resume_and_unflatten_need_a_terminal_and_the_typed_word(fuze_home, monk
     assert (fuze_home / "PAUSE").exists() and (fuze_home / "FLATTEN").exists()
 
 
-def test_raise_prompt_lists_only_what_sizes_the_position(fuze_home, monkeypatch, capsys):
-    cli.main(["init", "--fixed-usd", "10"])  # percent mode; the fixed amount is not in use
-    monkeypatch.setattr("sys.stdin", io.StringIO(""))
-    assert cli.main(["limits", "--fixed-usd", "500"]) == 0  # raises nothing while percent sizes the position
+def test_raise_prompt_lists_what_raises_the_risk(fuze_home, monkeypatch, capsys):
+    cli.main(["init", "--risk-per-trade", "0.5"])
     answers(monkeypatch, "RAISE")
-    assert cli.main(["limits", "--percent", "20", "--fixed-usd", "900"]) == 0
+    assert cli.main(["limits", "--risk-per-trade", "2", "--max-adds", "2"]) == 0  # fewer adds: not a raise
     out = capsys.readouterr().out
     raising = next(line for line in out.splitlines() if line.startswith("You are RAISING"))
-    assert "share of your balance 10% -> 20%" in raising and "fixed amount" not in raising
-    answers(monkeypatch, "RAISE")
-    assert cli.main(["limits", "--size-mode", "fixed"]) == 0  # $900 > 20% of $1,000: a raise, shown with the amount
-    assert "fixed amount after the change: $900" in capsys.readouterr().out
+    assert "risk per trade 0.5% of the balance at the stop loss -> 2% of the balance at the stop loss" in raising
+    assert "adds per call" not in raising and "After the change: With $1,000" in out
+    assert config.load()["risk_per_trade"] == 2.0 and config.load()["max_adds"] == 2
 
 
 def test_help_and_messages_name_the_real_folder_and_plain_numbers(fuze_home, capsys):
@@ -64,7 +61,7 @@ def test_help_and_messages_name_the_real_folder_and_plain_numbers(fuze_home, cap
         cli.main(["--help"])
     assert str(fuze_home) in "".join(capsys.readouterr().out.split())  # argparse wraps long lines
     cli.main(["init"])
-    assert cli.main(["limits", "--fixed-usd", "5"]) == 2
+    assert cli.main(["limits", "--max-position-usd", "5"]) == 2
     out = capsys.readouterr().out
     assert "1,000,000" in out and "e+06" not in out
 
@@ -84,15 +81,17 @@ def test_raising_on_a_tty_needs_typed_confirmation(fuze_home, monkeypatch):
     cli.main(["init"])
     monkeypatch.setattr("sys.stdin", Tty())
     monkeypatch.setattr("builtins.input", lambda _: "yes")
-    assert cli.main(["limits", "--percent", "50"]) == 1 and config.load()["percent"] == 10.0
+    assert cli.main(["limits", "--risk-per-trade", "5"]) == 1 and config.load()["risk_per_trade"] == 1.0
     monkeypatch.setattr("builtins.input", lambda _: "RAISE")
-    assert cli.main(["limits", "--percent", "50"]) == 0 and config.load()["percent"] == 50.0
+    assert cli.main(["limits", "--risk-per-trade", "5"]) == 0 and config.load()["risk_per_trade"] == 5.0
 
 
 def test_bad_limit_value(fuze_home):
     cli.main(["init"])
     assert cli.main(["limits", "--max-x", "100"]) == 2
-    assert cli.main(["limits", "--percent", "nan"]) == 2
+    assert cli.main(["limits", "--risk-per-trade", "nan"]) == 2
+    assert cli.main(["limits", "--risk-per-trade", "11"]) == 2
+    assert cli.main(["limits", "--max-adds", "11"]) == 2
     assert cli.main(["limits", "--daily-loss", "0.1"]) == 2  # in percent now: 10 means 10%
     assert cli.main(["limits", "--max-position-usd", "lots"]) == 2
     assert config.load() == config.validate({})
@@ -101,31 +100,32 @@ def test_bad_limit_value(fuze_home):
 # --- setting it up --------------------------------------------------------------------------------------------------
 
 def test_init_with_flags_no_terminal(fuze_home, capsys):
-    assert cli.main(["init", "--size-mode", "fixed", "--fixed-usd", "500", "--max-position-usd", "800",
+    assert cli.main(["init", "--risk-per-trade", "0.5", "--max-adds", "2", "--max-position-usd", "500",
                      "--max-x", "2", "--daily-loss", "5"]) == 0
     cfg = config.load()
-    assert (cfg["mode"], cfg["size_mode"], cfg["fixed_usd"], cfg["max_position_usd"], cfg["max_x"],
-            cfg["daily_loss_frac"]) == ("simulation", "fixed", 500.0, 800.0, 2.0, 0.05)
-    assert "$800 of Bitcoin ($900 before your caps)" in capsys.readouterr().out
+    assert (cfg["mode"], cfg["risk_per_trade"], cfg["max_adds"], cfg["max_position_usd"], cfg["max_x"],
+            cfg["daily_loss_frac"]) == ("simulation", 0.5, 2, 500.0, 2.0, 0.05)
+    assert "$500 of Bitcoin ($750 before your caps)" in capsys.readouterr().out
 
 
 def test_init_without_flags_or_terminal_writes_safe_defaults(fuze_home, capsys):
     assert cli.main(["init"]) == 0
     assert config.load() == config.validate({})
-    assert "$180 of Bitcoin" in capsys.readouterr().out
+    assert "opens $1,500 of Bitcoin" in capsys.readouterr().out
 
 
 def test_init_never_overwrites_without_force(fuze_home, monkeypatch):
-    assert cli.main(["init", "--percent", "5"]) == 0
-    assert cli.main(["init", "--percent", "8"]) == 1  # flags given but not applied: say so with the exit code
+    assert cli.main(["init", "--risk-per-trade", "0.5"]) == 0
+    assert cli.main(["init", "--risk-per-trade", "0.8"]) == 1  # flags given but not applied: say so with the exit code
     assert cli.main(["init"]) == 0
-    assert config.load()["percent"] == 5.0
-    assert cli.main(["init", "--force", "--percent", "3"]) == 0  # lower: no confirmation needed
-    assert config.load()["percent"] == 3.0
-    assert cli.main(["init", "--force", "--yes", "--percent", "50"]) == 2  # higher: --yes is not a confirmation
-    assert config.load()["percent"] == 3.0
+    assert config.load()["risk_per_trade"] == 0.5
+    assert cli.main(["init", "--force", "--risk-per-trade", "0.3"]) == 0  # lower: no confirmation needed
+    assert config.load()["risk_per_trade"] == 0.3
+    assert cli.main(["init", "--force", "--yes", "--risk-per-trade", "5"]) == 2  # higher: --yes is not a confirmation
+    assert config.load()["risk_per_trade"] == 0.3
     answers(monkeypatch, "RAISE")
-    assert cli.main(["init", "--force", "--yes", "--percent", "50"]) == 0 and config.load()["percent"] == 50.0
+    assert cli.main(["init", "--force", "--yes", "--risk-per-trade", "5"]) == 0
+    assert config.load()["risk_per_trade"] == 5.0
 
 
 def test_init_force_starts_in_simulation(fuze_home):
@@ -140,59 +140,62 @@ def test_init_force_refuses_while_in_a_live_mode(fuze_home):
 
 
 def test_init_asks_on_a_terminal(fuze_home, monkeypatch, capsys):
-    answers(monkeypatch, "", "", "fixed", "250", "none", "", "5", "", "", "", "", "", "")  # the mode first (Enter
-    #   keeps simulation), the horizon (Enter keeps 1), then the sizing, risk allowed and coins (Enter keeps both),
-    #   private, save (Enter)
+    answers(monkeypatch, "", "", "0.5", "2", "none", "", "5", "", "", "", "", "")  # the mode first (Enter keeps
+    #   simulation), the horizon (Enter keeps 1), then risk per trade, adds, the caps, coins and activity (Enter keeps
+    #   them), private, save (Enter)
     assert cli.main(["init"]) == 0
     cfg = config.load()
-    assert (cfg["size_mode"], cfg["fixed_usd"], cfg["max_position_usd"], cfg["max_x"], cfg["daily_loss_frac"]) \
-        == ("fixed", 250.0, None, 3.0, 0.05)
-    assert cfg["risk_allowed"] == 60 and cfg["coins"] == ["BTC", "ETH", "HYPE", "LIT", "XMR"]
+    assert (cfg["risk_per_trade"], cfg["max_adds"], cfg["max_position_usd"], cfg["max_x"], cfg["daily_loss_frac"]) \
+        == (0.5, 2, None, 3.0, 0.05)
+    assert cfg["coins"] == ["BTC", "ETH", "HYPE", "LIT", "XMR"]
     out = capsys.readouterr().out
-    assert "$450 of Bitcoin" in out and "Risk allowed: 60." in out and "Coins: BTC, ETH, HYPE, LIT, XMR." in out
+    assert "$750 of Bitcoin" in out and "Risk per trade: 0.5%." in out and "Coins: BTC, ETH, HYPE, LIT, XMR." in out
 
 
-def test_init_asks_risk_allowed_and_coins_in_one_plain_sentence_each(fuze_home, monkeypatch, capsys):
+def test_init_asks_risk_per_trade_adds_and_coins_in_one_plain_sentence_each(fuze_home, monkeypatch, capsys):
     asked = []
-    answers(monkeypatch, "", "", "", "", "", "", "", "101", "20", "doge", "eth btc", "", "", "", "")
+    answers(monkeypatch, "", "", "11", "2", "-1", "3", "", "", "", "doge", "eth btc", "", "", "", "")
     monkeypatch.setattr("builtins.input", lambda q="", _f=__import__("builtins").input: (asked.append(q), _f(q))[1])
     assert cli.main(["init"]) == 0
     cfg = config.load()
-    assert cfg["risk_allowed"] == 20 and cfg["coins"] == ["BTC", "ETH"]  # stored in the fixed order
-    assert ("How much risk may a part of a position carry? 0 to 100, standard 60. A part scores how much of the balance "
-            "it can lose on a bad day, in tenths of a percent: 20 means 2%. [60]: ") in asked
+    assert cfg["risk_per_trade"] == 2.0 and cfg["max_adds"] == 3 and cfg["coins"] == ["BTC", "ETH"]  # fixed order
+    assert any(q.startswith("Risk per trade: how much of your balance may one entry lose if its stop loss fills")
+               and q.endswith("[1]: ") for q in asked)
+    assert any(q.startswith("Adds per call:") and q.endswith("[4]: ") for q in asked)
     assert "Which coins? BTC, ETH, HYPE, LIT, XMR, standard all five [BTC,ETH,HYPE,LIT,XMR]: " in asked
+    assert not any("risk score" in q or "share of your balance" in q for q in asked)
     out = capsys.readouterr().out
-    assert "whole number from 0 to 100" in out and "coins must be among" in out
+    assert "between 0.1 and 10" in out and "max_adds must be a whole number from 0 to 10" in out
+    assert "coins must be among" in out
 
 
 def test_init_asks_again_after_a_bad_answer_and_can_be_declined(fuze_home, monkeypatch, capsys):
-    answers(monkeypatch, "", "", "", "500", "abc", "20", "", "", "", "", "", "", "", "", "n")
+    answers(monkeypatch, "", "", "abc", "50", "1", "", "", "", "", "", "", "", "", "n")
     assert cli.main(["init"]) == 1 and not (fuze_home / "config.json").exists()
     out = capsys.readouterr().out
-    assert "between 1 and 100" in out and "not a number" in out and "Not saved" in out
+    assert "between 0.1 and 10" in out and "not a number" in out and "Not saved" in out
 
 
 def test_init_yes_on_a_terminal_asks_nothing(fuze_home, monkeypatch):
     answers(monkeypatch)  # any question would fail
-    assert cli.main(["init", "--yes", "--percent", "7"]) == 0 and config.load()["percent"] == 7.0
+    assert cli.main(["init", "--yes", "--risk-per-trade", "0.7"]) == 0 and config.load()["risk_per_trade"] == 0.7
 
 
 # --- adjusting: every change that can raise risk needs RAISE typed at a terminal ----------------------------------
 
-START = ["--percent", "10", "--fixed-usd", "50", "--max-position-usd", "500", "--max-x", "3", "--daily-loss", "10",
-         "--stale-flat-min", "30", "--risk-allowed", "40", "--coins", "btc eth"]
+START = ["--risk-per-trade", "0.5", "--max-adds", "2", "--max-position-usd", "500", "--max-x", "3", "--daily-loss",
+         "10", "--stale-flat-min", "30", "--coins", "btc eth"]
 
 
 @pytest.mark.parametrize("flags", [
-    ["--percent", "20"],
-    ["--size-mode", "fixed", "--fixed-usd", "150"],
+    ["--risk-per-trade", "0.6"],
+    ["--max-adds", "3"],
+    ["--horizon", "2"],
     ["--max-position-usd", "600"],
     ["--max-position-usd", "off"],
     ["--max-x", "4"],
     ["--daily-loss", "20"],
     ["--stale-flat-min", "off"],
-    ["--risk-allowed", "70"],
     ["--coins", "BTC,ETH,HYPE,LIT"],
 ])
 def test_every_raise_needs_confirmation(fuze_home, monkeypatch, capsys, flags):
@@ -213,38 +216,45 @@ def test_confirm_flag_raises_without_a_terminal(fuze_home, monkeypatch, capsys):
     """Owner 2026-11-30: an AI tool may apply a raise the user asked for, with --confirm RAISE (no terminal needed)."""
     cli.main(["init"])
     monkeypatch.setattr("sys.stdin", io.StringIO(""))  # not a terminal
-    assert cli.main(["limits", "--risk-allowed", "80", "--confirm", "RAISE"]) == 0 and config.load()["risk_allowed"] == 80
-    assert "You are RAISING" in capsys.readouterr().out
-    assert cli.main(["init", "--force", "--yes", "--risk-allowed", "90"]) == 2 and config.load()["risk_allowed"] == 80
-    assert cli.main(["init", "--force", "--yes", "--risk-allowed", "90", "--confirm", "RAISE"]) == 0 and config.load()["risk_allowed"] == 90
+    assert cli.main(["limits", "--risk-per-trade", "2", "--confirm", "RAISE"]) == 0
+    assert config.load()["risk_per_trade"] == 2.0 and "You are RAISING" in capsys.readouterr().out
+    assert cli.main(["init", "--force", "--yes", "--risk-per-trade", "3"]) == 2 and config.load()["risk_per_trade"] == 2.0
+    assert cli.main(["init", "--force", "--yes", "--risk-per-trade", "3", "--confirm", "RAISE"]) == 0
+    assert config.load()["risk_per_trade"] == 3.0
 
 
-def test_switching_mode_to_a_larger_position_needs_confirmation(fuze_home, monkeypatch):
-    cli.main(["init", "--size-mode", "fixed", "--fixed-usd", "50"])
-    monkeypatch.setattr("sys.stdin", io.StringIO(""))
-    assert cli.main(["limits", "--size-mode", "percent"]) == 2  # 10% of $1,000 = $100 > $50
-    assert config.load()["size_mode"] == "fixed"
-    assert cli.main(["limits", "--size-mode", "percent", "--percent", "4"]) == 0  # $40 < $50
-    assert config.load()["size_mode"] == "percent"
+def test_the_retired_sizing_flags_are_gone(fuze_home, capsys):
+    cli.main(["init"])
+    for flag in (["--percent", "5"], ["--fixed-usd", "50"], ["--size-mode", "fixed"], ["--risk-allowed", "20"]):
+        with pytest.raises(SystemExit):
+            cli.main(["limits"] + flag)
 
 
 def test_lowering_needs_no_confirmation(fuze_home, monkeypatch):
     cli.main(["init"])
     monkeypatch.setattr("sys.stdin", io.StringIO(""))
-    for flags in (["--percent", "5"], ["--fixed-usd", "20"], ["--max-position-usd", "300"], ["--max-x", "1"],
-                  ["--daily-loss", "3"], ["--size-mode", "fixed"], ["--max-position-usd", "200"],
-                  ["--risk-allowed", "25"], ["--coins", "BTC,LIT"], ["--coins", "LIT"]):
+    for flags in (["--risk-per-trade", "0.5"], ["--max-adds", "1"], ["--max-adds", "0"], ["--max-position-usd", "300"],
+                  ["--max-x", "1"], ["--daily-loss", "3"], ["--max-position-usd", "200"], ["--coins", "BTC,LIT"],
+                  ["--coins", "LIT"]):
         assert cli.main(["limits"] + flags) == 0, flags
     cfg = config.load()
-    assert (cfg["size_mode"], cfg["fixed_usd"], cfg["max_position_usd"]) == ("fixed", 20.0, 200.0)
-    assert (cfg["risk_allowed"], cfg["coins"]) == (25, ["LIT"])
+    assert (cfg["risk_per_trade"], cfg["max_adds"], cfg["max_position_usd"]) == (0.5, 0, 200.0)
+    assert cfg["coins"] == ["LIT"]
+
+
+def test_a_lower_horizon_needs_no_confirmation(fuze_home, monkeypatch):
+    cli.main(["init", "--horizon", "5", "--yes", "--confirm", "RAISE"])
+    monkeypatch.setattr("sys.stdin", io.StringIO(""))
+    assert cli.main(["limits", "--horizon", "1"]) == 0 and config.load()["horizon"] == 1
 
 
 def test_limits_shows_the_sizing(fuze_home, capsys):
-    cli.main(["init", "--percent", "20"])
+    cli.main(["init", "--risk-per-trade", "0.5"])
     capsys.readouterr()
     assert cli.main(["limits"]) == 0
-    assert "20% of your balance" in capsys.readouterr().out
+    out = capsys.readouterr().out
+    assert "Risk per trade: 0.5%." in out and "Adds per call: up to 4 adds per call." in out
+    assert "fuze limits --risk-per-trade 0.5" in out
 
 
 def test_ctrl_d_at_a_question_saves_nothing(fuze_home, monkeypatch):
@@ -259,14 +269,14 @@ def test_ctrl_d_at_a_question_saves_nothing(fuze_home, monkeypatch):
 
 # --- status in plain words, the small-size warning, the MCP settings helper -----------------------------------------
 
-SIGNAL = {"v": 3, "rev": 5, "state": "live", "source": "paper", "why": "We hold short.", "scalps": [], "seq": 1,
-          "ts": 1.0, "expires": 61.0,
-          "targets": {"BTC": {"x": -1.7, "px": 58000.0, "trend": {"x": -1.7, "score": 31}},
-                      "ETH": {"x": -0.33, "px": 1600.0, "trend": {"x": -0.33, "score": 8}}}}
+SIGNAL = {"v": 4, "rev": 5, "state": "live", "source": "paper", "why": "We hold a short on Bitcoin.", "seq": 1,
+          "ts": 1.0, "expires": 61.0, "prices": {"BTC": 58000.0, "ETH": 1600.0}, "activity": {},
+          "calls": [{"coin": "BTC", "id": 3, "side": "short", "confidence": 0.55, "entries": 2, "entry": 58000.0,
+                     "tp": 57400.0, "sl": 58500.0, "opened": 0.5}]}
 
 
 def test_status_is_plain_words_not_python_dicts(fuze_home, capsys):
-    cli.main(["init", "--size-mode", "fixed", "--fixed-usd", "10"])
+    cli.main(["init"])
     config.write_json(fuze_home / "status.json", {
         "t": 0, "mode": "simulation", "reason": "Following revision 5; nothing to change.",
         "account": {"balance": 1000.0, "positions": {}, "brackets": {}}, "flags": {"pause": False, "flatten": True},
@@ -274,22 +284,21 @@ def test_status_is_plain_words_not_python_dicts(fuze_home, capsys):
     capsys.readouterr()
     assert cli.main(["status"]) == 0
     out = capsys.readouterr().out
-    assert "{" not in out and "'" not in out.replace("don't", "")
-    assert "BTC: the signal asks for short $17, you hold none" in out and "under $20" in out
+    assert "{" not in out and "['" not in out and "': " not in out  # no Python dict or list printed
+    assert "BTC: the agent aims for short $17, you hold none" in out and "under $20" in out
+    assert "Our calls: BTC short (call 3, confidence 0.55, 2 entries)" in out and "signal asks" not in out
     assert "Flatten: ON (undo with `fuze unflatten`)" in out and "Pause: off" in out
     assert "practice money (paper)" in out
 
 
 def test_limits_warns_when_the_amount_can_never_open_anything(fuze_home, capsys):
     cli.main(["init"])
-    sig = {**SIGNAL, "scalps": [{"coin": "BTC", "x": -1.7, "tp": 57400.0, "sl": 58500.0, "id": 3, "score": 18}],
-           "targets": {**SIGNAL["targets"], "BTC": {"x": -1.7, "px": 58000.0, "trend": {"x": 0.0, "score": 0}}}}
-    config.write_json(fuze_home / "status.json", {"t": 0, "signal": sig,
+    config.write_json(fuze_home / "status.json", {"t": 0, "signal": SIGNAL,
                                                   "account": {"balance": 1000.0, "positions": {}, "brackets": {}}})
     capsys.readouterr()
-    assert cli.main(["limits", "--percent", "8"]) == 0  # $136 of Bitcoin: fine
+    assert cli.main(["limits", "--max-position-usd", "500"]) == 0  # $500 of Bitcoin: fine
     assert "Warning" not in capsys.readouterr().out
-    assert cli.main(["limits", "--size-mode", "fixed", "--fixed-usd", "10"]) == 0
+    assert cli.main(["limits", "--max-position-usd", "17"]) == 0
     out = capsys.readouterr().out
     assert "Warning" in out and "BTC $17" in out and "Nothing would be opened" in out
 
@@ -370,8 +379,8 @@ def test_the_activity_range_narrows_at_once_and_widens_only_with_raise(fuze_home
 
 def test_status_says_each_coins_activity_and_what_waits_for_it(fuze_home, capsys):
     cli.main(["init", "--activity-min", "30"])
-    sig = {**SIGNAL, "targets": {c: {**t, "activity": 12} for c, t in SIGNAL["targets"].items()}}
-    late = "Bitcoin: activity 12, under your lowest of 30, so its trend part is not opened or enlarged now."
+    sig = {**SIGNAL, "activity": {"BTC": 12, "ETH": 12}}
+    late = "Bitcoin: call 3 waits for the price to reach 58,174 (your wait of 0.3%)."
     config.write_json(fuze_home / "status.json", {
         "t": 0, "mode": "simulation", "reason": "Following revision 5: ...", "flags": {},
         "account": {"balance": 1000.0, "positions": {}, "brackets": {}}, "signal": sig, "min_change_usd": 20.0,

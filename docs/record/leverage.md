@@ -33,7 +33,8 @@ stop near that point and close, losing about $13 plus costs.
 
 ## Where to see them
 
-- The signal: `targets[coin].x` for size, `scalp.lev` for the short-term trade's leverage (see
-  [Reading a message](../signal/reading.md)).
+- The signal carries no size and no leverage: only each call's side, confidence, entries and levels (see
+  [Reading a message](../signal/reading.md)). The confidence sets our leverage: 20x at 0.50, up to 40x at 0.60 and
+  above.
 - The site's Simple view shows the size per $100 of balance with a bar against the balance; the Advanced view shows
   size, margin and leverage for the open short-term trade and every closed one.

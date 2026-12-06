@@ -27,16 +27,16 @@ def test_mcp_server_over_stdio(fuze_home):
             assert not (await c.call_tool("pause", {})).is_error
             raised = await c.call_tool("lower_limits", {"max_x": 5.0})
             assert raised.is_error and "can only lower" in raised.content[0].text
-            assert (await c.call_tool("lower_limits", {"percent": 0.0})).is_error  # below the allowed range
+            assert (await c.call_tool("lower_limits", {"risk_per_trade": 0.0})).is_error  # below the allowed range
             assert (await c.call_tool("trades", {"n": 0})).is_error
             assert (await c.call_tool("docs", {"topic": "../../etc/passwd"})).is_error
-            ok = await c.call_tool("lower_limits", {"max_x": 2.0, "percent": 5.0})
+            ok = await c.call_tool("lower_limits", {"max_x": 2.0, "risk_per_trade": 0.5})
             assert not ok.is_error
 
     asyncio.run(go())
     assert (fuze_home / "PAUSE").exists() and not (fuze_home / "FLATTEN").exists()
     cfg = config.load()
-    assert cfg["max_x"] == 2.0 and cfg["percent"] == 5.0 and cfg["daily_loss_frac"] == 0.1
+    assert cfg["max_x"] == 2.0 and cfg["risk_per_trade"] == 0.5 and cfg["daily_loss_frac"] == 0.1
 
 
 def test_no_tool_can_undo_or_raise():
@@ -56,17 +56,22 @@ def call(name, **args):
 
 def test_status_shows_sizing_in_plain_words(fuze_home):
     config.save(dict(config.DEFAULTS))
-    text = " ".join(call("status")["sizing"])
-    assert "10% of your balance" in text and "$180 of Bitcoin" in text
+    st = call("status")
+    text = " ".join(st["sizing"])
+    assert "Risk per trade: 1%." in text and "opens $1,500 of Bitcoin" in text
+    assert (st["risk_per_trade"], st["max_adds"], st["horizon"]) == (1.0, 4, 1)
 
 
-def test_lower_limits_percent_mode(fuze_home):
+def test_lower_limits_lowers_risk_per_trade_adds_and_caps_only(fuze_home):
     config.save(dict(config.DEFAULTS))
     with pytest.raises(ToolError, match="can only lower"):
-        call("lower_limits", percent=20.0)
-    with pytest.raises(ToolError, match="fixed_usd does not apply"):
-        call("lower_limits", fixed_usd=50.0)  # the knob of the mode that is not active
-    assert call("lower_limits", percent=5.0)["percent"] == 5.0
+        call("lower_limits", risk_per_trade=2.0)
+    assert call("lower_limits", risk_per_trade=0.5)["risk_per_trade"] == 0.5
+    with pytest.raises(ToolError, match="can only lower"):
+        call("lower_limits", max_adds=5)
+    assert call("lower_limits", max_adds=0)["max_adds"] == 0
+    with pytest.raises(ToolError, match="can only lower"):
+        call("lower_limits", max_adds=1)
     assert call("lower_limits", max_position_usd=300.0)["max_position_usd"] == 300.0  # adding a cap is allowed
     with pytest.raises(ToolError, match="can only lower"):
         call("lower_limits", max_position_usd=400.0)
@@ -77,32 +82,30 @@ def test_lower_limits_percent_mode(fuze_home):
     with pytest.raises(ToolError, match="number"):
         call("lower_limits", max_position_usd=float("nan"))
     cfg = config.load()
-    assert (cfg["percent"], cfg["fixed_usd"], cfg["max_position_usd"]) == (5.0, 100.0, 200.0)
+    assert (cfg["risk_per_trade"], cfg["max_adds"], cfg["max_position_usd"]) == (0.5, 0, 200.0)
 
 
-def test_lower_limits_fixed_mode(fuze_home):
-    config.save({**config.DEFAULTS, "size_mode": "fixed", "fixed_usd": 500.0})
-    with pytest.raises(ToolError, match="percent does not apply"):
-        call("lower_limits", percent=1.0)
-    with pytest.raises(ToolError, match="can only lower"):
-        call("lower_limits", fixed_usd=1000.0)
-    assert call("lower_limits", fixed_usd=300.0)["fixed_usd"] == 300.0
-    assert config.load()["size_mode"] == "fixed"
+@pytest.mark.parametrize("old", ["percent", "fixed_usd", "risk_allowed", "size_mode"])
+def test_the_retired_sizing_arguments_are_refused(fuze_home, old):
+    config.save(dict(config.DEFAULTS))
+    with pytest.raises(ToolError, match=f"does not take {old}"):
+        call("lower_limits", **{old: 5.0})
+    assert config.load() == config.validate(dict(config.DEFAULTS))
 
 
-def test_no_tool_switches_the_mode_or_removes_a_cap():
+def test_no_tool_switches_the_mode_the_horizon_or_removes_a_cap():
     from fuze.mcp_server import build
 
     tools = {t.name: t for t in asyncio.run(build().list_tools())}
     props = set(tools["lower_limits"].input_schema["properties"])
-    assert props == {"percent", "fixed_usd", "max_position_usd", "max_x", "daily_loss_frac", "max_balance_usd",
-                     "risk_allowed", "coins", "activity_min", "activity_max"}
-    assert not any("size_mode" in t.input_schema.get("properties", {}) for t in tools.values())
+    assert props == {"risk_per_trade", "max_adds", "max_position_usd", "max_x", "daily_loss_frac", "max_balance_usd",
+                     "coins", "activity_min", "activity_max"}
+    assert not any(k in t.input_schema.get("properties", {}) for t in tools.values() for k in ("size_mode", "horizon"))
 
 
 # --- unknown arguments, and a server pointed at a folder with no agent ----------------------------------------------
 
-@pytest.mark.parametrize("tool,args", [("lower_limits", {"max_x": 0.5, "size_mode": "percent"}),
+@pytest.mark.parametrize("tool,args", [("lower_limits", {"max_x": 0.5, "horizon": 1}),
                                        ("status", {"verbose": True}), ("pause", {"now": 1})])
 def test_unknown_arguments_are_refused_and_change_nothing(fuze_home, tool, args):
     config.save(dict(config.DEFAULTS))
@@ -140,24 +143,29 @@ def test_switches_without_an_agent_in_the_folder_are_errors(fuze_home):
     assert first["ok"] is False and "No FUZE agent is set up" in first["detail"]
 
 
-def test_status_shows_what_is_asked_and_what_is_held_in_dollars(fuze_home):
-    config.save({**config.DEFAULTS, "size_mode": "fixed", "fixed_usd": 10.0})
+def test_status_shows_our_calls_what_the_agent_aims_for_and_what_is_held_in_dollars(fuze_home):
+    config.save(dict(config.DEFAULTS))
+    btc = {"coin": "BTC", "id": 3, "side": "short", "confidence": 0.55, "entries": 1, "entry": 58000.0, "tp": 57400.0,
+           "sl": 58500.0, "opened": 0.5}
     config.write_json(fuze_home / "status.json", {
         "t": 0, "account": {"balance": 1000.0, "positions": {}, "brackets": {}}, "min_change_usd": 20.0,
-        "wanted": {"BTC": -10 * 1.7 / 58000, "ETH": -10 * 0.33 / 1600},
-        "signal": {"rev": 5, "state": "live", "source": "paper", "why": "", "scalp": None,
-                   "targets": {"BTC": {"x": -1.7, "px": 58000.0}, "ETH": {"x": -0.33, "px": 1600.0}}}})
+        "wanted": {"BTC": -17 / 58000, "ETH": 0.0},
+        "signal": {"v": 4, "rev": 5, "state": "live", "source": "paper", "why": "", "prices": {"BTC": 58000.0,
+                   "ETH": 1600.0}, "activity": {"BTC": 40}, "calls": [btc]}})
     st = call("status")
-    btc = next(r for r in st["positions_usd"] if r["coin"] == "BTC")
-    assert btc["asked_usd"] == -17.0 and btc["held_usd"] == 0.0 and btc["under_min_change"]
+    btc_row = next(r for r in st["positions_usd"] if r["coin"] == "BTC")
+    assert btc_row["asked_usd"] == -17.0 and btc_row["held_usd"] == 0.0 and btc_row["under_min_change"]
     words = " ".join(st["positions_in_words"])
-    assert "asks for short $17, you hold none" in words and "under $20" in words and "stays unfollowed" in words
+    assert "the agent aims for short $17, you hold none" in words and "under $20" in words and "stays unfollowed" in words
+    assert st["calls"] == [btc] and st["activity"] == {"BTC": 40}
 
 
 def test_a_refused_raise_names_the_command_to_type(fuze_home):
     """A newcomer's AI tool said "run fuze --help" because the refusal gave no flag (new-user test, 2026-11-25)."""
     config.save(dict(config.DEFAULTS))
-    for asked, command in (({"max_x": 5.0}, "`fuze limits --max-x 5`"), ({"percent": 20.0}, "`fuze limits --percent 20`"),
+    for asked, command in (({"max_x": 5.0}, "`fuze limits --max-x 5`"),
+                           ({"risk_per_trade": 2.0}, "`fuze limits --risk-per-trade 2`"),
+                           ({"max_adds": 6}, "`fuze limits --max-adds 6`"),
                            ({"daily_loss_frac": 0.2}, "`fuze limits --daily-loss 20`")):
         with pytest.raises(ToolError) as e:
             call("lower_limits", **asked)
@@ -174,25 +182,17 @@ def test_setup_check_does_not_call_a_missing_config_valid(fuze_home):
     assert {r["check"]: r for r in checks.setup_report()}["config.json is valid"]["ok"]
 
 
-def test_lower_limits_can_lower_risk_allowed_and_remove_coins_only(fuze_home):
+def test_lower_limits_can_remove_coins_only(fuze_home):
     config.save(dict(config.DEFAULTS))
-    with pytest.raises(ToolError, match="can only lower") as e:
-        call("lower_limits", risk_allowed=80)
-    assert "`fuze limits --risk-allowed 80`" in str(e.value)
-    assert call("lower_limits", risk_allowed=20)["risk_allowed"] == 20
-    with pytest.raises(ToolError, match="can only lower"):
-        call("lower_limits", risk_allowed=21)
     assert call("lower_limits", coins=["eth", "BTC"])["coins"] == ["BTC", "ETH"]
     with pytest.raises(ToolError, match="can only lower") as e:
         call("lower_limits", coins=["BTC", "ETH", "LIT"])
     assert "`fuze limits --coins BTC,ETH,LIT`" in str(e.value)
     with pytest.raises(ToolError, match="at least one"):
         call("lower_limits", coins=[])
-    cfg = config.load()
-    assert (cfg["risk_allowed"], cfg["coins"]) == (20, ["BTC", "ETH"])
+    assert config.load()["coins"] == ["BTC", "ETH"]
     st = call("status")
-    assert st["risk_allowed"] == 20 and st["coins"] == ["BTC", "ETH"]
-    assert any("Risk allowed: 20." in line for line in st["sizing"])
+    assert st["coins"] == ["BTC", "ETH"] and any("Coins: BTC, ETH." in line for line in st["sizing"])
 
 
 def test_lower_limits_narrows_the_activity_range_and_never_widens_it(fuze_home):

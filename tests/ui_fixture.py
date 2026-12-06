@@ -20,7 +20,7 @@ def mainnet_home(now: float | None = None, pid: int | None = None, key_file: boo
     now = time.time() if now is None else now
     h = config.ensure_home()
     config.save({**config.DEFAULTS, "mode": "mainnet", "mainnet_account": 281474, "testnet_account": 1207,
-                 "percent": 5.0, "max_position_usd": 400.0, "daily_loss_frac": 0.05, "activity_min": 20})
+                 "risk_per_trade": 0.5, "max_position_usd": 400.0, "daily_loss_frac": 0.05, "activity_min": 20})
     if key_file:  # the key in a 0600 file, as without a keyring
         config.atomic_write(h / "lighter-mainnet.key", SECRET)
         config.write_json(h / "keys.json", {"mainnet": "file", "testnet": "keyring"})
@@ -30,33 +30,34 @@ def mainnet_home(now: float | None = None, pid: int | None = None, key_file: boo
                                              "version": __version__, "t": now - 86400,
                                              "steps": [{"step": s, "ok": True} for s in modes.STEPS]})
     link = "https://app.lighter.xyz/explorer/accounts/281474"
-    sig = {"v": 3, "seq": 90211, "rev": 412, "ts": now - 3, "expires": now + 57, "source": "paper", "state": "live",
-           "targets": {"BTC": {"x": -1.69, "px": 58520.0, "trend": {"x": -0.4, "score": 14}, "activity": 63},
-                       "ETH": {"x": 0.33, "px": 1642.4, "trend": {"x": 0.33, "score": 9}, "activity": 48},
-                       "HYPE": {"x": -0.2, "px": 34.12, "trend": {"x": -0.1, "score": 6}, "activity": 12},
-                       "LIT": {"x": 0.0, "px": 2.59, "trend": {"x": 0.0, "score": 0}, "activity": 31},
-                       "XMR": {"x": 0.0, "px": 416.25, "trend": {"x": 0.0, "score": 0}}},  # its activity: not known
-           "scalps": [{"coin": "BTC", "x": -1.29, "tp": 58029.0, "sl": 59442.0, "id": 796, "score": 13,
-                       "activity": 71},
-                      {"coin": "HYPE", "x": -0.1, "tp": 33.8, "sl": 34.4, "id": 797, "score": 1, "activity": 12}],
-           "why": "We hold short 1.69 times the balance on Bitcoin, long 0.33 times on Ether and short 0.20 times on "
-                  "HYPE."}
+    sig = {"v": 4, "seq": 90211, "rev": 412, "ts": now - 3, "expires": now + 57, "source": "paper", "state": "live",
+           "prices": {"BTC": 58520.0, "ETH": 1642.4, "HYPE": 34.12, "LIT": 2.59, "XMR": 416.25},
+           "activity": {"BTC": 63, "ETH": 48, "HYPE": 12, "LIT": 31},  # XMR's activity: not known
+           "calls": [{"coin": "BTC", "id": 796, "side": "short", "confidence": 0.58, "entries": 2, "entry": 58911.0,
+                      "tp": 58029.0, "sl": 59442.0, "opened": now - 3 * 3600, "activity": 71},
+                     {"coin": "ETH", "id": 795, "side": "long", "confidence": 0.51, "entries": 1, "entry": 1630.1,
+                      "tp": 1660.0, "sl": 1615.0, "opened": now - 2 * 3600, "activity": 48},
+                     {"coin": "HYPE", "id": 797, "side": "short", "confidence": 0.52, "entries": 1, "entry": 34.12,
+                      "tp": 33.8, "sl": 34.4, "opened": now - 60, "activity": 12}],
+           "why": "Short Bitcoin and HYPE after a failed push higher; long Ether on its own strength."}
     day = time.strftime("%Y-%m-%d", time.gmtime(now))
     config.write_json(h / "status.json", {
         "t": now - 1, "pid": pid or os.getpid(), "version": __version__, "mode": "mainnet",
         "server": "https://fuze.trade", "account_link": link, "note": modes.realer_note("mainnet", "paper"),
-        "reason": "Following revision 412: BTC short $205 (0.08 times your balance), ETH long $40 (0.02 times your "
-                  "balance).",
+        "reason": "Following revision 412: the agent aims for BTC short $205 (call 796, 0.18% of the balance at its "
+                  "stop loss), ETH long $40 (call 795, 0.02% of the balance at its stop loss), HYPE none, LIT none, "
+                  "XMR none. The HYPE call opened at activity 12, under your lowest of 20: not followed.",
         "flags": {"pause": False, "flatten": False},
-        "account": {"balance": 2431.8, "positions": {"BTC": -0.0035, "ETH": 0.0244}, "brackets": {"BTC": 796}},
+        "account": {"balance": 2431.8, "positions": {"BTC": -0.0035, "ETH": 0.0244},
+                    "brackets": {"BTC": 796, "ETH": 795}},
         "signal": sig, "received_at": now - 2.5, "last_drop": "", "pending": None,
         "limits": {}, "started": now - 3 * 3600 - 420,
         "book": {"BTC": {"entry": 58911.0, "mark": 58520.0}, "ETH": {"entry": 1630.1, "mark": 1642.4}},
-        "protected": {"BTC": {"coin": "BTC", "units": -0.0027, "tp": 58029.0, "sl": 59442.0, "id": 796, "score": 13}},
+        "protected": {"BTC": {"coin": "BTC", "units": -0.0035, "tp": 58029.0, "sl": 59442.0, "id": 796, "risk": 0.18},
+                      "ETH": {"coin": "ETH", "units": 0.0244, "tp": 1660.0, "sl": 1615.0, "id": 795, "risk": 0.02}},
         "day": day, "day_start": 2460.0, "stopped_day": None, "min_change_usd": 48.64,
         "wanted": {"BTC": -0.0035, "ETH": 0.0244, "HYPE": 0.0, "LIT": 0.0, "XMR": 0.0},
-        "waiting": {"HYPE": "HYPE: activity 12, under your lowest of 20, so its trend part is not opened or enlarged "
-                            "now."}})
+        "waiting": {}})
     tx = "0x" + "c3" * 32
     rows = [{"t": now - 3 * 3600, "mode": "mainnet", "coin": "BTC", "asked": -0.0035, "units": -0.0035,
              "worst": 58620.0, "reduce_only": False, "kind": "market", "result": "filled", "tx": tx,

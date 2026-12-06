@@ -55,30 +55,36 @@ def signer():
     return Signer()
 
 
-TREND_SCORE = 10  # the score payload() gives a trend part it fills in
+CALL = {"coin": "BTC", "id": 7, "side": "short", "confidence": 0.55, "entries": 1, "entry": 60000.0, "tp": 59400.0,
+        "sl": 60420.0, "opened": 990.0}  # the usual call: a Bitcoin short, stop loss 0.7% and take profit 1% away
+
+
+def call(**kw) -> dict:
+    """A call: CALL with these fields changed."""
+    return {**CALL, **kw}
 
 
 def payload(**kw) -> dict:
-    """A version 3 payload (version 2's shape with "v": 3). Shortcuts for tests: `scalp=` (one scalp or None) becomes
-    `scalps`, a scalp without a score gets round(10.3 x |x|), and a target without `trend` gets the trend part the
-    contract asks for (x less its scalp's x, score TREND_SCORE, or 0 when that is 0). Anything given in full is left as it is."""
-    p = {"v": 3, "seq": 1, "rev": 1, "ts": 1000.0, "expires": 1060.0, "source": "paper", "state": "live",
-         "targets": {"BTC": {"x": -1.8, "px": 60000.0}, "ETH": {"x": -0.4, "px": 2000.0}},
-         "scalps": [{"coin": "BTC", "x": -1.2, "tp": 59400.0, "sl": 60420.0, "id": 7}], "why": "test"}
-    if "scalp" in kw:
-        sc = kw.pop("scalp")
-        kw["scalps"] = [sc] if sc else []
+    """A version 4 payload. Shortcut for tests: `call=` (one call or None) becomes `calls`; a call given as a dict
+    gets the fields of CALL it does not have. Anything else given is left as it is."""
+    p = {"v": 4, "seq": 1, "rev": 1, "ts": 1000.0, "expires": 1060.0, "source": "paper", "state": "live",
+         "prices": {"BTC": 60000.0, "ETH": 2000.0}, "calls": [dict(CALL)], "why": "test"}
+    if "call" in kw:
+        k = kw.pop("call")
+        kw["calls"] = [k] if k else []
     p.update(kw)
-    if isinstance(p.get("scalps"), list):
-        p["scalps"] = [dict(sc, score=round(10.3 * abs(sc["x"]))) if isinstance(sc, dict) and "score" not in sc
-                       and isinstance(sc.get("x"), (int, float)) else sc for sc in p["scalps"]]
-    if isinstance(p.get("targets"), dict):
-        sx = {sc.get("coin"): sc.get("x") for sc in p.get("scalps") or [] if isinstance(sc, dict)}
-        p["targets"] = {c: dict(t, trend=(lambda x: {"x": x, "score": TREND_SCORE if x else 0})(
-                            round(t["x"] - (sx.get(c) or 0.0), 10)))
-                        if isinstance(t, dict) and "trend" not in t and isinstance(t.get("x"), (int, float))
-                        and isinstance(sx.get(c) or 0.0, (int, float)) else t
-                        for c, t in p["targets"].items()}
+    if isinstance(p.get("calls"), list):
+        p["calls"] = [{**CALL, **k} if isinstance(k, dict) and "coin" in k else k for k in p["calls"]]
+    return p
+
+
+def payload_v3(**kw) -> dict:
+    """A version 3 payload, as /v3/signal served it for agents 0.6 to 0.10."""
+    p = {"v": 3, "seq": 1, "rev": 1, "ts": 1000.0, "expires": 1060.0, "source": "paper", "state": "live",
+         "targets": {"BTC": {"x": -1.8, "px": 60000.0, "trend": {"x": -0.6, "score": 10}},
+                     "ETH": {"x": -0.4, "px": 2000.0, "trend": {"x": -0.4, "score": 10}}},
+         "scalps": [{"coin": "BTC", "x": -1.2, "tp": 59400.0, "sl": 60420.0, "id": 7, "score": 12}], "why": "test"}
+    p.update(kw)
     return p
 
 

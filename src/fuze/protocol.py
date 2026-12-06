@@ -1,15 +1,11 @@
-"""FUZE signal protocol v3: verify, check and validate envelopes (see docs/PROTOCOL.md).
+"""FUZE signal protocol v4: verify, check and validate envelopes (see docs/PROTOCOL.md).
 
-Version 1 (/v1/signal: Bitcoin and Ether, one scalp on Bitcoin, no scores) is still served for agents 0.4.x and 0.5.0,
-version 2 (/v2/signal: four coins) for agents 0.6.x; this agent reads version 3 only and refuses a version 1 or 2
-message. Version 3 is version 2 with one more rule: a coin this agent does not know is not a reason to refuse the
-message. It must still be well formed (COIN_NAME, at most MAX_COINS coins, every rule of its target and scalp), and is
-then left out of what clean() returns, named in the cleaned message's `ignored` list, so a newer coin never needs a
-version 4.
-
-Since 29 November 2026 a version 3 message may also carry an activity score, 0 to 100: on a coin's target how busy its
-market is now, on a short-term trade how busy it was when the trade opened. Both are optional (the server leaves out
-what it does not know); when present they must be whole numbers from 0 to 100 or the message is refused.
+Version 4 (6 December 2026) publishes calls, never sizes: per coin the call our account holds, its side, its confidence,
+how many entries it has, its average entry, take profit and stop loss, all in our account's prices, and each coin's
+price. How much to put on a call is decided here, from the user's own settings (sizing.entry_units). Versions 1 to 3
+published our position as a multiple of our balance; they are no longer served, and this agent refuses them in plain
+words. A coin this agent does not know is not a reason to refuse the message: it must still be well formed, and is then
+left out of what clean() returns and named in its `ignored` list, so a newer coin needs no version 5.
 """
 
 from __future__ import annotations
@@ -29,21 +25,20 @@ from fuze.config import read_json, write_json
 # The only keys this release trusts. A new key arrives in a release, never over the network.
 PINNED = {"k1": "4YwkvSXI90nvycvuDte8h9N1ULf00v+PM95Yj3+8iNU="}
 
-VERSION = 3
-PATHS = ("/v3/signal", "/v3/stream")  # one message, and the same messages as server-sent events
+VERSION = 4
+PATHS = ("/v4/signal", "/v4/stream")  # one message, and the same messages as server-sent events
 COINS = ("BTC", "ETH", "HYPE", "LIT", "XMR")  # the coins this agent trades, in this order everywhere
 NAMES = {"BTC": "Bitcoin", "ETH": "Ether", "HYPE": "HYPE", "LIT": "LIT", "XMR": "Monero"}  # in plain words
 COIN_NAME = re.compile(r"[A-Za-z0-9]{1,20}")  # any coin a message names, known or not (checked with fullmatch)
 MAX_COINS = 32  # the most coins one message may name
-OLDER = (1, 2)  # versions the server still serves for older agents; this agent refuses them in plain words
+OLDER = (1, 2, 3)  # versions an older server sent; this agent refuses them in plain words
 STATES = ("live", "flat", "offline")
 SOURCES = ("paper", "testnet", "mainnet")
 MAX_PAYLOAD = 16_384  # bytes; a real payload is well under 1 KB
-MAX_X = 50.0
+SIDES = ("long", "short")
+MAX_ENTRIES = 100  # a call's entries: 1 plus our adds
 MAX_FUTURE_S = 30.0
-MAX_SCORE = 100  # a part's risk score: how much of our balance it can lose on a bad day, in tenths of a percent
-#                  The activity score has the same range: how busy a coin's market is against its own last six days
-TREND_SLACK = 1e-3  # trend.x is the coin's x less its scalp's x, rounded by the server
+MAX_SCORE = 100  # the activity score: how busy a coin's market is against its own last six days, 0 to 100
 MAX_LIFETIME_S = 60.0  # PROTOCOL.md: a message is valid until `expires`, 60 s after `ts`; a longer life is dropped
 LIFETIME_SLACK_S = 0.001  # float rounding of two unix times with milliseconds
 
@@ -91,13 +86,13 @@ def _score(v) -> bool:
 
 
 def clean(msg: dict) -> dict | None:
-    """Strict shape check of a verified v3 payload, every rule of docs/PROTOCOL.md. Returns only the known fields, or
-    None. `lev` of a scalp is for people reading the page and is dropped; a follower sizes from `x` alone. `entry` (our
-    average entry, optional) is kept only as the point a `scalp_wait` is measured from (follow.wait_check).
+    """Strict shape check of a verified v4 payload, every rule of docs/PROTOCOL.md. Returns only the known fields, or
+    None. Every coin is checked by every rule, known or not; a coin not in COINS is then left out of `prices`,
+    `activity` and `calls` (the agent wants 0 of it and never opens it) and named in `ignored`, so the agent can say so.
 
-    Every coin is checked by every rule, known or not. A coin not in COINS is then left out of `targets` and `scalps`
-    (the agent wants 0 of it and never opens it) and named in `ignored`, in the order the message gives them, so the
-    agent can say so."""
+    A call: one per coin, for a coin that has a price; its side; confidence from 0.5 to 1; entries from 1; average
+    entry, take profit and stop loss as prices, the take profit on the winning side of the stop loss; when it opened;
+    optionally the activity its coin had then."""
     if not (_int(msg.get("seq")) and _int(msg.get("rev"))):
         return None
     ts, exp = msg.get("ts"), msg.get("expires")
@@ -108,61 +103,46 @@ def clean(msg: dict) -> dict | None:
     why = msg.get("why", "")
     if not isinstance(why, str) or len(why) > 2000:
         return None
-    targets, scalps = msg.get("targets"), msg.get("scalps")
-    if not isinstance(targets, dict) or not isinstance(scalps, list) or len(targets) > MAX_COINS:
+    prices, calls, act = msg.get("prices"), msg.get("calls"), msg.get("activity", {})
+    if not (isinstance(prices, dict) and isinstance(calls, list) and isinstance(act, dict)) \
+            or len(prices) > MAX_COINS or len(act) > MAX_COINS or len(calls) > MAX_COINS:
         return None
-    if not all(isinstance(c, str) and COIN_NAME.fullmatch(c) for c in targets):
+    if not all(isinstance(c, str) and COIN_NAME.fullmatch(c) and _price(v) for c, v in prices.items()):
         return None
-    out_t = {}
-    for coin, t in targets.items():
-        if not (isinstance(t, dict) and _num(t.get("x"), -MAX_X, MAX_X) and _price(t.get("px"))):
-            return None
-        tr = t.get("trend")
-        if not (isinstance(tr, dict) and _num(tr.get("x"), -MAX_X, MAX_X) and _score(tr.get("score"))):
-            return None
-        if tr["x"] == 0 and tr["score"] != 0:  # a part with x == 0 has score 0
-            return None
-        if "id" in tr and not _int(tr["id"]):  # optional: changes only when the server changes its slow part
-            return None
-        if "activity" in t and not _score(t["activity"]):  # optional: left out when the server does not know it
-            return None
-        out_t[coin] = {"x": float(t["x"]), "px": float(t["px"]),
-                       "trend": {"x": float(tr["x"]), "score": tr["score"], **({"id": tr["id"]} if "id" in tr else {})},
-                       **({"activity": t["activity"]} if "activity" in t else {})}
-    if msg["state"] == "live" and not out_t:
+    if not all(c in prices and _score(v) for c, v in act.items()):  # optional: a coin's activity now
         return None
-    out_s = []
-    for sc in scalps:
-        if not isinstance(sc, dict) or not isinstance(sc.get("coin"), str) or sc["coin"] not in out_t \
-                or any(s["coin"] == sc["coin"] for s in out_s):
-            return None  # at most one per coin, each coin present in targets
-        x, whole = sc.get("x"), out_t[sc["coin"]]["x"]
-        if not (_num(x, -MAX_X, MAX_X) and x != 0 and _price(sc.get("tp")) and _price(sc.get("sl"))
-                and _int(sc.get("id")) and _score(sc.get("score"))):
+    if msg["state"] == "live" and not prices:
+        return None
+    out = []
+    for k in calls:
+        if not isinstance(k, dict) or not isinstance(k.get("coin"), str) or k["coin"] not in prices \
+                or any(o["coin"] == k["coin"] for o in out):
+            return None  # at most one per coin, each coin priced
+        if not (_int(k.get("id")) and k.get("side") in SIDES and _num(k.get("confidence"), 0.5, 1.0)
+                and _int(k.get("entries")) and 1 <= k["entries"] <= MAX_ENTRIES and _price(k.get("entry"))
+                and _price(k.get("tp")) and _price(k.get("sl")) and _num(k.get("opened"), 0)):
             return None
-        if x * whole <= 0 or abs(x) > abs(whole) + 1e-6:  # the scalp is part of the coin's position
+        if (k["tp"] - k["sl"]) * (1 if k["side"] == "long" else -1) <= 0:  # the take profit on the winning side
             return None
-        if "activity" in sc and not _score(sc["activity"]):  # optional: its coin's activity when the trade opened
+        if "activity" in k and not _score(k["activity"]):  # optional: its coin's activity when the call opened
             return None
-        out_s.append({"coin": sc["coin"], "x": float(x), "tp": float(sc["tp"]), "sl": float(sc["sl"]),
-                      "id": sc["id"], "score": sc["score"],
-                      **({"activity": sc["activity"]} if "activity" in sc else {}),
-                      **({"entry": float(sc["entry"])} if _price(sc.get("entry")) else {})})
-    scalp_x = {s["coin"]: s["x"] for s in out_s}
-    for coin, t in out_t.items():  # the trend part is what is left of the coin's position without its scalp
-        if abs(t["trend"]["x"] - (t["x"] - scalp_x.get(coin, 0.0))) > TREND_SLACK:
-            return None
+        out.append({"coin": k["coin"], "id": k["id"], "side": k["side"], "confidence": float(k["confidence"]),
+                    "entries": k["entries"], "entry": float(k["entry"]), "tp": float(k["tp"]), "sl": float(k["sl"]),
+                    "opened": float(k["opened"]), **({"activity": k["activity"]} if "activity" in k else {})})
+    if msg["state"] != "live" and out:  # flat and offline carry no call
+        return None
     why = "".join(ch for ch in why if ch.isprintable())
-    ignored = [c for c in out_t if c not in COINS]  # well formed, but not a coin this agent trades
+    ignored = [c for c in prices if c not in COINS]  # well formed, but not a coin this agent trades
     return {"v": VERSION, "seq": msg["seq"], "rev": msg["rev"], "ts": float(ts), "expires": float(exp),
             "source": msg["source"], "state": msg["state"],
-            "targets": {c: t for c, t in out_t.items() if c in COINS},
-            "scalps": [s for s in out_s if s["coin"] in COINS], "why": why, "ignored": ignored}
+            "prices": {c: float(v) for c, v in prices.items() if c in COINS},
+            "activity": {c: v for c, v in act.items() if c in COINS},
+            "calls": [k for k in out if k["coin"] in COINS], "why": why, "ignored": ignored}
 
 
-def scalp_of(signal, coin: str) -> dict | None:
-    """The coin's scalp in a cleaned v3 signal, or None."""
-    return next((s for s in (signal or {}).get("scalps") or [] if s["coin"] == coin), None)
+def call_of(signal, coin: str) -> dict | None:
+    """The coin's call in a cleaned v4 signal, or None."""
+    return next((k for k in (signal or {}).get("calls") or [] if k["coin"] == coin), None)
 
 
 class Guard:

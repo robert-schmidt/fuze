@@ -1,6 +1,6 @@
 {
   "title": "FUZE docs",
-  "description": "How FUZE works: vibe trading with a signed futures signal on Bitcoin, Ether, HYPE, LIT and Monero (XMR), our own trading account, and the open-source agent and MCP server that follows it on your own account, inside your limits.",
+  "description": "How FUZE works: signed trading calls on Bitcoin, Ether, HYPE, LIT and Monero (XMR) futures, each traded first on our own account as its track record, and the open-source agent and MCP server that decide on them on your own account, by your own settings.",
   "language": "en",
   "plugins": ["-sharing"],
   "styles": {
@@ -9,7 +9,7 @@
   "links": {
     "sidebar": {
       "fuze.trade": "https://fuze.trade",
-      "The live signal": "https://fuze.trade/v3/signal"
+      "The live signal": "https://fuze.trade/v4/signal"
     }
   },
   "pluginsConfig": {

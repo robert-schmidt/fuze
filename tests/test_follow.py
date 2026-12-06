@@ -1,20 +1,30 @@
 import pytest
 
-from conftest import payload
-from fuze.follow import GUARD_AGE_S, RECHECK_S, compare, decide, guard_plan
+from conftest import call, payload
+from fuze.follow import GUARD_AGE_S, compare, decide, guard_plan, migrate, widen
 from fuze.protocol import clean
 
-CFG = {"size_mode": "percent", "percent": 10.0, "fixed_usd": 100.0, "max_position_usd": None, "max_x": 3.0,
-       "max_balance_usd": None, "daily_loss_frac": 0.1, "stale_flat_min": None, "risk_allowed": 60,
-       "coins": ["BTC", "ETH", "HYPE", "LIT", "XMR"], "activity_min": 0, "activity_max": 100, "horizon": 1}
+CFG = {"risk_per_trade": 1.0, "max_adds": 4, "max_position_usd": None, "max_x": 3.0, "max_balance_usd": None,
+       "daily_loss_frac": 0.1, "stale_flat_min": None, "coins": ["BTC", "ETH", "HYPE", "LIT", "XMR"],
+       "activity_min": 0, "activity_max": 100, "horizon": 1}
 ZERO = {"BTC": 0.0, "ETH": 0.0, "HYPE": 0.0, "LIT": 0.0, "XMR": 0.0}
 DAY = 86400.0 * 20000  # a UTC midnight
+PX = {"BTC": 60000.0, "ETH": 2000.0}
 
 
 def sig(**kw):
     p = clean(payload(ts=DAY + 1000.0, expires=DAY + 1060.0, **kw))
     assert p is not None
     return p
+
+
+def entry(conf=0.55, sl=60420.0, px=60000.0, bal=1000.0, risk=1.0, h=1):
+    """One entry in coin units (unsigned): risk% of the balance lost over the stop, times the confidence factor."""
+    stop = max(abs(px - sl) / px, 0.005)
+    return risk / 100 * bal / stop * (1 + min(1.0, max(0.0, (conf - 0.5) / 0.1))) * widen(h)[1] / px
+
+
+U = entry()  # the usual call: $2,142.86 of Bitcoin short, 1.5% of the balance at its stop loss 0.7% away
 
 
 def placed(d) -> dict:
@@ -28,65 +38,94 @@ def run(s, now=DAY + 1010.0, received=DAY + 1005.0, bal=1000.0, pos=None, bracke
     return decide(s, received, now, acct, {**CFG, **(cfg or {})}, flags or {}, memory or {})
 
 
-def test_first_signal_sets_targets_and_bracket():
+def test_a_new_call_opens_one_entry_sized_from_the_risk_per_trade():
     d = run(sig())
     assert d.act
-    assert d.targets["BTC"] == pytest.approx(-1.2 * 0.1 * 1000 / 60000)  # the short-term trade: one position a coin
-    assert d.targets["ETH"] == 0.0  # Ether has only a trend part, which is not followed
-    assert d.brackets["BTC"] == {"coin": "BTC", "units": pytest.approx(-0.002), "tp": 59400.0, "sl": 60420.0, "id": 7,
-                                 "score": 12}
+    assert d.targets["BTC"] == pytest.approx(-U) and U * 60000 == pytest.approx(2142.857, abs=0.01)
+    assert d.targets["ETH"] == 0.0  # no call on Ether
+    assert d.brackets["BTC"] == {"coin": "BTC", "units": pytest.approx(-U), "tp": 59400.0, "sl": 60420.0, "id": 7,
+                                 "risk": 1.5}
     assert "revision 1" in d.reason and d.memory["rev"] == 1
+    assert "BTC short $2,143 (call 7, 1.5% of the balance at its stop loss)" in d.reason
+    assert d.memory["calls"]["BTC"] == {"id": 7, "side": "short", "h": 1, "seen": 1, "adds": 0,
+                                        "units": pytest.approx(-U), "risk": 1.5}
 
 
-def test_same_rev_holds_and_price_drift_alone_does_nothing():
+@pytest.mark.parametrize("conf,risk", [(0.5, 1.0), (0.55, 1.5), (0.6, 2.0), (0.9, 2.0)])
+def test_the_confidence_scales_the_entry_from_1_to_2_times(conf, risk):
+    d = run(sig(call=call(confidence=conf)))
+    assert d.targets["BTC"] == pytest.approx(-entry(conf)) and d.brackets["BTC"]["risk"] == risk
+
+
+def test_the_entry_is_sized_on_the_balance_and_the_stop():
+    d = run(sig(call=call(sl=60300.0)), bal=2000.0, cfg={"risk_per_trade": 0.5})  # 0.5% of $2,000 over a 0.5% stop
+    assert d.targets["BTC"] * 60000 == pytest.approx(-0.005 * 2000 / 0.005 * 1.5)
+    assert d.brackets["BTC"]["risk"] == pytest.approx(0.75)
+
+
+def test_a_signal_with_a_size_in_it_does_not_change_what_the_agent_opens():
+    assert run(sig(call=call(x=-12.0, usd=13))).targets == run(sig()).targets
+
+
+def test_same_rev_holds_and_price_moves_alone_do_nothing():
     d = run(sig())
     held = dict(d.targets)
     d2 = run(sig(seq=2), pos=held, brackets={"BTC": 7}, memory=placed(d))
     assert not d2.act
-    drift = sig(seq=3, targets={"BTC": {"x": -1.9, "px": 63000.0}, "ETH": {"x": -0.41, "px": 1950.0}})
-    assert not run(drift, pos=held, brackets={"BTC": 7}, memory=placed(d)).act
+    moved = sig(seq=3, prices={"BTC": 63000.0, "ETH": 1950.0})
+    assert not run(moved, pos=held, brackets={"BTC": 7}, memory=placed(d)).act
 
 
-def test_new_rev_acts():
+def test_a_size_is_fixed_when_the_entry_is_taken():
+    """A new revision of the same call (its levels moved) at another price and balance: what is held stays."""
     d = run(sig())
-    d2 = run(sig(seq=2, rev=2, targets={"BTC": {"x": 0.0, "px": 60000.0}, "ETH": {"x": -0.4, "px": 2000.0}},
-                 scalp=None), pos=dict(d.targets), brackets={"BTC": 7}, memory=placed(d))
-    assert d2.act and d2.targets["BTC"] == 0.0 and d2.brackets == {}
+    held = dict(d.targets)
+    s = sig(seq=2, rev=2, prices={"BTC": 59000.0, "ETH": 2000.0}, call=call(tp=58500.0, sl=59400.0))
+    d2 = run(s, bal=1500.0, pos=held, brackets={"BTC": 7}, memory=placed(d))
+    assert d2.act and d2.targets == held
+    assert d2.brackets["BTC"]["tp"] == 58500.0 and d2.brackets["BTC"]["sl"] == 59400.0
+    assert d2.brackets["BTC"]["units"] == pytest.approx(-U)
+
+
+def test_the_call_leaving_the_signal_closes_it():
+    d = run(sig())
+    d2 = run(sig(seq=2, rev=2, call=None), pos=dict(d.targets), brackets={"BTC": 7}, memory=placed(d))
+    assert d2.act and d2.targets["BTC"] == 0.0 and d2.brackets == {} and d2.memory["calls"] == {}
+    assert d2.parts == {"BTC": ("scalp", 1.5)}  # the report: what the closing position risked
 
 
 def test_resync_when_position_changed_outside():
     d = run(sig())
     d2 = run(sig(seq=2), pos={"BTC": 0.0, "ETH": 0.0}, brackets={"BTC": 7}, memory=placed(d))
-    assert d2.act and "Resync" in d2.reason and d2.targets["BTC"] == pytest.approx(-0.002)
+    assert d2.act and "Resync" in d2.reason and d2.targets["BTC"] == pytest.approx(-U)
 
 
 def test_exposure_cap_scales_all_down():
-    s = sig(targets={"BTC": {"x": 30.0, "px": 60000.0}, "ETH": {"x": -20.0, "px": 2000.0}},
-            scalps=[{"coin": "BTC", "x": 30.0, "tp": 60600.0, "sl": 59500.0, "id": 1, "score": 10},
-                    {"coin": "ETH", "x": -20.0, "tp": 1980.0, "sl": 2020.0, "id": 2, "score": 10}])
-    d = run(s, cfg={"percent": 100.0, "max_x": 3.0})
+    s = sig(calls=[call(confidence=0.6, sl=60300.0), call(coin="ETH", id=2, side="long", confidence=0.6, entry=2000.0,
+                                                         tp=2020.0, sl=1990.0)])
+    d = run(s)  # $4,000 of each before the cap
     btc, eth = d.targets["BTC"] * 60000 / 1000, d.targets["ETH"] * 2000 / 1000
-    assert btc == pytest.approx(1.8) and eth == pytest.approx(-1.2) and abs(btc) + abs(eth) == pytest.approx(3.0)
-    assert "cap" in d.reason
+    assert btc == pytest.approx(-1.5) and eth == pytest.approx(1.5)
+    assert "exposure cap of 3 times" in d.reason
+    assert d.brackets["BTC"]["units"] == pytest.approx(d.targets["BTC"])  # the pair rests for what is held
 
 
 def test_small_differences_ignored_unless_target_zero():
-    held = {"BTC": -0.002 + 15 / 60000}  # $15 off on BTC: under max($10, 2% of $1,000)
+    held = {"BTC": -U + 15 / 60000}  # $15 off on BTC: under max($10, 2% of $1,000)
     d = run(sig(), pos=held)
     assert d.targets["BTC"] == held["BTC"]
-    zero = sig(targets={"BTC": {"x": 0.0, "px": 60000.0}, "ETH": {"x": 0.0, "px": 2000.0}}, scalp=None)
-    d = run(zero, pos={"BTC": -0.00001, "ETH": 0.0})
+    d = run(sig(call=None), pos={"BTC": -0.00001, "ETH": 0.0})
     assert d.targets["BTC"] == 0.0
 
 
 def test_flat_closes_everything():
-    d = run(sig(state="flat", targets={}, scalp=None), pos={"BTC": -0.003})
+    d = run(sig(state="flat", calls=[]), pos={"BTC": -0.003})
     assert d.act and d.targets == ZERO and "flat" in d.reason
 
 
 @pytest.mark.parametrize("case", ["offline", "none", "quiet", "expired"])
 def test_offline_or_stale_holds(case):
-    s = sig(state="offline", targets={}, scalp=None) if case == "offline" else sig()
+    s = sig(state="offline", calls=[]) if case == "offline" else sig()
     kw = {"offline": {}, "none": {"received": None}, "quiet": {"received": DAY + 940.0},
           "expired": {"now": DAY + 1060.0}}[case]
     d = run(None if case == "none" else s, pos={"BTC": -0.003}, **kw)
@@ -95,16 +134,16 @@ def test_offline_or_stale_holds(case):
 
 def test_stale_flat_min_closes():
     mem = {"live_at": DAY + 1010.0 - 6 * 60}
-    d = run(sig(state="offline", targets={}, scalp=None), cfg={"stale_flat_min": 5}, memory=mem)
+    d = run(sig(state="offline", calls=[]), cfg={"stale_flat_min": 5}, memory=mem)
     assert d.act and d.targets["BTC"] == 0.0 and "minutes" in d.reason
-    d = run(sig(state="offline", targets={}, scalp=None), cfg={"stale_flat_min": 10}, memory=mem)
+    d = run(sig(state="offline", calls=[]), cfg={"stale_flat_min": 10}, memory=mem)
     assert not d.act
 
 
 def test_daily_loss_stop_until_next_utc_day():
     d = run(sig(), bal=1000.0)
     d = run(sig(seq=2), bal=900.0, pos=dict(d.targets), memory=d.memory)
-    assert d.act and d.targets == ZERO and "Daily loss" in d.reason
+    assert d.act and d.targets == ZERO and "Daily loss" in d.reason and d.memory["calls"] == {}
     d = run(sig(seq=3), bal=950.0, memory=d.memory)  # recovered, same day: still out
     assert d.act and d.targets["BTC"] == 0.0
     nxt = DAY + 86400
@@ -120,151 +159,176 @@ def test_pause_holds_and_flatten_closes():
     assert d.act and d.targets["BTC"] == 0.0 and "FLATTEN" in d.reason
 
 
-@pytest.mark.parametrize("scalp,why", [
-    ({"coin": "BTC", "x": -1.2, "tp": 59400.0, "sl": 61000.0, "id": 7}, "1.5%"),
-    ({"coin": "BTC", "x": -1.2, "tp": 59400.0, "sl": 59900.0, "id": 7}, "losing side"),
-    ({"coin": "BTC", "x": -1.2, "tp": 60100.0, "sl": 60420.0, "id": 7}, "winning side"),
+@pytest.mark.parametrize("k,px,why", [
+    (call(sl=61000.0), 60000.0, "1.5%"),
+    (call(), 60500.0, "losing side"),  # the price is already past the stop loss
+    (call(sl=59700.0), 59350.0, "winning side"),  # ... or past the take profit
 ])
-def test_bad_scalp_bracket_not_opened(scalp, why):
-    d = run(sig(scalp=scalp))
-    assert d.brackets == {} and why in d.reason
-    assert d.targets["BTC"] == 0.0  # the rest of our position is the trend part, which is not followed
+def test_a_call_with_bad_levels_is_not_opened(k, px, why):
+    d = run(sig(call=k, prices={"BTC": px, "ETH": 2000.0}))
+    assert d.brackets == {} and why in d.reason and "The Bitcoin call 7 is not opened" in d.reason
+    assert d.targets["BTC"] == 0.0
 
 
-def test_long_scalp_ok():
-    s = sig(targets={"BTC": {"x": 1.0, "px": 60000.0}}, scalp={"coin": "BTC", "x": 0.5, "tp": 60600.0,
-                                                               "sl": 59500.0, "id": 3})
+def test_a_long_call():
+    s = sig(call=call(id=3, side="long", confidence=0.5, tp=60600.0, sl=59500.0))
     d = run(s)
-    assert d.brackets["BTC"]["units"] == pytest.approx(0.5 * 0.1 * 1000 / 60000) and d.targets["ETH"] == 0.0
+    assert d.targets["BTC"] == pytest.approx(entry(0.5, 59500.0)) and d.brackets["BTC"]["units"] > 0
+    assert d.targets["ETH"] == 0.0
 
 
-def test_scalp_closed_by_its_bracket_is_not_reopened():
+def test_a_call_closed_by_its_own_pair_is_not_reopened():
     d = run(sig())
     d2 = run(sig(seq=2), pos={}, brackets={}, memory=placed(d))  # the stop loss closed the position
-    assert d2.memory["done"] == {"BTC": 7} and d2.brackets == {}
-    assert d2.targets["BTC"] == 0.0
+    assert d2.memory["done"] == {"BTC": 7} and d2.brackets == {} and d2.targets["BTC"] == 0.0
+    d3 = run(sig(seq=3, rev=2), memory=placed(d2))  # a new revision of the same call: still not reopened
+    assert d3.targets["BTC"] == 0.0 and "already closed at its stop loss or take profit" in d3.reason
+    d4 = run(sig(seq=4, rev=3, call=call(id=8)), memory=placed(d3))  # our next call opens
+    assert d4.brackets["BTC"]["id"] == 8
 
 
-# --- sizing modes and caps ----------------------------------------------------------------------------------------
+# --- adds: one entry when our account adds, up to max_adds ----------------------------------------------------------
+
+WIDE = {"max_x": 25.0}  # room for several entries of the usual call ($2,143 each) under the exposure cap
+
+def test_an_add_takes_one_more_entry_at_the_price_then():
+    d = run(sig(), cfg=WIDE)
+    s = sig(seq=2, rev=2, prices={"BTC": 60200.0, "ETH": 2000.0}, call=call(entries=2, entry=60100.0))
+    d2 = run(s, pos=dict(d.targets), brackets={"BTC": 7}, memory=placed(d), cfg=WIDE)
+    more = entry(px=60200.0)
+    assert d2.targets["BTC"] == pytest.approx(-U - more)
+    assert d2.brackets["BTC"]["units"] == pytest.approx(-U - more)  # the pair is re-placed for the whole position
+    assert d2.memory["calls"]["BTC"]["adds"] == 1 and d2.memory["calls"]["BTC"]["seen"] == 2
+    assert "our account added to call 7; the agent adds one entry (1 of your 4)" in d2.reason
+
+
+def test_adds_stop_at_max_adds_and_none_at_0():
+    d = run(sig(), cfg={**WIDE, "max_adds": 1})
+    m, pos = placed(d), dict(d.targets)
+    for n in (2, 3):
+        d = run(sig(seq=n, rev=n, call=call(entries=n)), pos=pos, brackets={"BTC": 7}, memory=m,
+                cfg={**WIDE, "max_adds": 1})
+        m, pos = placed(d), dict(d.targets)
+    assert pos["BTC"] == pytest.approx(-2 * U) and d.memory["calls"]["BTC"]["adds"] == 1
+    assert "the agent does not add (it has your 1 add already)" in d.reason
+    d = run(sig(), cfg={"max_adds": 0})
+    d2 = run(sig(seq=2, rev=2, call=call(entries=2)), pos=dict(d.targets), brackets={"BTC": 7}, memory=placed(d),
+             cfg={"max_adds": 0})
+    assert d2.targets["BTC"] == pytest.approx(-U) and "the agent does not add (you allow no adds)" in d2.reason
+
+
+def test_two_adds_at_once_take_one_entry():
+    d = run(sig(), cfg=WIDE)
+    d2 = run(sig(seq=2, rev=2, call=call(entries=3)), pos=dict(d.targets), brackets={"BTC": 7}, memory=placed(d),
+             cfg=WIDE)
+    assert d2.targets["BTC"] == pytest.approx(-2 * U) and d2.memory["calls"]["BTC"]["seen"] == 3
+
+
+def test_a_call_first_seen_with_several_entries_opens_one():
+    d = run(sig(call=call(entries=3)), cfg=WIDE)
+    assert d.targets["BTC"] == pytest.approx(-U) and d.memory["calls"]["BTC"]["seen"] == 3
+    d2 = run(sig(seq=2, rev=2, call=call(entries=4)), pos=dict(d.targets), brackets={"BTC": 7}, memory=placed(d),
+             cfg=WIDE)
+    assert d2.targets["BTC"] == pytest.approx(-2 * U)
+
+
+def test_an_add_whose_stop_is_too_far_is_skipped_and_the_position_kept():
+    d = run(sig())
+    s = sig(seq=2, rev=2, prices={"BTC": 59000.0, "ETH": 2000.0}, call=call(entries=2))  # sl 60,420: 2.4% away now
+    d2 = run(s, pos=dict(d.targets), brackets={"BTC": 7}, memory=placed(d))
+    assert d2.targets["BTC"] == pytest.approx(-U)
+    assert "the agent does not add (its stop loss is more than 1.5% away from the price)" in d2.reason
+
+
+def test_a_stop_moved_into_profit_is_followed():
+    """The new stop is on the winning side of the entry and still on the losing side of the price: the agent keeps the
+    position and replaces the pair."""
+    d = run(sig())
+    held = dict(d.targets)
+    s = sig(seq=2, rev=2, prices={"BTC": 59640.0, "ETH": 2000.0}, call=call(tp=59100.0, sl=59850.0))
+    d2 = run(s, pos=held, brackets={"BTC": 7}, memory=placed(d))
+    assert d2.act and d2.targets == held and "not opened" not in d2.reason
+    b = d2.brackets["BTC"]
+    assert (b["units"], b["tp"], b["sl"], b["id"]) == (pytest.approx(-U), 59100.0, 59850.0, 7)
+    assert b["risk"] == pytest.approx(U * 59640 * 210 / 59640 / 1000 * 100, abs=0.01)  # what is lost at the new stop
+
+
+def test_a_held_call_whose_stop_the_price_crossed_is_closed():
+    d = run(sig())
+    s = sig(seq=2, rev=2, prices={"BTC": 59900.0, "ETH": 2000.0}, call=call(tp=59100.0, sl=59850.0))
+    d2 = run(s, pos=dict(d.targets), brackets={"BTC": 7}, memory=placed(d))
+    assert d2.brackets == {} and d2.targets["BTC"] == 0.0 and "past its stop loss" in d2.reason
+    assert d2.memory["done"]["BTC"] == 7
+
+
+# --- turning: a call on the other side at horizon 1 ----------------------------------------------------------------
+
+def test_a_call_on_the_other_side_turns_the_position_at_horizon_1():
+    d = run(sig())
+    long = call(id=8, side="long", confidence=0.6, tp=60600.0, sl=59580.0)
+    d2 = run(sig(seq=2, rev=2, call=long), pos=dict(d.targets), brackets={"BTC": 7}, memory=placed(d))
+    assert d2.targets["BTC"] == pytest.approx(entry(0.6, 59580.0)) and d2.targets["BTC"] > 0
+    assert d2.brackets["BTC"]["id"] == 8 and d2.memory["calls"]["BTC"]["id"] == 8
+    assert d2.parts["BTC"][0] == "scalp"
+
+
+def test_a_new_call_on_the_same_side_replaces_the_old_one():
+    d = run(sig(), cfg={"max_adds": 4})
+    d2 = run(sig(seq=2, rev=2, call=call(id=9, confidence=0.5)), pos=dict(d.targets), brackets={"BTC": 7},
+             memory=placed(d))
+    assert d2.targets["BTC"] == pytest.approx(-entry(0.5)) and d2.brackets["BTC"]["id"] == 9
+
+
+# --- caps and changed limits on the same revision -------------------------------------------------------------------
 
 def usd(d, coin, px):
     return d.targets[coin] * px
 
 
-def test_percent_100_follows_the_whole_balance():
-    d = run(sig(), cfg={"percent": 100.0})
-    assert usd(d, "BTC", 60000) == pytest.approx(-1200) and usd(d, "ETH", 2000) == 0.0
-    assert d.brackets["BTC"]["units"] * 60000 == pytest.approx(-1200) and "cap" not in d.reason
-
-
-@pytest.mark.parametrize("bal", [1000.0, 2000.0, 400.0])
-def test_fixed_amount_does_not_grow_with_the_balance(bal):
-    d = run(sig(), bal=bal, cfg={"size_mode": "fixed", "fixed_usd": 500.0, "max_x": 25.0})
-    assert usd(d, "BTC", 60000) == pytest.approx(-1.2 * 500) and usd(d, "ETH", 2000) == 0.0
-    assert d.brackets["BTC"]["units"] * 60000 == pytest.approx(-1.2 * 500)
-    assert "BTC short $600" in d.reason
-
-
-def test_fixed_amount_larger_than_the_balance_hits_max_x():
-    d = run(sig(), cfg={"size_mode": "fixed", "fixed_usd": 5000.0, "max_x": 3.0})
-    k = 3000 / (1.2 * 5000)  # max_x is measured against the real $1,000 balance
-    assert usd(d, "BTC", 60000) == pytest.approx(-6000 * k) == pytest.approx(-3000)
-    assert d.brackets["BTC"]["units"] * 60000 == pytest.approx(-6000 * k)  # its pair rests for the whole of it
-    assert "exposure cap" in d.reason
-
-
-def test_cap_per_position_shrinks_that_coin_and_its_scalp():
+def test_cap_per_position_shrinks_that_coin_and_its_pair():
     d = run(sig(), cfg={"max_position_usd": 100.0})
     assert usd(d, "BTC", 60000) == pytest.approx(-100) and usd(d, "ETH", 2000) == 0.0
     assert d.brackets["BTC"]["units"] * 60000 == pytest.approx(-100)
+    assert d.brackets["BTC"]["risk"] == pytest.approx(0.07)
     assert "$100 per position" in d.reason
 
 
-def test_cap_per_position_then_max_x():
-    d = run(sig(), cfg={"size_mode": "fixed", "fixed_usd": 5000.0, "max_position_usd": 4000.0, "max_x": 3.0})
-    assert usd(d, "BTC", 60000) == pytest.approx(-3000) and usd(d, "ETH", 2000) == 0.0  # 6,000 -> 4,000 -> 3,000
-    assert d.brackets["BTC"]["units"] * 60000 == pytest.approx(-3000)
-    assert "per position" in d.reason and "exposure cap" in d.reason
-
-
-def test_scalp_closing_closes_the_position():
-    """Why there is no constant-dollar mode: x shrinks when our scalp closes, and the follower must close too (what is
-    left of our x is the trend part, which is not followed)."""
-    d = run(sig(), cfg={"size_mode": "fixed", "fixed_usd": 500.0})
-    after = sig(seq=2, rev=2, targets={"BTC": {"x": -0.6, "px": 60000.0}, "ETH": {"x": -0.4, "px": 2000.0}},
-                scalp=None)
-    d2 = run(after, pos=dict(d.targets), brackets={"BTC": 7}, memory=placed(d),
-             cfg={"size_mode": "fixed", "fixed_usd": 500.0})
-    assert d2.targets["BTC"] == 0.0 and d2.brackets == {}
-
-
-# --- changed limits and the slow re-check act on the same revision ---------------------------------------------------
-
-def test_lowered_limits_resize_on_the_same_revision():
+def test_lowered_caps_cut_the_held_position_on_the_same_revision():
     d = run(sig())
     held = dict(d.targets)
-    d2 = run(sig(seq=2), now=DAY + 1015.0, pos=held, brackets={"BTC": 7}, memory=placed(d), cfg={"percent": 5.0})
-    assert d2.act and "limits changed" in d2.reason
-    assert d2.targets["BTC"] == pytest.approx(held["BTC"] / 2) and d2.brackets["BTC"]["units"] == pytest.approx(-0.001)
+    d2 = run(sig(seq=2), now=DAY + 1015.0, pos=held, brackets={"BTC": 7}, memory=placed(d),
+             cfg={"max_position_usd": 1000.0})
+    assert d2.act and "limits changed: the caps apply now, the rest to the next entry" in d2.reason
+    assert usd(d2, "BTC", 60000) == pytest.approx(-1000) and d2.brackets["BTC"]["units"] * 60000 == pytest.approx(-1000)
     d3 = run(sig(seq=3), now=DAY + 1020.0, pos=dict(d2.targets), brackets={"BTC": 7}, memory=d2.memory,
-             cfg={"percent": 5.0})
-    assert not d3.act  # once resized, nothing more to do
+             cfg={"max_position_usd": 1000.0})
+    assert not d3.act  # once cut, nothing more to do
 
 
-def test_a_confirmed_raise_also_applies_without_a_restart():
-    d = run(sig(), cfg={"percent": 5.0})
-    d2 = run(sig(seq=2), pos=dict(d.targets), brackets={"BTC": 7}, memory=placed(d), cfg={"percent": 10.0})
-    assert d2.act and d2.targets["BTC"] == pytest.approx(2 * d.targets["BTC"])
+def test_lowered_caps_shrink_a_coin_even_by_less_than_the_dead_band():
+    d = run(sig())  # BTC -$2,143
+    d2 = run(sig(seq=2), pos=dict(d.targets), brackets={"BTC": 7}, memory=placed(d), cfg={"max_position_usd": 2130.0})
+    assert usd(d2, "BTC", 60000) == pytest.approx(-2130.0)  # a $13 reduction, under the $20 step, still applied
 
 
-def test_a_cap_added_later_cuts_the_held_position():
+def test_a_new_risk_per_trade_applies_to_the_next_entry_not_to_what_is_held():
     d = run(sig())
-    d2 = run(sig(seq=2), pos=dict(d.targets), brackets={"BTC": 7}, memory=placed(d), cfg={"max_position_usd": 50.0})
-    assert d2.act and d2.targets["BTC"] * 60000 == pytest.approx(-50.0)
-
-
-def test_slow_recheck_corrects_a_large_gap_but_not_price_drift():
-    d = run(sig())  # $1,000 balance: BTC -$180
     held = dict(d.targets)
-    later = DAY + 1010.0 + RECHECK_S
-
-    def at(**kw):
-        return clean(payload(ts=later - 5, expires=later + 55, **kw))
-
-    drift = at(seq=3, targets={"BTC": {"x": -1.9, "px": 63000.0}, "ETH": {"x": -0.41, "px": 1950.0}})
-    r = run(drift, now=later, received=later - 1, pos=held, brackets={"BTC": 7}, memory=placed(d))
-    assert not r.act and r.reason == "Following revision 1; nothing to change."
-    r = run(at(seq=4), now=later, received=later - 1, bal=1050.0, pos=held, brackets={"BTC": 7}, memory=placed(d))
-    assert not r.act and r.reason == "Following revision 1; nothing to change."  # 5%: inside the 10% band
-    d2 = run(at(seq=5), now=later, received=later - 1, bal=2000.0, pos=held, brackets={"BTC": 7}, memory=placed(d))
-    assert d2.act and "Re-check" in d2.reason and d2.targets["BTC"] == pytest.approx(2 * held["BTC"])
-    early = run(sig(seq=6), now=DAY + 1020.0, bal=2000.0, pos=held, brackets={"BTC": 7}, memory=placed(d))
-    assert not early.act  # before the re-check is due, a balance change alone does nothing
-
-
-def test_resizing_keeps_an_open_scalp_whose_stop_is_now_far_from_the_price():
-    d = run(sig())
-    moved = sig(seq=2, targets={"BTC": {"x": -1.7, "px": 59000.0}, "ETH": {"x": -0.4, "px": 2000.0}})
-    d2 = run(moved, pos=dict(d.targets), brackets={"BTC": 7}, memory=placed(d), cfg={"percent": 5.0})
-    assert d2.act and d2.brackets["BTC"] is not None and "not opened" not in d2.reason
+    d2 = run(sig(seq=2), pos=held, brackets={"BTC": 7}, memory=placed(d), cfg={"risk_per_trade": 0.5, **WIDE})
+    assert d2.targets == held
+    d3 = run(sig(seq=3, rev=2, call=call(entries=2)), pos=held, brackets={"BTC": 7}, memory=placed(d2),
+             cfg={"risk_per_trade": 0.5, **WIDE})
+    assert d3.targets["BTC"] == pytest.approx(-U - U / 2)
 
 
 def test_reason_says_when_a_change_is_too_small_to_trade():
-    d = run(sig(), cfg={"size_mode": "fixed", "fixed_usd": 10.0})
-    assert d.targets == ZERO or all(abs(v) < 1e-12 for v in d.targets.values())
-    assert "asks for BTC short $12, ETH none" in d.reason and "under $20" in d.reason
+    d = run(sig(), cfg={"max_position_usd": 12.0})
+    assert all(abs(v) < 1e-12 for v in d.targets.values())
+    assert "the agent aims for BTC none, ETH none" in d.reason and "under $20" in d.reason
     assert d.memory["wanted"]["BTC"] * 60000 == pytest.approx(-12.0) and d.memory["min_change"] == 20.0
-    rows = compare(d.memory["wanted"], {}, {"BTC": 60000.0, "ETH": 2000.0}, 20.0)
+    rows = compare(d.memory["wanted"], {}, PX, 20.0)
     assert rows[0] == {"coin": "BTC", "asked_usd": -12.0, "held_usd": 0.0, "difference_usd": -12.0,
                        "under_min_change": True}
-
-
-def test_lowered_limits_shrink_a_coin_even_by_less_than_the_dead_band():
-    d = run(sig())  # BTC -$120
-    d2 = run(sig(seq=2), pos=dict(d.targets), brackets={"BTC": 7}, memory=placed(d), cfg={"percent": 9.0})
-    assert d2.targets["BTC"] * 60000 == pytest.approx(-108.0)  # a $12 reduction, under the $20 step, still applied
-    d3 = run(sig(seq=3), pos=dict(d.targets), brackets={"BTC": 7}, memory=placed(d), cfg={"percent": 11.0})
-    assert d3.targets["BTC"] == d.targets["BTC"]  # a raise of $12 stays inside the band
 
 
 def test_cents_of_difference_are_not_reported_as_too_small_to_trade():
@@ -272,42 +336,14 @@ def test_cents_of_difference_are_not_reported_as_too_small_to_trade():
     held = {c: v * 1.0001 for c, v in d.targets.items()}  # a few cents off
     d2 = run(sig(seq=2), pos=held, brackets={"BTC": 7}, memory=placed(d), cfg={"max_x": 2.9})
     assert "under $20" not in d2.reason
-    assert not any(r["under_min_change"] for r in compare(d.memory["wanted"], held, {"BTC": 60000.0, "ETH": 2000.0},
-                                                          20.0))
+    assert not any(r["under_min_change"] for r in compare(d.memory["wanted"], held, PX, 20.0))
 
 
-# --- the stop follows a scalp that is in profit, and an entry is added only then ----------------------------------
-
-MOVED = {"coin": "BTC", "x": -1.2, "tp": 59100.0, "sl": 59850.0, "id": 7}  # entry 60,000: the stop is 25 bps in profit
-
-
-def test_a_stop_moved_into_profit_is_followed():
-    """The new stop is on the winning side of the entry and still on the losing side of the price: a new revision
-    with the same position. The agent keeps the position and replaces the pair."""
-    d = run(sig())
-    held = dict(d.targets)
-    s = sig(seq=2, rev=2, targets={"BTC": {"x": -1.8, "px": 59640.0}, "ETH": {"x": -0.4, "px": 2000.0}}, scalp=MOVED)
-    d2 = run(s, pos=held, brackets={"BTC": 7}, memory=placed(d))
-    assert d2.act and d2.targets == held and "not opened" not in d2.reason
-    assert d2.brackets["BTC"] == {"coin": "BTC", "units": pytest.approx(-0.002), "tp": 59100.0, "sl": 59850.0, "id": 7,
-                                  "score": 12}  # the pair rests for what is held
-
-
-def test_an_added_entry_grows_the_position_and_keeps_the_moved_stop():
-    d = run(sig())
-    s = sig(seq=2, rev=2, targets={"BTC": {"x": -2.4, "px": 59640.0}, "ETH": {"x": -0.4, "px": 2000.0}},
-            scalp={**MOVED, "x": -1.8})
-    d2 = run(s, pos=dict(d.targets), brackets={"BTC": 7}, memory=placed(d))
-    assert d2.targets["BTC"] == pytest.approx(-180 / 59640)
-    assert d2.brackets["BTC"]["units"] == pytest.approx(-180 / 59640) and d2.brackets["BTC"]["sl"] == 59850.0 and d2.brackets["BTC"]["id"] == 7
-
-
-def test_a_moved_stop_the_price_already_crossed_closes_the_scalp_part():
-    d = run(sig())
-    s = sig(seq=2, rev=2, targets={"BTC": {"x": -1.8, "px": 59900.0}, "ETH": {"x": -0.4, "px": 2000.0}}, scalp=MOVED)
-    d2 = run(s, pos=dict(d.targets), brackets={"BTC": 7}, memory=placed(d))
-    assert d2.brackets == {} and "losing side" in d2.reason
-    assert d2.targets["BTC"] == 0.0
+def test_lighters_highest_leverage_on_lit_bounds_its_position():
+    s = sig(prices={"LIT": 2.5}, call=call(coin="LIT", id=4, side="long", confidence=0.6, entry=2.5, tp=2.55,
+                                          sl=2.49))  # $5,000 of LIT before the cap
+    d = run(s, cfg={"risk_per_trade": 10.0, "max_x": 25.0})
+    assert d.targets["LIT"] * 2.5 == pytest.approx(5000) and "highest leverage Lighter allows" in d.reason
 
 
 # --- the emergency stop -------------------------------------------------------------------------------------------
@@ -345,123 +381,99 @@ def test_a_balance_ceiling_sizes_and_stops_as_if_the_account_held_no_more():
     fires after 10% of $1,000, not of $50,000. Below the ceiling the real balance counts."""
     top = {"max_balance_usd": 1000.0}
     small, d = run(sig()), run(sig(), bal=50_000.0, cfg=top)
-    assert d.targets == small.targets and d.brackets["BTC"] == small.brackets["BTC"] and d.memory["min_change"] == 20.0
+    assert d.targets == small.targets and d.brackets["BTC"]["units"] == small.brackets["BTC"]["units"]
+    assert d.memory["min_change"] == 20.0
     hold = run(sig(seq=2), bal=49_950.0, pos=dict(d.targets), cfg=top, memory=d.memory)
     assert not hold.act  # $50 down: inside the stop
     out = run(sig(seq=2), bal=49_900.0, pos=dict(d.targets), cfg=top, memory=d.memory)
     assert out.act and out.targets == ZERO and "Daily loss" in out.reason
-    assert run(sig(), bal=600.0, cfg=top).targets["BTC"] == pytest.approx(-1.2 * 0.1 * 600 / 60000)
+    assert run(sig(), bal=600.0, cfg=top).targets["BTC"] == pytest.approx(-entry(bal=600.0))
     assert run(sig(), bal=50_000.0, cfg={**top, "max_x": 0.5}).targets == run(sig(), cfg={"max_x": 0.5}).targets
 
 
-# --- version 2: risk allowed, coins, one short-term part per coin ----------------------------------------------------
+# --- coins --------------------------------------------------------------------------------------------------------
 
-FOUR = {"BTC": {"x": -1.8, "px": 60000.0, "trend": {"x": -0.6, "score": 9}},
-        "ETH": {"x": -0.4, "px": 2000.0, "trend": {"x": -0.4, "score": 25}},
-        "HYPE": {"x": -1.0, "px": 34.0, "trend": {"x": -0.5, "score": 30}},
-        "LIT": {"x": 1.0, "px": 2.5, "trend": {"x": 1.0, "score": 70}}}
-HYPE_SCALP = {"coin": "HYPE", "x": -0.5, "tp": 33.66, "sl": 34.24, "id": 9, "score": 5}
-BTC_SCALP = {"coin": "BTC", "x": -1.2, "tp": 59400.0, "sl": 60420.0, "id": 7, "score": 21}
-
-
-def test_each_trade_is_followed_whole_at_or_under_the_risk_allowed_and_skipped_above_it():
-    s = sig(targets=FOUR, scalps=[BTC_SCALP, HYPE_SCALP])
-    d = run(s, cfg={"risk_allowed": 20})
-    base = 0.1 * 1000
-    assert d.targets["BTC"] == 0.0  # the trade scores 21; the trend part (9) is not followed
-    assert d.targets["ETH"] == 0.0 and d.targets["LIT"] == 0.0  # trend parts only
-    assert d.targets["HYPE"] * 34 == pytest.approx(-0.5 * base)  # its short-term trade (5) only
-    assert set(d.brackets) == {"HYPE"} and d.brackets["HYPE"]["units"] == pytest.approx(-50 / 34)
-    assert "The Bitcoin short-term trade scores 21, above your risk allowed of 20: not followed." in d.reason
-    assert "trend part" not in d.reason
-    d = run(s, cfg={"risk_allowed": 21})  # at the score: followed
-    assert set(d.brackets) == {"BTC", "HYPE"} and d.targets["BTC"] * 60000 == pytest.approx(-120)
-    d = run(s, cfg={"risk_allowed": 100})
-    assert d.targets["LIT"] == 0.0 and "not followed" not in d.reason
-
-
-def test_risk_allowed_0_follows_only_trades_that_score_0():
-    zero = {"coin": "BTC", "x": -0.6, "tp": 59400.0, "sl": 60420.0, "id": 3, "score": 0}
-    s = sig(targets={"BTC": {"x": -0.6, "px": 60000.0}}, scalps=[zero])
-    assert run(s, cfg={"risk_allowed": 0}).targets["BTC"] * 60000 == pytest.approx(-60)
-    s = sig(targets={"BTC": {"x": -0.6, "px": 60000.0}}, scalps=[{**zero, "score": 1}])
-    assert run(s, cfg={"risk_allowed": 0}).targets["BTC"] == 0.0
+FOUR = {"BTC": 60000.0, "ETH": 2000.0, "HYPE": 34.0, "LIT": 2.5}
+HYPE_CALL = call(coin="HYPE", id=9, confidence=0.5, entry=34.0, tp=33.66, sl=34.24)
+LIT_CALL = call(coin="LIT", id=4, side="long", confidence=0.5, entry=2.5, tp=2.55, sl=2.47)
 
 
 def test_a_coin_not_among_yours_is_not_opened_and_what_is_held_of_it_is_closed():
-    s = sig(targets=FOUR, scalps=[BTC_SCALP, HYPE_SCALP])
-    d = run(s, cfg={"coins": ["BTC", "ETH"], "risk_allowed": 100}, pos={"HYPE": -1.0})
-    assert d.targets["HYPE"] == 0.0 and d.targets["LIT"] == 0.0 and set(d.brackets) == {"BTC"}  # its scalp ignored
+    s = sig(prices=FOUR, calls=[call(), HYPE_CALL, LIT_CALL])
+    d = run(s, cfg={"coins": ["BTC", "ETH"]}, pos={"HYPE": -1.0})
+    assert d.targets["HYPE"] == 0.0 and d.targets["LIT"] == 0.0 and set(d.brackets) == {"BTC"}
     assert "HYPE is not among your coins: what you hold of it is closed." in d.reason
     assert "LIT is not among your coins: not followed." in d.reason
 
 
 def test_a_coin_the_exchange_does_not_list_is_wanted_at_0():
-    s = sig(targets={c: FOUR[c] for c in ("ETH", "HYPE")}, scalps=[HYPE_SCALP])
-    d = run(s, cfg={"risk_allowed": 100}, absent=["HYPE"])
+    s = sig(prices={"ETH": 2000.0, "HYPE": 34.0}, calls=[HYPE_CALL])
+    d = run(s, absent=["HYPE"])
     assert d.targets["HYPE"] == 0.0 and d.brackets == {}
     assert "The exchange lists no HYPE market here: HYPE is not traded." in d.reason
 
 
-def test_raising_risk_allowed_or_removing_a_coin_resizes_on_the_same_revision():
-    s = sig(targets=FOUR, scalps=[BTC_SCALP, HYPE_SCALP])
-    d = run(s, cfg={"risk_allowed": 20})
-    d2 = run(sig(seq=2, targets=FOUR, scalps=[BTC_SCALP, HYPE_SCALP]), pos=dict(d.targets), brackets={"HYPE": 9},
-             memory=placed(d), cfg={"risk_allowed": 20, "coins": ["BTC", "ETH", "LIT"]})
-    assert d2.act and "limits changed" in d2.reason and d2.targets["HYPE"] == 0.0 and d2.brackets == {}
+def test_removing_a_coin_closes_it_on_the_same_revision():
+    s = sig(prices=FOUR, calls=[call(), HYPE_CALL])
+    d = run(s)
+    d2 = run(sig(seq=2, prices=FOUR, calls=[call(), HYPE_CALL]), pos=dict(d.targets), brackets={"BTC": 7, "HYPE": 9},
+             memory=placed(d), cfg={"coins": ["BTC", "ETH", "LIT"]})
+    assert d2.act and "limits changed" in d2.reason and d2.targets["HYPE"] == 0.0 and set(d2.brackets) == {"BTC"}
 
 
-def test_one_short_term_part_per_coin_each_closed_by_its_own_pair_is_not_reopened():
-    s = sig(targets=FOUR, scalps=[BTC_SCALP, HYPE_SCALP])
-    d = run(s, cfg={"risk_allowed": 100})
+def test_one_call_per_coin_each_closed_by_its_own_pair_is_not_reopened():
+    s = sig(prices=FOUR, calls=[call(), HYPE_CALL])
+    d = run(s)
     assert set(d.brackets) == {"BTC", "HYPE"}
-    held = dict(d.targets, HYPE=d.targets["HYPE"] - d.brackets["HYPE"]["units"])  # HYPE's stop loss fired
-    d2 = run(sig(seq=2, targets=FOUR, scalps=[BTC_SCALP, HYPE_SCALP]), pos=held, brackets={"BTC": 7},
-             memory=placed(d), cfg={"risk_allowed": 100})
+    held = dict(d.targets, HYPE=0.0)  # HYPE's stop loss fired
+    d2 = run(sig(seq=2, prices=FOUR, calls=[call(), HYPE_CALL]), pos=held, brackets={"BTC": 7}, memory=placed(d))
     assert d2.memory["done"] == {"HYPE": 9}
-    assert set(d2.brackets) == {"BTC"} and d2.targets["HYPE"] == pytest.approx(held["HYPE"])
+    assert set(d2.brackets) == {"BTC"} and d2.targets["HYPE"] == 0.0
 
 
-def test_lighters_highest_leverage_on_lit_bounds_its_position():
-    s = sig(targets={"LIT": {"x": 8.0, "px": 2.5}},
-            scalps=[{"coin": "LIT", "x": 8.0, "tp": 2.55, "sl": 2.47, "id": 4, "score": 10}])
-    d = run(s, cfg={"percent": 100.0, "max_x": 25.0})
-    assert d.targets["LIT"] * 2.5 == pytest.approx(5000) and "highest leverage Lighter allows" in d.reason
-
+# --- memory of older agents -----------------------------------------------------------------------------------------
 
 def test_the_memory_of_a_0_5_0_agent_is_migrated():
-    from fuze.follow import migrate
     prot = {"coin": "BTC", "units": -0.002, "tp": 59400.0, "sl": 60420.0, "id": 7}
     m = migrate({"prot": prot, "scalp": {"id": 7, "coin": "BTC"}, "scalp_done": 5, "rev": 3, "day": "x"})
-    assert m == {"prots": {"BTC": prot}, "done": {"BTC": 5}, "rev": 3, "day": "x"}
-    assert migrate({"prot": None, "scalp": None}) == {}
+    assert m["prots"] == {"BTC": prot} and m["done"] == {"BTC": 5} and m["rev"] == 3 and "scalp" not in m
+    assert m["calls"] == {"BTC": {"id": 7, "side": "short", "h": 1, "seen": None, "adds": 0, "units": -0.002,
+                                  "risk": 0.0}}
+    assert migrate({"prot": None, "scalp": None}) == {"calls": {}}
     assert migrate(m) == m  # this version's own memory is left as it is
     d = run(sig(seq=2), pos={"BTC": -0.003, "ETH": -0.02}, brackets={}, memory={"prot": prot, "rev": 1})
     assert d.memory["done"] == {"BTC": 7}  # a pair that fired while the update ran is still seen as closed
 
 
-def test_the_part_that_explains_a_change_is_named_for_the_report():
-    d = run(sig())  # the short-term trade opens Bitcoin; Ether has only a trend part, not followed: nothing to name
-    assert d.parts == {"BTC": ("scalp", 12)}
-    d2 = run(sig(seq=2, rev=2, targets={"BTC": {"x": -0.6, "px": 60000.0}, "ETH": {"x": -0.4, "px": 2000.0}},
-                 scalp=None), pos=dict(d.targets), brackets={"BTC": 7}, memory=placed(d))
-    assert d2.parts == {"BTC": ("scalp", 12)}  # the short-term trade ended: its score at the time
+def test_a_0_10_agent_keeps_its_position_and_closes_a_slow_part():
+    """Agent 0.10 followed sizes: the call it holds under its pair is followed on, at the size it has, without an add
+    at the update; anything else it held (a slow part of 0.9.0) is closed."""
+    pair = {"coin": "BTC", "units": -0.002, "tp": 59400.0, "sl": 60420.0, "id": 7, "score": 12}
+    old = {"rev": 1, "set": {"BTC": -0.003, "ETH": -0.02}, "prots": {"BTC": pair}, "checked": 5.0,
+           "parts": {"BTC": {"trend": [-0.6, 10], "scalp": [-1.2, 12]}}}
+    d = run(sig(seq=2, rev=2, call=call(entries=3)), pos={"BTC": -0.003, "ETH": -0.02}, brackets={"BTC": 7},
+            memory=old)
+    assert d.act and d.targets["ETH"] == 0.0 and d.targets["BTC"] == pytest.approx(-0.002)
+    assert d.brackets["BTC"]["id"] == 7 and d.memory["calls"]["BTC"]["seen"] == 3 and "parts" not in d.memory
+    d2 = run(sig(seq=3, rev=3, call=call(entries=4)), pos=dict(d.targets), brackets={"BTC": 7}, memory=placed(d))
+    assert d2.targets["BTC"] == pytest.approx(-0.002 - U)  # our next add is the first one it takes
+
+
+def test_the_part_and_risk_of_a_change_are_named_for_the_report():
+    d = run(sig())
+    assert d.parts == {"BTC": ("scalp", 1.5)}
+    d2 = run(sig(seq=2, rev=2, call=None), pos=dict(d.targets), brackets={"BTC": 7}, memory=placed(d))
+    assert d2.parts == {"BTC": ("scalp", 1.5)}
+    assert run(sig(call=None)).parts == {}
 
 
 # --- activity: when the agent opens ------------------------------------------------------------------------------
 
-def busy(btc=None, eth=None, opened=None, rev=1, eth_x=-0.4):
-    """The usual signal (Bitcoin -1.8 with a -1.2 short-term trade, Ether only a trend part), with activity scores: each
-    coin's now, and the one Bitcoin's trade opened at. None leaves the field out, as the server does when not known."""
-    def act(v):
-        return {} if v is None else {"activity": v}
-
-    return sig(rev=rev, targets={"BTC": {"x": -1.8, "px": 60000.0, **act(btc)},
-                                 "ETH": {"x": eth_x, "px": 2000.0, **act(eth)}},
-               scalps=[{"coin": "BTC", "x": -1.2, "tp": 59400.0, "sl": 60420.0, "id": 7, **act(opened)}])
-
-
-BTC_OPENED = {"coin": "BTC", "x": -1.2, "tp": 59400.0, "sl": 60420.0, "id": 7}
+def busy(btc=None, eth=None, opened=None, rev=1):
+    """The usual signal with activity scores: each coin's now, and the one Bitcoin's call opened at. None leaves the
+    field out, as the server does when not known."""
+    act = {c: v for c, v in (("BTC", btc), ("ETH", eth)) if v is not None}
+    return sig(rev=rev, activity=act, call=call() if opened is None else call(activity=opened))
 
 
 def test_the_whole_activity_range_changes_nothing_known_or_not():
@@ -472,62 +484,41 @@ def test_the_whole_activity_range_changes_nothing_known_or_not():
         assert "activity" not in d.reason
 
 
-def test_a_short_term_trade_is_followed_by_the_activity_it_opened_at_whole_or_not_at_all():
-    s = busy(btc=50, eth=50, opened=12)  # busy enough now; the trade opened in a quiet hour
+def test_a_call_is_followed_by_the_activity_it_opened_at_whole_or_not_at_all():
+    s = busy(btc=50, eth=50, opened=12)  # busy enough now; the call opened in a quiet hour
     d = run(s, cfg={"activity_min": 30})
     assert d.brackets == {} and d.targets["BTC"] == 0.0
-    assert "The Bitcoin short-term trade opened at activity 12, under your lowest of 30: not followed." in d.reason
+    assert "The Bitcoin call opened at activity 12, under your lowest of 30: not followed." in d.reason
     d = run(s, cfg={"activity_min": 12})  # at the bound: followed
-    assert set(d.brackets) == {"BTC"} and d.targets["BTC"] * 60000 == pytest.approx(-120)
+    assert set(d.brackets) == {"BTC"} and d.targets["BTC"] == pytest.approx(-U)
     d = run(s, cfg={"activity_max": 11})
     assert d.brackets == {} and "opened at activity 12, above your highest of 11: not followed." in d.reason
     d = run(busy(btc=50, eth=50), cfg={"activity_min": 1})  # the signal does not say: not opened on a narrowed range
     assert d.brackets == {} and "opened at activity not known, and you allow only 1 to 100: not followed." in d.reason
-    # the activity now does not matter to a trade: it opened in range, the hour has gone quiet since
-    d = run(busy(btc=5, eth=50, opened=80), cfg={"activity_min": 30})
-    assert set(d.brackets) == {"BTC"} and d.targets["BTC"] * 60000 == pytest.approx(-0.002 * 60000)
+    d = run(busy(btc=5, eth=50, opened=80), cfg={"activity_min": 30})  # the activity now does not matter
+    assert set(d.brackets) == {"BTC"}
 
 
-def test_outside_the_range_a_held_trade_is_kept_whatever_it_opened_at():
-    d = run(busy(50, 50, 50))  # opened at the standard range
+def test_outside_the_range_a_held_call_is_kept_whatever_it_opened_at():
+    d = run(busy(50, 50, 50))
     pos, m, kw = {"BTC": d.targets["BTC"]}, placed(d), {"cfg": {"activity_min": 30}, "brackets": {"BTC": 7}}
     d = run(busy(10, 10, 50), pos=pos, memory=m, **kw)  # the range narrowed on the same revision, the hour quiet
     assert d.targets == {**ZERO, **pos} and set(d.brackets) == {"BTC"}  # nothing is closed because of activity
-    d = run(busy(10, 10, 5), pos=pos, memory=m, **kw)  # ... not the held trade either, whatever it opened at
+    d = run(busy(10, 10, 5), pos=pos, memory=m, **kw)  # ... not the held call either, whatever it opened at
     assert d.targets == {**ZERO, **pos} and set(d.brackets) == {"BTC"} and "not followed" not in d.reason
     assert d.memory["waiting"] == {}
 
 
-def test_the_trend_part_in_a_message_is_not_followed():
-    d = run(sig(scalp=None))  # Bitcoin -1.8 and Ether -0.4, all of it trend parts
-    assert d.act and d.targets == ZERO and d.brackets == {} and d.parts == {}
-
-
-def test_a_slow_part_held_from_an_older_agent_is_closed():
-    """Agent 0.9.0 held the trend part beside the short-term trade on one coin: this one wants only the trade and closes
-    the rest; the report names the slow part as what closed."""
-    pair = {"coin": "BTC", "units": -0.002, "tp": 59400.0, "sl": 60420.0, "id": 7, "score": 12}
-    old = {"rev": 1, "set": {"BTC": -0.003, "ETH": -0.02}, "slow": {"ETH": {"id": 5, "units": -0.02}},
-           "prots": {"BTC": pair}, "parts": {"BTC": {"trend": [-0.6, 10], "scalp": [-1.2, 12]},
-                                             "ETH": {"trend": [-0.4, 10], "scalp": [0.0, 0]}}}
-    d = run(sig(seq=2, rev=2), pos={"BTC": -0.003, "ETH": -0.02}, brackets={"BTC": 7}, memory=old)
-    assert d.act and d.targets["ETH"] == 0.0 and d.targets["BTC"] == pytest.approx(-0.002)
-    assert d.brackets["BTC"]["id"] == 7 and d.parts == {"BTC": ("trend", 10), "ETH": ("trend", 10)}
-
-
 def test_scalp_wait_opens_the_short_only_after_the_bounce():
-    s = sig(scalp={"coin": "BTC", "x": -1.2, "tp": 59400.0, "sl": 60420.0, "id": 7, "entry": 60000.0})
-    d = run(s, cfg={"scalp_wait": 0.3})  # a short waits for 60,180
-    assert d.brackets == {} and "60,180" in d.reason and "BTC scalp" in d.memory["waiting"]
+    d = run(sig(), cfg={"scalp_wait": 0.3})  # a short waits for 60,180 (our entry 60,000)
+    assert d.brackets == {} and "60,180" in d.reason and "BTC call" in d.memory["waiting"]
     assert d.targets["BTC"] == 0.0
     held = dict(d.targets)
-    below = sig(seq=2, targets={"BTC": {"x": -1.8, "px": 60100.0}, "ETH": {"x": -0.4, "px": 2000.0}},
-                scalp={"coin": "BTC", "x": -1.2, "tp": 59400.0, "sl": 60420.0, "id": 7, "entry": 60000.0})
+    below = sig(seq=2, prices={"BTC": 60100.0, "ETH": 2000.0})
     d2 = run(below, pos=held, cfg={"scalp_wait": 0.3}, memory=d.memory)
     assert not d2.act  # same revision, not reached: nothing to do
-    up = sig(seq=3, targets={"BTC": {"x": -1.8, "px": 60200.0}, "ETH": {"x": -0.4, "px": 2000.0}},
-             scalp={"coin": "BTC", "x": -1.2, "tp": 59400.0, "sl": 60420.0, "id": 7, "entry": 60000.0})
+    up = sig(seq=3, prices={"BTC": 60200.0, "ETH": 2000.0})
     d3 = run(up, pos=held, cfg={"scalp_wait": 0.3}, memory=d2.memory)
     assert d3.act and d3.brackets["BTC"]["id"] == 7 and d3.memory["armed"] == {"BTC": 7}
-    assert d3.targets["BTC"] == pytest.approx(-1.2 * 0.1 * 1000 / 60200)
+    assert d3.targets["BTC"] == pytest.approx(-entry(px=60200.0))
     assert run(up, cfg={"scalp_wait": 0.4}).brackets == {}  # 60,240 not reached

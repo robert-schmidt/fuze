@@ -22,8 +22,9 @@ BASE = {"v", "seq", "ts", "kind", "ver", "mode", "public"}
 CONTRACT = {"hello": BASE | {"settings", "handle"}, "beat": BASE | {"equity", "x", "state"},
             "trade": BASE | {"coin", "side", "why", "part", "risk", "x", "px", "ref", "rev", "late", "result"},
             "prove": BASE | {"wallet"}, "bye": BASE}
-SETTINGS = {"size_mode", "percent", "max_x", "daily_loss_frac", "ceiling", "cap", "risk_allowed", "coins",
-            "activity_min", "activity_max", "horizon"}
+SETTINGS = {"risk_per_trade", "max_adds", "max_x", "daily_loss_frac", "ceiling", "cap", "coins", "activity_min",
+            "activity_max", "horizon"}
+ONE = 0.01 * 1000 / 0.007 * 1.5 / 60000  # the usual call on $1,000: one entry, in BTC (1.5% of the balance at its stop)
 
 
 class Wire:
@@ -72,8 +73,8 @@ def test_envelopes_verify_and_carry_only_fields_from_the_contract(fuze_home):
     r.beat(1234.5, {"BTC": -0.003}, {"BTC": 60000.0}, "following")
     r.trade("BTC", "sell", "open", 0.18, 59994.0, ref=60000.0, rev=3, late=0.4, part=None, result=None,
             snap=(1234.5, {"BTC": -0.003}, {"BTC": 60000.0}))
-    r.trade("BTC", "buy", "tp", 0.12, 59400.0, part="scalp", result=0.36, risk=12)
-    r.trade("ETH", "buy", "close", 0.1, 2000.0, part="trend", risk=101)  # not a score: left out
+    r.trade("BTC", "buy", "tp", 0.12, 59400.0, part="scalp", result=0.36, risk=0.75)  # sizing.at_stop: a decimal
+    r.trade("ETH", "buy", "close", 0.1, 2000.0, risk=101)  # over 100% of the balance: left out
     r.bye()
     r._drain()
     assert [p["kind"] for p in wire.payloads()] == ["hello", "beat", "trade", "trade", "trade", "bye"]
@@ -89,9 +90,10 @@ def test_envelopes_verify_and_carry_only_fields_from_the_contract(fuze_home):
     hello, beat, trade = wire.payloads()[:3]
     st = hello["settings"]
     assert set(st) <= SETTINGS and st["cap"] is True and st["ceiling"] is False
-    assert st["risk_allowed"] == 60 and st["coins"] == ["BTC", "ETH", "HYPE", "LIT", "XMR"]
+    assert (st["risk_per_trade"], st["max_adds"], st["horizon"]) == (1.0, 4, 1)
+    assert st["coins"] == ["BTC", "ETH", "HYPE", "LIT", "XMR"] and not {"percent", "size_mode", "risk_allowed"} & set(st)
     tp, close = wire.payloads()[3:5]
-    assert (tp["part"], tp["risk"]) == ("scalp", 12) and close["part"] == "trend" and "risk" not in close
+    assert (tp["part"], tp["risk"]) == ("scalp", 0.75) and "part" not in close and "risk" not in close
     assert hello["handle"] == "https://github.com/Octo"
     assert beat["equity"] == 1.0 and beat["state"] == "following"
     assert beat["x"] == {"BTC": round(-0.003 * 60000 / 1234.5, 4)}
@@ -100,13 +102,14 @@ def test_envelopes_verify_and_carry_only_fields_from_the_contract(fuze_home):
     assert seqs == sorted(set(seqs))
 
 
-def test_private_sends_no_handle_and_fixed_mode_no_amount(fuze_home):
+def test_private_sends_no_handle_and_no_dollar_amount(fuze_home):
     wire = Wire()
-    r = reporter(wire, handle="https://x.com/someone", size_mode="fixed", fixed_usd=777.0)
-    r.hello(cfg(handle="https://x.com/someone", size_mode="fixed", fixed_usd=777.0))
+    r = reporter(wire, handle="https://x.com/someone", max_position_usd=777.0, max_balance_usd=4321.0)
+    r.hello(cfg(handle="https://x.com/someone", max_position_usd=777.0, max_balance_usd=4321.0))
     r._drain()
     p = wire.payloads()[0]
-    assert p["public"] is False and "handle" not in p and "percent" not in p["settings"] and "777" not in json.dumps(p)
+    assert p["public"] is False and "handle" not in p and "777" not in json.dumps(p) and "4321" not in json.dumps(p)
+    assert p["settings"]["cap"] is True and p["settings"]["ceiling"] is True
 
 
 def test_seq_only_goes_up_across_restarts(fuze_home):
@@ -198,7 +201,17 @@ def test_equity_leaves_out_deposits_and_withdrawals(fuze_home):
     assert e.step(1000.0, held, {"BTC": 60000.0}) == pytest.approx(after_loss)  # a withdrawal of $500
     assert e.step(997.0, held, {"BTC": 60000.0}) == pytest.approx(after_loss * 0.997)  # fees and funding count
     assert Equity(path).index == pytest.approx(after_loss * 0.997)  # a restart continues it
-    assert e.step(1200.0, {}, {}, mode="testnet") == pytest.approx(after_loss * 0.997)  # another account: a new base
+
+
+def test_equity_counts_a_fill_between_snapshots_in_full_and_a_new_mode_restarts_at_1(fuze_home):
+    e = Equity(config.ensure_home() / "equity.json")
+    assert e.step(1000.0, {}, {"BTC": 60000.0}) == 1.0
+    # a short opened between two snapshots at a price neither shows, and a loss on its way: -$60, counted in full
+    assert e.step(940.0, {"BTC": -0.01}, {"BTC": 60500.0}) == pytest.approx(0.94)
+    # the same -$30 with the units unchanged and the price still: money taken out, left out
+    assert e.step(910.0, {"BTC": -0.01}, {"BTC": 60500.0}) == pytest.approx(0.94)
+    assert e.step(1200.0, {}, {}, mode="testnet") == 1.0  # another account: its own index from 1.0
+    assert e.step(1212.0, {}, {}, mode="testnet") == pytest.approx(1.01)
 
 
 # --- the queue: bounded, trades kept longest, nothing raises -------------------------------------------------------
@@ -258,7 +271,7 @@ def test_a_sender_that_always_raises_changes_nothing_in_trading(fuze_home, signe
 
     rep = Reporter(config.validate({}), home=config.ensure_home(), send=boom)
     a = signal_run(rep, signer)
-    assert a.acct["positions"]["BTC"] == pytest.approx(-0.002) and a.acct["brackets"] == {"BTC": 7}
+    assert a.acct["positions"]["BTC"] == pytest.approx(-ONE) and a.acct["brackets"] == {"BTC": 7}
     time.sleep(0.2)
     assert rep.thread.is_alive()
 
@@ -272,7 +285,7 @@ def test_a_sender_that_hangs_never_holds_up_trading(fuze_home, signer):
         for _ in range(500):
             a._beat(1020.0, {})
         assert time.monotonic() - t0 < 5
-        assert a.acct["positions"]["BTC"] == pytest.approx(-0.002) and len(rep.q) <= report.QUEUE
+        assert a.acct["positions"]["BTC"] == pytest.approx(-ONE) and len(rep.q) <= report.QUEUE
         assert any(x["kind"] == "trade" for x in rep.q)
     finally:
         release.set()
@@ -308,15 +321,16 @@ def test_a_full_run_reports_hello_trades_a_beat_and_bye(fuze_home):
     names = [n for n, _, _ in rec.calls]
     assert names[0] == "hello" and names[-1] == "bye" and names.count("hello") == 1 and "beat" in names
     trades = [(a, kw) for a, kw in rec.of("trade")]
-    # revision 2 ends the short-term trade, and with it the position; Ether has only a trend part, never followed
+    # revision 2 has no call on Bitcoin: our call left, so the position closes
     assert [(a[0], a[1], a[2]) for a, _ in trades] == [("BTC", "sell", "open"), ("BTC", "buy", "close")]
     (btc, kw), (close, kw3) = trades
-    assert btc[3] == pytest.approx(0.12, rel=1e-3) and btc[4] == pytest.approx(60000 * (1 - 0.0001))  # the fill price
+    assert btc[4] == pytest.approx(60000 * (1 - 0.0001))  # the fill price
+    assert btc[3] == pytest.approx(ONE * btc[4] / 1000, rel=1e-3)
     assert kw["ref"] == 60000.0 and kw["rev"] == 1 and kw["late"] == 0.0 and kw["result"] is None
-    assert (kw["part"], kw["risk"]) == ("scalp", 12)  # the short-term trade explains the opening
+    assert (kw["part"], kw["risk"]) == ("scalp", 1.5)  # the call explains the opening; 1.5% of the balance at its stop
     # a close's fill price is not known: the result is worked out at the reference price, from the entry
-    assert kw3["rev"] == 2 and kw3["result"] == pytest.approx(-0.002 * (60000 - 59994) / 1000 * 100, rel=1e-2)
-    assert (kw3["part"], kw3["risk"]) == ("scalp", 12)  # the part that explains it, and the score it had
+    assert kw3["rev"] == 2 and kw3["result"] == pytest.approx(-ONE * (60000 - 59994) / 1000 * 100, rel=1e-2)
+    assert (kw3["part"], kw3["risk"]) == ("scalp", 1.5)
     balance, units, prices = kw3["snap"]
     assert not any(units.values()) and prices["BTC"] == 60000.0
     beat = rec.of("beat")[0][0]
@@ -324,7 +338,8 @@ def test_a_full_run_reports_hello_trades_a_beat_and_bye(fuze_home):
 
 
 def test_a_stop_loss_found_filled_is_reported(fuze_home, signer):
-    """The scalp's stop loss fills on the (simulated) exchange between two steps: a trade with why sl, part scalp."""
+    """The call's stop loss fills on the (simulated) exchange between two steps: a trade with why sl, measured from the
+    entry kept at the end of the last step."""
     config.save(dict(config.DEFAULTS))
     rec, now = Recorder(), [1010.0]
     a = Agent(home=config.ensure_home(), keys=signer.keys, clock=lambda: now[0], reporter=rec)
@@ -332,31 +347,59 @@ def test_a_stop_loss_found_filled_is_reported(fuze_home, signer):
     def step(seq, px):
         now[0] = 1005.0 + 5 * seq
         a.handle(json.dumps(signer.envelope(payload(
-            seq=seq, ts=now[0], expires=now[0] + 60,
-            targets={"BTC": {"x": -1.8, "px": px}, "ETH": {"x": -0.4, "px": 2000.0}}))))
+            seq=seq, ts=now[0], expires=now[0] + 60, prices={"BTC": px, "ETH": 2000.0}))))
 
     step(1, 60000.0)
     assert rec.of("beat")[0][0][3] == "following"
+    entry = a.memory["entries"]["BTC"]
     step(2, 60500.0)  # through the stop loss at 60,420
     found = [(args, kw) for args, kw in rec.of("trade") if args[2] == "sl"]
     assert len(found) == 1
     args, kw = found[0]
+    assert args[:2] == ("BTC", "buy") and args[4] == 60420.0 and (kw["part"], kw["risk"]) == ("scalp", 1.5)
+    assert args[3] == pytest.approx(ONE * 60420 / 1000, rel=1e-2)
+    # measured on the balance before the fill ($1,000 less the opening's cost)
+    assert kw["result"] == pytest.approx(-ONE * (60420 - entry) / 1000 * 100, rel=1e-3) and kw["result"] < -1.5
+
+
+def test_a_stop_loss_that_filled_while_the_agent_was_off_is_reported_at_the_first_step(fuze_home, signer):
+    from fake_lighter import FakeLighter
+    from test_lighter import BTC_CALL, Clock, agent, send
+    fake, c, rec = FakeLighter(), Clock(), Recorder()
+    read = fake.account  # Lighter's account answer carries each position's average entry; the fake's does not
+
+    def account():
+        r = read()
+        return {**r, "positions": [{**p, "avg_entry_price": "60000.0"} for p in r["positions"]]}
+
+    fake.account = account
+    a = agent(fake, signer, c)
+    send(a, signer, c, call=BTC_CALL)  # 0.002 BTC short under its pair
+    assert a.memory["entries"] == {"BTC": 60000.0}
+    fake.px["BTC"] = 60500.0
+    fake.stop_out(1)  # the stop loss fills while the agent is off
+    c.t += 6
+    b = agent(fake, signer, c)  # a restart: the last read is what the memory kept
+    b.reporter = rec
+    send(b, signer, c, seq=2, prices={"BTC": 60500.0, "ETH": 2000.0}, call=BTC_CALL)
+    args, kw = next((args, kw) for args, kw in rec.of("trade") if args[2] == "sl")
     assert args[:2] == ("BTC", "buy") and args[4] == 60420.0 and kw["part"] == "scalp"
-    assert args[3] == pytest.approx(0.002 * 60420 / 1000, rel=1e-2)
+    assert kw["result"] == pytest.approx(-0.002 * (60420 - 60000) / 1000 * 100)
+    assert fake.pos[1] == 0.0 and b.memory["done"]["BTC"] == 7  # not opened again
 
 
 def test_an_emergency_stop_found_filled_is_reported(fuze_home, signer):
     from fake_lighter import FakeLighter
-    from test_lighter import BTC_SC, Clock, agent, by_hand, send
+    from test_lighter import BTC_CALL, Clock, agent, by_hand, send
     fake, c, rec = FakeLighter(), Clock(), Recorder()
     a = agent(fake, signer, c)
     a.reporter = rec
     by_hand(a, signer, c, fake)  # 0.0003 BTC added by hand rests under an emergency stop
     fake.stop_out(1, "guard")
     c.t += 6
-    send(a, signer, c, seq=3, scalp=BTC_SC)
+    send(a, signer, c, seq=3, call=BTC_CALL)
     args, kw = next((args, kw) for args, kw in rec.of("trade") if args[2] == "stop")
-    assert args[:2] == ("BTC", "buy") and args[4] == 72000.0 and kw["part"] == "trend" and kw["risk"] is None
+    assert args[:2] == ("BTC", "buy") and args[4] == 72000.0 and kw["part"] is None and kw["risk"] is None
     assert args[3] == pytest.approx(0.0003 * 72000 / 1000, rel=1e-2)
 
 
@@ -446,7 +489,7 @@ def test_share_prove_github_and_lighter(fuze_home, monkeypatch, wire, capsys):
 
 def test_init_asks_public_or_private_and_says_what_is_sent(fuze_home, monkeypatch, capsys):
     from test_cli import answers
-    answers(monkeypatch, "", "", "", "", "", "", "", "", "", "", "", "yes", "github.com/octo", "")
+    answers(monkeypatch, "", "", "", "", "", "", "", "", "", "", "yes", "github.com/octo", "")
     assert cli.main(["init"]) == 0
     c = config.load()
     assert c["public"] is True and c["handle"] == "https://github.com/octo"

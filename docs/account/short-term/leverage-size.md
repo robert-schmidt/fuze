@@ -12,7 +12,7 @@ the position is (its leverage), and how the decider's confidence links the two.
 ## The rule
 
 1. **Margin is a fixed share of the balance on every entry.** At the time of writing it is 5%. It has been 10% before
-   and may change; you can always read it from the signal (below).
+   and may change.
 2. **Leverage comes from the confidence of the call that opens the position**, on a straight line: 20x at 0.50, 30x at
    0.55, 40x at 0.60 and above, in whole numbers. Later entries keep the leverage of the first.
 3. **Our algorithm always answers 0.55**, so its trades open at 30x. The AI's calls have mostly sat between 0.51 and
@@ -34,12 +34,14 @@ cost about 10%. That is why the stop is never beyond 1% from the average entry (
 
 ## Reading it from the signal
 
-The short-term trade in the signal carries its size as a multiple of the balance (`scalp.x`) and the leverage it was
-opened with (`scalp.lev`). Margin as a share of the balance is `x / lev`. In the live signal of 25 November 2026:
-x = -1.30, lev = 26, so margin = 1.30 / 26 = 5% of the balance, short.
+Since version 4 of the signal (6 December 2026) a call carries no size and no leverage: its side, its `confidence`,
+its number of `entries`, its average entry, take profit and stop loss. For a call with one entry the leverage follows
+from the confidence on the table above (0.53 is 26x: a position of x = 1.3 with 5% of the balance as margin). After an
+add the confidence is the add's, while the leverage stays that of the first entry. A follower's agent uses the
+confidence the same way for its own size (see [Sizing](../../agent/sizing.md)).
 
 ## Sizing is always a share of the balance
 
 There is no dollar limit on a position: every limit is a share of the balance. A larger balance trades larger
-positions, a smaller one smaller. This is also why a follower can copy the account at any balance: see
-[Sizing](../../agent/sizing.md).
+positions, a smaller one smaller. A follower's agent sizes the same way on its own balance, from its own risk per
+trade: see [Sizing](../../agent/sizing.md).

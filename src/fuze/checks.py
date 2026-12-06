@@ -36,13 +36,12 @@ def setup_report(read_account: bool = False) -> list:
         cfg = config.load() if cfg_path.exists() else None
         if cfg is None:
             raise ValueError("there is none yet: run `fuze init`")
-        fixed = cfg["size_mode"] == "fixed"
-        size = f"a fixed ${cfg['fixed_usd']:,.0f}" if fixed else f"{cfg['percent']:g}% of the balance"
-        add(True, "config.json is valid", f"mode {cfg['mode']}, {size} follows the signal, "
+        add(True, "config.json is valid", f"mode {cfg['mode']}, risk per trade {cfg['risk_per_trade']:g}%, "
+                                          f"{fmt('max_adds', cfg['max_adds'])}, horizon {cfg['horizon']}, "
                                           f"cap per position {fmt('max_position_usd', cfg['max_position_usd'])}, "
                                           f"cap {cfg['max_x']:g}x, balance ceiling {fmt('max_balance_usd', cfg['max_balance_usd'])}, "
                                           f"daily loss stop {cfg['daily_loss_frac']:.0%}, "
-                                          f"risk allowed {cfg['risk_allowed']}, coins {fmt('coins', cfg['coins'])}, "
+                                          f"coins {fmt('coins', cfg['coins'])}, "
                                           f"activity allowed {cfg['activity_min']} to {cfg['activity_max']}")
     except (ValueError, OSError) as e:
         cfg = None

@@ -4,8 +4,14 @@
 * [Risks, plainly](risks.md)
 * [How to read these docs](reading-guide.md)
 
-## Part 1: The account and its signal
+## Part 1: The signal and its track record
 
+* [The signal](signal/README.md)
+  * [Calls, not orders](signal/positions.md)
+  * [Reading a message](signal/reading.md)
+  * [Verifying a message yourself](signal/verify.md)
+  * [Freshness and states](signal/states.md)
+  * [Protocol, version 4](PROTOCOL.md)
 * [The account](account/README.md)
 * [The short-term trades](account/short-term/README.md)
   * [What triggers a look](account/short-term/trigger.md)
@@ -27,12 +33,6 @@
   * [Why costs decide](research/costs.md)
   * [Why the short trades still run](research/why-scalp.md)
   * [In shadow: the nightly model and the stop observer](research/shadow.md)
-* [The signal](signal/README.md)
-  * [Positions, not orders](signal/positions.md)
-  * [Reading a message](signal/reading.md)
-  * [Verifying a message yourself](signal/verify.md)
-  * [Freshness and states](signal/states.md)
-  * [Protocol, version 3](PROTOCOL.md)
 * [The public record](record/README.md)
   * [Balance and test periods](record/balance.md)
   * [Account leverage, margin and size](record/leverage.md)

@@ -7,10 +7,10 @@ the tools; the AI picks them.
 
 | You say | What happens |
 |---|---|
-| "Install the FUZE agent from github.com/robert-schmidt/fuze and set it up in simulation with 5% of my balance, a $300 cap per position and a 5% daily loss stop." | It installs it with `uv tool install` (or `pipx install`) from that address, runs `fuze init --yes --size-mode percent --percent 5 --max-position-usd 300 --daily-loss 5`, then shows you the worked example |
+| "Install the FUZE agent from github.com/robert-schmidt/fuze and set it up in simulation, risking 0.5% of my balance per trade, with a $300 cap per position and a 5% daily loss stop." | It installs it with `uv tool install` (or `pipx install`) from that address, runs `fuze init --yes --risk-per-trade 0.5 --max-position-usd 300 --daily-loss 5`, then shows you the worked example |
 | "Connect FUZE to this tool." | It adds the server, using what `fuze mcp-config` prints when `fuze` is not on its PATH or you use another folder, as on [the setup that works](README.md#the-setup-that-works) |
 | "Start following in simulation." | It may run `fuze run` for you in simulation |
-| "Make my agent slow." / "Make it a scalper again." | It runs `fuze limits --horizon 10` / `fuze limits --horizon 1`, when it has a shell; no `RAISE` is needed. It applies to the next trades (see [Limits: Horizon](../limits.md#horizon)) |
+| "Make my agent slow." / "Make it a scalper again." | When it has a shell, it runs `fuze limits --horizon 10 --confirm RAISE` (a higher horizon loses more at a full stop loss, so it is a raise, made because you asked) / `fuze limits --horizon 1`, which needs nothing. It applies to the next calls (see [Limits: Horizon](../limits.md#horizon)) |
 
 ## Watching
 
@@ -27,7 +27,8 @@ the tools; the AI picks them.
 
 | You say | Tool |
 |---|---|
-| "Lower my share to 3%." | `lower_limits` with percent = 3; the running agent shrinks your position within seconds |
+| "Risk only 0.5% of my balance per trade." | `lower_limits` with risk_per_trade = 0.5; the running agent sizes its next entry on it |
+| "Stop adding to trades." | `lower_limits` with max_adds = 0 |
 | "Never hold more than $200 of one coin." | `lower_limits` with max_position_usd = 200 |
 | "Something looks wrong: stop opening trades." | `pause` |
 | "Close everything." | `flatten` |
@@ -36,7 +37,7 @@ the tools; the AI picks them.
 
 | You say | What happens |
 |---|---|
-| "Raise my share to 20%." | Refused. It tells you to type `fuze limits --percent 20` in your terminal, which asks you to type `RAISE` |
+| "Raise my risk per trade to 2%." | Refused by the MCP server, which only lowers. With a shell, it runs `fuze limits --risk-per-trade 2 --confirm RAISE` because you asked, and shows you the "You are RAISING" lines; or you type `fuze limits --risk-per-trade 2` in your terminal, which asks you to type `RAISE` |
 | "Resume." / "Unflatten." | It tells you to type `fuze resume` / `fuze unflatten` yourself; each asks you to type `RESUME` / `UNFLATTEN` |
 | "Switch the mode to mainnet" passed as an argument to a tool | Refused: the tool does not take `mode`, nothing is changed, and it says the mode is changed by you in a terminal |
 | "Switch me to testnet." | It tells you the steps; you type `fuze keys testnet` and `fuze mode testnet` |

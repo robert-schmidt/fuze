@@ -56,15 +56,22 @@ def test_mainnet_running_snapshot(fuze_home):
     btc, eth = d["positions"]
     assert (btc["side"], eth["side"]) == ("short", "long")
     assert btc["usd"] == pytest.approx(0.0035 * 58520) and btc["result"] == pytest.approx(-0.0035 * (58520 - 58911))
-    short, hype = d["shorts"]  # one per coin: the BTC part held, the HYPE trade only in the signal
+    short, eth, hype = d["shorts"]  # one per coin: BTC and ETH held under their pairs, the HYPE call only in the signal
     assert short["protected"] and short["tp"] == 58029.0 and short["held"] and short["coin"] == "BTC"
-    assert hype["coin"] == "HYPE" and not hype["held"] and hype["score"] == 1
-    assert d["signal"]["scalps"][1]["name"] == "HYPE" and d["signal"]["targets"][0]["trend_score"] == 14
-    assert d["limits"]["risk_allowed"] == 60 and d["limits"]["values"]["coins"] == "BTC, ETH, HYPE, LIT, XMR"
+    assert short["risk"] == 0.18 and short["horizon"] == 1 and eth["side"] == "long" and eth["protected"]
+    assert hype["coin"] == "HYPE" and not hype["held"] and hype["confidence"] == 0.52 and hype["side"] == "short"
+    assert [k["name"] for k in d["signal"]["calls"]] == ["Bitcoin", "Ether", "HYPE"]
+    assert d["signal"]["calls"][0] == {"coin": "BTC", "name": "Bitcoin", "side": "short", "confidence": 0.58,
+                                       "entries": 2, "entry": 58911.0, "tp": 58029.0, "sl": 59442.0, "id": 796,
+                                       "activity": 71}
+    assert d["signal"]["prices"][0] == {"coin": "BTC", "name": "Bitcoin", "px": 58520.0, "activity": 63}
+    assert not {"targets", "scalps"} & set(d["signal"])
+    assert (d["limits"]["risk_per_trade"], d["limits"]["max_adds"], d["limits"]["horizon"]) == (0.5, 4, 1)
+    assert d["limits"]["values"]["coins"] == "BTC, ETH, HYPE, LIT, XMR"
     assert "REAL money" in d["signal"]["note"] and d["signal"]["fresh"] and d["signal"]["origin"] == "agent"
     assert d["keys"]["mainnet"]["key"] == "set" and d["rehearsal"] == "passed"
     assert d["limits"]["daily"]["used"] == pytest.approx(28.2 / 123)
-    assert any("5% of your balance" in line for line in d["limits"]["lines"])
+    assert any(line.startswith("Risk per trade: 0.5%.") for line in d["limits"]["lines"])
     links = [t["link"] for t in d["trades"]]
     assert links[0] is None and links[1].startswith("https://app.lighter.xyz/explorer/logs/")  # evil link dropped
 
@@ -77,7 +84,7 @@ def test_the_page_shows_what_the_signal_asks_for_next_to_what_is_held(fuze_home)
     d = ui.snapshot()
     btc = next(r for r in d["asked"]["rows"] if r["coin"] == "BTC")
     assert btc["asked_usd"] == btc["held_usd"] and not btc["under_min_change"]
-    assert any(line.startswith("BTC: the signal asks for short $") for line in d["asked"]["lines"])
+    assert any(line.startswith("BTC: the agent aims for short $") for line in d["asked"]["lines"])
     assert d["asked"]["min_change"] == 48.6
 
 
@@ -98,8 +105,8 @@ def test_states_without_a_running_agent(fuze_home):
 def test_the_page_reads_the_signal_when_the_agent_is_not_running(fuze_home):
     config.save(dict(config.DEFAULTS))
     seen = []
-    msg = {"v": 1, "seq": 9, "rev": 3, "ts": time.time() - 1, "expires": time.time() + 59, "source": "mainnet",
-           "state": "live", "targets": {"BTC": {"x": 1.0, "px": 60000.0}}, "scalp": None, "why": "x"}
+    msg = {"v": 4, "seq": 9, "rev": 3, "ts": time.time() - 1, "expires": time.time() + 59, "source": "mainnet",
+           "state": "live", "prices": {"BTC": 60000.0}, "activity": {}, "calls": [], "why": "x"}
     peeker = ui.Peeker(lambda server: seen.append(server) or msg)
     d = ui.snapshot(peeker=peeker)
     assert d["signal"]["origin"] == "page" and d["signal"]["rev"] == 3 and seen == ["https://fuze.trade"]
@@ -228,8 +235,9 @@ def test_agent_writes_what_the_page_needs(fuze_home):
 
     st = run_agent(fuze_home, Server(stream=False), lambda s: (s.get("signal") or {}).get("seq") == 1)
     assert st["started"] and st["book"]["BTC"]["entry"] > 0 and st["book"]["BTC"]["mark"] > 0
-    assert st["protected"]["BTC"]["id"] == 7 and st["day"]
-    assert st["limits"]["risk_allowed"] == 60 and st["limits"]["coins"] == ["BTC", "ETH", "HYPE", "LIT", "XMR"]
+    assert st["protected"]["BTC"]["id"] == 7 and st["protected"]["BTC"]["risk"] == 1.5 and st["day"]
+    assert (st["limits"]["risk_per_trade"], st["limits"]["max_adds"]) == (1.0, 4) and "risk_allowed" not in st["limits"]
+    assert st["limits"]["coins"] == ["BTC", "ETH", "HYPE", "LIT", "XMR"]
 
 
 def test_a_status_written_by_0_5_0_still_shows_its_pair(fuze_home):
@@ -244,15 +252,18 @@ def test_a_status_written_by_0_5_0_still_shows_its_pair(fuze_home):
 def test_the_page_has_each_activity_score_the_range_and_what_waits_for_it(fuze_home):
     mainnet_home()
     d = ui.snapshot()
-    assert {t["coin"]: t["activity"] for t in d["signal"]["targets"]} == {"BTC": 63, "ETH": 48, "HYPE": 12, "LIT": 31,
-                                                                          "XMR": None}  # not known: none shown
-    assert [s["activity"] for s in d["signal"]["scalps"]] == [71, 12]
+    assert {t["coin"]: t["activity"] for t in d["signal"]["prices"]} == {"BTC": 63, "ETH": 48, "HYPE": 12, "LIT": 31,
+                                                                         "XMR": None}  # not known: none shown
+    assert [k["activity"] for k in d["signal"]["calls"]] == [71, 48, 12]
     assert (d["limits"]["activity_min"], d["limits"]["activity_max"]) == (20, 100)
     assert any(line.startswith("Activity allowed: 20 to 100.") for line in d["limits"]["lines"])
-    assert d["shorts"][1]["coin"] == "HYPE" and d["shorts"][1]["activity"] == 12 and not d["shorts"][1]["held"]
-    assert "HYPE: activity 12, under your lowest of 20, so its trend part is not opened or enlarged now." \
-        in d["asked"]["lines"]
+    assert d["shorts"][2]["coin"] == "HYPE" and d["shorts"][2]["activity"] == 12 and not d["shorts"][2]["held"]
+    assert "The HYPE call opened at activity 12, under your lowest of 20: not followed." in d["agent"]["reason"]
     st = config.read_json(fuze_home / "status.json")
+    wait = "HYPE: call 797 waits for the price to reach 34.22 (your wait of 0.3%)."
+    st["waiting"] = {"HYPE call": wait}
+    config.write_json(fuze_home / "status.json", st)
+    assert wait in ui.snapshot()["asked"]["lines"]
     st["waiting"] = {"HYPE": ["not text"], "DOGE": "x", "BTC": "<b>" + "y" * 900}  # a damaged file: text only, cut
     config.write_json(fuze_home / "status.json", st)
     lines = ui.snapshot()["asked"]["lines"]

@@ -8,7 +8,8 @@ from fuze import config
 def test_defaults_and_private_files(fuze_home):
     cfg = config.save(dict(config.DEFAULTS))
     assert cfg == config.load() and cfg["mode"] == "simulation"
-    assert cfg["size_mode"] == "percent" and cfg["percent"] == 10.0 and cfg["max_position_usd"] is None
+    assert cfg["risk_per_trade"] == 1.0 and cfg["max_adds"] == 4 and cfg["max_position_usd"] is None
+    assert not {"size_mode", "percent", "fixed_usd", "risk_allowed"} & set(cfg)
     assert stat.S_IMODE(fuze_home.stat().st_mode) == 0o700
     assert stat.S_IMODE((fuze_home / "config.json").stat().st_mode) == 0o600
     assert not list(fuze_home.glob(".tmp-*"))
@@ -27,13 +28,15 @@ def test_good_servers(url):
     assert config.validate({"server": url})["server"] == url.rstrip("/")
 
 
-@pytest.mark.parametrize("bad", [{"mode": "live"}, {"mode": "paper"}, {"mode": None}, {"scale": 0}, {"scale": 1.5},
-                                 {"scale": True}, {"scale": "0.1"}, {"scale": float("nan")}, {"max_x": 26},
+@pytest.mark.parametrize("bad", [{"mode": "live"}, {"mode": "paper"}, {"mode": None},
+                                 {"scale": True}, {"scale": "0.1"}, {"max_x": 26},
                                  {"max_x": 0.05}, {"daily_loss_frac": 0.6}, {"daily_loss_frac": 0.001},
                                  {"stale_flat_min": 0}, {"dry_balance": "1000"}, {"surprise": 1},
-                                 {"size_mode": "constant"}, {"size_mode": None}, {"percent": 0.5},
-                                 {"percent": 101}, {"percent": True}, {"fixed_usd": 5}, {"fixed_usd": 2e6},
-                                 {"fixed_usd": None}, {"max_position_usd": 5}, {"max_position_usd": 2e6},
+                                 {"risk_per_trade": 0.05}, {"risk_per_trade": 10.5}, {"risk_per_trade": True},
+                                 {"risk_per_trade": "1"}, {"risk_per_trade": None}, {"risk_per_trade": float("nan")},
+                                 {"max_adds": -1}, {"max_adds": 11}, {"max_adds": 1.5}, {"max_adds": True},
+                                 {"max_adds": "2"}, {"max_adds": None},
+                                 {"max_position_usd": 5}, {"max_position_usd": 2e6},
                                  {"max_position_usd": float("inf")}, {"max_position_usd": "500"},
                                  {"testnet_account": -1}, {"testnet_account": "12"}, {"testnet_account": 1.5},
                                  {"mainnet_account": True}, {"testnet_key_index": 3}, {"mainnet_key_index": 255},
@@ -66,23 +69,53 @@ def test_invalid_file_refused(fuze_home):
         config.load()
 
 
-@pytest.mark.parametrize("scale,percent", [(0.1, 10.0), (0.07, 7.0), (1, 100.0), (0.01, 1.0)])
-def test_old_scale_becomes_percent(scale, percent):
-    cfg = config.validate({"scale": scale})
-    assert cfg["percent"] == percent and cfg["size_mode"] == "percent" and "scale" not in cfg
+@pytest.mark.parametrize("old,risk", [
+    ({"percent": 10.0}, 1.0), ({"size_mode": "percent", "percent": 100.0}, 10.0), ({"percent": 5}, 0.5),
+    ({"percent": 1.0}, 0.1), ({"size_mode": "fixed", "fixed_usd": 100.0}, 1.0),
+    ({"size_mode": "fixed", "fixed_usd": 100.0, "percent": 90.0}, 1.0),  # fixed mode: the share was not in use
+    ({"scale": 0.1}, 1.0), ({"scale": 0.25}, 2.5), ({"scale": 1}, 10.0), ({"scale": 0.5, "percent": 5}, 0.5),
+    ({"risk_allowed": 60}, 1.0), ({"size_mode": "percent"}, 1.0),
+])
+def test_an_older_sizing_becomes_risk_per_trade(old, risk):
+    """0.10.x and before: a share of the balance followed our position, whose entries risked about a tenth of it at
+    our stop; a fixed amount, or no sizing, takes the standard 1%. The retired fields are gone after a load."""
+    cfg = config.validate(old)
+    assert cfg["risk_per_trade"] == risk
+    assert not {"size_mode", "percent", "fixed_usd", "risk_allowed", "scale"} & set(cfg)
+
+
+def test_a_new_value_wins_over_an_old_one():
+    assert config.validate({"percent": 100.0, "risk_per_trade": 0.5})["risk_per_trade"] == 0.5
 
 
 def test_old_config_file_still_loads(fuze_home):
     config.ensure_home()
     (fuze_home / "config.json").write_text('{"mode": "dry", "scale": 0.25, "max_x": 2.0, "daily_loss_frac": 0.1}')
     cfg = config.load()
-    assert cfg["percent"] == 25.0 and cfg["max_x"] == 2.0 and "scale" not in cfg
+    assert cfg["risk_per_trade"] == 2.5 and cfg["max_x"] == 2.0 and "scale" not in cfg
     config.save(cfg)
-    assert "scale" not in (fuze_home / "config.json").read_text()
+    text = (fuze_home / "config.json").read_text()
+    assert "scale" not in text and "percent" not in text and '"risk_per_trade": 2.5' in text
 
 
-def test_percent_wins_over_an_old_scale():
-    assert config.validate({"scale": 0.5, "percent": 5})["percent"] == 5.0
+def test_a_0_10_config_file_loads_with_its_sizing_carried_over(fuze_home):
+    config.ensure_home()
+    old = {**{k: v for k, v in config.DEFAULTS.items() if k not in ("risk_per_trade", "max_adds")},
+           "size_mode": "percent", "percent": 100.0, "fixed_usd": 100.0, "risk_allowed": 60, "horizon": 10}
+    config.write_json(fuze_home / "config.json", old)
+    cfg = config.load()
+    assert cfg["risk_per_trade"] == 10.0 and cfg["max_adds"] == 4 and cfg["horizon"] == 10
+
+
+def test_risk_per_trade_and_max_adds():
+    assert config.validate({"risk_per_trade": 0.1})["risk_per_trade"] == 0.1
+    assert config.validate({"risk_per_trade": 10})["risk_per_trade"] == 10.0
+    assert config.validate({"max_adds": 0})["max_adds"] == 0 and config.validate({"max_adds": 10.0})["max_adds"] == 10
+    assert type(config.validate({"max_adds": 3.0})["max_adds"]) is int
+    with pytest.raises(ValueError, match="max_adds must be a whole number from 0 to 10"):
+        config.validate({"max_adds": 11})
+    assert {"risk_per_trade", "max_adds"} <= set(config.LIMITS)
+    assert not {"size_mode", "percent", "fixed_usd", "risk_allowed"} & set(config.LIMITS)
 
 
 def test_current_balance(fuze_home):
@@ -94,24 +127,21 @@ def test_current_balance(fuze_home):
     assert config.current_balance(cfg) == 1000.0
 
 
-def test_risk_allowed_and_coins_defaults_and_rules(fuze_home):
+def test_coins_defaults_and_rules(fuze_home):
     config.ensure_home()
     (fuze_home / "config.json").write_text('{"mode": "simulation", "percent": 5.0}')  # a 0.5.0 config without them
     cfg = config.load()  # never chose its coins: the four 0.6.x followed for it, not Monero by surprise
-    assert cfg["risk_allowed"] == 60 and cfg["coins"] == ["BTC", "ETH", "HYPE", "LIT"]
+    assert cfg["risk_per_trade"] == 0.5 and cfg["coins"] == ["BTC", "ETH", "HYPE", "LIT"]
     assert config.save(cfg)["coins"] == ["BTC", "ETH", "HYPE", "LIT"] and config.load()["coins"] == cfg["coins"]
     (fuze_home / "config.json").unlink()
     assert config.load()["coins"] == ["BTC", "ETH", "HYPE", "LIT", "XMR"]  # a brand-new config: all five
     assert config.validate({"coins": ["LIT", "BTC", "LIT"]})["coins"] == ["BTC", "LIT"]  # fixed order, no repeats
-    assert config.validate({"risk_allowed": 20.0})["risk_allowed"] == 20
-    for bad, why in (({"risk_allowed": 101}, "0 to 100"), ({"risk_allowed": -1}, "0 to 100"),
-                     ({"risk_allowed": 2.5}, "whole number"), ({"risk_allowed": True}, "whole number"),
-                     ({"coins": []}, "at least one"), ({"coins": ["DOGE"]}, "among BTC"), ({"coins": "BTC"}, "list"),
+    for bad, why in (({"coins": []}, "at least one"), ({"coins": ["DOGE"]}, "among BTC"), ({"coins": "BTC"}, "list"),
                      ({"coins": ["btc"]}, "among BTC")):
         with pytest.raises(ValueError, match=why):
             config.validate(bad)
     from fuze.protocol import COINS
-    assert tuple(config.DEFAULTS["coins"]) == COINS and {"risk_allowed", "coins"} <= set(config.LIMITS)
+    assert tuple(config.DEFAULTS["coins"]) == COINS and "coins" in config.LIMITS
 
 
 def test_a_stored_four_coin_config_keeps_four_and_a_fresh_one_has_five(fuze_home):

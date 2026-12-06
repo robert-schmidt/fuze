@@ -1,25 +1,32 @@
 # FUZE
 
-FUZE publishes, signed, the position that one trading account holds on Bitcoin, Ether, HYPE, LIT and Monero (XMR) futures, and gives you an
-open-source agent that can follow that position on your own account, at the size and inside the limits you choose.
-This page says what FUZE is, who it is for, what can go wrong, and how the rest of these docs are laid out.
+FUZE publishes signed trading calls on Bitcoin, Ether, HYPE, LIT and Monero (XMR) perpetual futures. Each call is one
+coin, long or short, with a confidence from 0.50 to 1, its entries, its average entry, its take profit and its stop
+loss, and never an amount. This page says what FUZE is, who it is for, what can go wrong, and how the rest of these docs
+are laid out.
 
-The name stands for **F**utures signals, **U**ser-side, **Z**ero-custody **E**xecution: we publish a signal, your own
+Our algorithm and an AI make the calls. Every call is traded first on our own account, so each one has a public,
+time-stamped result: the account is the calls' track record, not a position to copy. Your agent never copies our
+position or our size. It reads each call and decides by your own settings whether to open, add, turn or close, and how
+big.
+
+The name stands for **F**utures signals, **U**ser-side, **Z**ero-custody **E**xecution: we publish the calls, your own
 computer does the trading, and nobody but you holds your money or your keys.
 
 ## Vibe trading, in two honest sentences
 
-You tell your AI coding tool (Claude Code, Codex, GitHub Copilot or Cursor), in plain words, "follow the FUZE signal
-with 5% of my balance", and it installs and sets up the agent for you. It does the setup and can explain what the agent
-is doing; it does not make the trades win, and anything that raises your risk is typed by you, in your own terminal.
+You tell your AI coding tool (Claude Code, Codex, GitHub Copilot or Cursor), in plain words, "follow the FUZE signal,
+risking 1% of my balance per trade", and it installs and sets up the agent for you. It does the setup and can explain
+what the agent is doing; it does not make the trades win, and anything that raises your risk is typed by you, in your
+own terminal, or asked of your AI tool.
 
 ## The three parts
 
 | Part | What it is | Where |
 |---|---|---|
-| The account | One account that trades Bitcoin, Ether, HYPE, LIT and Monero (XMR) perpetual futures: short-term trades, one position per coin, each with its own take profit and stop loss. Today it trades practice money at a real exchange's prices | [Part 1](account/README.md) |
-| The signal | What that account holds, published every few seconds with a digital signature, free and public | [The signal](signal/README.md) |
-| The agent | A small program on your computer that checks the signature and follows the position on your own account, inside the limits you set, as a scalper or slower (its horizon). An MCP server lets your AI coding tool watch it and make it safer; raising risk is your call, typed yourself or asked of your AI tool | [Part 2](agent/README.md) |
+| The signal | Our calls (side, confidence, entries, average entry, take profit, stop loss; never a size), published every few seconds with a digital signature, free and public | [The signal](signal/README.md) |
+| The track record | Where the calls come from and how their results are kept: our algorithm and an AI make them, and one account trades every call first, on Bitcoin, Ether, HYPE, LIT and Monero (XMR) perpetual futures, one position per coin, each with its own take profit and stop loss. Today it trades practice money at a real exchange's prices | [The account](account/README.md), [The public record](record/README.md) |
+| The agent | A small program on your computer that checks the signature and decides on each call on your own account: it opens, adds, turns and closes, sizing each entry from your own risk per trade, inside the limits you set, as a scalper or slower (its horizon). An MCP server lets your AI coding tool watch it and make it safer; raising risk is your call, typed yourself or asked of your AI tool | [Part 2](agent/README.md) |
 
 ## What it costs
 
@@ -37,9 +44,8 @@ situation.
 
 ## The risks, up front
 
-- **The account can lose, and so can you.** We give one signal: what one account holds. Your agent follows it by
-  your own settings, so your result is your own. When the account's trades lose, the ones your agent followed lose
-  too.
+- **The calls can lose, and so can you.** Your agent decides on our calls by your own settings, so your result is your
+  own. When the calls lose, the ones your agent followed lose too.
 - **Our own tests say the short-term trades lose a little after costs.** On three years of history no short-term rule
   we tried beat trading costs. Only the slow trend position made money in those tests, and the account no longer holds
   it since 6 December 2026. Past results promise nothing.
@@ -52,7 +58,8 @@ The full list is on [Risks, plainly](risks.md). Read it before anything else.
 
 ## Where to start
 
-- To understand what you would be following: [The account](account/README.md).
+- To understand what you would be following: [The signal](signal/README.md), then where the calls come from:
+  [The account](account/README.md).
 - To check the signal yourself: [Verifying a message yourself](signal/verify.md).
 - To try the agent with no money: [Install](agent/start/install.md), then
   [First run in simulation](agent/start/first-run.md).
