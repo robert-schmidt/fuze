@@ -147,9 +147,9 @@ def test_init_asks_on_a_terminal(fuze_home, monkeypatch, capsys):
     cfg = config.load()
     assert (cfg["risk_per_trade"], cfg["max_adds"], cfg["max_position_usd"], cfg["max_x"], cfg["daily_loss_frac"]) \
         == (0.5, 2, None, 3.0, 0.05)
-    assert cfg["coins"] == ["BTC", "ETH", "HYPE", "LIT", "XMR"]
+    assert cfg["coins"] == ["BTC", "ETH", "HYPE", "LIT", "SOL"]
     out = capsys.readouterr().out
-    assert "$750 of Bitcoin" in out and "Risk per trade: 0.5%." in out and "Coins: BTC, ETH, HYPE, LIT, XMR." in out
+    assert "$750 of Bitcoin" in out and "Risk per trade: 0.5%." in out and "Coins: BTC, ETH, HYPE, LIT, SOL." in out
 
 
 def test_init_asks_risk_per_trade_adds_and_coins_in_one_plain_sentence_each(fuze_home, monkeypatch, capsys):
@@ -162,7 +162,7 @@ def test_init_asks_risk_per_trade_adds_and_coins_in_one_plain_sentence_each(fuze
     assert any(q.startswith("Risk per trade: how much of your balance may one entry lose if its stop loss fills")
                and q.endswith("[1]: ") for q in asked)
     assert any(q.startswith("Adds per call:") and q.endswith("[4]: ") for q in asked)
-    assert "Which coins? BTC, ETH, HYPE, LIT, XMR, standard all five [BTC,ETH,HYPE,LIT,XMR]: " in asked
+    assert "Which coins? BTC, ETH, HYPE, LIT, SOL, standard all five [BTC,ETH,HYPE,LIT,SOL]: " in asked
     assert not any("risk score" in q or "share of your balance" in q for q in asked)
     out = capsys.readouterr().out
     assert "between 0.1 and 10" in out and "max_adds must be a whole number from 0 to 10" in out

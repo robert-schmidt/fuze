@@ -3,6 +3,23 @@
 What changed in each version of the FUZE agent. Every new version asks for a new testnet rehearsal (`fuze rehearse`)
 before mainnet unlocks on a computer again; the entries say whether it changes how orders are sent.
 
+## 0.13.0 (6 December 2026)
+
+This version changes which coins are traded, so it asks for a new testnet rehearsal before mainnet. Lighter testnet
+lists Solana, so the rehearsal can trade it there.
+
+- **Monero is no longer called; Solana is.** FUZE's account stopped trading Monero (XMR) and trades Solana (SOL) in its
+  place (owner, 6 December 2026). The coins are now BTC, ETH, HYPE, LIT and SOL. On Lighter, Solana is market 2 on
+  mainnet, at up to 25x (read from Lighter's market list, like every coin).
+- **A saved config's Monero becomes Solana.** If your config.json lists XMR among its coins, this version reads it as
+  SOL in the same place (never twice); a list without XMR is left as it is. This is not a raise: the same number of
+  coins, one swapped for the other. To leave Solana out, set your coins with `fuze limits --coins`.
+- **An agent on 0.12 or older ignores Solana calls** (it logs once that the signal names a coin it does not know), and
+  **closes a Monero position at market** as soon as Monero leaves the signal. This version cannot see a Monero
+  position at all: close any Monero position before you upgrade, or close it on Lighter yourself.
+- If your Lighter API key is restricted to some markets, add Solana (market 2) to it, or the agent's Solana orders
+  are refused (the other coins carry on).
+
 ## 0.12.0 (6 December 2026)
 
 This version changes which orders are sent on Lighter, so it asks for a new testnet rehearsal before mainnet.

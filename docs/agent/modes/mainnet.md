@@ -21,7 +21,7 @@ This page covers following with real money on Lighter. Read it to the end before
   agent's positions.
 - A **balance ceiling**: `fuze go-live` asks how many dollars of the account the agent may count as your balance, and
   sizes on no more than that even if the account holds more. See [Limits](../limits.md#the-balance-ceiling).
-- A **separate** mainnet API key, restricted to the markets of the coins you follow (BTC, ETH, HYPE, LIT, XMR), on that account. See
+- A **separate** mainnet API key, restricted to the markets of the coins you follow (BTC, ETH, HYPE, LIT, SOL), on that account. See
   [Lighter account and API key](../../lighter-setup.md).
 - Small sizes: for example a risk per trade of 0.5%, a cap per position, an exposure cap of 2 and a daily loss stop of 5%.
 

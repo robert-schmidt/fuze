@@ -32,7 +32,7 @@ def venue(fake, clock=None, home=None):
     return v
 
 
-CAP = {"max_position_usd": 120.0}  # every entry below is cut to $120: 0.002 BTC, 0.06 ETH, 3.52 HYPE, 48 LIT, 0.288 XMR
+CAP = {"max_position_usd": 120.0}  # every entry below is cut to $120: 0.002 BTC, 0.06 ETH, 3.52 HYPE, 48 LIT, 1.2 SOL
 
 
 def agent(fake, signer, clock, cfg=None):
@@ -43,7 +43,7 @@ def agent(fake, signer, clock, cfg=None):
 
 BTC_CALL = call()  # a Bitcoin short, take profit 59,400, stop loss 60,420
 ETH_CALL = call(coin="ETH", id=8, entry=2000.0, tp=1980.0, sl=2014.0)
-XMR_CALL = call(coin="XMR", id=5, entry=416.0, tp=412.0, sl=420.0)
+SOL_CALL = call(coin="SOL", id=5, entry=100.0, tp=99.0, sl=101.0)
 
 
 def send(a, signer, clock, **kw):
@@ -101,13 +101,13 @@ def test_account_reading(fake):
     fake.pos, fake.bal = {0: 0.5, 1: -0.01}, 1234.5
     a = venue(fake).account(fresh=True)
     assert a == {"balance": 1234.5, "positions": {"ETH": 0.5, "BTC": -0.01}, "brackets": {}, "guards": {},
-                 "absent": [], "leverage": {"ETH": 50, "BTC": 50, "HYPE": 20, "LIT": 5, "XMR": 10}}
+                 "absent": [], "leverage": {"ETH": 50, "BTC": 50, "HYPE": 20, "LIT": 5, "SOL": 25}}
 
 
 def test_markets_resolve_by_symbol_on_either_network(fake):
     """Market numbers differ between mainnet and testnet (Bitcoin 1 and 4096): each is found by its symbol."""
     v = venue(fake)
-    assert {c: m["id"] for c, m in v.m.items()} == {"ETH": 0, "BTC": 1, "HYPE": 24, "LIT": 120, "XMR": 77}
+    assert {c: m["id"] for c, m in v.m.items()} == {"ETH": 0, "BTC": 1, "HYPE": 24, "LIT": 120, "SOL": 2}
     assert v.m["HYPE"]["sd"] == 2 and v.m["HYPE"]["min_base"] == 0.07 and v.m["LIT"]["min_base"] == 1.0
     assert not v.tradable("HYPE", 0.06, 34.0) and not v.tradable("HYPE", 0.07, 100.0) and v.tradable("HYPE", 0.3, 34.0)
     assert not v.tradable("LIT", 0.9, 20.0) and v.tradable("LIT", 4.0, 2.5)
@@ -133,7 +133,7 @@ def test_a_coin_the_network_does_not_list_is_not_traded_there(fake, signer, caps
 
 
 def test_markets_all_missing_are_refused(fake):
-    fake.listed = {"SOL"}
+    fake.listed = {"XMR"}  # listed, but not a coin FUZE trades
     with pytest.raises(RuntimeError, match="none of the markets FUZE trades"):
         venue(fake)
 
@@ -554,47 +554,50 @@ def test_an_unprotected_position_is_closed_on_its_own_coin_only(fake, signer):
     assert fake.stops_sent() == []
 
 
-# --- Monero (XMR): market 77 on mainnet, absent on testnet ----------------------------------------------------------
+# --- Solana (SOL): market 2 on mainnet, listed on testnet too ------------------------------------------------------
 
-def test_xmr_is_found_by_its_symbol_and_sized_on_lighters_grid(fake):
-    """On mainnet Lighter lists XMR as market 77: 3 size and 3 price decimals, smallest 0.010 XMR and $10."""
+def test_sol_is_found_by_its_symbol_and_sized_on_lighters_grid(fake):
+    """On mainnet Lighter lists SOL as market 2: 3 size and 3 price decimals, smallest 0.055 SOL and $10, 25 times."""
     v = LighterVenue(fake, config.ensure_home() / "lighter-mainnet.json", Clock(), net="mainnet", index=77)
-    assert v.absent == [] and v.m["XMR"] == {"id": 77, "sd": 3, "pd": 3, "min_base": 0.01, "min_quote": 10.0,
-                                             "imf": 1000, "px": 416.0}
-    assert v.round("XMR", 0.123456) == 0.123 and v.round("XMR", -0.0999999999) == -0.1 and v.round("XMR", 0.0009) == 0
-    assert not v.tradable("XMR", 0.009, 2000.0)  # under the smallest size, whatever the price
-    assert not v.tradable("XMR", 0.0239, 416.0) and v.tradable("XMR", 0.025, 416.0)  # $9.94 and $10.40
-    assert v.smallest("XMR", 416.0) == pytest.approx(0.026)  # $10 x 1.05 / $416, up to the size step
-    v.market("XMR", -0.05, 416.0, worst_price(416.0, -0.05, False), False)
-    assert fake.sent[-1] == ("market", 77, 50, 413920, True, False)  # 0.050 XMR, worst price 413.920
-    v.protect("XMR", -0.05, 412.0, 420.0, 5)
-    assert fake.sent[-1] == ("tp_sl", 77, 50, False, 412000, 414060, 420000, 428400)
+    assert v.absent == [] and v.m["SOL"] == {"id": 2, "sd": 3, "pd": 3, "min_base": 0.055, "min_quote": 10.0,
+                                             "imf": 400, "px": 100.0}
+    assert v.top("SOL") == 25 and "XMR" not in v.m  # Monero is listed, but no longer a coin FUZE trades
+    assert v.round("SOL", 0.123456) == 0.123 and v.round("SOL", -0.0999999999) == -0.1 and v.round("SOL", 0.0009) == 0
+    assert not v.tradable("SOL", 0.054, 2000.0)  # under the smallest size, whatever the price
+    assert not v.tradable("SOL", 0.099, 100.0) and v.tradable("SOL", 0.101, 100.0)  # $9.90 and $10.10
+    assert v.smallest("SOL", 100.0) == pytest.approx(0.105)  # $10 x 1.05 / $100, up to the size step
+    v.market("SOL", -0.5, 100.0, worst_price(100.0, -0.5, False), False)
+    assert fake.sent[-1] == ("market", 2, 500, 99500, True, False)  # 0.500 SOL, worst price 99.500
+    v.protect("SOL", -0.5, 99.0, 101.0, 5)
+    assert fake.sent[-1] == ("tp_sl", 2, 500, False, 99000, 99495, 101000, 103020)
 
 
-def test_the_agent_trades_xmr_with_its_own_pair(fake, signer):
+def test_the_agent_trades_sol_with_its_own_pair(fake, signer):
     c = Clock()
     a = agent(fake, signer, c)
-    send(a, signer, c, prices={"XMR": 416.0}, call=XMR_CALL)
-    assert fake.markets_sent() == [("market", 77, 288, 413920, True, False)]  # $120 at $416: 0.288 XMR
-    assert [s[:3] for s in fake.sent if s[0] == "tp_sl"] == [("tp_sl", 77, 288)]  # all of it under its pair
+    send(a, signer, c, prices={"SOL": 100.0}, call=SOL_CALL)
+    assert fake.markets_sent() == [("market", 2, 1200, 99500, True, False)]  # $120 at $100: 1.2 SOL
+    assert [s[:3] for s in fake.sent if s[0] == "tp_sl"] == [("tp_sl", 2, 1200)]  # all of it under its pair
     assert fake.stops_sent() == []
-    assert fake.pos[77] == pytest.approx(-0.288) and a.acct["brackets"] == {"XMR": 5}
+    assert fake.pos[2] == pytest.approx(-1.2) and a.acct["brackets"] == {"SOL": 5}
+    assert fake.levs == [("leverage", 2, 25, 0)]  # 25 times, Lighter's highest on Solana, before its first order
 
 
-def test_a_testnet_without_xmr_hype_and_lit_skips_them_with_one_clear_line(fake, signer, caplog):
-    """Lighter testnet lists only BTC, ETH and SOL of these (28 November 2026): the agent says so once and trades the
+def test_a_testnet_without_hype_and_lit_skips_them_with_one_clear_line(fake, signer, caplog):
+    """Lighter testnet lists only BTC, ETH and SOL of these (6 December 2026): the agent says so once and trades the
     coins it can, never crashing on the others."""
     fake.listed = {"BTC", "ETH", "SOL"}
     caplog.set_level("INFO", logger="fuze")
     c = Clock()
     a = agent(fake, signer, c)
-    assert a.ex.absent == ["HYPE", "LIT", "XMR"]
+    assert a.ex.absent == ["HYPE", "LIT"]
     said = [r.getMessage() for r in caplog.records if "lists no" in r.getMessage()]
-    assert said == ["Lighter testnet lists no HYPE or LIT or XMR market: the agent does not trade them there."]
-    send(a, signer, c, prices={"BTC": 60000.0, "XMR": 416.0}, calls=[BTC_CALL, XMR_CALL])
-    assert [s[1] for s in fake.markets_sent()] == [1] and [s[1] for s in fake.sent if s[0] == "tp_sl"] == [1]
-    assert "The exchange lists no XMR market here: Monero is not traded." in a.last_reason
-    assert a.acct["absent"] == ["HYPE", "LIT", "XMR"] and 77 not in fake.pos
+    assert said == ["Lighter testnet lists no HYPE or LIT market: the agent does not trade them there."]
+    lit = call(coin="LIT", id=9, side="long", entry=2.5, tp=2.53, sl=2.47)
+    send(a, signer, c, prices={"BTC": 60000.0, "LIT": 2.5, "SOL": 100.0}, calls=[BTC_CALL, lit, SOL_CALL])
+    assert sorted(s[1] for s in fake.markets_sent()) == [1, 2] and sorted(s[1] for s in fake.sent if s[0] == "tp_sl") == [1, 2]
+    assert "The exchange lists no LIT market here: LIT is not traded." in a.last_reason
+    assert a.acct["absent"] == ["HYPE", "LIT"] and 120 not in fake.pos and fake.pos[2] == pytest.approx(-1.2)
 
 
 def test_a_coin_the_agent_does_not_know_is_said_once_and_never_traded(fake, signer, caplog):
@@ -616,53 +619,53 @@ def test_a_coin_the_agent_does_not_know_is_said_once_and_never_traded(fake, sign
 
 # --- a refused market: only that coin waits ------------------------------------------------------------------------
 
-XMR_REFUSED = RuntimeError("market order refused by Lighter: api key cannot trade this market")
+SOL_REFUSED = RuntimeError("market order refused by Lighter: api key cannot trade this market")
 
 
 def test_a_refused_coin_waits_and_the_others_reach_their_target(fake, signer, caplog):
-    """Lighter refuses every XMR order (an API key restricted to other markets): Bitcoin still reaches its target in
-    the same step (closing what an older agent held of it), XMR waits MISS_WAIT_S and is tried again, and the market is
+    """Lighter refuses every SOL order (an API key restricted to other markets): Bitcoin still reaches its target in
+    the same step (closing what an older agent held of it), SOL waits MISS_WAIT_S and is tried again, and the market is
     explained once."""
     caplog.set_level("INFO", logger="fuze")
-    fake.refuse = {77: XMR_REFUSED}
+    fake.refuse = {2: SOL_REFUSED}
     fake.pos[1] = -0.003  # an older agent's slow part: nothing wants it now
     c = Clock()
     a = agent(fake, signer, c)
-    xmr = {"prices": {"BTC": 60000.0, "XMR": 416.0}, "calls": [XMR_CALL]}  # XMR's call goes first
-    send(a, signer, c, **xmr)
-    assert [s[1] for s in fake.markets_sent()] == [77, 1]
-    assert fake.pos[1] == 0.0 and fake.pos.get(77, 0.0) == 0.0
-    assert "retry_at" not in a.memory and a.aside["XMR"] == pytest.approx(c.t + MISS_WAIT_S)
-    assert "Lighter refused the Monero order" in a.last_reason
+    sol = {"prices": {"BTC": 60000.0, "SOL": 100.0}, "calls": [SOL_CALL]}  # SOL's call goes first
+    send(a, signer, c, **sol)
+    assert [s[1] for s in fake.markets_sent()] == [2, 1]
+    assert fake.pos[1] == 0.0 and fake.pos.get(2, 0.0) == 0.0
+    assert "retry_at" not in a.memory and a.aside["SOL"] == pytest.approx(c.t + MISS_WAIT_S)
+    assert "Lighter refused the Solana order" in a.last_reason
     c.t += 10
-    send(a, signer, c, seq=2, **xmr)
-    assert len(fake.markets_sent()) == 2  # XMR waits, Bitcoin is where it should be
+    send(a, signer, c, seq=2, **sol)
+    assert len(fake.markets_sent()) == 2  # SOL waits, Bitcoin is where it should be
     c.t += MISS_WAIT_S
-    send(a, signer, c, seq=3, **xmr)
-    assert [s[1] for s in fake.markets_sent()] == [77, 1, 77]  # tried again, still refused
+    send(a, signer, c, seq=3, **sol)
+    assert [s[1] for s in fake.markets_sent()] == [2, 1, 2]  # tried again, still refused
     said = [r.getMessage() for r in caplog.records if "API key may trade" in r.getMessage()]
-    assert len(said) == 1 and said[0].startswith("Lighter refused the XMR order")
+    assert len(said) == 1 and said[0].startswith("Lighter refused the SOL order")
     fake.refuse = {}
     c.t += MISS_WAIT_S
-    send(a, signer, c, seq=4, **xmr)
-    assert fake.pos[77] == pytest.approx(-0.288) and fake.pos[1] == 0.0
+    send(a, signer, c, seq=4, **sol)
+    assert fake.pos[2] == pytest.approx(-1.2) and fake.pos[1] == 0.0
 
 
 def test_a_refused_close_is_tried_again_and_reported_every_time(fake, signer, caplog):
     caplog.set_level("INFO", logger="fuze")
-    fake.pos[77], fake.refuse = -0.24, {77: XMR_REFUSED}
+    fake.pos[2], fake.refuse = -0.24, {2: SOL_REFUSED}
     c = Clock()
     a = agent(fake, signer, c)
     for seq in (1, 2):
-        send(a, signer, c, seq=seq, call=BTC_CALL)  # the signal has no XMR call: close it
+        send(a, signer, c, seq=seq, call=BTC_CALL)  # the signal has no SOL call: close it
         c.t += MISS_WAIT_S
-    closes = [s for s in fake.markets_sent() if s[1] == 77]
-    assert closes == [("market", 77, 240, closes[0][3], False, True)] * 2  # tried again after the wait
-    said = [r.getMessage() for r in caplog.records if "reduces or closes the XMR position" in r.getMessage()]
+    closes = [s for s in fake.markets_sent() if s[1] == 2]
+    assert closes == [("market", 2, 240, closes[0][3], False, True)] * 2  # tried again after the wait
+    said = [r.getMessage() for r in caplog.records if "reduces or closes the SOL position" in r.getMessage()]
     assert len(said) == 2 and fake.pos[1] == pytest.approx(-0.002)  # reported each time; Bitcoin was not held up
     fake.refuse = {}
     send(a, signer, c, seq=3, call=BTC_CALL)
-    assert fake.pos[77] == 0.0
+    assert fake.pos[2] == 0.0
 
 
 def test_without_a_refusal_an_order_that_did_not_fill_still_stops_the_step(fake, signer):
@@ -670,8 +673,8 @@ def test_without_a_refusal_an_order_that_did_not_fill_still_stops_the_step(fake,
     still ends the step for every coin (the fill state is not known)."""
     c = Clock()
     a = agent(fake, signer, c)
-    send(a, signer, c, prices={"BTC": 60000.0, "XMR": 416.0}, calls=[BTC_CALL, XMR_CALL])
-    assert fake.pos[1] == pytest.approx(-0.002) and fake.pos[77] == pytest.approx(-0.288) and a.aside == {}
+    send(a, signer, c, prices={"BTC": 60000.0, "SOL": 100.0}, calls=[BTC_CALL, SOL_CALL])
+    assert fake.pos[1] == pytest.approx(-0.002) and fake.pos[2] == pytest.approx(-1.2) and a.aside == {}
     for knob in ("none", OSError("connection reset")):
         fake.pos, a.memory = {0: 0.0, 1: 0.0}, {"rev": None, "mode": a.mode}
         fake.fill, fake.refuse = ("none", {}) if knob == "none" else ("full", {1: knob})
@@ -695,15 +698,15 @@ def test_each_market_is_set_to_its_highest_leverage_once_before_its_first_order(
     """Lighter runs a market nobody set at its default (Bitcoin and Ether 20 times, where 50 is allowed): before the
     first order that opens on a market, the agent sets it to the highest Lighter allows there, from Lighter's market
     list, and records it. A close needs none, and nothing is sent twice, also across a restart."""
-    fake.pos[77] = -0.24  # an older agent's Monero position, with no call now: closed reduce-only
+    fake.pos[2] = -0.24  # an older agent's Solana position, with no call now: closed reduce-only
     c = Clock()
     a = agent(fake, signer, c)
     send(a, signer, c)
     # Bitcoin's before any order; Ether's after Bitcoin's order and pair, before its own order; none for the close
     assert fake.levs == [("leverage", 1, 50, 0), ("leverage", 0, 50, 2)]
-    assert fake.sent[:4] == [BTC_SELL, PAIR, ETH_SELL, ETH_PAIR] and fake.pos[77] == 0.0
+    assert fake.sent[:4] == [BTC_SELL, PAIR, ETH_SELL, ETH_PAIR] and fake.pos[2] == 0.0
     assert leverage_record() == {"BTC": (1, 50, 77), "ETH": (0, 50, 77)}
-    assert a.acct["leverage"] == {"ETH": 50, "BTC": 50, "HYPE": 20, "LIT": 5, "XMR": 10}  # what the sizes count
+    assert a.acct["leverage"] == {"ETH": 50, "BTC": 50, "HYPE": 20, "LIT": 5, "SOL": 25}  # what the sizes count
     c.t += 6
     send(a, signer, c, seq=2, rev=2, calls=[BTC_LONG, ETH_CALL])
     assert fake.pos[1] == pytest.approx(0.002) and len(fake.levs) == 2  # opened again on Bitcoin: already set
@@ -737,34 +740,34 @@ def test_the_leverage_is_set_again_when_lighters_highest_or_the_app_changes_it(f
 
 
 def test_a_refused_leverage_opens_nothing_on_that_market_and_the_others_carry_on(fake, signer, caplog):
-    """Lighter refuses to set Monero's leverage (its market is in isolated margin with a position, say): no Monero
-    order is sent at all, nothing is left in flight, Bitcoin opens, and Monero is tried again after MISS_WAIT_S."""
+    """Lighter refuses to set Solana's leverage (its market is in isolated margin with a position, say): no Solana
+    order is sent at all, nothing is left in flight, Bitcoin opens, and Solana is tried again after MISS_WAIT_S."""
     caplog.set_level("INFO", logger="fuze")
-    fake.lev_refuse = {77: RuntimeError("leverage refused by Lighter: invalid margin mode")}
+    fake.lev_refuse = {2: RuntimeError("leverage refused by Lighter: invalid margin mode")}
     c = Clock()
     a = agent(fake, signer, c)
-    both = {"prices": {"BTC": 60000.0, "XMR": 416.0}, "calls": [BTC_CALL, XMR_CALL]}
+    both = {"prices": {"BTC": 60000.0, "SOL": 100.0}, "calls": [BTC_CALL, SOL_CALL]}
     send(a, signer, c, **both)
-    assert fake.levs == [("leverage", 1, 50, 0), ("leverage", 77, 10, 2)]
-    assert [s[1] for s in fake.markets_sent()] == [1] and fake.pos.get(77, 0.0) == 0.0  # no Monero order sent
+    assert fake.levs == [("leverage", 1, 50, 0), ("leverage", 2, 25, 2)]
+    assert [s[1] for s in fake.markets_sent()] == [1] and fake.pos.get(2, 0.0) == 0.0  # no Solana order sent
     assert fake.pos[1] == pytest.approx(-0.002) and a.acct["brackets"] == {"BTC": 7}
-    assert a.aside["XMR"] == pytest.approx(c.t + MISS_WAIT_S) and "retry_at" not in a.memory
+    assert a.aside["SOL"] == pytest.approx(c.t + MISS_WAIT_S) and "retry_at" not in a.memory
     assert not (config.home() / "pending.json").exists() and leverage_record() == {"BTC": (1, 50, 77)}
     rows = [json.loads(x) for x in (config.home() / "trades.jsonl").read_text().splitlines()]
-    assert [r["coin"] for r in rows] == ["BTC"]  # nothing was sent on Monero, so nothing to record
-    assert ("Lighter did not set the Monero market to 10 times leverage in cross margin (leverage refused by Lighter: "
-            "invalid margin mode), so no XMR position is opened.") in a.last_reason
+    assert [r["coin"] for r in rows] == ["BTC"]  # nothing was sent on Solana, so nothing to record
+    assert ("Lighter did not set the Solana market to 25 times leverage in cross margin (leverage refused by Lighter: "
+            "invalid margin mode), so no SOL position is opened.") in a.last_reason
     assert "must be in cross margin" in a.last_reason and "The other coins carry on." in a.last_reason
     c.t += 10
     send(a, signer, c, seq=2, **both)
-    assert len(fake.levs) == 2  # Monero waits
+    assert len(fake.levs) == 2  # Solana waits
     fake.lev_refuse = {}
     c.t += MISS_WAIT_S
     send(a, signer, c, seq=3, **both)
-    assert fake.levs[-1] == ("leverage", 77, 10, len(fake.sent) - 2)  # then its order, then its pair
-    assert fake.pos[77] == pytest.approx(-0.288) and a.acct["brackets"] == {"BTC": 7, "XMR": 5}
+    assert fake.levs[-1] == ("leverage", 2, 25, len(fake.sent) - 2)  # then its order, then its pair
+    assert fake.pos[2] == pytest.approx(-1.2) and a.acct["brackets"] == {"BTC": 7, "SOL": 5}
     said = [r.getMessage() for r in caplog.records if r.levelname == "ERROR" and "did not set" in r.getMessage()]
-    assert len(said) == 1 and said[0].endswith("The other coins carry on; XMR is tried again every 60 s.")  # once
+    assert len(said) == 1 and said[0].endswith("The other coins carry on; SOL is tried again every 60 s.")  # once
 
 
 def test_the_margin_of_all_positions_stays_inside_a_small_balance(signer):

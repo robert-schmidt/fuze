@@ -44,7 +44,7 @@ fuze init [--risk-per-trade RISK_PER_TRADE] [--max-adds MAX_ADDS]
 | `--max-x` | Most you hold across coins, times your balance |
 | `--max-balance-usd` | Balance ceiling: the most of the account the agent counts as your balance, or `off` |
 | `--daily-loss` | Daily loss stop in percent, 1 to 50 |
-| `--coins` | The coins to follow, among BTC, ETH, HYPE, LIT, XMR: `BTC,ETH`, or `all` (standard) |
+| `--coins` | The coins to follow, among BTC, ETH, HYPE, LIT, SOL: `BTC,ETH`, or `all` (standard) |
 | `--activity-min` | 0 to 100, standard 0: the agent opens a call only when its coin's activity score was at or above this when we opened it (see [Limits](limits.md#activity-allowed)) |
 | `--activity-max` | 0 to 100, standard 100: ... and at or under this; not under `--activity-min` |
 | `--scalp-wait` | 0 to 10 percent, standard 0: open a call only once the price has moved this far against it from our entry (see [Limits](limits.md#the-short-term-wait)) |
@@ -57,7 +57,7 @@ fuze init [--risk-per-trade RISK_PER_TRADE] [--max-adds MAX_ADDS]
 At a terminal it first asks "Scalper or slow? Horizon 1 to 10." with what 1 and 10 mean (Enter keeps 1), then "Risk
 per trade: how much of your balance may one entry lose if its stop loss fills, in percent (0.1 to 10, standard 1)?",
 the adds per call, the cap per position, the exposure cap, the daily loss stop, "Which coins? BTC, ETH, HYPE, LIT,
-XMR, standard all five", and two questions for the activity allowed: "Lowest activity at which the agent opens" and
+SOL, standard all five", and two questions for the activity allowed: "Lowest activity at which the agent opens" and
 "Highest activity at which the agent opens". Enter keeps 0 and 100: the agent opens at any activity.
 
 It never replaces an existing config without `--force`, and without a terminal it always saves `simulation`. It says

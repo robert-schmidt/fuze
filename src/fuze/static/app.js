@@ -312,7 +312,7 @@ function orders(d) {
   put($("orders"), d.trades, () => {
     if (!d.trades.length) return h("li", {className: "empty", text: "No orders yet."});
     return d.trades.map(t => {
-      const u = num(t.units) ? t.units : 0, verb = u > 0 ? "Bought" : u < 0 ? "Sold" : "No fill:", name = {BTC: "Bitcoin", ETH: "Ether", XMR: "Monero"}[t.coin] || t.coin;
+      const u = num(t.units) ? t.units : 0, verb = u > 0 ? "Bought" : u < 0 ? "Sold" : "No fill:", name = {BTC: "Bitcoin", ETH: "Ether", SOL: "Solana", XMR: "Monero"}[t.coin] || t.coin;
       const head = `${verb} ${units(u || t.asked, t.coin)}${num(t.px) ? ` at ${px(t.px)} (${money(Math.abs(u) * t.px, 0)})` : ""}`;
       const sub = [KIND[t.kind] || t.kind, t.result && t.result !== "filled" ? t.result : "", num(t.asked) && t.asked !== u ? `asked ${units(t.asked, t.coin)}` : "", num(t.worst) ? `worst price ${px(t.worst)}` : "", t.mode && t.mode !== "simulation" ? t.mode : ""].filter(Boolean).join(", ");
       const res = num(t.pnl) && Math.abs(t.pnl) >= 0.005 ? h("span", {className: `res ${tone(t.pnl)}`, text: signed(t.pnl)}) : t.link ? h("span", {className: "res"}, out(t.link, "explorer")) : h("span", {className: "res"});

@@ -7,7 +7,7 @@ publishes the calls, never the account's sizes, and each follower's agent decide
 
 ## What the account trades
 
-The account trades **perpetual futures** ("perps") on Bitcoin (BTC), Ether (ETH), HYPE, LIT and Monero (XMR). A
+The account trades **perpetual futures** ("perps") on Bitcoin (BTC), Ether (ETH), HYPE, LIT and Solana (SOL). A
 perpetual future is a contract that tracks the coin's price with no expiry date. You can hold it **long** (you gain when
 the price rises) or **short** (you gain when it falls), and with **leverage**: a position larger than the money set
 aside for it.
@@ -21,7 +21,7 @@ says which money the account trades; see [The public record](../record/README.md
 
 | Holds | Decided by | Changes |
 |---|---|---|
-| [Short-term trades](short-term/README.md): Bitcoin, Ether, HYPE, LIT and Monero, at most one trade per coin, minutes to hours, each with its own take profit and stop loss | On each busy 5-minute candle, an AI (Claude Opus) reads the market and answers long, short or skip; one call answers every coin whose candle was busy at that close, and our own hand-written algorithm answers when the AI gives none | When a trade opens, adds, or ends at its take profit, stop loss or time limit |
+| [Short-term trades](short-term/README.md): Bitcoin, Ether, HYPE, LIT and Solana, at most one trade per coin, minutes to hours, each with its own take profit and stop loss | On each busy 5-minute candle, an AI (Claude Opus) reads the market and answers long, short or skip; one call answers every coin whose candle was busy at that close, and our own hand-written algorithm answers when the AI gives none | When a trade opens, adds, or ends at its take profit, stop loss or time limit |
 
 The account holds exactly these trades: one position per coin, nothing else. How it sends their orders and protects them
 is on [One position per coin](netting.md).

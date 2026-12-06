@@ -764,7 +764,7 @@ def _lighter_account(cfg, net: str):
                  "only that amount. Either way, only money you can afford to lose completely."))
         print(f"  2. Open {APP[net]}/apikeys with that account selected, press Generate API key, choose index 4, "
               "leave Maker only off" + ("" if net == "testnet" else ", and restrict the key to the markets "
-                                        "of the coins you follow (BTC, ETH, HYPE, LIT, XMR)") + ". Your wallet signs it.")
+                                        "of the coins you follow (BTC, ETH, HYPE, LIT, SOL)") + ". Your wallet signs it.")
         print("  3. The page shows the private key once, and your account index. Type both here. The key is hidden "
               "as you type, stored on this computer only, and never shown again. Never type your wallet's own key "
               "or recovery phrase anywhere.")
@@ -896,7 +896,7 @@ def _interview(cfg) -> dict:
         lambda t: {"max_x": _num(t)})
     ask("Daily loss stop, in percent of the balance (1 to 50)", f"{cfg['daily_loss_frac'] * 100:g}",
         lambda t: {"daily_loss_frac": _loss(_num(t))})
-    ask("Which coins? BTC, ETH, HYPE, LIT, XMR, standard all five", ",".join(cfg["coins"]),
+    ask("Which coins? BTC, ETH, HYPE, LIT, SOL, standard all five", ",".join(cfg["coins"]),
         lambda t: {"coins": _coins(t)})
     ask("Lowest activity at which the agent opens? 0 to 100, standard 0 (any hour). A coin's activity score says how "
         "busy its market is now against its own last six days: 0 is its quietest hour, 100 its busiest. 30 keeps the "
@@ -1084,7 +1084,7 @@ def _sizing_args(p) -> None:
     p.add_argument("--max-balance-usd", dest="max_balance_usd",
                    help='balance ceiling: the most of the account the agent counts as your balance, or "off"')
     p.add_argument("--daily-loss", dest="daily_loss", type=float, help="daily loss stop in percent, 1 to 50")
-    p.add_argument("--coins", help='the coins to follow, among BTC, ETH, HYPE, LIT, XMR: "BTC,ETH", or "all"')
+    p.add_argument("--coins", help='the coins to follow, among BTC, ETH, HYPE, LIT, SOL: "BTC,ETH", or "all"')
     p.add_argument("--activity-min", dest="activity_min", type=int,
                    help="0 to 100 (standard 0): the agent opens a call only when its coin's activity score was at "
                         "or above this when we opened it; 0 is the coin's quietest hour of its last six days, 100 its "

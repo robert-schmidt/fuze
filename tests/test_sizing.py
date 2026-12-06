@@ -115,10 +115,10 @@ def margin(usd, f, lev=None):
 
 def test_the_table_has_every_coins_highest_leverage_on_lighter():
     """As Lighter's mainnet market list showed it on 6 December 2026 (min_initial_margin_fraction 200, 200, 500,
-    2000, 1000): the simulation's table, and the fallback for a market the list gives none for."""
+    2000, 400): the simulation's table, and the fallback for a market the list gives none for."""
     from fuze.protocol import COINS
     from fuze.sizing import MARGIN_USE, MAX_LEVERAGE
-    assert MAX_LEVERAGE == {"BTC": 50.0, "ETH": 50.0, "HYPE": 20.0, "LIT": 5.0, "XMR": 10.0}
+    assert MAX_LEVERAGE == {"BTC": 50.0, "ETH": 50.0, "HYPE": 20.0, "LIT": 5.0, "SOL": 25.0}
     assert set(MAX_LEVERAGE) == set(COINS) and MARGIN_USE == 0.9
 
 
@@ -135,13 +135,12 @@ def test_lighters_highest_leverage_caps_a_coin_and_the_margin_scales_all():
     assert f["HYPE"] * 30000 == pytest.approx(18000)  # 20 times $1,000, then 90% of its margin
 
 
-def test_xmr_is_held_at_no_more_than_10_times_the_balance():
+def test_sol_is_held_at_no_more_than_25_times_the_balance():
     from fuze.sizing import MAX_LEVERAGE
-    assert MAX_LEVERAGE["XMR"] == 10.0
-    f, notes = fit({"XMR": 12000.0, "BTC": 1000.0}, cfg(max_x=25), 1000.0)
-    k = 900 / (10000 / 10 + 1000 / 50)
-    assert f["XMR"] == pytest.approx(10000 / 12000 * k) and f["BTC"] == pytest.approx(k)
-    assert notes == ["Cut XMR to 10 times your balance, the highest leverage Lighter allows on it.", MARGIN_NOTE]
+    assert MAX_LEVERAGE["SOL"] == 25.0
+    f, notes = fit({"SOL": 30000.0}, cfg(max_x=25), 1000.0)  # cut to $25,000, whose margin is $1,000: then to $900
+    assert f["SOL"] == pytest.approx(25000 / 30000 * 0.9)
+    assert notes == ["Cut SOL to 25 times your balance, the highest leverage Lighter allows on it.", MARGIN_NOTE]
 
 
 def test_the_margin_of_all_positions_together_stays_within_90_percent_of_the_balance():

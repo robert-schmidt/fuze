@@ -83,7 +83,7 @@ Lighter's market list gives each market's highest leverage. On 6 December 2026:
 | Ether | 50 times | $20 |
 | HYPE | 20 times | $50 |
 | LIT | 5 times | $200 |
-| Monero (XMR) | 10 times | $100 |
+| Solana (SOL) | 25 times | $40 |
 
 Before its first order that opens or adds on a market, the agent sets that market on your Lighter account to its
 highest leverage, in cross margin, once. A market nobody set runs at Lighter's default, which is lower (Bitcoin and

@@ -52,7 +52,7 @@ and the agent's public key with the signature.
 | `settings.max_adds` | Your adds per call, 0 to 10 |
 | `settings.max_x` | Your exposure cap, as a multiple of your balance |
 | `settings.daily_loss_frac` | Your daily loss stop (0.1 is 10%) |
-| `settings.coins` | The coins you follow, for example `["BTC", "ETH", "HYPE", "LIT", "XMR"]` |
+| `settings.coins` | The coins you follow, for example `["BTC", "ETH", "HYPE", "LIT", "SOL"]` |
 | `settings.activity_min`, `settings.activity_max` | Your activity allowed, each 0 to 100 (see [Limits](limits.md#activity-allowed)) |
 | `settings.horizon` | Your horizon, 1 (scalper) to 10 (slow), since agent 0.10.0 (see [Limits](limits.md#horizon)) |
 | `settings.ceiling` | Yes or no: whether a balance ceiling is set (never its amount) |
@@ -72,7 +72,7 @@ filled on the exchange.
 
 | Field | What it is |
 |---|---|
-| `coin` | `BTC`, `ETH`, `HYPE`, `LIT` or `XMR` |
+| `coin` | `BTC`, `ETH`, `HYPE`, `LIT` or `SOL` |
 | `side` | `buy` or `sell` |
 | `why` | `open`, `add`, `reduce`, `close`, `tp` (take profit), `sl` (stop loss), `stop` (emergency stop) or `flatten`. When the agent cannot tell a take profit from a stop loss it says `close` |
 | `part` | `scalp`: the order is on a call the agent follows (opening, adding to, turning or closing it). Left out for an emergency stop |

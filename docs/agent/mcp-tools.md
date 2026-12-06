@@ -56,9 +56,9 @@ no tool changes them: the user does, with `fuze share` in a terminal.
 status()
 -> {"mode": "simulation", "mode_in_words": "simulation (a simulated account, no money)",
     "account": {"balance": 1000.04, "positions": {"BTC": -0.00145}, "brackets": {"BTC": 4411}},
-    "risk_per_trade": 1.0, "max_adds": 4, "horizon": 1, "coins": ["BTC", "ETH", "HYPE", "LIT", "XMR"],
+    "risk_per_trade": 1.0, "max_adds": 4, "horizon": 1, "coins": ["BTC", "ETH", "HYPE", "LIT", "SOL"],
     "activity_min": 30, "activity_max": 100,
-    "activity": {"BTC": 12, "ETH": 41, "HYPE": 23, "LIT": 9, "XMR": 64},
+    "activity": {"BTC": 12, "ETH": 41, "HYPE": 23, "LIT": 9, "SOL": 64},
     "calls": [{"coin": "BTC", "id": 4411, "side": "short", "confidence": 0.55, "entries": 1, "entry": 90950.0,
                "tp": 90500.0, "sl": 91400.0, "opened": 1795859100, "activity": 71}],
     "waiting": [],
@@ -161,7 +161,7 @@ lower_limits(risk_per_trade=0.5)
     it loses $7.50, 0.75% of the balance."]}
 
 lower_limits(coins=["BTC", "ETH"])
--> {"coins": ["BTC", "ETH"], ...}   # the running agent closes what it holds of HYPE, LIT and XMR
+-> {"coins": ["BTC", "ETH"], ...}   # the running agent closes what it holds of HYPE, LIT and SOL
 
 lower_limits(activity_min=30)
 -> {"activity_min": 30, ...}   # the agent stays out of quiet hours; nothing held is closed

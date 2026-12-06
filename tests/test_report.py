@@ -91,7 +91,7 @@ def test_envelopes_verify_and_carry_only_fields_from_the_contract(fuze_home):
     st = hello["settings"]
     assert set(st) <= SETTINGS and st["cap"] is True and st["ceiling"] is False
     assert (st["risk_per_trade"], st["max_adds"], st["horizon"]) == (1.0, 4, 1)
-    assert st["coins"] == ["BTC", "ETH", "HYPE", "LIT", "XMR"] and not {"percent", "size_mode", "risk_allowed"} & set(st)
+    assert st["coins"] == ["BTC", "ETH", "HYPE", "LIT", "SOL"] and not {"percent", "size_mode", "risk_allowed"} & set(st)
     tp, close = wire.payloads()[3:5]
     assert (tp["part"], tp["risk"]) == ("scalp", 0.75) and "part" not in close and "risk" not in close
     assert hello["handle"] == "https://github.com/Octo"

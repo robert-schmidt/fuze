@@ -53,8 +53,8 @@ A live message from our account carries a price on every coin it has one for, an
 
 ```json
 {"v": 4, "seq": 812, "rev": 57, "ts": 1795860000.123, "expires": 1795860060.123, "source": "paper", "state": "live",
- "prices": {"BTC": 90950.0, "ETH": 3010.5, "HYPE": 34.12, "LIT": 2.59, "XMR": 416.25},
- "activity": {"BTC": 58, "ETH": 41, "HYPE": 23, "LIT": 9, "XMR": 64},
+ "prices": {"BTC": 90950.0, "ETH": 3010.5, "HYPE": 34.12, "LIT": 2.59, "SOL": 59.01},
+ "activity": {"BTC": 58, "ETH": 41, "HYPE": 23, "LIT": 9, "SOL": 64},
  "calls": [{"coin": "BTC", "id": 4411, "side": "short", "confidence": 0.55, "entries": 2, "entry": 90950.0,
             "tp": 90500.0, "sl": 91400.0, "opened": 1795859100, "activity": 71},
            {"coin": "LIT", "id": 4412, "side": "long", "confidence": 0.6, "entries": 1, "entry": 2.59,
@@ -70,7 +70,7 @@ A live message from our account carries a price on every coin it has one for, an
 | `ts`, `expires` | unix seconds. `ts` rises with every message and **is the replay guard**. A message is valid until `expires` (60 s after `ts`); a heartbeat comes every 5 s |
 | `source` | the account we trade: `paper` (practice money), `testnet`, `mainnet`. Independent of the follower's own mode: since the signal carries no size, a follower in any mode (simulation, testnet, mainnet) can follow any source; an agent should say so when its mode risks more real money than the source |
 | `state` | `live`: follow `calls`. `flat`: we closed everything by hand and are staying out (an emergency stop of ours); close and stay out. Our daily loss stop and a switch of our account are not `flat`: our calls then end one by one as we close them. `offline`: we have no fresh reading of our account; hold what you have, open nothing new |
-| `prices` | one price per coin, keyed by its symbol (BTC, ETH, HYPE, LIT, XMR), in our account's prices: the prices our take profit and stop loss rest at on Lighter, so a follower's checks of a stop against the price read right. A coin is present when the server has its price; an `offline` message may carry none |
+| `prices` | one price per coin, keyed by its symbol (BTC, ETH, HYPE, LIT, SOL), in our account's prices: the prices our take profit and stop loss rest at on Lighter, so a follower's checks of a stop against the price read right. A coin is present when the server has its price; an `offline` message may carry none |
 | `activity` | optional: per coin, a whole number from 0 to 100, how busy the coin's market is now against its own last six days (see [What the activity score means](#what-the-activity-score-means)). It moves with the hour and makes no new `rev`. A coin is left out when the server does not know it |
 | `calls` | the calls our account holds: a list, possibly empty, at most one per coin |
 | `calls[i].coin` | the coin's symbol, one that has a price in `prices` |
@@ -141,7 +141,7 @@ opens is the user's choice.
 
 This is how agent 0.11.0 uses it. Everything about the follower's money is decided in the agent, from its own settings:
 `risk_per_trade` (0.1 to 10, in percent of its balance, standard 1), `max_adds` (0 to 10, standard 4), `horizon` (1,
-the scalper, to 10, slow; standard 1), `coins` (among BTC, ETH, HYPE, LIT, XMR, standard all five), the activity
+the scalper, to 10, slow; standard 1), `coins` (among BTC, ETH, HYPE, LIT, SOL, standard all five), the activity
 allowed (`activity_min` and `activity_max`, 0 to 100, standard 0 and 100) and its caps.
 
 For each coin:
@@ -164,7 +164,7 @@ where the confidence factor rises in a straight line from 1 at confidence 0.50 t
 factor is `f` below. So a full stop loss on one entry costs `risk_per_trade` percent of the balance at confidence 0.50
 and horizon 1. A position is the sum of its entries, each fixed when taken. Then the agent's caps apply: cap per
 position, the highest leverage Lighter allows on each coin's market (from Lighter's market list; on 6 December 2026
-BTC and ETH 50, HYPE 20, LIT 5, XMR 10), the exposure cap `max_x` across coins, the margin of all positions together
+BTC and ETH 50, HYPE 20, LIT 5, SOL 25), the exposure cap `max_x` across coins, the margin of all positions together
 (each one's value over that leverage) within 90% of the balance, the balance ceiling, the daily loss stop and the
 smallest order. On Lighter the agent sets each market to that leverage, cross margin, before it opens there.
 

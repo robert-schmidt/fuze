@@ -6,7 +6,7 @@ says what it was, why it stopped, and what is left of it.
 
 ## What it was
 
-Every 4 hours, for Bitcoin, Ether, HYPE, LIT and Monero, one rule for every coin:
+Every 4 hours, for Bitcoin, Ether, HYPE, LIT and Solana, one rule for every coin:
 
 - **Direction:** the coin's return over the last 14, 30 and 60 days, each up (+1) or down (-1), averaged.
 - **Size:** from 1 December 2026, 10% of the balance as margin at 10x: a position worth 1 times the balance, long above

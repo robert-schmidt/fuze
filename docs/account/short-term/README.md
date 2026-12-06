@@ -26,12 +26,12 @@ hours, each with its own take profit and stop loss. The pages follow one trade f
 
 | Question | Answer at the time of writing |
 |---|---|
-| Coins | Bitcoin, Ether, HYPE, LIT and Monero (XMR), each with its own trade (at most one per coin) |
+| Coins | Bitcoin, Ether, HYPE, LIT and Solana (SOL), each with its own trade (at most one per coin) |
 | When it looks | When a 5-minute candle closes on about 1.5 times the average volume of the 20 before |
 | Who decides | Claude Opus, in one call for every coin whose candle was busy at that 5-minute close; our algorithm decides a coin when the AI has no answer for it (the call failed, took too long, or left the coin out), and its answer is kept beside the AI's on every call |
 | Sides | Long or short |
 | Take profit / stop loss | About 1.5% / 1% from the average entry by default; never a stop more than 1% from it |
 | Time limit | 8 hours |
-| Leverage | Bitcoin and Ether 20x to 40x, from the decider's confidence (Lighter allows 50x); HYPE 20x; LIT 5x (the most Lighter allows on each of these two) |
+| Leverage | Bitcoin and Ether 20x to 40x, from the decider's confidence (Lighter allows 50x); HYPE 20x; LIT 5x; Solana 25x (the most Lighter allows on each of these three) |
 | Margin per entry | A fixed share of the balance (5% at the time of writing) |
 | Entries per position | Up to 5 |

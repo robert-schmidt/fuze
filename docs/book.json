@@ -1,6 +1,6 @@
 {
   "title": "FUZE docs",
-  "description": "How FUZE works: signed trading calls on Bitcoin, Ether, HYPE, LIT and Monero (XMR) futures, each traded first on our own account as its track record, and the open-source agent and MCP server that decide on them on your own account, by your own settings.",
+  "description": "How FUZE works: signed trading calls on Bitcoin, Ether, HYPE, LIT and Solana (SOL) futures, each traded first on our own account as its track record, and the open-source agent and MCP server that decide on them on your own account, by your own settings.",
   "language": "en",
   "plugins": ["-sharing"],
   "styles": {

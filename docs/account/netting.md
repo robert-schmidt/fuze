@@ -6,7 +6,7 @@ This page explains how the short-term trades become orders on one account, and w
 
 One process does all the trading. Every second it reads the short-term trades:
 
-- **Each coin's target** (Bitcoin, Ether, HYPE, LIT, Monero) = that coin's short-term trade, when one is open, and 0
+- **Each coin's target** (Bitcoin, Ether, HYPE, LIT, Solana) = that coin's short-term trade, when one is open, and 0
   otherwise. The short-term trades of all coins together stay under 12 times the balance: a new trade or add gets the
   room that is left, whole, in part or not at all, and an open trade is never cut.
 

@@ -11,7 +11,7 @@ version of the repository's `SECURITY.md`.
 |---|---|
 | A forged signal | Every message is signed (Ed25519) and checked against a key built into the agent's code. The key is never fetched from the server; a new one comes only in a new release |
 | A replayed or delayed signal | The timestamp of the newest accepted message is kept on disk (`guard.json`); anything not newer is dropped, also after a restart. Expired messages, messages that claim to live longer than 60 seconds, and messages from the future are dropped |
-| A malformed signal | After the signature, every field is checked: types, finite numbers, prices above 0, well-formed coin names (at most 32), at most one call per coin, a side, a confidence from 0.5 to 1, the take profit on the winning side of the stop loss, activity scores 0 to 100 when present, known states; one malformed part drops the whole message. A coin other than BTC, ETH, HYPE, LIT and XMR is then ignored, never opened. A message of an earlier version is refused. A call whose stop is on the wrong side or more than 1.5% away is not opened. The signal carries no size: what the agent holds is sized from your own settings and bounded by your caps |
+| A malformed signal | After the signature, every field is checked: types, finite numbers, prices above 0, well-formed coin names (at most 32), at most one call per coin, a side, a confidence from 0.5 to 1, the take profit on the winning side of the stop loss, activity scores 0 to 100 when present, known states; one malformed part drops the whole message. A coin other than BTC, ETH, HYPE, LIT and SOL is then ignored, never opened. A message of an earlier version is refused. A call whose stop is on the wrong side or more than 1.5% away is not opened. The signal carries no size: what the agent holds is sized from your own settings and bounded by your caps |
 | A compromised FUZE server or signing key | A valid signature proves who signed, not that the trade is wise. Your limits bound the damage: risk per trade, adds per call, cap per position, exposure cap against your real balance, daily loss stop. The signal carries no size and cannot loosen them. The agent's reports carry no key and no balance, and nothing the server answers reaches a decision, so it cannot read your account |
 | A network attacker | HTTPS with certificate checks always on; redirects refused; responses size-limited |
 | The signal goes quiet | No valid message for 60 seconds: hold and open nothing new; optionally close everything after `stale_flat_min`. On Lighter each position rests under its take profit and stop loss on the exchange |
@@ -45,7 +45,7 @@ this, and well-behaved ones follow it; it is a rule, not a barrier.
 - a Lighter **account of its own**, holding only the money you want to trade and can afford to lose: a wallet used
   for nothing else, or a sub-account. The agent's balance ceiling (`fuze limits --max-balance-usd`) keeps positions
   small when an account holds more, but only an account that holds no more is a hard limit;
-- an API key **restricted to the markets of the coins you follow** (BTC, ETH, HYPE, LIT, XMR, or fewer). Per Lighter's documentation such a key can only create, modify
+- an API key **restricted to the markets of the coins you follow** (BTC, ETH, HYPE, LIT, SOL, or fewer). Per Lighter's documentation such a key can only create, modify
   and cancel orders in those markets; withdrawals and transfers fail;
 - never your wallet's private key or recovery phrase anywhere near FUZE or a chat.
 

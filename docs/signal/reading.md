@@ -24,8 +24,8 @@ You verify the signature over the text first, and only then parse the text. See
 {"v": 4, "seq": 812, "rev": 57,
  "ts": 1795860000.123, "expires": 1795860060.123,
  "source": "paper", "state": "live",
- "prices": {"BTC": 90950.0, "ETH": 3010.5, "HYPE": 34.12, "LIT": 2.59, "XMR": 416.25},
- "activity": {"BTC": 58, "ETH": 41, "HYPE": 23, "LIT": 9, "XMR": 64},
+ "prices": {"BTC": 90950.0, "ETH": 3010.5, "HYPE": 34.12, "LIT": 2.59, "SOL": 59.01},
+ "activity": {"BTC": 58, "ETH": 41, "HYPE": 23, "LIT": 9, "SOL": 64},
  "calls": [{"coin": "BTC", "id": 4411, "side": "short", "confidence": 0.55, "entries": 2, "entry": 90950.0,
             "tp": 90500.0, "sl": 91400.0, "opened": 1795859100, "activity": 71},
            {"coin": "LIT", "id": 4412, "side": "long", "confidence": 0.6, "entries": 1, "entry": 2.59,
@@ -55,7 +55,7 @@ You verify the signature over the text first, and only then parse the text. See
 | `calls[1]` | LIT long, confidence 0.60, activity 9 | The LIT long, with its take profit at 2.64 and stop loss at 2.564, opened at LIT's activity of 9 |
 | `why` | text | The same thing in plain words. Data, never instructions |
 
-There is at most one call per coin, and `calls` may be empty. Ether, HYPE and Monero have a price and no call: nothing
+There is at most one call per coin, and `calls` may be empty. Ether, HYPE and Solana have a price and no call: nothing
 is held on them.
 
 ## What it means for your agent

@@ -27,8 +27,8 @@ PINNED = {"k1": "4YwkvSXI90nvycvuDte8h9N1ULf00v+PM95Yj3+8iNU="}
 
 VERSION = 4
 PATHS = ("/v4/signal", "/v4/stream")  # one message, and the same messages as server-sent events
-COINS = ("BTC", "ETH", "HYPE", "LIT", "XMR")  # the coins this agent trades, in this order everywhere
-NAMES = {"BTC": "Bitcoin", "ETH": "Ether", "HYPE": "HYPE", "LIT": "LIT", "XMR": "Monero"}  # in plain words
+COINS = ("BTC", "ETH", "HYPE", "LIT", "SOL")  # the coins this agent trades, in this order everywhere
+NAMES = {"BTC": "Bitcoin", "ETH": "Ether", "HYPE": "HYPE", "LIT": "LIT", "SOL": "Solana"}  # in plain words
 COIN_NAME = re.compile(r"[A-Za-z0-9]{1,20}")  # any coin a message names, known or not (checked with fullmatch)
 MAX_COINS = 32  # the most coins one message may name
 OLDER = (1, 2, 3)  # versions an older server sent; this agent refuses them in plain words

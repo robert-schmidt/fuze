@@ -19,7 +19,7 @@ typed at a terminal, or `--confirm RAISE` when you ask your AI tool to do it.
 | Close after no signal | `--stale-flat-min` | off, or minutes | off | Close everything after this long without a live signal (`fuze limits` only) |
 | Activity allowed | `--activity-min`, `--activity-max` | 0 to 100, whole numbers, lowest not above highest | 0 and 100 | The agent opens a call only when the activity its coin had when we opened it is in this range (below) |
 | Short-term wait | `--scalp-wait` | 0 to 10 (percent) | 0 | A call is opened only once the price has moved this far against it from our entry (below) |
-| Coins | `--coins` | among BTC, ETH, HYPE, LIT, XMR, or `all` | all five | The coins the agent follows; any other is closed and never opened (below) |
+| Coins | `--coins` | among BTC, ETH, HYPE, LIT, SOL, or `all` | all five | The coins the agent follows; any other is closed and never opened (below) |
 
 When a cap cuts a coin's position, its take profit and stop loss are sized to what is held. The signal can never loosen
 any of these: it carries no size at all, only our calls.
@@ -28,7 +28,7 @@ More limits come from Lighter and are not settings:
 
 - **Each coin's highest leverage.** No coin is held at more than the highest leverage Lighter allows on its market
   times your counted balance. On 6 December 2026 Lighter's market list gave Bitcoin 50, Ether 50, HYPE 20, LIT 5 and
-  Monero (XMR) 10; on Lighter the agent reads them from that list, so they follow Lighter's changes. When this cuts a
+  Solana (SOL) 25; on Lighter the agent reads them from that list, so they follow Lighter's changes. When this cuts a
   coin, `fuze status` says "Cut LIT to 5 times your balance, the highest leverage Lighter allows on it."
 - **The margin of everything together.** A position's margin is its value divided by its coin's highest leverage
   ($1,000 of LIT holds $200, $1,000 of Bitcoin $20). All of them together are kept within 90% of your counted balance;
@@ -113,19 +113,20 @@ opens. A narrower range opens fewer calls: it skips their losses and their gains
 
 ## Coins
 
-`coins` lists the coins the agent follows, among BTC, ETH, HYPE, LIT and XMR (Monero); the standard is all five. Give them with commas
+`coins` lists the coins the agent follows, among BTC, ETH, HYPE, LIT and SOL (Solana); the standard is all five. Give them with commas
 or spaces, in any case: `fuze limits --coins BTC,ETH`, or `--coins all`. A coin left out is wanted at 0: the agent never
 opens it, and closes what it holds of it. `fuze status` says "HYPE is not among your coins: what you hold of it is
 closed."
 
 Removing a coin lowers risk and needs no confirmation; adding one back asks you to type `RAISE`. When the exchange you
-trade on lists no market for a coin (Lighter testnet lists no HYPE, LIT or Monero market), the agent says "The exchange
-lists no XMR market here: Monero is not traded." and follows the others.
+trade on lists no market for a coin (Lighter testnet lists no HYPE or LIT market), the agent says "The exchange
+lists no LIT market here: LIT is not traded." and follows the others.
 
 A settings file that already lists its coins keeps them: an agent set up with 0.6.x to follow BTC, ETH, HYPE and LIT
-still follows those four, and adding Monero is `fuze limits --coins all` (it asks you to type `RAISE`). A settings file
+still follows those four, and adding Solana is `fuze limits --coins all` (it asks you to type `RAISE`). A settings file
 with no `coins` at all (written before 0.6.0) keeps the four 0.6.x followed for it: BTC, ETH, HYPE and LIT. Only a new
-setup follows all five.
+setup follows all five. A settings file that lists Monero (XMR), which FUZE no longer calls since 6 December 2026, is
+read with Solana (SOL) in its place (0.13.0); that is not a raise.
 
 ## The balance ceiling
 

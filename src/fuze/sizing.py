@@ -22,10 +22,10 @@ STOP_FLOOR = 0.005  # ponytail: an entry is sized as if its stop were at least 0
 CONF_FULL = 0.60  # the confidence at which the size doubles (our account: leverage from 20x at 0.50 to 40x at 0.60)
 EXAMPLE = {"confidence": 0.55, "stop": 0.01}  # the worked example: a call at confidence 0.55 with its stop 1% away
 # The highest leverage Lighter allows on each market, 10,000 over its min_initial_margin_fraction, as Lighter's mainnet
-# market list (orderBookDetails) showed it on 6 December 2026: 200, 200, 500, 2000 and 1000 ten-thousandths. Exchange
+# market list (orderBookDetails) showed it on 6 December 2026: 200, 200, 500, 2000 and 400 ten-thousandths. Exchange
 # data, not a rule. On Lighter the agent reads these from the market list itself and sets each market to them before it
 # opens there (lighter_venue); this table is for the simulation, `fuze limits`, and a market the list gives none for.
-MAX_LEVERAGE = {"BTC": 50.0, "ETH": 50.0, "HYPE": 20.0, "LIT": 5.0, "XMR": 10.0}
+MAX_LEVERAGE = {"BTC": 50.0, "ETH": 50.0, "HYPE": 20.0, "LIT": 5.0, "SOL": 25.0}
 # Headroom: the price moves between sizing and the fill, and a small loss must not bring maintenance margin near
 MARGIN_USE = 0.9  # the margin of all positions together stays within 90% of the counted balance
 LABELS = {"risk_per_trade": "risk per trade", "max_adds": "adds per call", "max_position_usd": "cap per position", "max_x": "exposure cap", "max_balance_usd": "balance ceiling",

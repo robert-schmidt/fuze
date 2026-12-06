@@ -11,7 +11,7 @@ its own settings whether to open, add, turn or close, and how big.
 ## In one paragraph
 
 Every 5 seconds, and the moment anything changes, our signer publishes a small message: per coin (BTC, ETH, HYPE, LIT
-and XMR, that is Monero), our call, if any: long or short, its confidence, how many entries it has,
+and SOL, that is Solana), our call, if any: long or short, its confidence, how many entries it has,
 its average entry, its take profit and its stop loss; each coin's price; an activity score for each coin; and a
 sentence saying the same in plain words. Each message is signed with a private key that never leaves our trading side.
 Anyone can check the signature against the public key printed in these docs and built into the agent.

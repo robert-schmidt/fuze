@@ -25,7 +25,7 @@ Every message is checked in this order; anything that fails is dropped without a
    at all when the state is flat or offline. An activity score, on a coin or on a call, is optional; when it is there it
    must be a whole number from 0 to 100. One malformed coin drops the whole message. The full list is in
    [the protocol](../PROTOCOL.md#rules).
-6. A coin the agent does not trade (anything but Bitcoin, Ether, HYPE, LIT and Monero) passes the same checks and is
+6. A coin the agent does not trade (anything but Bitcoin, Ether, HYPE, LIT and Solana) passes the same checks and is
    then ignored: the agent never opens it and says so once in its log, "The signal names DOGE, which this agent does
    not know; it is ignored. A newer agent may trade it."
 
@@ -88,7 +88,7 @@ is the sum of its entries. Then, every step:
 
 1. it is cut to your cap per position, if you set one;
 2. it is cut to the highest leverage Lighter allows on its market times your counted balance (on 6 December 2026:
-   Bitcoin and Ether 50, HYPE 20, LIT 5, Monero 10, read from Lighter's market list);
+   Bitcoin and Ether 50, HYPE 20, LIT 5, Solana 25, read from Lighter's market list);
 3. if the coins together exceed your exposure cap (`max_x` times your balance), all are scaled down; positions held at a
    horizon above 1 count first, and only what is left goes to the calls being opened;
 4. if their margin together (each position's value divided by its coin's highest leverage) is more than 90% of your
@@ -205,9 +205,9 @@ far as ours, our add and our turn are not followed, and the short is held until 
   trade the coin, then place its new pair. A turn is two orders: a reduce-only close, then the new side. The pair is
   always cancelled before any order on its coin, so an old take profit or stop loss can never fill against the new
   side. If an order does not fill in full, the agent stops there, and the coins it did not reach keep their pairs.
-- Markets are found by their symbol on Lighter (mainnet: BTC 1, ETH 0, HYPE 24, LIT 120, XMR 77). A coin with no
-  market on that network is said and not traded: on 28 November 2026 Lighter testnet listed Bitcoin and Ether but not
-  HYPE, LIT or Monero.
+- Markets are found by their symbol on Lighter (mainnet: BTC 1, ETH 0, HYPE 24, LIT 120, SOL 2). A coin with no
+  market on that network is said and not traded: on 6 December 2026 Lighter testnet listed Bitcoin, Ether and Solana
+  but not HYPE or LIT.
 - Lighter allows 60 requests a minute per account, orders included. In a quiet minute the agent stays at 30 or fewer
   with a call on every coin. With several pairs resting, it reads each coin's orders less often (with five pairs, each
   every 25 seconds). A take profit or stop loss that fills is still seen within 5 seconds, because the position moves;

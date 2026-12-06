@@ -130,11 +130,11 @@ def test_current_balance(fuze_home):
 def test_coins_defaults_and_rules(fuze_home):
     config.ensure_home()
     (fuze_home / "config.json").write_text('{"mode": "simulation", "percent": 5.0}')  # a 0.5.0 config without them
-    cfg = config.load()  # never chose its coins: the four 0.6.x followed for it, not Monero by surprise
+    cfg = config.load()  # never chose its coins: the four 0.6.x followed for it, not a fifth by surprise
     assert cfg["risk_per_trade"] == 0.5 and cfg["coins"] == ["BTC", "ETH", "HYPE", "LIT"]
     assert config.save(cfg)["coins"] == ["BTC", "ETH", "HYPE", "LIT"] and config.load()["coins"] == cfg["coins"]
     (fuze_home / "config.json").unlink()
-    assert config.load()["coins"] == ["BTC", "ETH", "HYPE", "LIT", "XMR"]  # a brand-new config: all five
+    assert config.load()["coins"] == ["BTC", "ETH", "HYPE", "LIT", "SOL"]  # a brand-new config: all five
     assert config.validate({"coins": ["LIT", "BTC", "LIT"]})["coins"] == ["BTC", "LIT"]  # fixed order, no repeats
     for bad, why in (({"coins": []}, "at least one"), ({"coins": ["DOGE"]}, "among BTC"), ({"coins": "BTC"}, "list"),
                      ({"coins": ["btc"]}, "among BTC")):
@@ -153,8 +153,26 @@ def test_a_stored_four_coin_config_keeps_four_and_a_fresh_one_has_five(fuze_home
     assert config.load()["coins"] == four
     assert config.save({**config.load(), "max_x": 2.0})["coins"] == four and config.load()["coins"] == four
     (fuze_home / "config.json").unlink()
-    assert config.load()["coins"] == ["BTC", "ETH", "HYPE", "LIT", "XMR"]
-    assert config.validate({"coins": ["XMR"]})["coins"] == ["XMR"]
+    assert config.load()["coins"] == ["BTC", "ETH", "HYPE", "LIT", "SOL"]
+    assert config.validate({"coins": ["SOL"]})["coins"] == ["SOL"]
+    with pytest.raises(ValueError, match="among BTC"):
+        config.validate({"coins": ["XMR"]})  # FUZE no longer calls Monero
+
+
+def test_a_saved_config_with_monero_reads_solana_in_its_place(fuze_home):
+    """0.13.0: FUZE calls Solana instead of Monero. A saved list with XMR gets SOL in its place, never twice (no raise:
+    one coin for the other); a list without XMR is left as it is; the file itself changes at the next save."""
+    config.ensure_home()
+    for saved, read in ((["BTC", "ETH", "HYPE", "LIT", "XMR"], ["BTC", "ETH", "HYPE", "LIT", "SOL"]), (["XMR"], ["SOL"]),
+                        (["BTC", "XMR", "SOL"], ["BTC", "SOL"]), (["ETH", "XMR"], ["ETH", "SOL"]),
+                        (["BTC", "ETH"], ["BTC", "ETH"])):
+        config.write_json(fuze_home / "config.json", {**config.DEFAULTS, "coins": saved})
+        assert config.load()["coins"] == read
+        assert config.read_json(fuze_home / "config.json")["coins"] == saved  # read, not written
+    config.save(config.load())
+    assert config.read_json(fuze_home / "config.json")["coins"] == ["BTC", "ETH"]
+    config.write_json(fuze_home / "config.json", {**config.DEFAULTS, "coins": ["XMR"]})
+    assert config.save(config.load())["coins"] == ["SOL"] and config.read_json(fuze_home / "config.json")["coins"] == ["SOL"]
 
 
 def test_the_activity_range_is_two_whole_numbers_from_0_to_100_lowest_first():

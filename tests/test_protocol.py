@@ -123,7 +123,7 @@ MALFORMED = [
     _mut(["prices"], {}),  # a live message prices its coins
     # calls
     _mut(["calls"], {}), _mut(["calls"], None), _mut(["calls", 0], "BTC"),
-    _mut(["calls", 0, "coin"], "SOL"), _mut(["calls", 0, "coin"], ["BTC"]), _mut(["calls", 0, "coin"], {}),
+    _mut(["calls", 0, "coin"], "DOGE"), _mut(["calls", 0, "coin"], ["BTC"]), _mut(["calls", 0, "coin"], {}),
     _mut(["calls", 0, "id"], "7"), _mut(["calls", 0, "id"], -1), _mut(["calls", 0, "id"], 7.5),
     _mut(["calls", 0, "side"], "sell"), _mut(["calls", 0, "side"], None),
     _mut(["calls", 0, "confidence"], 0.49), _mut(["calls", 0, "confidence"], 1.01),
@@ -141,7 +141,7 @@ MALFORMED = [
     payload(state="offline"),
     # activity
     _mut(["activity"], {"BTC": 101}), _mut(["activity"], {"BTC": 50.0}), _mut(["activity"], {"BTC": True}),
-    _mut(["activity"], {"SOL": 50}),  # a coin with no price
+    _mut(["activity"], {"DOGE": 50}),  # a coin with no price
     _mut(["activity"], []),
 ]
 
@@ -164,13 +164,13 @@ def test_a_long_call_and_the_confidence_range():
 
 def test_five_coins_with_a_call_each(tmp_path, signer):
     g = Guard(tmp_path / "g.json", signer.keys)
-    prices = {"BTC": 90000.0, "ETH": 3000.0, "HYPE": 34.0, "LIT": 2.5, "XMR": 416.0}
+    prices = {"BTC": 90000.0, "ETH": 3000.0, "HYPE": 34.0, "LIT": 2.5, "SOL": 100.0}
     calls = [{"coin": c, "id": i, "side": "short" if i % 2 else "long", "confidence": 0.5 + i / 10, "entries": 1,
               "entry": px, "tp": px * (0.99 if i % 2 else 1.01), "sl": px * (1.01 if i % 2 else 0.99), "opened": 900.0}
              for i, (c, px) in enumerate(prices.items())]
-    msg = g.accept(signer.envelope(payload(prices=prices, calls=calls, activity={"BTC": 0, "XMR": 100})), 1010.0)
+    msg = g.accept(signer.envelope(payload(prices=prices, calls=calls, activity={"BTC": 0, "SOL": 100})), 1010.0)
     assert [k["coin"] for k in msg["calls"]] == list(COINS) and msg["ignored"] == []
-    assert msg["activity"] == {"BTC": 0, "XMR": 100}
+    assert msg["activity"] == {"BTC": 0, "SOL": 100}
 
 
 def test_nan_and_infinity_rejected(tmp_path, signer):

@@ -6,7 +6,7 @@
 
 **F**utures signals, **U**ser-side, **Z**ero-custody **E**xecution.
 
-FUZE publishes signed trading calls on Bitcoin, Ether, HYPE, LIT and Monero (XMR) perpetual futures. Each call is
+FUZE publishes signed trading calls on Bitcoin, Ether, HYPE, LIT and Solana (SOL) perpetual futures. Each call is
 one coin, long or short, with a confidence from 0.50 to 1, its entries, its average entry, its take profit and its stop
 loss, and never an amount.
 
@@ -91,7 +91,7 @@ your mode risks more real money than the account you follow, for example real mo
 - **Keys**: `fuze keys testnet` (or `mainnet`) asks your Lighter account index, the API key's index and the API key
   itself (80 hexadecimal characters), hidden as you type; a key of the wrong shape is refused and nothing is saved. The key goes into your OS keyring (with the `keyring` package) or else a file only you can
   read in `~/.fuze`. It is never printed, logged, shown to an AI tool, or accepted as a command-line argument. Use an
-  API key restricted to the markets of the coins you follow (BTC, ETH, HYPE, LIT, XMR), on a sub-account holding only what you can lose:
+  API key restricted to the markets of the coins you follow (BTC, ETH, HYPE, LIT, SOL), on a sub-account holding only what you can lose:
   [docs/lighter-setup.md](docs/lighter-setup.md).
 - **The rehearsal** (`fuze rehearse`, testnet): opens a small Bitcoin position, places the emergency stop for one
   half and a take profit and stop loss for the other, cancels them and closes the position, confirming every step by
@@ -292,7 +292,7 @@ where a key is stored. Links lead to [fuze.trade](https://fuze.trade) (our publi
    is on the wrong side, a call is not opened and an add not followed. `fuze status` says each skip in plain words.
 4. Each entry is sized from your **risk per trade** (see [How big are my positions](#how-big-are-my-positions)), then
    the position is cut to your cap per position and to the highest leverage Lighter allows on its coin times your
-   balance (BTC and ETH 50, HYPE 20, LIT 5, XMR 10 on 6 December 2026, read from Lighter's market list), then the total
+   balance (BTC and ETH 50, HYPE 20, LIT 5, SOL 25 on 6 December 2026, read from Lighter's market list), then the total
    across coins is cut down to your `max_x` if it is larger, and all are scaled down if their margin together (each
    position's value over that leverage) is more than 90% of your balance. On Lighter the agent sets each market to that
    leverage, cross margin, before its first order there. Changes smaller than the larger of $10 and 2% of your balance
@@ -354,7 +354,7 @@ stop loss are sized to what is held. More in [docs/agent/sizing.md](docs/agent/s
 | `daily_loss_frac` | 1% – 50% | 10% | if the balance falls this much in a UTC day, close everything until the next UTC day |
 | `stale_flat_min` | off, or minutes | off | close everything after this long without a live signal |
 | `horizon` | 1 – 10 | 1 | 1, the scalper: each call held as our account holds it. Higher: opened at a smaller size (half at 10) under its own take profit and stop loss further out (ten times ours at 10) and held until one fills. A new horizon applies to the next calls |
-| `coins` | among BTC, ETH, HYPE, LIT, XMR | all five | the coins followed; any other is wanted at 0 |
+| `coins` | among BTC, ETH, HYPE, LIT, SOL | all five | the coins followed; any other is wanted at 0 |
 | `activity_min`, `activity_max` | 0 – 100, the lowest not above the highest | 0 and 100 | the activity allowed: a coin's activity score (how busy its market is now against its own last six days) when a call opened must be in this range for the agent to open it. Nothing held is closed because of it. The standard opens at any activity |
 | `scalp_wait` | 0 – 10 percent | 0 | open a call only once the price has moved this far against it from our entry |
 
@@ -428,7 +428,7 @@ mistakes. They are **not** a barrier against a program that already runs as you 
 fake a terminal and type the words, edit the files in `~/.fuze`, or change FUZE's own code, and it could equally read
 your API key. `AGENTS.md` tells coding agents not to, but that is a request, not a lock. The protection for money is
 on the exchange side: give FUZE a Lighter sub-account that holds only what you are willing to lose, and an API key that
-cannot withdraw: one restricted to the markets of the coins you follow (BTC, ETH, HYPE, LIT, XMR), which per Lighter's docs can only create, modify and cancel
+cannot withdraw: one restricted to the markets of the coins you follow (BTC, ETH, HYPE, LIT, SOL), which per Lighter's docs can only create, modify and cancel
 orders there (an unrestricted key can still withdraw to your own wallet; no API key alone can send funds to another
 owner). See [docs/lighter-setup.md](docs/lighter-setup.md). **Do not give an AI tool unattended shell access on a machine that
 holds a mainnet key.**

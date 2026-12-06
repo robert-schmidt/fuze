@@ -31,8 +31,8 @@ def mainnet_home(now: float | None = None, pid: int | None = None, key_file: boo
                                              "steps": [{"step": s, "ok": True} for s in modes.STEPS]})
     link = "https://app.lighter.xyz/explorer/accounts/281474"
     sig = {"v": 4, "seq": 90211, "rev": 412, "ts": now - 3, "expires": now + 57, "source": "paper", "state": "live",
-           "prices": {"BTC": 58520.0, "ETH": 1642.4, "HYPE": 34.12, "LIT": 2.59, "XMR": 416.25},
-           "activity": {"BTC": 63, "ETH": 48, "HYPE": 12, "LIT": 31},  # XMR's activity: not known
+           "prices": {"BTC": 58520.0, "ETH": 1642.4, "HYPE": 34.12, "LIT": 2.59, "SOL": 59.01},
+           "activity": {"BTC": 63, "ETH": 48, "HYPE": 12, "LIT": 31},  # SOL's activity: not known
            "calls": [{"coin": "BTC", "id": 796, "side": "short", "confidence": 0.58, "entries": 2, "entry": 58911.0,
                       "tp": 58029.0, "sl": 59180.0, "opened": now - 3 * 3600, "activity": 71},
                      {"coin": "ETH", "id": 795, "side": "long", "confidence": 0.51, "entries": 1, "entry": 1630.1,
@@ -55,7 +55,7 @@ def mainnet_home(now: float | None = None, pid: int | None = None, key_file: boo
         "server": "https://fuze.trade", "account_link": link, "note": modes.realer_note("mainnet", "paper"),
         "reason": "Following revision 412: the agent aims for BTC short $4,348 (call 796, 2.02% of the balance at its "
                   "stop loss), ETH long $1,071 (call 795, 1.46% of the balance at its stop loss), HYPE none, LIT none, "
-                  "XMR none. The HYPE call opened at activity 12, under your lowest of 20: not followed.",
+                  "SOL none. The HYPE call opened at activity 12, under your lowest of 20: not followed.",
         "flags": {"pause": False, "flatten": False},
         "account": {"balance": 2431.8, "positions": {"BTC": -0.0743, "ETH": 0.652},
                     "brackets": {"BTC": 796, "ETH": 795}},
@@ -64,7 +64,7 @@ def mainnet_home(now: float | None = None, pid: int | None = None, key_file: boo
         "book": {"BTC": {"entry": 58911.0, "mark": 58520.0}, "ETH": {"entry": 1630.1, "mark": 1642.4}},
         "protected": prots,
         "day": day, "day_start": 2460.0, "stopped_day": None, "min_change_usd": 48.64,
-        "wanted": {"BTC": -0.0743, "ETH": 0.652, "HYPE": 0.0, "LIT": 0.0, "XMR": 0.0},
+        "wanted": {"BTC": -0.0743, "ETH": 0.652, "HYPE": 0.0, "LIT": 0.0, "SOL": 0.0},
         "waiting": {}})
     tx = "0x" + "c3" * 32
     rows = [{"t": now - 3 * 3600, "mode": "mainnet", "coin": "BTC", "asked": -0.0371, "units": -0.0371,
