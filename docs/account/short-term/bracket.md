@@ -80,6 +80,8 @@ cut losses short.
 
 ## In the signal
 
-The short-term part of the position travels in the signal with its take profit and stop loss (`scalp.tp`, `scalp.sl`).
-A follower's agent places the same bracket on its own exchange, so that part stays protected even when the agent or the
-signal is down. When the stop moves, the signal carries the new price and the agent places the pair again at it. See [How following works](../../agent/following.md).
+The short-term trade travels in the signal with its take profit and stop loss (`scalp.tp`, `scalp.sl`). A follower's
+agent at horizon 1 places the same bracket on its own exchange, so the trade stays protected even when the agent or the
+signal is down; when the stop moves, the signal carries the new price and the agent places the pair again at it. At a
+slower horizon the agent places a wider bracket of its own and keeps it (see
+[Limits: Horizon](../../agent/limits.md#horizon)). See [How following works](../../agent/following.md).

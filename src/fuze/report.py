@@ -170,7 +170,7 @@ def settings_of(cfg) -> dict:
          "ceiling": cfg.get("max_balance_usd") is not None, "cap": cfg.get("max_position_usd") is not None}
     if cfg["size_mode"] == "percent":  # in fixed mode the share is not in use; the fixed amount is dollars: never sent
         s["percent"] = cfg["percent"]
-    for k in ("risk_allowed", "coins", "activity_min", "activity_max"):  # config.validate adds the defaults
+    for k in ("risk_allowed", "coins", "activity_min", "activity_max", "horizon"):  # config.validate adds the defaults
         if k in cfg:
             s[k] = list(cfg[k]) if k == "coins" else cfg[k]
     return s

@@ -56,4 +56,6 @@ closing early made no measurable difference. See [What the tests found](../../re
 
 ## In the account
 
-Only the short-term book adds this way. The [slow trend position](../trend.md) is sized once when it opens and then held.
+Every add is part of the coin's one short-term trade, and the signal publishes the trade with its adds. A follower at
+horizon 1 follows them; a follower at a slower horizon holds the size it opened with (see
+[Limits: Horizon](../../agent/limits.md#horizon)).

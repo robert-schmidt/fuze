@@ -6,7 +6,7 @@
 
 ## Part 1: The account and its signal
 
-* [One account, two books](account/README.md)
+* [The account](account/README.md)
 * [The short-term trades](account/short-term/README.md)
   * [What triggers a look](account/short-term/trigger.md)
   * [What the AI is shown and asked](account/short-term/ai.md)
@@ -15,8 +15,8 @@
   * [The bracket: take profit, stop loss, time limit](account/short-term/bracket.md)
   * [Leverage and size](account/short-term/leverage-size.md)
   * [Adding to a position](account/short-term/adding.md)
-* [The slow trend position](account/trend.md)
-* [How the two books become one account](account/netting.md)
+* [One position per coin](account/netting.md)
+* [The slow trend position (until 6 December 2026)](account/trend.md)
 * [Data sources](data/README.md)
   * [Exchange feeds](data/exchanges.md)
   * [Market context](data/context.md)

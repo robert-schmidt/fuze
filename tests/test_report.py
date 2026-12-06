@@ -23,7 +23,7 @@ CONTRACT = {"hello": BASE | {"settings", "handle"}, "beat": BASE | {"equity", "x
             "trade": BASE | {"coin", "side", "why", "part", "risk", "x", "px", "ref", "rev", "late", "result"},
             "prove": BASE | {"wallet"}, "bye": BASE}
 SETTINGS = {"size_mode", "percent", "max_x", "daily_loss_frac", "ceiling", "cap", "risk_allowed", "coins",
-            "activity_min", "activity_max"}
+            "activity_min", "activity_max", "horizon"}
 
 
 class Wire:
@@ -258,7 +258,7 @@ def test_a_sender_that_always_raises_changes_nothing_in_trading(fuze_home, signe
 
     rep = Reporter(config.validate({}), home=config.ensure_home(), send=boom)
     a = signal_run(rep, signer)
-    assert a.acct["positions"]["BTC"] == pytest.approx(-0.003) and a.acct["brackets"] == {"BTC": 7}
+    assert a.acct["positions"]["BTC"] == pytest.approx(-0.002) and a.acct["brackets"] == {"BTC": 7}
     time.sleep(0.2)
     assert rep.thread.is_alive()
 
@@ -272,7 +272,7 @@ def test_a_sender_that_hangs_never_holds_up_trading(fuze_home, signer):
         for _ in range(500):
             a._beat(1020.0, {})
         assert time.monotonic() - t0 < 5
-        assert a.acct["positions"]["BTC"] == pytest.approx(-0.003) and len(rep.q) <= report.QUEUE
+        assert a.acct["positions"]["BTC"] == pytest.approx(-0.002) and len(rep.q) <= report.QUEUE
         assert any(x["kind"] == "trade" for x in rep.q)
     finally:
         release.set()
@@ -300,7 +300,7 @@ def test_a_full_run_reports_hello_trades_a_beat_and_bye(fuze_home):
     t = threading.Thread(target=agent.run, args=(stop,), daemon=True)
     t.start()
     deadline = time.time() + 10
-    while time.time() < deadline and len(rec.of("trade")) < 3:
+    while time.time() < deadline and len(rec.of("trade")) < 2:
         time.sleep(0.05)
     stop.set()
     t.join(5)
@@ -308,19 +308,17 @@ def test_a_full_run_reports_hello_trades_a_beat_and_bye(fuze_home):
     names = [n for n, _, _ in rec.calls]
     assert names[0] == "hello" and names[-1] == "bye" and names.count("hello") == 1 and "beat" in names
     trades = [(a, kw) for a, kw in rec.of("trade")]
-    assert [(a[0], a[1], a[2]) for a, _ in trades] == [("BTC", "sell", "open"), ("ETH", "sell", "open"),
-                                                       ("BTC", "buy", "reduce")]  # revision 2 ends the short-term trade
-    (btc, kw), (eth, kw2), (close, kw3) = trades
-    assert btc[3] == pytest.approx(0.18, rel=1e-3) and btc[4] == pytest.approx(60000 * (1 - 0.0001))  # the fill price
+    # revision 2 ends the short-term trade, and with it the position; Ether has only a trend part, never followed
+    assert [(a[0], a[1], a[2]) for a, _ in trades] == [("BTC", "sell", "open"), ("BTC", "buy", "close")]
+    (btc, kw), (close, kw3) = trades
+    assert btc[3] == pytest.approx(0.12, rel=1e-3) and btc[4] == pytest.approx(60000 * (1 - 0.0001))  # the fill price
     assert kw["ref"] == 60000.0 and kw["rev"] == 1 and kw["late"] == 0.0 and kw["result"] is None
-    assert eth[3] == pytest.approx(0.04, rel=1e-3) and kw2["ref"] == 2000.0
-    assert (kw2["part"], kw2["risk"]) == ("trend", 6)  # Ether has only its trend part
+    assert (kw["part"], kw["risk"]) == ("scalp", 12)  # the short-term trade explains the opening
     # a close's fill price is not known: the result is worked out at the reference price, from the entry
     assert kw3["rev"] == 2 and kw3["result"] == pytest.approx(-0.002 * (60000 - 59994) / 1000 * 100, rel=1e-2)
     assert (kw3["part"], kw3["risk"]) == ("scalp", 12)  # the part that explains it, and the score it had
-    assert kw.get("part") is None and kw.get("risk") is None  # opening both parts at once: no single part explains it
     balance, units, prices = kw3["snap"]
-    assert units == {"BTC": pytest.approx(-0.001, rel=1e-3), "ETH": pytest.approx(-0.02)} and prices["ETH"] == 2000.0
+    assert not any(units.values()) and prices["BTC"] == 60000.0
     beat = rec.of("beat")[0][0]
     assert beat[3] == "no_signal"  # the first step comes from the tampered message, which is dropped
 
@@ -349,17 +347,17 @@ def test_a_stop_loss_found_filled_is_reported(fuze_home, signer):
 
 def test_an_emergency_stop_found_filled_is_reported(fuze_home, signer):
     from fake_lighter import FakeLighter
-    from test_lighter import Clock, agent, send
+    from test_lighter import BTC_SC, Clock, agent, by_hand, send
     fake, c, rec = FakeLighter(), Clock(), Recorder()
     a = agent(fake, signer, c)
     a.reporter = rec
-    send(a, signer, c)
+    by_hand(a, signer, c, fake)  # 0.0003 BTC added by hand rests under an emergency stop
     fake.stop_out(1, "guard")
     c.t += 6
-    send(a, signer, c, seq=2)
+    send(a, signer, c, seq=3, scalp=BTC_SC)
     args, kw = next((args, kw) for args, kw in rec.of("trade") if args[2] == "stop")
-    assert args[:2] == ("BTC", "buy") and args[4] == 72000.0 and kw["part"] == "trend"
-    assert args[3] == pytest.approx(0.001 * 72000 / 1000, rel=1e-2)
+    assert args[:2] == ("BTC", "buy") and args[4] == 72000.0 and kw["part"] == "trend" and kw["risk"] is None
+    assert args[3] == pytest.approx(0.0003 * 72000 / 1000, rel=1e-2)
 
 
 # --- the share commands --------------------------------------------------------------------------------------------
@@ -448,7 +446,7 @@ def test_share_prove_github_and_lighter(fuze_home, monkeypatch, wire, capsys):
 
 def test_init_asks_public_or_private_and_says_what_is_sent(fuze_home, monkeypatch, capsys):
     from test_cli import answers
-    answers(monkeypatch, "", "", "", "", "", "", "", "", "", "", "yes", "github.com/octo", "")
+    answers(monkeypatch, "", "", "", "", "", "", "", "", "", "", "", "yes", "github.com/octo", "")
     assert cli.main(["init"]) == 0
     c = config.load()
     assert c["public"] is True and c["handle"] == "https://github.com/octo"

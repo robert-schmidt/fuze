@@ -19,13 +19,14 @@ Three things make that worth doing even without an edge:
 
 ## What this means for you
 
-> **Warning:** if you follow the account, you follow the short-term trades too, and our tests say that part loses a
-> little after costs. Your limits size it; they do not remove it.
+> **Warning:** if you follow the account, you follow its short-term trades, and our tests say they lose a little after
+> costs. Your limits size them; they do not remove that.
 
-The account's position includes both books. A follower cannot pick only the slow trend today. If you follow, do it in
-simulation or with test money, and read [Risks, plainly](../risks.md).
+Since 6 December 2026 the account holds only the short-term trades; the slow trend is no longer held (see
+[The slow trend position](../account/trend.md)). A higher horizon in your agent holds the same trades longer, with a
+wider take profit and stop loss; it is not the slow trend. If you follow, do it in simulation or with test money, and
+read [Risks, plainly](../risks.md).
 
 ## When it would change
 
-If a short-term rule ever passes the standard on [How we test](method.md), it would run in shadow first. If none does
-and the account moves to real money, the plan is to start with the trend weighted most heavily.
+If a short-term rule ever passes the standard on [How we test](method.md), it would run in shadow first.

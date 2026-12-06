@@ -18,6 +18,13 @@ now, and on each short-term trade, how busy its coin's market was when the trade
 not a new version: an agent that does not know them ignores them (see
 [What the activity score means](#what-the-activity-score-means)). Agent 0.8.0 reads them.
 
+**Since 6 December 2026 `trend.x` is 0 and `trend.score` is 0 on every coin.** Our account no longer holds a slow trend
+part: an exchange account holds one position per coin at one leverage, so the slow part and the short-term trades only
+netted against each other (see [The slow trend position](account/trend.md)). Each coin's `x` is now its scalp's `x`, or
+0. The `trend` field stays because version 3 requires it, and every rule below holds unchanged; this is not a new
+version. Agents 0.9.x close the slow parts they held when they read it; agent 0.10.0 ignores the trend part and follows
+the scalps at the user's horizon (see [How an agent uses it](#how-an-agent-uses-it)).
+
 Reading the signal sends nothing: these endpoints take no input. The agent reports its trades and results on a
 separate endpoint, signed with a key of its own, never with a key, a balance or a dollar amount; see
 [What your agent reports](agent/sharing.md). Nothing in a report reaches the signal or the signer.
@@ -48,13 +55,15 @@ The signature covers the payload **text**. Verify first, parse after. Never re-s
 {"v": 3, "seq": 812, "rev": 57, "ts": 1795860000.123, "expires": 1795860060.123,
  "source": "paper", "state": "live",
  "targets": {
-   "BTC":  {"x": -0.4712, "px": 90950.0, "trend": {"x": -0.0212, "score": 20}, "activity": 58},
-   "ETH":  {"x": -0.0331, "px": 3010.5,  "trend": {"x": -0.0331, "score": 20}, "activity": 41},
-   "HYPE": {"x": 0.0,     "px": 34.12,   "trend": {"x": 0.0,     "score": 0},  "activity": 23},
-   "LIT":  {"x": 0.021,   "px": 2.59,    "trend": {"x": 0.021,   "score": 13}, "activity": 9},
-   "XMR":  {"x": 0.2273,  "px": 416.25,  "trend": {"x": 0.2273,  "score": 16}, "activity": 64}},
- "scalps": [{"coin": "BTC", "x": -0.45, "tp": 90500.0, "sl": 91400.0, "id": 4411, "score": 5, "activity": 71,
-             "lev": 20, "entry": 90950.0}],
+   "BTC":  {"x": -0.4712, "px": 90950.0, "trend": {"x": 0.0, "score": 0}, "activity": 58},
+   "ETH":  {"x": 0.0,     "px": 3010.5,  "trend": {"x": 0.0, "score": 0}, "activity": 41},
+   "HYPE": {"x": 0.0,     "px": 34.12,   "trend": {"x": 0.0, "score": 0}, "activity": 23},
+   "LIT":  {"x": 0.3012,  "px": 2.59,    "trend": {"x": 0.0, "score": 0}, "activity": 9},
+   "XMR":  {"x": 0.0,     "px": 416.25,  "trend": {"x": 0.0, "score": 0}, "activity": 64}},
+ "scalps": [{"coin": "BTC", "x": -0.4712, "tp": 90500.0, "sl": 91400.0, "id": 4411, "score": 5, "activity": 71,
+             "lev": 20, "entry": 90950.0},
+            {"coin": "LIT", "x": 0.3012, "tp": 2.64, "sl": 2.564, "id": 4412, "score": 7, "activity": 9,
+             "lev": 5, "entry": 2.59}],
  "why": "We hold short 0.47 times the balance on Bitcoin, ..."}
 ```
 
@@ -69,7 +78,7 @@ The signature covers the payload **text**. Verify first, parse after. Never re-s
 | `targets` | one entry per coin, keyed by its symbol: BTC, ETH, HYPE, LIT, XMR. A coin is present when the server has its price |
 | `targets[coin].x` | the whole position on that coin, divided by our balance. Negative is short. `0` means none |
 | `targets[coin].px` | the price `x` was computed at. While the coin has a short-term trade it is in Lighter's prices, the same prices as that trade's `tp` and `sl` |
-| `targets[coin].trend` | `{"x", "score"}`: the part of the coin's position with no take profit and stop loss of its own (the slow trend part). It carries the emergency stop only. Optional `id`: a whole number that changes only when the server changes its slow part (opens, closes, turns or cuts it). While it and the side are the same, hold the units you gave the part: `trend.x` also moves with the price and the server's balance |
+| `targets[coin].trend` | `{"x", "score"}`: the part of the coin's position with no take profit and stop loss of its own (the slow trend part). It carries the emergency stop only. Since 6 December 2026 it is `{"x": 0.0, "score": 0}` on every coin. Optional `id`: a whole number that changes only when the server changes its slow part (opens, closes, turns or cuts it). While it and the side are the same, hold the units you gave the part: `trend.x` also moves with the price and the server's balance |
 | `targets[coin].activity` | optional: a whole number from 0 to 100, how busy the coin's market is now against its own last six days (see [What the activity score means](#what-the-activity-score-means)). It moves with the hour and makes no new `rev`, as `px` does not. Left out when the server does not know it |
 | `scalps` | the short-term trades: a list, possibly empty, at most one per coin. Each is the part of that coin's position with its own take profit `tp` and stop loss `sl` (prices on Lighter, where our account trades: the levels our own account rests there), with its `x`, its `id` (a new one for every new trade) and its `score`. `lev` (the leverage the trade was opened with) is for people reading the page; `entry` (its average entry price, optional) is where a follower's `scalp_wait` is measured from; a follower sizes from `x` alone |
 | `scalps[i].activity` | optional: the activity its coin had when that short-term trade opened. Fixed for its `id`, like its `score`: later adds never change it. Left out when the server does not know it, for example for a trade that opened before the score existed |
@@ -118,7 +127,7 @@ the balance.
 - A short-term trade: `round(10 × |x at open| × 103 / 100)`, that is 10.3 times its multiple at open. The 103 is a stop
   at most 1% from the entry (100 basis points, the widest stop the rules allow) plus 3 for costs.
 - A trend part: `round(78.5 × |x| × yearly volatility)`, taken from the trend book's own decision, so it moves only
-  every 4 hours.
+  every 4 hours. Since 6 December 2026 every trend part is 0 and scores 0.
 
 **The score orders how much a part can lose. It does not say how likely a part is to win; nothing we measured does.**
 A low score is not a sign of a good trade, and a high score is not a sign of a bad one.
@@ -144,16 +153,32 @@ opens is the user's choice.
 
 ## How an agent uses it
 
-Each agent has four settings for this: `risk_allowed` (0 to 100, standard 60), `coins` (a list among BTC, ETH, HYPE,
-LIT, XMR, standard all five), and the activity allowed, `activity_min` and `activity_max` (whole numbers from 0 to 100,
-standard 0 and 100, `activity_min` not above `activity_max`). For each coin:
+This is how agent 0.10.0 uses it. Each agent has five settings for this: `horizon` (a whole number from 1, the scalper,
+to 10, slow; standard 1), `risk_allowed` (0 to 100, standard 60), `coins` (a list among BTC, ETH, HYPE, LIT, XMR,
+standard all five), and the activity allowed, `activity_min` and `activity_max` (whole numbers from 0 to 100, standard
+0 and 100, `activity_min` not above `activity_max`). From the horizon `h` it takes a bracket factor
+`m = 10^((h-1)/9)` and a size share `f = m^-0.3`: 1 and 1 at horizon 1, 10 and 0.5 at horizon 10. A scalp's score at the
+horizon is `min(100, round(score × m × f))`. For each coin:
 
 - not known to the agent: ignored, as above; the agent wants 0 of it and never opens it.
 - not in `coins`: the agent wants 0 of it. It never opens it, closes what it holds of it, and ignores its scalp.
-- in `coins`: `want = (trend.x if trend.score <= risk_allowed else 0) + (scalp.x if there is one and scalp.score <=
-  risk_allowed and activity_min <= scalp.activity <= activity_max else 0)`. A part is followed whole or skipped whole.
-  A scalp the agent takes keeps its take profit and stop loss; a scalp it skips gets none. The part left without a take
-  profit and stop loss carries the emergency stop.
+- in `coins`: the trend part is ignored. `want = scalp.x × f` if there is a scalp, its score at the horizon is at most
+  `risk_allowed`, and `activity_min <= scalp.activity <= activity_max`; otherwise 0. A scalp is followed whole or
+  skipped whole.
+
+What the agent does with a scalp it follows:
+
+- Its `tp` and `sl` must pass the agent's checks: `sl` on the losing side of the price and at most 1.5% from it, `tp` on
+  the winning side. Otherwise it is not opened.
+- At horizon 1 the agent rests the scalp's own `tp` and `sl` on the exchange, moves them when the signal does, follows
+  the scalp's adds, and closes it when the signal does.
+- Above horizon 1 the agent opens on the scalp at `f` of the size and rests its own `tp` and `sl`, each `m` times as far
+  from the price at which it opens as the scalp's (and at most half the price away). It holds that position until one
+  of them fills: later revisions of the scalp (adds, moved levels, its close) and the next scalp on that coin do not
+  change it. A position keeps the horizon it opened at. A `flat` state, removing the coin from `coins`, and the agent's
+  own daily loss stop, `stale_flat_min` and flatten close it.
+- Anything a pair does not cover (a slow part an older agent held, a few units within the pair's slack) carries the
+  emergency stop.
 
 The activity allowed decides when the agent opens:
 
@@ -161,16 +186,15 @@ The activity allowed decides when the agent opens:
 - With a narrower range, a scalp is followed whole when the activity it opened at is inside the range and skipped
   whole otherwise. This is decided once, like the risk rule, and it never flips while the trade is open. A scalp whose
   `activity` the message does not carry is skipped.
-- The trend part has no opening moment of its own. While the coin's `activity` now is outside the range, the agent
-  does not open the trend part or make it larger: it keeps what it already holds of it, on the same side, and still
-  makes it smaller or closes it when the signal does. When the activity is back inside the range the agent catches up,
-  at the next new `rev` or at its own five-minute re-check. A coin whose `activity` the message does not carry counts as
-  outside.
-- The activity score never closes anything: it decides only whether a part is opened or made larger.
+- The activity score never closes anything: it decides only whether a scalp is opened.
 
 Then the agent's own limits apply exactly as before: share of balance or fixed amount, cap per position, exposure cap,
-balance ceiling, daily loss stop and the smallest order. Our own account takes every part, at every activity: it is the
-source, and an agent with a risk allowed of 100 and an activity allowed from 0 to 100 does the same.
+balance ceiling, daily loss stop and the smallest order. Positions held above horizon 1 count first against the
+exposure cap and are not resized by it. Our own account takes every scalp, at every activity: it is the source, and an
+agent at horizon 1 with a risk allowed of 100 and an activity allowed from 0 to 100 does the same.
+
+Agents 0.8.0 to 0.9.x take the trend part too, as `want = (trend.x if trend.score <= risk_allowed else 0) + (scalp.x
+...)`; with every trend part at 0 since 6 December 2026, that adds nothing and they close what they held of it.
 
 ## What an agent must check, in this order
 
@@ -190,9 +214,8 @@ Anything that fails is dropped without acting. With no valid message for 60 s th
 A follower's position value for a coin is `want × percent/100 × its own balance` (a share of its balance) or
 `want × fixed_usd` (a fixed amount), then cut to its own cap per position and exposure cap; units = value / price. The
 limits are local and the signal cannot loosen them. A follower must not hold a constant dollar size regardless of `x`:
-when a short-term trade closes, `x` shrinks but keeps its sign, and such a follower would never exit that part. Each
-short-term part should rest under its own stop loss and take profit **on the exchange**, so it stays protected when the
-agent or the signal is down.
+when a short-term trade closes, `x` goes to 0, and such a follower would never exit. Each trade should rest under its
+own stop loss and take profit **on the exchange**, so it stays protected when the agent or the signal is down.
 
 ## Older versions
 

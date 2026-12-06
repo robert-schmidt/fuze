@@ -54,6 +54,7 @@ and the agent's public key with the signature.
 | `settings.risk_allowed` | Your risk allowed, 0 to 100 (see [Limits](limits.md#risk-allowed)) |
 | `settings.coins` | The coins you follow, for example `["BTC", "ETH", "HYPE", "LIT", "XMR"]` |
 | `settings.activity_min`, `settings.activity_max` | Your activity allowed, each 0 to 100 (see [Limits](limits.md#activity-allowed)) |
+| `settings.horizon` | Your horizon, 1 (scalper) to 10 (slow), since agent 0.10.0 (see [Limits](limits.md#horizon)) |
 | `settings.ceiling` | Yes or no: whether a balance ceiling is set (never its amount) |
 | `settings.cap` | Yes or no: whether a cap per position is set (never its amount) |
 | `handle` | Your X or GitHub profile link. Only when public and set |
@@ -74,8 +75,8 @@ filled on the exchange.
 | `coin` | `BTC`, `ETH`, `HYPE`, `LIT` or `XMR` |
 | `side` | `buy` or `sell` |
 | `why` | `open`, `add`, `reduce`, `close`, `tp` (take profit), `sl` (stop loss), `stop` (emergency stop) or `flatten`. When the agent cannot tell a take profit from a stop loss it says `close` |
-| `part` | `scalp` (the short-term part) or `trend`, when one part explains the trade |
-| `risk` | That part's risk score, 0 to 100, when one part explains the trade |
+| `part` | `scalp` (a short-term trade), or `trend` when the agent closes a slow part an older agent opened |
+| `risk` | That trade's risk score at your horizon, 0 to 100, when one part explains the trade |
 | `x` | The trade's size as a multiple of your balance |
 | `px` | The fill price; where the agent cannot know it, the price the order was sent at |
 | `ref`, `rev` | The signal's price and revision the order followed |

@@ -7,9 +7,9 @@ follows that signal:
 Then the caps: `max_position_usd` on any one coin, the highest leverage Lighter allows on that coin's market
 (MAX_LEVERAGE) × the counted balance, and `max_x` × the counted balance across coins.
 
-Which parts of the signal follow at all is decided before (follow.decide): a part whose risk score is above
-`risk_allowed`, or a coin not in `coins`, is wanted at 0; a part is not opened or enlarged while its coin's activity
-is outside `activity_min` to `activity_max`.
+Which trades of the signal follow at all is decided before (follow.decide): a trade whose risk score at the user's
+horizon is above `risk_allowed`, or a coin not in `coins`, is wanted at 0; a trade is not opened while the activity it
+opened at is outside `activity_min` to `activity_max`. Above horizon 1 a trade is opened smaller (follow.widen).
 """
 
 from __future__ import annotations
@@ -28,7 +28,7 @@ LABELS = {"size_mode": "sizing", "percent": "share of your balance", "fixed_usd"
           "daily_loss_frac": "daily loss stop",
           "stale_flat_min": "close after no signal for", "risk_allowed": "risk allowed", "coins": "coins",
           "activity_min": "lowest activity allowed", "activity_max": "highest activity allowed",
-          "scalp_wait": "short-term wait"}
+          "scalp_wait": "short-term wait", "horizon": "horizon"}
 
 
 def counted(cfg, bal: float) -> float:
@@ -43,10 +43,12 @@ def base_usd(cfg, bal: float) -> float:
     return cfg["fixed_usd"] if cfg["size_mode"] == "fixed" else cfg["percent"] / 100 * counted(cfg, bal)
 
 
-def fit(usd: dict, cfg, bal: float) -> tuple:
+def fit(usd: dict, cfg, bal: float, taken: float = 0.0) -> tuple:
     """Per-coin factors (at most 1) that bring position values inside the cap per position, then inside max_x.
+    taken: dollars of exposure already held outside `usd` (positions held under their own pair at a horizon above 1),
+    counted against max_x first.
 
-    Returns (factors, notes). The scalp part of a coin shrinks by the same factor as the coin.
+    Returns (factors, notes).
     """
     cap, bal = cfg.get("max_position_usd"), counted(cfg, bal)
     f = {c: cap / abs(v) if cap and abs(v) > cap else 1.0 for c, v in usd.items()}
@@ -56,8 +58,8 @@ def fit(usd: dict, cfg, bal: float) -> tuple:
         f[c] = MAX_LEVERAGE[c] * bal / abs(usd[c])
         notes.append(f"Cut {c} to {MAX_LEVERAGE[c]:g} times your balance, the highest leverage Lighter allows on it.")
     total = sum(abs(v) * f[c] for c, v in usd.items())
-    if total > cfg["max_x"] * bal:
-        k = cfg["max_x"] * bal / total
+    if total > cfg["max_x"] * bal - taken:
+        k = max(0.0, cfg["max_x"] * bal - taken) / total
         f = {c: x * k for c, x in f.items()}
         notes.append(f"Scaled down to your exposure cap of {cfg['max_x']:g} times the balance.")
     return f, notes
@@ -95,7 +97,23 @@ def fmt(name: str, value) -> str:
         return f"{value} (a part that can lose {value / 10:g}% of the balance on a bad day, or less)"
     if name == "coins":
         return ", ".join(value)
+    if name == "horizon":
+        return f"{value} ({'scalper' if value == 1 else 'slow' if value == 10 else 'between scalper and slow'})"
     return str(value)
+
+
+def horizon_words(cfg) -> str:
+    """The horizon in plain words: how far the take profit and stop loss rest, how big the position is."""
+    from fuze.follow import widen
+    h = cfg.get("horizon", 1)
+    if h == 1:
+        return ("Horizon: 1, scalper. Each short-term trade is held as our account holds it, under our take profit and "
+                "stop loss as they move, and closed when we close it.")
+    m, f = widen(h)
+    return (f"Horizon: {h} of 10, {'slow' if h == 10 else 'between scalper and slow'}. A trade opens on our signal at "
+            f"{f:.0%} of the size, with its take profit and stop loss {m:.1f} times as far from the price as ours "
+            f"(a 1% stop becomes {m:g}%), and is held until one of them fills, whatever our account does. Its risk "
+            f"score is ours times {m * f:.1f}, and risk allowed applies to that.").replace(f"{m:g}%", f"{m:.1f}%")
 
 
 def activity_words(cfg) -> str:
@@ -124,9 +142,10 @@ def describe(cfg, bal: float) -> list:
             f"Daily loss stop: {cfg['daily_loss_frac']:.0%} of the balance in a UTC day closes everything.",
             *([f"Balance ceiling: ${top:,.0f}. The agent counts no more than this as your balance, whatever the "
                "account holds."] if top else []),
-            f"Risk allowed: {cfg['risk_allowed']}. A part of a position is followed whole when its risk score is "
-            f"{cfg['risk_allowed']} or less, and skipped whole above it. A score of 20 means the part can lose 2% of "
-            "the balance on a bad day; it says nothing about how likely the part is to win.",
+            f"Risk allowed: {cfg['risk_allowed']}. A trade is followed whole when its risk score is "
+            f"{cfg['risk_allowed']} or less, and skipped whole above it. A score of 20 means the trade can lose 2% of "
+            "the balance on a bad day; it says nothing about how likely it is to win.",
+            horizon_words(cfg),
             f"Coins: {', '.join(cfg['coins'])}. Any other coin is not opened, and what is held of it is closed.",
             activity_words(cfg),
             *([f"Short-term wait: {cfg['scalp_wait']:g}%. A short-term trade is opened only once the price has moved "
@@ -155,4 +174,6 @@ def raised(cur, new, bal: float) -> list:
         up.append("activity_min")
     if new["activity_max"] > cur["activity_max"]:  # ... and in busier ones
         up.append("activity_max")
+    # horizon is not here: a wider stop comes with a smaller size, and a trade's score at the horizon must still be
+    # under risk_allowed, so the most a trade can lose stays what the user allowed
     return up

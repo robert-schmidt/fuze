@@ -10,10 +10,11 @@ One code path for every mode. The order step follows these rules on every venue:
   - each coin's scalp part rests under its own take profit and stop loss on the venue (one pair per coin), sized to
     that part, never larger than the position nor on the other side of it, re-placed when its size or levels change and
     cancelled when it closes; if the venue does not show them after placing, that scalp part is closed;
-  - the rest of each position (the trend part, which has no take profit or stop loss) rests under an emergency stop
-    on the venue, far from the price (follow.guard_plan): it is moved with the price while a live signal is followed
-    and stays where it is when the agent is off or the signal is gone, so a position nobody is watching has an order
-    behind it.
+  - a position opened at a horizon above 1 rests under its own, wider pair (follow.wider) and is held until one end
+    fills;
+  - anything held that no pair covers (a slow part an older agent opened) rests under an emergency stop on the venue,
+    far from the price (follow.guard_plan): it is moved with the price while a live signal is followed and stays where
+    it is when the agent is off or the signal is gone, so a position nobody is watching has an order behind it.
 """
 
 from __future__ import annotations

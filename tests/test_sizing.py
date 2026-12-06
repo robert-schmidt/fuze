@@ -76,7 +76,7 @@ def test_adding_a_coin_raises_risk_and_removing_one_does_not():
 def test_describe_says_the_risk_allowed_and_the_coins():
     text = " ".join(describe(cfg(risk_allowed=20, coins=["BTC", "HYPE"]), 1000))
     assert "Risk allowed: 20." in text and "20 or less" in text and "2% of the balance on a bad day" in text
-    assert "nothing about how likely the part is to win" in text and "Coins: BTC, HYPE." in text
+    assert "nothing about how likely it is to win" in text and "Coins: BTC, HYPE." in text
 
 
 def test_lighters_highest_leverage_caps_a_coin():

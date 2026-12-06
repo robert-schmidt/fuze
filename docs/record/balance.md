@@ -31,7 +31,7 @@ This page explains the balance figures in the public record and why the record i
 | `proof`, `mined` | On a fill or an `end`: the record's SHA-256, stamped with OpenTimestamps. `https://fuze.trade/proof/<proof>.json` is the stamped record and `.json.ots` its stamp; `mined` is true once the stamp names a Bitcoin block. See [proofs](proofs.md) |
 | `url` | On a fill, with real money only: the order on Lighter's explorer |
 | `proven` | Over the whole record, every coin: `n` proven trades (opening and closing records both time-stamped in a Bitcoin block), `won` of them won, and `open`: true when more than half have won. The agent keeps real money locked until then ([The record's lock](../agent/modes/rehearsal.md#the-records-lock)) |
-| `trend` | Per coin, the slow trend position: its average entry, since when it is held, its latest orders, and `stop`: the price of the [emergency stop](../agent/following.md) resting for it |
+| `trend` | Per coin, the slow trend position the account held until 6 December 2026: its average entry, since when it was held, its latest orders, and `stop`: the price of the [emergency stop](../agent/following.md#6-the-emergency-stop) resting for it. Since that day the account holds no slow position |
 
 Times are Unix seconds.
 
@@ -48,6 +48,5 @@ changed and why. A reset never removes earlier trades; they stay in the closed-t
 ## Reading the curve
 
 - Compare against the period's own start, not against another period.
-- A short period says very little. The slow trend needs months; the short-term trades need hundreds of trades before an
-  average means anything.
+- A short period says very little. The short-term trades need hundreds of trades before an average means anything.
 - Practice results cost the account nothing. They are a measurement, not money made.

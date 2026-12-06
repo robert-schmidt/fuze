@@ -20,13 +20,14 @@ starts the page first if it is not running.
 - The mode, with real money impossible to miss.
 - Your balance and today's result, and how much of today's loss stop is used.
 - Each position with its size, entry, current price, result and emergency stop; each short-term trade (one per coin at
-  most) between its take profit and stop loss, with its risk score.
+  most) between its take profit and stop loss, with its risk score, and whether it is held at horizon 1 (our levels,
+  closed with us) or at a higher horizon (its own levels, held until one fills).
 - Per coin, what the signal asks for at your limits next to what you hold, in dollars, and a note when the difference
   is under the smallest change the agent makes (so a small size that holds nothing is explained).
 - The signal: state, revision, age, whether the signature checked out, and which of our accounts it comes from.
-- Your sizing and limits in plain words, with your risk allowed, your coins and your activity allowed, each coin's
-  activity score, each part of the signal skipped and why, and each coin whose trend part is not opened or enlarged
-  now because of its activity.
+- Your sizing and limits in plain words, with your horizon, your risk allowed, your coins and your activity allowed,
+  each coin's activity score, each trade of the signal skipped and why, and each short-term trade waiting for its
+  price.
 - Recent orders, with explorer links in testnet and mainnet.
 - The setup checks, and whether keys are "set" or "missing".
 

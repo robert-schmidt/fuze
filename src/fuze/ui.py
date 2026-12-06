@@ -278,7 +278,7 @@ def snapshot(now: float | None = None, peeker: Peeker | None = None) -> dict:
                            "units": _num(prot["units"]), "usd": abs(prot["units"]) * mark if mark else None,
                            "tp": _num(prot.get("tp")), "sl": _num(prot.get("sl")), "mark": mark,
                            "protected": brackets.get(c) == prot.get("id"), "held": True, "score": prot.get("score"),
-                           "activity": None})
+                           "activity": None, "horizon": prot.get("h") if isinstance(prot.get("h"), int) else 1})
         elif sig and running:
             sc = next((x for x in sig["scalps"] if x["coin"] == c), None)
             if sc:
@@ -324,7 +324,7 @@ def snapshot(now: float | None = None, peeker: Peeker | None = None) -> dict:
         "positions": positions, "asked": asked, "shorts": shorts, "signal": sig,
         "limits": {"lines": describe(cfg, sizing_bal), "balance": sizing_bal, "size_mode": cfg["size_mode"],
                    "percent": cfg["percent"], "fixed_usd": cfg["fixed_usd"], "risk_allowed": cfg["risk_allowed"],
-                   "coins": list(cfg["coins"]), "activity_min": cfg["activity_min"],
+                   "coins": list(cfg["coins"]), "activity_min": cfg["activity_min"], "horizon": cfg["horizon"],
                    "activity_max": cfg["activity_max"],
                    "values": {k: fmt(k, cfg[k]) for k in LABELS}, "labels": dict(LABELS), "daily": daily,
                    "daily_frac": frac},

@@ -3,6 +3,38 @@
 What changed in each version of the FUZE agent. Every new version asks for a new testnet rehearsal (`fuze rehearse`)
 before mainnet unlocks on a computer again; the entries say whether it changes how orders are sent.
 
+## 0.10.0 (6 December 2026)
+
+This version changes which orders are sent: one position per coin, with no slow part, and a new setting, the horizon.
+Like every version it asks for a new testnet rehearsal (`fuze rehearse`) on each computer before mainnet. The
+real-money locks are unchanged.
+
+- **No slow part.** An exchange account holds one position per coin at one leverage (Lighter's documentation: one
+  signed position per market on an account, leverage set per market). So the slow trend part and a short-term trade
+  on the same coin only netted against each other, and the short-term trade's stop loss covered only part of what was
+  held. Since 6 December 2026 our account holds short-term trades only, and the signal's `trend` is 0 with score 0 on
+  every coin (the field stays for version 3; see [the protocol](docs/PROTOCOL.md)). This agent ignores the trend part
+  and closes a slow part an earlier agent left, on its first step. Agents 0.9.x keep working: they read the 0 and close
+  their slow parts.
+- **Horizon: scalper or slow.** A whole number from 1 to 10, asked first at `fuze init` and changed with
+  `fuze limits --horizon N`. At 1, the standard, the agent follows each short-term trade as before: our take profit and
+  stop loss, our adds, and it closes when we close. Above 1 it opens on our trade at a smaller size with its own take
+  profit and stop loss further from the price, and holds the position until one of them fills: 1.29 times as far and
+  93% of the size at 2, 2.78 times and 74% at 5, ten times and half at 10 (our stop 1% and take profit 1.5% become 10%
+  and 15%). Our next trade on that coin is not followed while it is held. A position keeps the horizon it opened at.
+  See [Limits: Horizon](docs/agent/limits.md#horizon).
+- **The risk score at your horizon.** A trade's score is ours times the wider stop and the smaller size (5 times at
+  horizon 10), and your risk allowed applies to that score. So changing the horizon, either way, is not a raise and
+  asks for no `RAISE`. The MCP `lower_limits` tool does not set it.
+- **Positions held at a horizon above 1** count first against your exposure cap and are not resized by a changed limit.
+  Removing the coin, `fuze flatten`, the daily loss stop, a flat signal and `stale_flat_min` close them.
+- **Fewer orders.** With no slow part, the emergency stop rests only for what no take profit and stop loss pair covers,
+  such as the few units a pair leaves out within its 2% slack. `waiting` in `status` now lists only short-term trades
+  waiting for their price (`scalp_wait`).
+- **Reported.** The agent reports its horizon with its other settings (see
+  [What your agent reports](docs/agent/sharing.md)), and `fuze status`, the MCP `status` tool and the local page show
+  it with each pair.
+
 ## 0.9.0 (4 December 2026)
 
 This version changes which orders are sent: far fewer for the slow part. Like every version it asks for a new testnet

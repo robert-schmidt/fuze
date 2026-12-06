@@ -15,7 +15,9 @@ read; three only reduce risk.
 | `flatten` | Reduce risk | none |
 | `lower_limits` | Reduce risk | any of `percent`, `fixed_usd`, `max_position_usd`, `max_x`, `max_balance_usd`, `daily_loss_frac`, `risk_allowed`, `coins`, `activity_min`, `activity_max` |
 
-There is no tool to resume, unflatten, raise a limit, change the mode or the server, or take or show a key.
+There is no tool to resume, unflatten, raise a limit, change the horizon, change the mode or the server, or take or show
+a key. The horizon is changed with `fuze limits --horizon N` (it is not a raise, so an AI tool with a shell may run it
+when the user asks).
 
 **Arguments a tool does not take are refused**, never ignored, and nothing is changed. For a name that looks like a mode,
 server or key (`mode`, `server`, `api_key`, `key`, `private_key`, `secret` and the like) the answer adds that this tool
@@ -39,11 +41,12 @@ when the AI tool starts the server without your `FUZE_HOME`.
 The agent's state: whether it is running, the folder it reads, mode in words, your exchange account's public explorer
 link (testnet and mainnet), whether API keys are "set" or "missing", balance and positions, and per coin **what the
 signal asks for and what you hold, in dollars** (`positions_usd`, `positions_in_words`), with the smallest change the
-agent makes and a note when a difference is under it, and each part of the signal it skips and why (a score above
-your risk allowed, a short-term trade opened at an activity outside your range, a coin not among your coins, a coin the
-exchange does not list); your limits, `risk_allowed`, `coins`, `activity_min` and `activity_max`, each coin's activity
-score as the signal carries it (`activity`, `null` for a coin whose activity it does not carry), and `waiting`: a plain sentence for each coin whose trend part is not
-opened or enlarged now because its activity is outside your range; your sizing in words with the worked example, the
+agent makes and a note when a difference is under it, and each trade of the signal it skips and why (a score at your
+horizon above your risk allowed, a short-term trade opened at an activity outside your range, a coin not among your
+coins, a coin the exchange does not list, a coin held at a horizon above 1 until its own take profit or stop loss); your
+limits, `risk_allowed`, `coins`, `activity_min` and `activity_max`, each coin's activity score as the signal carries it
+(`activity`, `null` for a coin whose activity it does not carry), and `waiting`: a plain sentence for each short-term
+trade waiting for its price (your short-term wait); your sizing in words with the worked example and your horizon, the
 pause and flatten flags, and the agent's last reason. It adds a REAL MONEY warning in mainnet. `sharing` says
 `private` or `public` and `reporting` says in one line where the reports go ([What your agent reports](sharing.md));
 no tool changes them: the user does, with `fuze share` in a terminal.
@@ -55,8 +58,7 @@ status()
     "risk_allowed": 60, "coins": ["BTC", "ETH", "HYPE", "LIT", "XMR"],
     "activity_min": 30, "activity_max": 100,
     "activity": {"BTC": 12, "ETH": 41, "HYPE": 23, "LIT": 9, "XMR": 64},
-    "waiting": ["Bitcoin: activity 12, under your lowest of 30, so its trend part is not opened or enlarged now.",
-                "LIT: activity 9, under your lowest of 30, so its trend part is not opened or enlarged now."],
+    "waiting": ["Bitcoin: the short-term trade waits for the price to reach 58,294.4 (your wait of 0.3%)."],
     "reason": "Following revision 5; nothing to change.", "running": true,
     "positions_in_words": ["BTC: the signal asks for short $85, you hold short $85",
                            "ETH: the signal asks for short $16, you hold none",
@@ -75,8 +77,8 @@ The latest verified signal the agent accepted, and when it arrived. Its `why` te
 
 ```text
 signal()
--> {"signal": {"v": 2, "rev": 57, "state": "live", "source": "paper",
-               "targets": {"BTC": {"x": -0.4712, "px": 90950.0, "trend": {"x": -0.0212, "score": 20}}, ...},
+-> {"signal": {"v": 3, "rev": 57, "state": "live", "source": "paper",
+               "targets": {"BTC": {"x": -0.45, "px": 90950.0, "trend": {"x": 0.0, "score": 0}}, ...},
                "scalps": [{"coin": "BTC", "x": -0.45, "tp": 90500.0, "sl": 91400.0, "id": 4411, "score": 5}],
                "why": "We hold short ..."},
     "received_at": 1795605824.44}

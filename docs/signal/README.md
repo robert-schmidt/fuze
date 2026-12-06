@@ -6,9 +6,10 @@ is free, public and read-only: anyone can read it, nobody needs an account, and 
 ## In one paragraph
 
 Every 5 seconds, and the moment anything changes, our signer publishes a small message: per coin (BTC, ETH, HYPE, LIT
-and XMR, that is Monero), what the account holds as a multiple of its balance, the price it was computed at, how that splits into the slow
-trend part and at most one short-term trade with its take profit and stop loss, a risk score for each part, an
-activity score for each coin, and a sentence saying the same in plain words. Each message is signed with a private key that never leaves
+and XMR, that is Monero), what the account holds as a multiple of its balance, the price it was computed at, the
+short-term trade behind it (at most one per coin) with its take profit, stop loss and risk score, an activity score for
+each coin, and a sentence saying the same in plain words. Each coin also carries a trend part, kept for version 3: since
+6 December 2026 the account holds no slow trend position, so it is 0 with score 0 on every coin. Each message is signed with a private key that never leaves
 our trading side. Anyone can check the signature against the public key printed in these docs and built into the agent.
 
 The signal does not know who follows it. It carries no dollar amount, no number of coins and nothing about any
@@ -19,11 +20,12 @@ multiples of its balance and percent; see [What your agent reports](../agent/sha
 
 ## The risk score
 
-Each part of a position carries a score from 0 to 100: how much of our balance that part can lose on a bad day, in
-tenths of a percent. A score of 20 means 2% of the balance. Your agent follows a part whole when its score is at or under
-your **risk allowed** (standard 60) and skips it whole above it (see [Limits](../agent/limits.md#risk-allowed)).
+Each short-term trade carries a score from 0 to 100: how much of our balance that trade can lose on a bad day, in
+tenths of a percent. A score of 20 means 2% of the balance. Your agent works out the score at your horizon (ours at
+horizon 1, more at a slower horizon, whose stop is further away) and follows a trade whole when that score is at or under
+your **risk allowed** (standard 60), and skips it whole above it (see [Limits](../agent/limits.md#risk-allowed)).
 
-The score orders how much a part can lose. It does not say how likely a part is to win; nothing we measured does.
+The score orders how much a trade can lose. It does not say how likely a trade is to win; nothing we measured does.
 
 ## The activity score
 
@@ -42,7 +44,7 @@ The activity score says how busy a market is. It does not say how likely a trade
 | `https://fuze.trade/v3/signal` | The current message |
 | `https://fuze.trade/v3/stream` | A live stream (Server-Sent Events): the current message at once, then every new one |
 | `https://fuze.trade/v1/key` | The public key, for information only: never trust a key fetched from the server |
-| `https://fuze.trade/v1/record` | Unsigned public numbers for the website: balance, test period, balance curve, the short-term trades with their entries and time stamps, the trend position's entry and emergency stop |
+| `https://fuze.trade/v1/record` | Unsigned public numbers for the website: balance, test period, balance curve, the short-term trades with their entries and time stamps |
 
 Try it:
 

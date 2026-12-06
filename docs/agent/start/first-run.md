@@ -9,12 +9,13 @@ exchange, no key, no money.
 fuze init
 ```
 
-It asks where to trade (press Enter to keep `simulation`), five sizing questions, your risk allowed, your coins, and the
-lowest and highest activity at which the agent opens (see [Limits](../limits.md#activity-allowed)); Enter keeps each
-default. Or give the answers as flags:
+It asks where to trade (press Enter to keep `simulation`), whether your agent is a scalper or slow (its horizon, 1 to
+10; see [Limits](../limits.md#horizon)), five sizing questions, your risk allowed, your coins, and the lowest and highest
+activity at which the agent opens (see [Limits](../limits.md#activity-allowed)); Enter keeps each default (horizon 1,
+the scalper). Or give the answers as flags:
 
 ```sh
-fuze init --yes --size-mode percent --percent 5 --max-position-usd 300 --max-x 2 --daily-loss 5
+fuze init --yes --horizon 1 --size-mode percent --percent 5 --max-position-usd 300 --max-x 2 --daily-loss 5
 ```
 
 It prints your sizing in words, with a worked example:
@@ -83,7 +84,7 @@ Sizing:
   ...
 ```
 
-Per coin it shows what the signal asks for at your limits and what you hold, in dollars, and it says each part it skips
+Per coin it shows what the signal asks for at your limits and what you hold, in dollars, and it says each trade it skips
 because of your risk allowed, your coins or your activity allowed, and each coin the exchange does not list. Here Ether is not opened:
 $3 is under the $20 smallest change of a $1,000 balance (see [How following works](../following.md)).
 

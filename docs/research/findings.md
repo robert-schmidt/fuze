@@ -62,6 +62,10 @@ Rule: every 4 hours, the average sign of the 14, 30 and 60-day returns, sized by
 - Weaknesses: its lookbacks sit on a peak of past results, Bitcoin and Ether were picked after another coin failed, and
   over the last three years the result is not statistically solid.
 
+Since 6 December 2026 the account no longer holds it: an exchange account holds one position per coin, and the slow
+position and the short-term trades kept netting against each other (see
+[The slow trend position](../account/trend.md#why-it-stopped)).
+
 Past results promise nothing about the future.
 
 ## Still open

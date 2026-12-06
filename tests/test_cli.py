@@ -140,8 +140,9 @@ def test_init_force_refuses_while_in_a_live_mode(fuze_home):
 
 
 def test_init_asks_on_a_terminal(fuze_home, monkeypatch, capsys):
-    answers(monkeypatch, "", "fixed", "250", "none", "", "5", "", "", "", "", "", "")  # the mode first (Enter keeps
-    #               simulation), then the sizing, risk allowed and coins (Enter keeps both), private, save (Enter)
+    answers(monkeypatch, "", "", "fixed", "250", "none", "", "5", "", "", "", "", "", "")  # the mode first (Enter
+    #   keeps simulation), the horizon (Enter keeps 1), then the sizing, risk allowed and coins (Enter keeps both),
+    #   private, save (Enter)
     assert cli.main(["init"]) == 0
     cfg = config.load()
     assert (cfg["size_mode"], cfg["fixed_usd"], cfg["max_position_usd"], cfg["max_x"], cfg["daily_loss_frac"]) \
@@ -153,7 +154,7 @@ def test_init_asks_on_a_terminal(fuze_home, monkeypatch, capsys):
 
 def test_init_asks_risk_allowed_and_coins_in_one_plain_sentence_each(fuze_home, monkeypatch, capsys):
     asked = []
-    answers(monkeypatch, "", "", "", "", "", "", "101", "20", "doge", "eth btc", "", "", "", "")
+    answers(monkeypatch, "", "", "", "", "", "", "", "101", "20", "doge", "eth btc", "", "", "", "")
     monkeypatch.setattr("builtins.input", lambda q="", _f=__import__("builtins").input: (asked.append(q), _f(q))[1])
     assert cli.main(["init"]) == 0
     cfg = config.load()
@@ -166,7 +167,7 @@ def test_init_asks_risk_allowed_and_coins_in_one_plain_sentence_each(fuze_home, 
 
 
 def test_init_asks_again_after_a_bad_answer_and_can_be_declined(fuze_home, monkeypatch, capsys):
-    answers(monkeypatch, "", "", "500", "abc", "20", "", "", "", "", "", "", "", "", "n")
+    answers(monkeypatch, "", "", "", "500", "abc", "20", "", "", "", "", "", "", "", "", "n")
     assert cli.main(["init"]) == 1 and not (fuze_home / "config.json").exists()
     out = capsys.readouterr().out
     assert "between 1 and 100" in out and "not a number" in out and "Not saved" in out
@@ -281,7 +282,9 @@ def test_status_is_plain_words_not_python_dicts(fuze_home, capsys):
 
 def test_limits_warns_when_the_amount_can_never_open_anything(fuze_home, capsys):
     cli.main(["init"])
-    config.write_json(fuze_home / "status.json", {"t": 0, "signal": SIGNAL,
+    sig = {**SIGNAL, "scalps": [{"coin": "BTC", "x": -1.7, "tp": 57400.0, "sl": 58500.0, "id": 3, "score": 18}],
+           "targets": {**SIGNAL["targets"], "BTC": {"x": -1.7, "px": 58000.0, "trend": {"x": 0.0, "score": 0}}}}
+    config.write_json(fuze_home / "status.json", {"t": 0, "signal": sig,
                                                   "account": {"balance": 1000.0, "positions": {}, "brackets": {}}})
     capsys.readouterr()
     assert cli.main(["limits", "--percent", "8"]) == 0  # $136 of Bitcoin: fine

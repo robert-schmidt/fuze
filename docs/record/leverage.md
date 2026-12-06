@@ -15,22 +15,21 @@ live signal.
 ## Two different leverages
 
 A trade's leverage says how much margin it sets aside. Account leverage says how exposed the whole balance is. They
-differ because the trend part sets aside margin from the same shared pool (cross margin) and the balance is much larger
-than any one trade's margin.
+differ because all positions share one margin pool (cross margin) and the balance is much larger than any one trade's
+margin.
 
 ## Worked example
 
-Live signal, 25 November 2026, on a $1,000 balance:
+Two short-term trades on a $1,000 balance:
 
 | | x | Size | Note |
 |---|---|---|---|
-| Bitcoin, total | -1.71 | $1,708 short | |
-| of which the short-term trade | -1.30 | $1,299 short | 26x, so about $50 of margin |
-| Ether | -0.33 | $331 short | trend only |
-| **Account leverage** | | **$2,039 / $1,000 = 2.04x** | |
+| Bitcoin | -1.30 | $1,299 short | 26x, so about $50 of margin |
+| Ether | -0.33 | $331 short | 25x, so about $13 of margin |
+| **Account leverage** | | **$1,630 / $1,000 = 1.63x** | |
 
-What a move does: if Bitcoin rose 1%, the Bitcoin short would lose about $17 (1.7% of the balance); the short-term part
-would reach its stop near that point and close, losing about $13 of that plus costs.
+What a move does: if Bitcoin rose 1%, the Bitcoin short would lose about $13 (1.3% of the balance); it would reach its
+stop near that point and close, losing about $13 plus costs.
 
 ## Where to see them
 

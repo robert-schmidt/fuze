@@ -40,5 +40,5 @@ Lighter and why the agent follows on Lighter: costs matter, and they are the one
 ## Funding
 
 Perpetual futures pay or receive **funding** every hour: a small payment between longs and shorts that keeps the price
-near the spot price. It matters little to a trade held minutes, and more to the slow trend, which holds for days. All
+near the spot price. It matters little to a trade held minutes, and more to a position held for days. All
 tests include it.

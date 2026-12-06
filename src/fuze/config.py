@@ -32,6 +32,10 @@ DEFAULTS = {
     # A short-term trade is opened only once the price has moved this many percent against it from the signal's entry
     # (a short waits for a bounce up, a long for a dip): a better price, fewer trades (follow.wait_check). 0: at once.
     "scalp_wait": 0.0,
+    # Scalper or slow, from 1 to 10 (follow.widen): a position opened at horizon h rests its take profit and stop loss
+    # 10^((h-1)/9) times as far from the price as ours (1: ours, 10: ten times), at a smaller size (10: half), and is
+    # held until one of them fills. 1 follows our account's trade, its moves and its close.
+    "horizon": 1,
     "testnet_account": None,  # Lighter account index (public: it is in the explorer's address); set with `fuze keys`
     "testnet_key_index": 4,  # the API key's index on that account; Lighter keeps 0 to 3 for its own apps
     "mainnet_account": None,
@@ -184,6 +188,15 @@ def score(name: str, v) -> int:
     return v
 
 
+def horizon(v) -> int:
+    """A whole number from 1 (scalper) to 10 (slow)."""
+    if isinstance(v, float) and v.is_integer():
+        v = int(v)
+    if not _whole(v) or not 1 <= v <= 10:
+        raise ValueError("horizon must be a whole number from 1 (scalper) to 10 (slow)")
+    return v
+
+
 def risk_allowed(v) -> int:
     return score("risk_allowed", v)
 
@@ -237,6 +250,7 @@ def validate(cfg) -> dict:
     out["coins"] = coins(out["coins"])
     for name in ("activity_min", "activity_max"):
         out[name] = score(name, out[name])
+    out["horizon"] = horizon(out["horizon"])
     if out["activity_min"] > out["activity_max"]:
         raise ValueError("activity_min must not be above activity_max")
     if not isinstance(out["public"], bool):

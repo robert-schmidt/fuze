@@ -17,9 +17,9 @@ is doing; it does not make the trades win, and anything that raises your risk is
 
 | Part | What it is | Where |
 |---|---|---|
-| The account | One account that trades Bitcoin, Ether, HYPE, LIT and Monero (XMR) perpetual futures: short-term trades on top of a slow trend position. Today it trades practice money at a real exchange's prices | [Part 1](account/README.md) |
+| The account | One account that trades Bitcoin, Ether, HYPE, LIT and Monero (XMR) perpetual futures: short-term trades, one position per coin, each with its own take profit and stop loss. Today it trades practice money at a real exchange's prices | [Part 1](account/README.md) |
 | The signal | What that account holds, published every few seconds with a digital signature, free and public | [The signal](signal/README.md) |
-| The agent | A small program on your computer that checks the signature and follows the position on your own account, inside the limits you set. An MCP server lets your AI coding tool watch it and make it safer; raising risk is your call, typed yourself or asked of your AI tool | [Part 2](agent/README.md) |
+| The agent | A small program on your computer that checks the signature and follows the position on your own account, inside the limits you set, as a scalper or slower (its horizon). An MCP server lets your AI coding tool watch it and make it safer; raising risk is your call, typed yourself or asked of your AI tool | [Part 2](agent/README.md) |
 
 ## What it costs
 
@@ -41,7 +41,8 @@ situation.
   your own settings, so your result is your own. When the account's trades lose, the ones your agent followed lose
   too.
 - **Our own tests say the short-term trades lose a little after costs.** On three years of history no short-term rule
-  we tried beat trading costs. Only the slow trend position made money in those tests. Past results promise nothing.
+  we tried beat trading costs. Only the slow trend position made money in those tests, and the account no longer holds
+  it since 6 December 2026. Past results promise nothing.
 - **Futures use leverage.** You can lose everything you put in, and faster than you expect.
 - **Start small, in order.** Simulation first, then Lighter testnet with small sizes; mainnet stays locked on each
   machine until that machine has passed the testnet rehearsal, and until more than half of FUZE's proven trades have
@@ -51,7 +52,7 @@ The full list is on [Risks, plainly](risks.md). Read it before anything else.
 
 ## Where to start
 
-- To understand what you would be following: [One account, two books](account/README.md).
+- To understand what you would be following: [The account](account/README.md).
 - To check the signal yourself: [Verifying a message yourself](signal/verify.md).
 - To try the agent with no money: [Install](agent/start/install.md), then
   [First run in simulation](agent/start/first-run.md).

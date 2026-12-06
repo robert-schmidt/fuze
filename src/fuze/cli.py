@@ -57,7 +57,7 @@ def _num(text: str) -> float:
 def _whole(text: str, what: str = "risk allowed") -> int:
     v = _num(text)
     if not v.is_integer():
-        raise ValueError(f"{what} is a whole number from 0 to 100")
+        raise ValueError(f"{what} is a whole number" + ("" if what == "horizon" else " from 0 to 100"))
     return int(v)
 
 
@@ -81,7 +81,7 @@ def _coins(text: str) -> list:
 def _asked(args) -> dict:
     """The config fields given as flags (to `fuze init` or `fuze limits`)."""
     out = {k: getattr(args, k) for k in ("size_mode", "percent", "fixed_usd", "max_x", "risk_allowed", "activity_min",
-                                         "activity_max", "scalp_wait")
+                                         "activity_max", "scalp_wait", "horizon")
            if getattr(args, k) is not None}
     if args.coins is not None:
         out["coins"] = _coins(args.coins)
@@ -286,7 +286,7 @@ def cmd_status(args) -> int:
         held = {c: u for c, u in (a.get("positions") or {}).items() if u}
         print("Positions: " + (", ".join(f"{c} {u:+g}" for c, u in held.items()) or "none"))
     for line in (s.get("waiting") or {}).values() if isinstance(s.get("waiting"), dict) else ():
-        print("  Waiting: " + str(line))  # a trend part not opened or enlarged at this activity (follow.decide)
+        print("  Waiting: " + str(line))  # a short-term trade waiting for its price (scalp_wait, follow.decide)
     stops = {c: g for c, g in (a.get("guards") or {}).items() if isinstance(g, dict)
              and all(isinstance(g.get(k), (int, float)) and not isinstance(g.get(k), bool) for k in ("units", "stop"))}
     num = (int, float)
@@ -295,6 +295,7 @@ def cmd_status(args) -> int:
     if pairs:
         print("Take profit and stop loss (each short-term part): "
               + ", ".join(f"{c} {p['units']:+g}, take profit {p['tp']:,.2f}, stop loss {p['sl']:,.2f}"
+                          + (f" (horizon {p['h']}: held until one of them fills)" if p.get("h", 1) > 1 else "")
                           for c, p in pairs.items()))
     if stops:
         print("Emergency stops (for the part with no take profit or stop loss of its own): "
@@ -864,7 +865,7 @@ def _ask_mode(default: str) -> str:
 
 def _interview(cfg) -> dict:
     """One short question per sizing setting, on a terminal. Enter keeps the value in [brackets]."""
-    print("How big should your positions be? Press Enter to keep the value in [brackets].")
+    print("Scalper or slow, and how big should your positions be? Press Enter to keep the value in [brackets].")
 
     def ask(question, shown, field):
         nonlocal cfg
@@ -878,6 +879,10 @@ def _interview(cfg) -> dict:
             except ValueError as e:
                 print(f"  {e}")
 
+    ask("Scalper or slow? Horizon 1 to 10. 1, the scalper: each trade is held as our account holds it and closes with "
+        "it. 10, slow: the take profit and stop loss rest ten times as far from the price (a 1% stop becomes 10%), at "
+        "half the size, and the position is held until one of them fills. Between: in between.", f"{cfg['horizon']}",
+        lambda t: {"horizon": _whole(t, "horizon")})
     ask("Size by a share of your balance (percent) or by a fixed amount (fixed)?", cfg["size_mode"],
         lambda t: {"size_mode": {"p": "percent", "f": "fixed"}.get(t.lower()[:1], t)})
     if cfg["size_mode"] == "percent":
@@ -1093,6 +1098,10 @@ def _sizing_args(p) -> None:
                         "busiest")
     p.add_argument("--activity-max", dest="activity_max", type=int,
                    help="0 to 100 (standard 100): ... and at or under this")
+    p.add_argument("--horizon", type=int,
+                   help="1 to 10 (standard 1): 1 is the scalper (each trade held as our account holds it); higher "
+                        "rests the take profit and stop loss further from the price, up to 10 times ours at 10, at a "
+                        "smaller size (half at 10), and holds the position until one of them fills")
     p.add_argument("--scalp-wait", dest="scalp_wait", type=float,
                    help="0 to 10 (standard 0), in percent: open a short-term trade only once the price has moved this "
                         "far against it from the signal's entry (a short after a bounce up); 0 opens at once")

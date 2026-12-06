@@ -6,14 +6,19 @@ install anything.
 ## The strategy
 
 - **You follow one account's signal.** There is no second opinion and no hedge: when its trades lose, the ones your
-  agent followed lose too. What your agent follows is set by you (size, risk allowed, coins, activity allowed, daily
-  loss stop), so your result is your own and can be better or worse than the account's.
+  agent followed lose too. What your agent follows is set by you (size, horizon, risk allowed, coins, activity allowed,
+  daily loss stop), so your result is your own and can be better or worse than the account's.
 - **The short-term trades have no proven edge.** About 10,000 rule variants and a machine-learning study found nothing
   short-term that beats trading costs. On three years of history the short-term trades lost a little after costs.
   See [What the tests found](research/findings.md).
-- **Only the slow trend made money in our tests, and it is slow and bumpy.** In history it went through drops of about
-  30% and long stretches below its previous high, and most of its positions lost; a few large ones carried the result.
-  History is not a forecast.
+- **Only the slow trend made money in our tests, and the account no longer holds it.** In history it went through drops
+  of up to about 60% at the size it last had (one times the balance a coin) and long stretches below its previous high, and most of its positions lost; a few large ones carried the
+  result. Since 6 December 2026 the account holds short-term trades only. History is not a forecast.
+- **A slower horizon is not a slow trend.** It holds the same short-term trades longer, at a smaller size, with a stop
+  loss further away: a trade can lose more of your balance before it closes (your risk allowed bounds how much). On
+  2023-2026 history of our algorithm's trades, every horizon came out about the same as horizon 1 on Bitcoin and Ether,
+  a small loss after costs; on HYPE, LIT and Monero a higher horizon lost less, mostly by trading far less. No horizon
+  made money beyond chance. At horizon 10 a position was held a median of 16 days.
 - **Today the account trades practice money.** Its results cost it nothing. If you follow with real money, yours do.
   The agent tells you when this is the case.
 

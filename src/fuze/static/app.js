@@ -148,7 +148,7 @@ function fuse(d, s, box) {               // one coin's short-term part between i
   q("short-h").textContent = s.held ? `The short-term part: ${s.side} ${s.name}, ${money(s.usd, 0)}` : `The short-term trade in the signal: ${s.side} ${s.name}`;
   const cap = q("short-cap"), live = d.mode.trading !== "simulation";
   if (s.held) cap.append(s.protected ? h("b", {text: live ? "Its take profit and stop loss rest on the exchange" : d.agent.running ? "Its take profit and stop loss are set in the simulated account" : "Its take profit and stop loss are set in the simulated account, which checks them only while the agent runs"}) : h("b", {text: "Its take profit and stop loss are not shown on the exchange right now"}),
-    `: it closes by itself when the price reaches either end of the line.${num(entry) ? ` The bright part runs from the entry, ${px(entry)}, to the price now.` : ""} The rest of the ${s.name} position follows the slow trend. It has no take profit or stop loss; an emergency stop rests for it, far from the price, and fills only when the agent is not there to move it.`);
+    `: it closes by itself when the price reaches either end of the line.${num(entry) ? ` The bright part runs from the entry, ${px(entry)}, to the price now.` : ""}${s.horizon > 1 ? ` Opened at horizon ${s.horizon}: these levels are its own, further out than ours, and it is held until one of them fills, whatever our account does.` : " Horizon 1, the scalper: the levels are ours and move with ours, and it closes when our account closes it."}`);
   else cap.append(`Your agent holds no ${s.name} short-term part right now` + (num(s.score) && s.score > d.limits.risk_allowed ? `: it scores ${s.score}, above your risk allowed of ${d.limits.risk_allowed}.`
     : quiet(d.limits, s.activity) ? `: it opened at ${quiet(d.limits, s.activity)}.` : "; its last step says why, at the top of this page."));
   return box;
@@ -171,12 +171,12 @@ function signal(d) {
   else {
     const what = {live: "Live", flat: "Flat: our account is out of the market", offline: "Offline: our account is not trading"}[s.state] || "–";
     rows.push(["State", what, s.fresh || s.origin === "page" ? "" : "Not fresh: the agent holds what it has and opens nothing new."]);
-    const held = s.targets.filter(t => num(t.x) && Math.abs(t.x) >= 0.005).map(t => `${t.x < 0 ? "short" : "long"} ${t.name} ${Math.abs(t.x).toFixed(2)} times our balance` + (num(t.trend_score) && t.trend_score ? ` (trend part scores ${t.trend_score})` : ""));
+    const held = s.targets.filter(t => num(t.x) && Math.abs(t.x) >= 0.005).map(t => `${t.x < 0 ? "short" : "long"} ${t.name} ${Math.abs(t.x).toFixed(2)} times our balance`);
     const trades = (s.scalps || []).map(c => `a short-term trade on ${c.name} scoring ${num(c.score) ? c.score : "–"}${num(c.activity) ? `, opened at activity ${c.activity}` : ""}: take profit ${px(c.tp)}, stop loss ${px(c.sl)}`);
     if (s.state === "live") rows.push(["Our position", held.length ? held.join(", ") : "nothing", trades.length ? `including ${trades.join("; ")}` : ""]);
-    if (s.state === "live") rows.push(["Risk score", `yours allows ${d.limits.risk_allowed}`, "how much of the balance a part can lose on a bad day, in tenths of a percent (20 means 2%). It says nothing about how likely a part is to win."]);
+    if (s.state === "live") rows.push(["Risk score", `yours allows ${d.limits.risk_allowed}`, `how much of the balance a trade can lose on a bad day, in tenths of a percent (20 means 2%)${d.limits.horizon > 1 ? `; at your horizon of ${d.limits.horizon} a trade scores more than ours, its stop being further out` : ""}. It says nothing about how likely a trade is to win.`]);
     const busy = s.targets.filter(t => num(t.activity)).map(t => `${t.name} ${t.activity}`), L = d.limits, any = L.activity_min === 0 && L.activity_max === 100;
-    if (s.state === "live" && busy.length) rows.push(["Activity score", busy.join(", "), `how busy each coin's market is now against its own last six days: 0 is its quietest hour, 100 its busiest. ${any ? "Your agent opens at any activity." : `Your agent opens or enlarges a position only from ${L.activity_min} to ${L.activity_max}; it keeps what it holds and still closes with the signal.`} It says nothing about how likely a trade is to win.`]);
+    if (s.state === "live" && busy.length) rows.push(["Activity score", busy.join(", "), `how busy each coin's market is now against its own last six days: 0 is its quietest hour, 100 its busiest. ${any ? "Your agent opens at any activity." : `Your agent opens a trade only when it opened from ${L.activity_min} to ${L.activity_max}; it keeps what it holds.`} It says nothing about how likely a trade is to win.`]);
     rows.push(["Revision", num(s.rev) ? String(s.rev) : "–", "goes up each time our position changes"]);
     rows.push(["Signed", "", ""]);                 // filled below, every poll
     rows.push(["Signature", s.origin === "page" ? "Checked by this page against the key built into FUZE" : "Checked against the key built into FUZE before use", d.agent.last_drop ? `Last message dropped: ${d.agent.last_drop}.` : ""]);
@@ -208,10 +208,10 @@ function limits(d) {
       h("div", {className: "trk", role: "img", "aria-label": `${Math.round(used * 100)} percent of today's loss stop used`}, bar),
       h("small", {text: `Lost today ${money(dl.lost)} of ${money(dl.allowed)}. Everything closes until the next UTC day if the balance reaches ${money(dl.floor)}.`})];
   });
-  put($("lim-do"), [L.size_mode, L.percent, L.fixed_usd, L.values.stale_flat_min, L.values.risk_allowed, L.values.coins], () => {
+  put($("lim-do"), [L.size_mode, L.percent, L.fixed_usd, L.values.stale_flat_min, L.values.risk_allowed, L.values.coins, L.horizon], () => {
     const lo = lower(L);
     return [line(`Close everything after no live signal for: ${L.values.stale_flat_min}.`),
-      line(`Risk allowed: ${L.values.risk_allowed}. Coins: ${L.values.coins}.`),
+      line(`Risk allowed: ${L.values.risk_allowed}. Coins: ${L.values.coins}. Horizon: ${L.values.horizon}; change it with `, cmd("fuze limits --horizon N"), " (1 scalper to 10 slow), for the next trades."),
       line(h("b", {text: "Lower"}), " (applies at once): ", cmd(`fuze limits ${lo.flag}`), " or tell your AI tool ", say(lo.ask), "."),
       line(h("b", {text: "Raise"}), " only in your own terminal, with ", cmd("fuze limits"), " and the new value; it asks you to type RAISE. Your AI tool cannot raise a limit. ", cmd("fuze limits -h"), " lists every setting.")];
   });

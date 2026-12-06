@@ -20,6 +20,7 @@ This page defines the terms used in these docs, in alphabetical order.
 | Exposure cap (`max_x`) | The most the agent may hold across coins, as a multiple of your balance |
 | Fear & Greed index | A daily 0 to 100 reading of crypto market mood |
 | Flatten | Close everything and stay out |
+| Horizon | Your agent's setting from 1 (scalper) to 10 (slow): how far each trade's take profit and stop loss rest from the price (up to 10 times ours), at what size (down to half), and whether the position closes with ours (1) or is held until its own take profit or stop loss fills (above 1) |
 | Funding | A payment between longs and shorts every hour that keeps a perpetual's price near the spot price. On Lighter it is "fully peer-to-peer with no fees taken by the exchange" and capped at 4% per 8 hours (0.5% an hour) (https://docs.lighter.xyz/trading/funding.md) |
 | Leverage | How many times bigger a position is than the margin set aside for it |
 | Lighter | A decentralized exchange for perpetual futures, built as a zero-knowledge rollup on Ethereum. A standard account pays no trading fee on regular orders; TWAP, advanced orders and RFQ cost 1 bp, and funding and the spread are paid as anywhere (https://docs.lighter.xyz/trading/trading-fees.md). The account's main exchange and where the agent trades in its testnet and mainnet modes |
@@ -43,7 +44,7 @@ This page defines the terms used in these docs, in alphabetical order.
 | Shadow | Running alongside, logged and graded, without trading |
 | Simulation | The agent's default mode: a simulated $1,000 account on your computer, no money |
 | Slippage | The difference between the expected price and the price an order actually gets |
-| Slow trend (trend book) | The slow part of the account: it follows the direction of the last weeks and holds for days |
+| Slow trend (trend book) | A rule that follows the direction of the last weeks to months. Until 6 December 2026 the account held a slow position by it; since then it is only an input the AI and our algorithm read |
 | Stop loss | An order that closes a trade when the price moves a set distance against it |
 | Take profit | An order that closes a trade when the price reaches a target in its favour |
 | Testnet | An exchange's test version, with test money |

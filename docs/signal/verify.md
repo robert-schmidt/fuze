@@ -44,7 +44,7 @@ If the signature is wrong, `verify` raises `InvalidSignature` and nothing after 
 4. Now is before `expires`, and `ts` is not more than 30 seconds in the future.
 
 Then check every field's type and range, and the rules of [the protocol](../PROTOCOL.md#rules): well-formed coin names (at
-most 32), at most one short-term trade per coin, each coin's trend part equal to its x less its short-term trade, scores whole
+most 32), at most one short-term trade per coin, each coin's trend part equal to its x less its short-term trade (0 since 6 December 2026), scores whole
 numbers from 0 to 100. Anything that fails is dropped without acting. A well-formed coin you do not trade is not a
 reason to drop the message: ignore that coin (see
 [Coins an agent does not know](../PROTOCOL.md#coins-an-agent-does-not-know)).

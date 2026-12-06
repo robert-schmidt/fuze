@@ -75,18 +75,17 @@ def test_end_to_end_stream(fuze_home):
     st = run_agent(fuze_home, Server(), lambda s: (s.get("signal") or {}).get("seq") == 3)
     assert st["signal"]["rev"] == 2 and st["mode"] == "simulation"
     acct = st["account"]
-    # revision 2: the Bitcoin short-term trade closed, its trend part stays; LIT's $2 is under the smallest change
-    assert acct["positions"] == {"BTC": pytest.approx(-0.001, rel=1e-3), "ETH": pytest.approx(-0.02)}
+    # revision 2: the Bitcoin short-term trade closed, and with it the position (trend parts are not followed)
+    assert not any(acct["positions"].values())
     assert acct["brackets"] == {}
     trades = [json.loads(x) for x in (fuze_home / "trades.jsonl").read_text().splitlines()]
-    assert [(t["coin"], t["units"]) for t in trades] == [
-        ("BTC", pytest.approx(-0.003)), ("ETH", pytest.approx(-0.02)), ("BTC", pytest.approx(0.002, rel=1e-3))]
+    assert [(t["coin"], t["units"]) for t in trades] == [("BTC", pytest.approx(-0.002)), ("BTC", pytest.approx(0.002))]
     assert config.read_json(fuze_home / "guard.json") == {"ts": st["signal"]["ts"]}
 
 
 def test_end_to_end_polling_fallback(fuze_home):
     st = run_agent(fuze_home, Server(stream=False), lambda s: (s.get("signal") or {}).get("seq") == 1)
-    assert st["account"]["positions"]["BTC"] == pytest.approx(-0.003)
+    assert st["account"]["positions"]["BTC"] == pytest.approx(-0.002)
     assert st["account"]["brackets"] == {"BTC": 7}
 
 
@@ -134,7 +133,7 @@ def test_lowering_a_limit_shrinks_the_held_position_on_the_next_step(fuze_home, 
     agent = Agent(home=config.ensure_home(), keys=signer.keys, clock=lambda: now[0])
     agent.handle(json.dumps(signer.envelope(payload(seq=1))))
     btc = agent.acct["positions"]["BTC"]
-    assert btc == pytest.approx(-0.003)
+    assert btc == pytest.approx(-0.002)
     config.save({**config.load(), "percent": 5.0})  # what `fuze limits --percent 5` does
     now[0] = 1015.0
     agent.handle(json.dumps(signer.envelope(payload(seq=2, ts=1015.0, expires=1075.0))))  # same revision
@@ -160,7 +159,7 @@ def test_log_lines_reach_only_the_scrubbing_handler():
 def test_a_stop_moved_into_profit_and_an_added_entry_are_followed(fuze_home, signer):
     """Our stop follows a scalp that is in profit, and an entry is added only once it is. Each arrives as a new
     revision: the agent replaces its resting pair at the moved stop, then grows the position and the pair, and the moved
-    stop closes the scalp part when the price comes back. It is not opened again."""
+    stop closes the position when the price comes back. It is not opened again."""
     from conftest import payload
     config.save(dict(config.DEFAULTS))
     now = [1010.0]
@@ -174,17 +173,17 @@ def test_a_stop_moved_into_profit_and_an_added_entry_are_followed(fuze_home, sig
             scalp={"coin": "BTC", "x": scalp_x, "tp": 59100.0, "sl": sl, "id": 7}))))
 
     step(1, 1, 60000.0, -1.2, 60600.0)  # short, the scalp part under a stop 1% above its entry
-    assert agent.memory["prots"]["BTC"]["sl"] == 60600.0 and agent.acct["positions"]["BTC"] == pytest.approx(-0.003)
+    assert agent.memory["prots"]["BTC"]["sl"] == 60600.0 and agent.acct["positions"]["BTC"] == pytest.approx(-0.002)
     step(2, 2, 59640.0, -1.2, 59850.0)  # 60 bps in profit: the stop moved to 25 bps in profit
     assert agent.memory["prots"]["BTC"]["sl"] == 59850.0 and agent.acct["brackets"] == {"BTC": 7}
-    assert agent.acct["positions"]["BTC"] == pytest.approx(-0.003)  # nothing traded
+    assert agent.acct["positions"]["BTC"] == pytest.approx(-0.002)  # nothing traded
     step(3, 3, 59640.0, -1.8, 59850.0)  # an entry is added, the stop is kept
-    assert agent.acct["positions"]["BTC"] == pytest.approx(-240 / 59640, rel=1e-2)
+    assert agent.acct["positions"]["BTC"] == pytest.approx(-180 / 59640, rel=1e-2)
     assert agent.memory["prots"]["BTC"]["sl"] == 59850.0 and agent.memory["prots"]["BTC"]["units"] == pytest.approx(-180 / 59640, rel=1e-2)
     step(4, 3, 59860.0, -1.8, 59850.0)  # the price comes back through the moved stop
-    assert agent.acct["brackets"] == {} and agent.acct["positions"]["BTC"] == pytest.approx(-60 / 59640, rel=5e-2)
-    step(5, 3, 59700.0, -1.8, 59850.0)  # still the same revision: the closed scalp part stays closed
-    assert agent.acct["brackets"] == {} and agent.acct["positions"]["BTC"] == pytest.approx(-60 / 59640, rel=5e-2)
+    assert agent.acct["brackets"] == {} and not agent.acct["positions"].get("BTC")
+    step(5, 3, 59700.0, -1.8, 59850.0)  # still the same revision: the closed trade stays closed
+    assert agent.acct["brackets"] == {} and not agent.acct["positions"].get("BTC")
 
 
 def test_a_new_revision_with_the_same_levels_keeps_the_resting_pair(fuze_home, signer):

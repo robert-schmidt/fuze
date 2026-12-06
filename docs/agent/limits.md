@@ -1,7 +1,8 @@
 # Limits and safety switches
 
 This page lists every limit the agent enforces, what it does, and the two emergency switches. Lowering a limit is free
-and a running agent resizes your held position to it within seconds; raising one is confirmed with `RAISE`: typed at a terminal, or `--confirm RAISE` when you ask your AI tool to do it.
+and a running agent resizes your held position to it within seconds (a position held at a horizon above 1 stays as it
+was opened); raising one is confirmed with `RAISE`: typed at a terminal, or `--confirm RAISE` when you ask your AI tool to do it.
 
 ## Your limits
 
@@ -15,39 +16,75 @@ and a running agent resizes your held position to it within seconds; raising one
 | Balance ceiling | `--max-balance-usd` | off, or 10 and up | off | The agent counts no more than this as your balance, whatever the account holds (below) |
 | Daily loss stop | `--daily-loss` | 1 to 50 (percent) | 10 | If the balance falls this much in a UTC day, everything closes until the next UTC day |
 | Close after no signal | `--stale-flat-min` | off, or minutes | off | Close everything after this long without a live signal (`fuze limits` only) |
-| Risk allowed | `--risk-allowed` | 0 to 100, whole numbers | 60 | A part of a position is followed when its risk score is at or under this (below) |
-| Activity allowed | `--activity-min`, `--activity-max` | 0 to 100, whole numbers, lowest not above highest | 0 and 100 | The agent opens or enlarges a part only while its coin's activity score is in this range (below) |
+| Horizon | `--horizon` | 1 to 10, whole numbers | 1 | Scalper or slow: how far each trade's take profit and stop loss rest, how big it is, and how long it is held (below) |
+| Risk allowed | `--risk-allowed` | 0 to 100, whole numbers | 60 | A short-term trade is followed when its risk score at your horizon is at or under this (below) |
+| Activity allowed | `--activity-min`, `--activity-max` | 0 to 100, whole numbers, lowest not above highest | 0 and 100 | The agent opens a short-term trade only when the activity its coin had when it opened is in this range (below) |
 | Short-term wait | `--scalp-wait` | 0 to 10 (percent) | 0 | A short-term trade is opened only once the price has moved this far against it from the signal's entry (below) |
 | Coins | `--coins` | among BTC, ETH, HYPE, LIT, XMR, or `all` | all five | The coins the agent follows; any other is closed and never opened (below) |
 
-When a cap cuts a coin's position, its short-term part (with its take profit and stop loss) shrinks in the same
-proportion. The signal can never loosen any of these.
+When a cap cuts a coin's position, its take profit and stop loss are sized to what is held. The signal can never loosen
+any of these.
 
 More limits come from Lighter and are not settings: HYPE is held at no more than 20 times your counted balance, LIT
 at no more than 5 times and Monero (XMR) at no more than 10 times, the highest leverage Lighter allows on them. When that cuts a coin, `fuze status` says
 "Cut HYPE to 20 times your balance, the highest leverage Lighter allows on it." FUZE does not change the leverage set on
 your Lighter account.
 
+## Horizon
+
+`horizon`, from 1 to 10, says whether your agent is a scalper or slow. It is asked at `fuze init` and changed with
+`fuze limits --horizon 5`.
+
+- **1, the scalper (standard):** each short-term trade is held as our account holds it, under our take profit and stop
+  loss as they move, and closed when we close it.
+- **2 to 10, slower:** a trade opens on our signal at a smaller size, with its own take profit and stop loss
+  m = 10^((h-1)/9) times as far from the price as ours, and is held until one of them fills, whatever our account
+  does. Our next trade on that coin is not followed while it is open.
+
+| Horizon | Take profit and stop loss, times ours | Size | Risk score, times ours |
+|---|---|---|---|
+| 1 (scalper) | 1 | 100% | 1 |
+| 2 | 1.29 | 93% | 1.2 |
+| 3 | 1.67 | 86% | 1.43 |
+| 5 | 2.78 | 74% | 2.05 |
+| 7 | 4.64 | 63% | 2.93 |
+| 10 (slow) | 10 | 50% | 5.01 |
+
+With our stop loss 1% from the price and our take profit 1.5%, horizon 10 opens at half the size with a stop loss 10%
+away and a take profit 15% away. The size shrinks less than the stop widens, so a trade can lose more at a higher
+horizon; its risk score grows by the same factor, and your risk allowed applies to that score (below). A new horizon
+applies to the next trades: a position keeps the horizon it opened at. Changing it, either way, needs no `RAISE`, since
+the risk allowed still bounds what a trade can lose. How it works step by step:
+[How following works](following.md#5-the-short-term-trades-and-your-horizon).
+
+Nothing we measured says a wider or a narrower horizon does better. On 2023-2026 history of our algorithm's trades,
+every horizon came out about the same as horizon 1 on Bitcoin and Ether, a small loss after costs; on HYPE, LIT and
+Monero a higher horizon lost less, mostly by trading far less, and none made money beyond chance. At horizon 10 a
+Bitcoin position was held a median of 16 days (one in ten over 56), so funding becomes a cost; a full stop loss at one
+times the balance costs 1% of it at horizon 1, 2% at 5 and 5% at 10.
+
 ## Risk allowed
 
-Every part of the signal's position carries a risk score from 0 to 100: how much of our balance that part can lose on a
-bad day, in tenths of a percent (20 means 2%). Each coin has a trend part and at most one short-term trade. The agent
-follows a part **whole** when its score is at or under your risk allowed, and skips it **whole** when it is above. It
-never takes half a part.
+Every short-term trade in the signal carries a risk score from 0 to 100: how much of our balance that trade can lose on
+a bad day, in tenths of a percent (20 means 2%). Each coin has at most one short-term trade. Your agent works out the
+trade's score at your horizon (ours at horizon 1, ours times the factor in the table above otherwise, at most 100) and
+follows the trade **whole** when that score is at or under your risk allowed, and skips it **whole** when it is above. It
+never takes half a trade.
 
 | Risk allowed | What it follows |
 |---|---|
-| 100 | Every part, like our own account |
-| 60 (standard) | Every part scoring 60 or less |
-| 0 | Only parts that score 0, which are parts of size 0: nothing is opened |
+| 100 | Every trade, like our own account (at horizon 1) |
+| 60 (standard) | Every trade scoring 60 or less at your horizon |
+| 0 | Only trades that score 0, which are trades of size 0: nothing is opened |
 
-A skipped part is said in plain words, in `fuze status`, the MCP `status` tool and the local page, for example "The
-Bitcoin short-term trade scores 72, above your risk allowed of 60: not followed." A short-term trade's score is fixed
-when it opens; a trend part's score changes only when the trend book decides, every 4 hours. Lowering the risk allowed
-closes the parts that now score above it, within seconds.
+A skipped trade is said in plain words, in `fuze status`, the MCP `status` tool and the local page, for example "The
+Bitcoin short-term trade scores 72, above your risk allowed of 60: not followed." (with "at your horizon of 5" when your
+horizon is above 1). A trade's score is fixed when it opens. Lowering the risk allowed closes, within seconds, the trades
+held at horizon 1 that now score above it; a position held at a horizon above 1 stays under its own take profit and stop
+loss.
 
-**The score orders how much a part can lose. It does not say how likely a part is to win; nothing we measured does.** A
-lower risk allowed means smaller possible losses on a bad day, and it also skips those parts' gains.
+**The score orders how much a trade can lose. It does not say how likely a trade is to win; nothing we measured does.** A
+lower risk allowed means smaller possible losses on a bad day, and it also skips those trades' gains.
 
 ## Activity allowed
 
@@ -71,20 +108,13 @@ With a range narrower than 0 to 100:
 - **A short-term trade** is followed whole when the activity it opened at is inside your range, and skipped whole
   otherwise. This is decided once, like the risk rule: it never flips while the trade is open. A short-term trade
   whose activity the signal does not carry is skipped.
-- **The trend part** is held for days and has no opening moment of its own. While its coin's activity now is outside
-  your range, the agent does not open it or make it larger. It keeps what it already holds of it, and still makes it
-  smaller or closes it when the signal does. When the activity is back inside your range the agent catches up, at the
-  next new revision of the signal or at its own [five-minute re-check](#the-slow-re-check). A coin whose activity the
-  signal does not carry counts as outside.
-- **Nothing is ever closed because of activity.** It decides only whether a part is opened or made larger.
+- **Nothing is ever closed because of activity.** It decides only whether a trade is opened.
 
-Each skip and each wait is said in plain words, in `fuze status`, the MCP `status` tool and the local page, for
-example:
+Each skip is said in plain words, in `fuze status`, the MCP `status` tool and the local page, for example:
 
 - "The Bitcoin short-term trade opened at activity 12, under your lowest of 30: not followed."
 - "The Bitcoin short-term trade opened at activity 91, above your highest of 60: not followed."
 - "The Bitcoin short-term trade opened at activity not known, and you allow only 30 to 100: not followed."
-- "Bitcoin: activity 12, under your lowest of 30, so its trend part is not opened or enlarged now."
 
 `fuze status` and the local page also show your range and each coin's activity as the signal carries it.
 
@@ -134,6 +164,7 @@ it any time with `fuze limits --max-balance-usd 1000`; raising or removing it as
 |---|---|
 | Lower any limit, add a cap per position | `fuze limits --percent 5`, or your AI tool's `lower_limits` tool. The running agent resizes the held position within seconds, on the same signal revision |
 | Lower the risk allowed, remove a coin, narrow the activity allowed | `fuze limits --risk-allowed 30`, `--coins BTC,ETH` or `--activity-min 30`, or your AI tool's `lower_limits` tool |
+| Change the horizon, either way | `fuze limits --horizon 5`, no `RAISE`; or ask your AI tool, which runs that command. It applies to the next trades |
 | Raise a share, fixed amount, `max_x`, daily loss stop, `stale_flat_min` or the risk allowed; add a coin; widen the activity allowed; raise or remove the cap per position; switch to the sizing choice that gives a larger position | `fuze limits ...` in a terminal, then type `RAISE`; or ask your AI tool, which runs `fuze limits ... --confirm RAISE` |
 | Replace the whole config | `fuze init --force`; if it raises anything, you type `RAISE` (or add `--confirm RAISE`) |
 
@@ -148,7 +179,7 @@ on [Security model](security.md).
 
 | Command | What it does | Undo |
 |---|---|---|
-| `fuze pause` | Holds what you have, places no new orders. On Lighter, each short-term part's take profit and stop loss stay on the exchange | `fuze resume`, at a terminal, typing `RESUME` |
+| `fuze pause` | Holds what you have, places no new orders. On Lighter, each trade's take profit and stop loss stay on the exchange | `fuze resume`, at a terminal, typing `RESUME` |
 | `fuze flatten` | Closes everything and stays out. On Lighter, cancels the take profit and stop loss and closes every position | `fuze unflatten`, at a terminal, typing `UNFLATTEN` |
 
 Your AI tool can switch both on (`pause`, `flatten`), never off. Undoing one refuses when input is not a terminal, like
@@ -188,10 +219,9 @@ dipped that far. `fuze limits --scalp-wait 0.3` on a Bitcoin short entered at 58
 - The point is measured from the trade's `entry` in the signal (or from the price when the agent first saw the trade).
 - A trade that reaches its take profit, or closes in the signal, before the price comes back is never opened. A wait
   as far as the trade's stop loss or beyond never opens it.
-- Once the point is reached the agent follows the trade as usual, adds included, with the signal's own take profit and
-  stop loss. A trade already held is never held back.
+- Once the point is reached the agent follows the trade as usual, at your horizon. A trade already held is never held
+  back.
 - The agent checks the price at each step, every few seconds: a wick between two steps is not seen.
-- The trend part is not affected.
 
 A wait trades less and at a better price, but the trades that come back to your point are more often the ones that go
 on to the stop loss, and the ones that run straight to the take profit are missed. Over our own account's 138

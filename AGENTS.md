@@ -113,11 +113,18 @@ mainnet comes from the running agent or from `fuze rehearse` that the user start
   widening the activity allowed (a lower `activity_min` or a higher `activity_max`) is a raise (rule 2). When the user asks to stay out of quiet hours, that is `fuze limits --activity-min 30` (or
   `lower_limits` with `activity_min`); to open only in quiet hours, `fuze limits --activity-max 40`. Anything that raises risk is the user's decision: run it only
   when they asked for it (rule 2).
+- Scalper or slow is the user's `horizon`, 1 to 10 (standard 1). At 1 the agent holds each trade as FUZE's account does;
+  higher, it opens on the trade at a smaller size (half at 10) under its own take profit and stop loss further out
+  (ten times FUZE's at 10) and holds it until one of them fills. When the user asks for it, run
+  `fuze limits --horizon N`: it is not a raise, because `risk_allowed` applies to each trade's risk score at the
+  horizon, and `lower_limits` cannot set it. It applies to the next trades; a position keeps the horizon it opened at.
+  Do not present a horizon as better: nothing FUZE measured says one does better.
 - A very small size can mean nothing is held (each change under the larger of $10 and 2% of the balance is skipped).
-  `status` shows per coin what the signal asks for and what is held, in dollars: report both, not the sizing example. It also lists each part of the signal skipped (a risk score above
+  `status` shows per coin what the signal asks for and what is held, in dollars: report both, not the sizing example. It also lists each trade of the signal skipped (a risk score at the horizon above
   `risk_allowed`, a short-term trade opened at an activity outside the activity allowed, a coin not in `coins`, a coin
-  the exchange does not list) and, in `waiting`, each coin whose trend part is not opened or enlarged now because of its
-  activity: repeat those notes as they are. A risk score says how much a part can lose, never how likely it is to win;
+  the exchange does not list, a coin held at a horizon above 1 until its own take profit or stop loss) and, in
+  `waiting`, each short-term trade waiting for its price (`scalp_wait`): repeat those notes as they are. A risk score
+  says how much a trade can lose, never how likely it is to win;
   do not present a low score as a good trade. The activity score says how busy a market is, never how likely a trade is
   to win; do not present busy or quiet hours as better.
 - When something looks wrong, call `pause` (holds) or `flatten` (closes all), then explain to the user how to undo it

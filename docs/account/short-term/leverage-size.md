@@ -34,7 +34,7 @@ cost about 10%. That is why the stop is never beyond 1% from the average entry (
 
 ## Reading it from the signal
 
-The short-term part of the signal carries its size as a multiple of the balance (`scalp.x`) and the leverage it was
+The short-term trade in the signal carries its size as a multiple of the balance (`scalp.x`) and the leverage it was
 opened with (`scalp.lev`). Margin as a share of the balance is `x / lev`. In the live signal of 25 November 2026:
 x = -1.30, lev = 26, so margin = 1.30 / 26 = 5% of the balance, short.
 
