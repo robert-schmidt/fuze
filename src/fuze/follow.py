@@ -378,7 +378,9 @@ def decide(signal, received_at, now, account, cfg, flags, memory) -> Decision:
             if k and k["id"] != cur["id"]:  # held under its own pair, whatever our account does
                 notes.append(f"{NAMES[c]}: the position opened on call {cur['id']} is held until its own take profit "
                              f"or stop loss; call {k['id']} is not followed.")
-            units[c] = cur["units"]
+            # held at what its pair covers, the size it opened at after the caps: cur["units"] was the entry before
+            # them, and the caps no longer apply to it, so it grew to that size past its pair (0.11.0 to 0.13.0)
+            units[c] = cur["units"] = prots[c]["units"]
             continue
         if cur and (not k or k["id"] != cur["id"]):  # the call it followed ended, or a new one replaced it (a turn)
             mine.pop(c)

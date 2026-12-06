@@ -79,6 +79,44 @@ def test_a_wide_position_does_not_add_with_our_account():
     assert d2.targets["BTC"] == held["BTC"] and d2.brackets["BTC"] == d.brackets["BTC"]
 
 
+FOLLOW2 = {"horizon": 5, "max_x": 1.0, "coins": ["BTC", "ETH"], "scalp_wait": 0.3}  # with risk per trade 1%
+K877 = call(id=877, confidence=0.53, entry=43678.0, tp=43116.0, sl=43934.0)
+
+
+def test_a_wide_position_cut_by_the_caps_stays_at_what_its_pair_covers():
+    """follow2, 6 December 2026: call 877 opened at 1.91 times the balance before the caps, cut to 1 by max_x 1. At the
+    next revision (our account added) agents 0.11.0 to 0.13.0 took it to the size before the caps, 1.92 times, past
+    its pair: the pair's stop loss closed 1.02 times of it, a market order the rest."""
+    d = run(sig(call=K877, prices={"BTC": 43817.0, "ETH": 2000.0}), **FOLLOW2)  # bounced past 43,809: opened
+    b = d.brackets["BTC"]
+    assert d.targets["BTC"] * 43817 == pytest.approx(-1000.0) and b["units"] == d.targets["BTC"]
+    assert b["sl"] == pytest.approx(44142.56, abs=0.01) and b["h"] == 5  # 2.78 times ours, from the price it opened at
+    held = {"BTC": d.targets["BTC"]}
+    added = sig(seq=2, rev=2, call={**K877, "entries": 2}, prices={"BTC": 43962.0, "ETH": 2000.0})
+    d2 = run(added, pos=held, brackets={"BTC": 877}, memory=placed(d), **FOLLOW2)
+    assert d2.targets["BTC"] == held["BTC"] and d2.brackets["BTC"] == b
+    assert d2.memory["calls"]["BTC"]["units"] == held["BTC"]
+
+
+def test_the_simulated_agent_closes_a_capped_wide_position_whole_at_its_own_stop(signer):
+    config.save({**config.DEFAULTS, **FOLLOW2, "dry_balance": 1000.0})
+    t, trades = [1000.0], []
+
+    class Rec:
+        def trade(self, coin, side, why, x, px, **kw):
+            trades.append(why)
+
+        def __getattr__(self, name):
+            return lambda *a, **k: None
+
+    a = Agent(home=config.ensure_home(), keys=signer.keys, clock=lambda: t[0], sleep=lambda s: None, reporter=Rec())
+    for px, rev, n in ((43817.0, 1, 1), (43962.0, 2, 2), (44145.0, 2, 2)):  # opened, our account adds, its stop
+        t[0] += 300
+        a.handle(json.dumps(signer.envelope(payload(seq=int(t[0]), rev=rev, ts=t[0], expires=t[0] + 60,
+                                                    prices={"BTC": px, "ETH": 2000.0}, call={**K877, "entries": n}))))
+    assert trades == ["open", "sl"] and not a.acct["positions"].get("BTC")
+
+
 def test_when_its_own_pair_fills_it_is_flat_and_the_next_call_opens():
     d = run(sig())
     gone = sig(seq=2, rev=2, call=None, prices={"BTC": 54000.0})

@@ -3,6 +3,15 @@
 What changed in each version of the FUZE agent. Every new version asks for a new testnet rehearsal (`fuze rehearse`)
 before mainnet unlocks on a computer again; the entries say whether it changes how orders are sent.
 
+## 0.13.1 (6 December 2026)
+
+This version changes which orders are sent in one case. A position opened at a horizon above 1 that a cap cut at its
+open (the exposure cap, the cap per position, the market's leverage or the 90% margin) was later grown back to its
+size before the cut, beyond what its own take profit / stop loss covered: seen on a follower at horizon 5 with an
+exposure cap of 1, which went from 1.0 to 1.9 times its balance at our next change and closed the extra part at
+market when its stop filled. A position held at a horizon above 1 now stays at what its own pair covers (since 0.11.0).
+An agent holding a larger one cuts it back to its pair with one reduce-only order.
+
 ## 0.13.0 (6 December 2026)
 
 This version changes which coins are traded, so it asks for a new testnet rehearsal before mainnet. Lighter testnet
