@@ -26,8 +26,11 @@ const money = (v, d = 2) => !num(v) ? "–" : (v < 0 ? "−" : "") + "$" + Math.
 const signed = (v, d = 2) => { if (!num(v)) return "–"; const r = Number(v.toFixed(d)); return (r > 0 ? "+" : "") + money(r === 0 ? 0 : r, d) };
 const pct = (v, d = 2) => { if (!num(v)) return "–"; const r = Number(v.toFixed(d)); return (r > 0 ? "+" : r < 0 ? "−" : "") + Math.abs(r).toFixed(d) + "%" };
 const tone = v => !num(v) || Math.abs(v) < 0.005 ? "" : v > 0 ? "pos" : "neg";
-const px = v => !num(v) ? "–" : money(v, v >= 1000 ? 0 : 2);
+const px = v => !num(v) ? "–" : "$" + v.toLocaleString("en-US", v >= 1000 ? {maximumFractionDigits: 0} : {minimumFractionDigits: 2, maximumFractionDigits: v >= 10 ? 2 : 4});
 const units = (v, c) => !num(v) ? "–" : `${Math.abs(v).toLocaleString("en-US", {maximumFractionDigits: 6})} ${c}`;
+const away = (level, from) => num(level) && num(from) && from > 0 ? `${(Math.abs(level - from) / from * 100).toFixed(2)}% away` : "";
+const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+const lower1 = t => t.charAt(0).toLowerCase() + t.slice(1);
 function ago(s) {
   if (!num(s)) return "";
   s = Math.max(0, s);
@@ -50,15 +53,62 @@ function clock(t, now) {                // local time, with the day when it is n
   const hm = d.toLocaleTimeString("en-GB", {hour: "2-digit", minute: "2-digit"});
   return today ? hm : `${d.toLocaleDateString("en-GB", {day: "numeric", month: "short"})}, ${hm}`;
 }
-function put(el, data, build) {         // rebuild only when the data changed, so a focused link keeps its focus
-  const k = JSON.stringify(data);
-  if (el.dataset.k === k) return;
-  el.dataset.k = k; el.replaceChildren(...[build()].flat(Infinity).filter(x => x != null && x !== false && x !== ""));
-}
 const cmd = text => h("code", {text});
 const say = text => h("q", {text});
 function line(...parts) { return h("p", null, ...parts) }
 function out(href, text) { return h("a", {href, target: "_blank", rel: "noopener noreferrer"}, text, h("span", {"aria-hidden": "true", text: " ↗"}), h("span", {className: "sr", text: " (opens in a new tab)"})) }
+
+// ---- the help behind each "?": one popover per term, appended once, shared by every "?" of that term (popovertarget).
+// A tap or Enter opens it, a tap outside or Escape closes it; a pointer that hovers also opens it on hover.
+const TIPS = {
+  conf: "How sure our account is of this call, from 0.50 to 1. Your agent sizes each entry from it: at 0.50 an entry loses your risk per trade if its stop loss fills, at 0.60 or more twice that. It does not say a win is likely.",
+  act: "How busy the coin's market is against its own last six days: 0 is its quietest hour, 100 its busiest. A call keeps the score its coin had when we opened it, and your agent opens the call only when that score is inside your activity allowed. It says nothing about how likely a win is.",
+  ourentries: "How many times our account has bought into this call (sold, for a short): the first entry and each add. When it adds, your agent adds one entry too, up to your adds per call, at horizon 1 only.",
+  entry: "The average price of all entries. For one of our calls, our account's; for your position, your own, as the exchange shows it.",
+  tpsl: "Two orders that close the whole position: the take profit in profit, the stop loss at a loss. When one fills, the other is cancelled. At horizon 1 they are our call's and move when ours move; above 1 they are your agent's own, further from the price, and stay where they were placed. On Lighter they rest on the exchange, so they work while your agent is off.",
+  rev: "Goes up each time one of our calls opens, adds, moves its take profit or stop loss, or closes. Your agent acts on each new revision.",
+  size: "What your agent holds of this coin, in coins and in dollars at the price now. Your agent sized it itself, from your risk per trade, the call's stop loss and confidence, your horizon and your caps. The signal carries no size.",
+  margin: "The money this position ties up on Lighter: its value at the entry divided by its market's leverage. Your agent sets each market to the highest leverage Lighter allows there, in cross margin: all positions draw on the one account balance, so a loss on one is paid from the whole balance.",
+  entries: "How many times your agent bought into this call (sold, for a short): its first entry and each add. It adds when our account adds, up to your adds per call, at horizon 1 only.",
+  res: "What the position has made or lost so far at the price now: its size times the move from the entry, before fees and funding. It is settled when the position closes.",
+  riskstop: "What this position loses if its stop loss fills, in percent of your balance, as your agent worked it out when it last set the take profit and stop loss.",
+  guard: "One stop order 20% from the price for any part of a position that has no take profit and stop loss of its own. While your agent follows a live signal it moves it with the price; it fills only when nobody moves it.",
+  horizon: "From 1, the scalper, to 10, slow. At 1 your agent holds a call as our account does: under our take profit and stop loss as they move, adding, turning and closing with us. Above 1 it opens on our call at a smaller size, with its own take profit and stop loss further out (at 10: ten times as far, half the size), and holds until one of them fills. A position keeps the horizon it opened at.",
+  risk: "How much of your balance one entry loses if the price goes from where it opens to the call's stop loss: this much at confidence 0.50, twice at 0.60 or more. Your agent sizes every entry from it. A change applies to the next entry.",
+  adds: "When our account adds to a call your agent holds at horizon 1, your agent adds one entry too, sized the same way, up to this many per call. 0: it never adds.",
+  coins: "The coins your agent follows. A call on any other coin is not opened, and what is held of it is closed.",
+  actrange: "The activity scores at which your agent opens a call. Outside them it opens nothing on that coin; what it holds is kept and still closes with the signal. 0 to 100: at any activity.",
+  cap: "The largest position on any one coin, in dollars. A bigger one is cut to it at once.",
+  maxx: "The exposure cap: the most your agent holds across all coins together, as a multiple of your balance. When the positions would add up to more, all of them are scaled down; positions held at a horizon above 1 count first.",
+  ceiling: "The most of the account's balance your agent counts. Sizes, the exposure cap and the daily loss stop are worked out on it, so money beyond it never makes a position bigger.",
+  daily: "If the balance falls this far within one UTC day, from where it started the day, your agent closes everything and opens nothing until the next UTC day starts.",
+  stale: "When no live signal has arrived for this long, your agent closes everything. Off: it holds what it has and opens nothing new until the signal returns.",
+  wait: "Your agent opens a call only once the price has moved this far against it from our entry: a short after a bounce up, a long after a dip. A call that reaches its take profit or stop loss first is not opened. None: it opens at once.",
+  held: "Everything your agent holds now, at the price now, and that as a multiple of your balance. Your exposure cap is the most it may reach.",
+  margins: "The margin all positions tie up together: each one's value at its entry divided by its market's leverage on Lighter. Lighter uses cross margin, so the whole balance stands behind them.",
+  aim: "What your agent wants to hold on each coin at your settings, next to what the account holds. A difference under the smallest change it makes, the larger of $10 and 2% of your balance, is not traded.",
+};
+const help = (k, what) => h("button", {type: "button", className: "hq", popovertarget: `tip-${k}`, popovertargetaction: "show", "aria-label": `What ${what} means`}, "?");
+document.body.append(...Object.entries(TIPS).map(([k, t]) => h("div", {popover: "", id: `tip-${k}`, className: "tipbox", role: "tooltip", text: t})));
+let tipFrom = null;                      // the "?" whose help is open: put() moves the help to its new copy when it rebuilds a part
+const hq = e => e.target.closest && e.target.closest(".hq");
+addEventListener("click", e => { const b = hq(e); if (b) tipFrom = b }, true);
+if (matchMedia("(hover: hover)").matches) {   // a pointer that hovers: the help shows on hover too and goes when the pointer leaves
+  addEventListener("mouseover", e => { const b = hq(e), p = b && $(b.getAttribute("popovertarget")); if (p && !p.matches(":popover-open")) { tipFrom = b; p.showPopover({source: b}) } });
+  addEventListener("mouseout", e => { const b = hq(e), p = b && $(b.getAttribute("popovertarget")); if (p && !b.contains(e.relatedTarget) && p.matches(":popover-open")) p.hidePopover() });
+}
+function put(el, data, build) {         // rebuild only when the data changed, so a focused link keeps its focus and an open help stays
+  const k = JSON.stringify(data);
+  if (el.dataset.k === k) return;
+  const all = () => [...el.querySelectorAll(".hq")], at = tipFrom && el.contains(tipFrom) ? all().indexOf(tipFrom) : -1;
+  el.dataset.k = k; el.replaceChildren(...[build()].flat(Infinity).filter(x => x != null && x !== false && x !== ""));
+  if (at < 0) return;
+  const p = $(tipFrom.getAttribute("popovertarget")), b = all()[at];
+  tipFrom = b || null;
+  if (p && p.matches(":popover-open")) { p.hidePopover(); if (b && b.getAttribute("popovertarget") === p.id) p.showPopover({source: b}) }
+}
+// a label with its "?", and one figure under it: label, help key, value, a line under the value, class of the value
+const cell = (label, k, value, sub, cls) => h("div", null, h("dt", null, label, k ? help(k, lower1(label)) : null), h("dd", {className: cls || null}, value, sub ? h("small", {text: sub}) : null));
 
 // ---- the hero: state and mode ----
 function hero(d) {
@@ -99,104 +149,143 @@ function hero(d) {
     return p;
   });
   // the numbers under the hero
-  const ac = d.account, lim = d.limits, rows = [];
-  rows.push(["Balance", money(ac.balance), m.trading === "simulation" && num(ac.simulated_start) ? `simulated, started at ${money(ac.simulated_start, 0)}` : m.trading === "testnet" ? "test money" : m.trading === "mainnet" ? "real money" : ""]);
-  rows.push(["Today", ac.today_known ? signed(ac.today) : "–", ac.today_known ? `${pct(ac.today_pct)} since 00:00 UTC` : "counts once the agent runs today", ac.today_known ? tone(ac.today) : ""]);
-  rows.push(["Held", money(ac.exposure, 0), num(ac.exposure_x) ? `${ac.exposure_x.toFixed(2)} times the balance` : ""]);
-  const dl = lim.daily;
-  rows.push(["Daily loss stop used", dl && num(dl.used) ? `${Math.round(dl.used * 100)}%` : "–", `of ${Math.round(lim.daily_frac * 100)}% a day`]);
-  put($("panel"), rows, () => rows.map(([k, v, sub, cls]) => h("div", null, h("dt", {text: k}), h("dd", {className: cls || null}, v, sub ? h("small", {text: sub}) : null))));
+  const ac = d.account, lim = d.limits, dl = lim.daily, rows = [
+    ["Balance", null, money(ac.balance), m.trading === "simulation" && num(ac.simulated_start) ? `simulated, started at ${money(ac.simulated_start, 0)}` : m.trading === "testnet" ? "test money" : m.trading === "mainnet" ? "real money" : ""],
+    ["Today", null, ac.today_known ? signed(ac.today) : "–", ac.today_known ? `${pct(ac.today_pct)} since 00:00 UTC` : "counts once the agent runs today", ac.today_known ? tone(ac.today) : ""],
+    ["Held", "held", money(ac.exposure, 0), num(ac.exposure_x) ? `${ac.exposure_x.toFixed(2)}× the balance, of ${lim.max_x}× allowed` : ""],
+    ["Margin", "margins", num(ac.margin) ? money(ac.margin) : "–", num(ac.margin_pct) ? `${ac.margin_pct.toFixed(1)}% of the balance` : "nothing held"],
+    ["Daily loss stop used", "daily", dl && num(dl.used) ? `${Math.round(dl.used * 100)}%` : "–", `of ${Math.round(lim.daily_frac * 100)}% a day`],
+  ];
+  put($("panel"), rows, () => rows.map(([k, t, v, sub, cls]) => cell(k, t, v, sub, cls)));
 }
 
-// ---- positions and the short-term part ----
+// ---- what the agent holds: one card per coin, with the call it is held under ----
 function positions(d) {
-  const when = $("pos-when"), stale = !d.agent.running && num(d.agent.last_step) && (d.positions.length || d.shorts.length);
+  const when = $("pos-when"), stale = !d.agent.running && num(d.agent.last_step) && d.positions.length;
   when.hidden = !stale;
-  if (stale) when.textContent = `As the agent last read the account, at ${clock(d.agent.last_step, d.now)}. Nothing is updated, and nothing follows the signal, until it runs again.`;
-  put($("positions"), d.positions, () => {
-    if (!d.positions.length) return h("p", {className: "empty", text: d.agent.state === "never" ? "Nothing yet." : "No open position."});
-    return d.positions.map(p => h("div", {className: `posn ${p.side}`},
-      h("h3", null, h("span", {className: p.side === "short" ? "s" : "l", text: p.side === "short" ? "Short" : "Long"}), ` ${p.name}`),
-      h("dl", {className: "nums"},
-        h("div", null, h("dt", {text: "Size"}), h("dd", null, money(p.usd, 0), h("small", {text: units(p.units, p.coin)}))),
-        h("div", null, h("dt", {text: "Entry"}), h("dd", {text: px(p.entry)})),
-        h("div", null, h("dt", {text: "Price now"}), h("dd", {text: px(p.mark)})),
-        h("div", null, h("dt", {text: "Result"}), h("dd", {className: tone(p.result) || null}, signed(p.result), p.result == null ? null : h("small", {text: pct(p.result_pct)}))),
-        h("div", null, h("dt", {text: "Emergency stop"}), h("dd", null, num(p.stop) ? px(p.stop) : "none", num(p.stop) ? h("small", {text: `for ${units(p.stop_units, p.coin)}`}) : null)))));
+  if (stale) when.textContent = `As the agent last read the account, at ${clock(d.agent.last_step, d.now)}. Nothing is updated, and no call is followed, until it runs again.`;
+  const tpl = $("fuse-t");
+  put($("positions"), [d.positions, d.agent.running, d.mode.trading], () => {
+    if (!d.positions.length) return h("p", {className: "empty", text: d.agent.state === "never" ? "Nothing yet." : "No open position. Your agent opens one on our next call that passes your settings."});
+    return d.positions.map(p => position(d, p, tpl.content.firstElementChild.cloneNode(true)));
   });
-  const asked = (d.asked && d.asked.lines) || [];  // what the agent aims for next to what is held, in dollars
-  put($("pos-asked"), asked, () => asked.length ? [h("b", {text: "Your agent's aim and what you hold"}), ...asked.map(t => h("span", {text: t}))] : []);
-  $("pos-asked").hidden = !asked.length;
-  const tpl = $("short-t");  // one fuse per coin with a call, from the template in the page
-  put($("shorts"), [d.shorts, d.agent.running, d.mode.trading, d.limits.activity_min, d.limits.activity_max, d.positions.map(p => [p.coin, p.units, p.entry])],
-    () => d.shorts.map(s => fuse(d, s, tpl.content.firstElementChild.cloneNode(true))));
+  const A = d.asked || {}, off = (A.rows || []).some(r => Math.abs(r.difference_usd) >= 1), lines = off ? A.lines || [] : [];
+  put($("pos-asked"), lines, () => lines.length ? [h("b", null, "What your agent aims for", help("aim", "what your agent aims for")), ...lines.map(t => h("span", {text: t}))] : []);
+  $("pos-asked").hidden = !lines.length;
   put($("pos-do"), [d.positions.length > 0, d.limits.risk_per_trade], () => d.positions.length ? [
-    line(h("b", {text: "Smaller positions"}), ": ", cmd(`fuze limits ${lower(d.limits).flag}`), " or tell your AI tool ", say(lower(d.limits).ask), "."),
+    line(h("b", {text: "Smaller entries"}), ": ", cmd(`fuze limits ${lower(d.limits).flag}`), " or tell your AI tool ", say(lower(d.limits).ask), "."),
     line(h("b", {text: "Close everything now"}), ": ", cmd("fuze flatten"), " or ", say("flatten FUZE"), ".")] : []);
 }
 
-function fuse(d, s, box) {               // one coin's call between its take profit and stop loss
+function position(d, p, box) {
+  const H = p.horizon || 1, live = d.mode.trading !== "simulation", far = Math.pow(10, (H - 1) / 9);
+  const tag = p.call != null ? `call ${p.call} · horizon ${H}${H === 1 ? ", scalper" : H === 10 ? ", slow" : ""}` : "held without a call of ours";
+  const ent = [H === 1 ? (num(p.adds) ? `${p.adds} of your ${p.max_adds} adds` : "") : `no adds at horizon ${H}`,
+    num(p.our_entries) ? `ours ${p.our_entries}` : ""].filter(Boolean).join(" · ");
+  const nums = h("dl", {className: "nums"},     // three across: the money, the prices, the exits
+    cell("Size", "size", money(p.usd, 0), units(p.units, p.coin)),
+    cell("Margin", "margin", money(p.margin), num(p.lev) ? `at ${p.lev}× leverage` : ""),
+    cell("Result so far", "res", signed(p.result), p.result == null ? "" : pct(p.result_pct), tone(p.result)),
+    cell("Entry", "entry", px(p.entry)),
+    cell("Price now", null, px(p.mark)),
+    cell("Entries", "entries", num(p.entries) ? String(p.entries) : "–", ent),
+    cell("Take profit", "tpsl", num(p.tp) ? px(p.tp) : "none", away(p.tp, p.mark)),
+    cell("Stop loss", "tpsl", num(p.sl) ? px(p.sl) : "none", away(p.sl, p.mark)),
+    cell("Risk at its stop", "riskstop", num(p.risk) ? `${p.risk}%` : "–", "of your balance"),
+    num(p.stop) ? cell("Emergency stop", "guard", px(p.stop), `for ${units(p.stop_units, p.coin)}`) : null);
+  const card = h("div", {className: `posn ${p.side}`},
+    h("h3", null, h("span", {className: p.side === "short" ? "s" : "l", text: p.side === "short" ? "Short" : "Long"}), ` ${p.name}`,
+      h("small", null, tag, p.call != null ? help("horizon", "the horizon") : null)), nums);
+  if (num(p.tp) && num(p.sl)) card.append(rail(d, p, box));
+  const cap = h("p", {className: "cap"});
+  if (num(p.tp) && num(p.sl)) cap.append(h("b", {text: !p.protected ? "Its take profit and stop loss are not shown on the exchange right now." : live ? "Its take profit and stop loss rest on the exchange." : d.agent.running ? "Its take profit and stop loss are set in the simulated account." : "Its take profit and stop loss are set in the simulated account, which checks them only while your agent runs."}),
+    H === 1 ? " Our call's levels: they move when ours move, and your agent adds, turns and closes with our account." : ` Its own levels, ${far.toFixed(1)} times as far from the price as our call's: held until one of them fills, whatever our account does.`);
+  else cap.append(h("b", {text: "No take profit or stop loss of its own"}), num(p.stop) ? ": the emergency stop covers it." : ".");
+  card.append(cap);
+  return card;
+}
+
+function rail(d, p, box) {               // the position between its take profit and stop loss; the spark is the price now, the bright part runs from the entry
   const q = c => box.querySelector("." + c);
-  const lo = Math.min(s.tp, s.sl), hi = Math.max(s.tp, s.sl), at = v => 20 + 960 * Math.min(1, Math.max(0, (v - lo) / (hi - lo || 1)));
-  const x = num(s.mark) ? at(s.mark) : 500, tpLow = s.tp < s.sl, pos = d.positions.find(p => p.coin === s.coin);
-  const entry = pos && s.units && Math.abs(Math.abs(pos.units) - Math.abs(s.units)) < 1e-9 ? pos.entry : null;  // the position is all under this pair: its entry is the call's
+  const lo = Math.min(p.tp, p.sl), hi = Math.max(p.tp, p.sl), at = v => 20 + 960 * Math.min(1, Math.max(0, (v - lo) / (hi - lo || 1)));
+  const x = num(p.mark) ? at(p.mark) : 500, tpLow = p.tp < p.sl;
   q("spark").setAttribute("transform", `translate(${x.toFixed(1)} 0)`);
-  const n = q("f-now"); n.textContent = `${s.name} ${px(s.mark)}`; n.setAttribute("x", Math.min(860, Math.max(140, x)).toFixed(1));
+  const n = q("f-now"); n.textContent = `${p.name} ${px(p.mark)}`; n.setAttribute("x", Math.min(860, Math.max(140, x)).toFixed(1));
   q("f-lo").textContent = `${tpLow ? "Take profit" : "Stop loss"} ${px(lo)}`; q("f-hi").textContent = `${tpLow ? "Stop loss" : "Take profit"} ${px(hi)}`;
-  q("burnt").setAttribute("x1", (num(entry) ? at(entry) : x).toFixed(1)); q("burnt").setAttribute("x2", x.toFixed(1));
+  q("burnt").setAttribute("x1", (num(p.entry) ? at(p.entry) : x).toFixed(1)); q("burnt").setAttribute("x2", x.toFixed(1));
+  box.querySelector("title").textContent = `${p.name}: entry ${px(p.entry)}, price now ${px(p.mark)}, take profit ${px(p.tp)}, stop loss ${px(p.sl)}`;
   box.classList.toggle("cold", !d.agent.running);
-  q("short-h").textContent = s.held ? `Your ${s.side} ${s.name}, ${money(s.usd, 0)}${num(s.risk) ? `: ${s.risk}% of the balance at its stop loss` : ""}` : `Our call: ${s.side} ${s.name}${num(s.confidence) ? `, confidence ${s.confidence.toFixed(2)}` : ""}`;
-  const cap = q("short-cap"), live = d.mode.trading !== "simulation";
-  if (s.held) cap.append(s.protected ? h("b", {text: live ? "Its take profit and stop loss rest on the exchange" : d.agent.running ? "Its take profit and stop loss are set in the simulated account" : "Its take profit and stop loss are set in the simulated account, which checks them only while the agent runs"}) : h("b", {text: "Its take profit and stop loss are not shown on the exchange right now"}),
-    `: it closes by itself when the price reaches either end of the line.${num(entry) ? ` The bright part runs from the entry, ${px(entry)}, to the price now.` : ""}${s.horizon > 1 ? ` Opened at horizon ${s.horizon}: these levels are its own, further out than ours, and it is held until one of them fills, whatever our account does.` : " Horizon 1, the scalper: the levels are ours and move with ours; it adds when our account adds, and turns or closes when ours does."}`);
-  else cap.append(`Your agent holds none of this ${s.name} call right now` + (quiet(d.limits, s.activity) ? `: it opened at ${quiet(d.limits, s.activity)}.` : "; its last step says why, at the top of this page."));
   return box;
 }
 
-function quiet(L, a) {                   // why a call is not opened at this activity score, as the agent says it (follow.outside); "" when it may be
-  const lo = L.activity_min, hi = L.activity_max;
-  if (lo === 0 && hi === 100) return "";
-  if (!num(a)) return `activity not known, and you allow only ${lo} to ${hi}`;
-  return a < lo ? `activity ${a}, under your lowest of ${lo}` : a > hi ? `activity ${a}, above your highest of ${hi}` : "";
-}
-
-// ---- the signal ----
+// ---- our calls, and what the agent does with each ----
 function signal(d) {
   const s = d.signal, peekEl = $("sig-peek");
   peekEl.hidden = !(s && s.origin === "page");
-  if (s && s.origin === "page") peekEl.textContent = "Your agent is not running. This is the signal now, read and checked by this page; your agent acts on it once you start it with fuze run.";
+  if (s && s.origin === "page") peekEl.textContent = "Your agent is not running. These are our calls now, read and checked by this page; your agent acts on them once you start it with fuze run.";
+  const calls = s && s.state === "live" ? s.calls || [] : [];
+  put($("calls"), [calls, s && s.state, d.now - (d.now % 60)], () => {
+    if (!s) return h("p", {className: "empty", text: d.agent.running ? "Waiting for the first signed message." : "None yet. The agent reads the signal when it runs."});
+    if (!calls.length) return h("p", {className: "empty", text: {flat: "None: our account is out of the market, and your agent closes everything.", offline: "None: our account is not trading. Your agent holds what it has and opens nothing new."}[s.state] || "No call open right now."});
+    return calls.map(k => call(d, k));
+  });
   const rows = [];
-  if (!s) rows.push(["Signal", d.agent.running ? "Waiting for the first signed message." : "None yet. The agent reads it when it runs.", ""]);
-  else {
+  if (s) {
     const what = {live: "Live", flat: "Flat: our account is out of the market", offline: "Offline: our account is not trading"}[s.state] || "–";
-    rows.push(["State", what, s.fresh || s.origin === "page" ? "" : "Not fresh: the agent holds what it has and opens nothing new."]);
-    const calls = (s.calls || []).map(c => `${c.side} ${c.name}, call ${c.id}, confidence ${num(c.confidence) ? c.confidence.toFixed(2) : "–"}, ${c.entries} entr${c.entries > 1 ? "ies" : "y"}${num(c.activity) ? `, opened at activity ${c.activity}` : ""}: take profit ${px(c.tp)}, stop loss ${px(c.sl)}`);
-    if (s.state === "live") rows.push(["Our calls", calls.length ? calls.join("; ") : "none", "the signal carries no size: your agent sizes each entry from your risk per trade and the call's stop loss"]);
-    const busy = s.prices.filter(t => num(t.activity)).map(t => `${t.name} ${t.activity}`), L = d.limits, any = L.activity_min === 0 && L.activity_max === 100;
-    if (s.state === "live" && busy.length) rows.push(["Activity score", busy.join(", "), `how busy each coin's market is now against its own last six days: 0 is its quietest hour, 100 its busiest. ${any ? "Your agent opens at any activity." : `Your agent opens a call only when it opened from ${L.activity_min} to ${L.activity_max}; it keeps what it holds.`} It says nothing about how likely a trade is to win.`]);
-    rows.push(["Revision", num(s.rev) ? String(s.rev) : "–", "goes up each time a call opens, adds, moves its levels or closes"]);
-    rows.push(["Signed", "", ""]);                 // filled below, every poll
-    rows.push(["Signature", s.origin === "page" ? "Checked by this page against the key built into FUZE" : "Checked against the key built into FUZE before use", d.agent.last_drop ? `Last message dropped: ${d.agent.last_drop}.` : ""]);
-    rows.push(["Our account", SOURCE[s.source] || "–", ""]);
+    rows.push(["State", null, what, s.fresh || s.origin === "page" ? "" : "Not fresh: your agent holds what it has and opens nothing new."]);
+    const busy = s.prices.filter(t => num(t.activity)).map(t => `${t.name} ${t.activity}`);
+    if (s.state === "live" && busy.length) rows.push(["Activity now", "act", busy.join(", "), ""]);
+    rows.push(["Revision", "rev", num(s.rev) ? String(s.rev) : "–", ""]);
+    rows.push(["Signed", null, "", ""]);                 // filled below, every poll
+    rows.push(["Signature", null, s.origin === "page" ? "Checked by this page against the key built into FUZE" : "Checked against the key built into FUZE before use", d.agent.last_drop ? `Last message dropped: ${d.agent.last_drop}.` : ""]);
+    rows.push(["Our account", null, SOURCE[s.source] || "–", ""]);
   }
-  put($("signal"), rows, () => rows.map(([k, v, sub]) => [h("dt", {text: k}), h("dd", {"data-row": k}, v, sub ? h("small", {text: sub}) : null)]));
-  const signed = document.querySelector('#signal dd[data-row="Signed"]');
-  if (signed && s) signed.textContent = num(s.age) ? ago(s.age) : "–";
+  put($("signal"), rows, () => rows.map(([k, t, v, sub]) => [h("dt", null, k, t ? help(t, lower1(k)) : null), h("dd", {"data-row": k}, v, sub ? h("small", {text: sub}) : null)]));
+  const sg = document.querySelector('#signal dd[data-row="Signed"]');
+  if (sg && s) sg.textContent = num(s.age) ? ago(s.age) : "–";
   const note = $("sig-note");
   note.hidden = !(s && s.note);
   if (s && s.note) note.textContent = s.note;
   const why = $("sig-why");
   why.hidden = !(s && s.why);
   if (s && s.why) put(why, s.why, () => ["In our words (text from the signal, for reading only): ", say(s.why)]);
-  if (s && s.state === "live" && lastRev != null && s.rev !== lastRev) { const m = $("mark"); m.classList.remove("lit"); void m.offsetWidth; m.classList.add("lit") }   // our position changed: the spark flares once
+  if (s && s.state === "live" && lastRev != null && s.rev !== lastRev) { const m = $("mark"); m.classList.remove("lit"); void m.offsetWidth; m.classList.add("lit") }   // a call changed: the spark flares once
   lastRev = s ? s.rev : null;
 }
 
-// ---- limits ----
-function limits(d) {
-  const L = d.limits;
-  put($("sizing"), L.lines, () => L.lines.map((t, i) => h("li", {className: i === L.lines.length - 1 ? "ex" : null, text: t})));
-  const dl = L.daily, frac = Math.round(L.daily_frac * 100);
+function call(d, k) {
+  const v = k.agent || {do: "", why: ""}, opened = num(k.opened) ? `opened ${ago(d.now - k.opened)}` : "";
+  return h("div", {className: `call ${k.side || ""}`},
+    h("h3", null, h("span", {className: k.side === "short" ? "s" : "l", text: k.side === "short" ? "Short" : "Long"}), ` ${k.name}`, h("small", {text: [`call ${k.id}`, opened].filter(Boolean).join(" · ")})),
+    h("dl", {className: "nums"},
+      cell("Confidence", "conf", num(k.confidence) ? k.confidence.toFixed(2) : "–"),
+      cell("Entries", "ourentries", num(k.entries) ? String(k.entries) : "–"),
+      cell("Activity", "act", num(k.activity) ? String(k.activity) : "not known", "when it opened"),
+      cell("Entry", "entry", px(k.entry), num(k.px) ? `price now ${px(k.px)}` : ""),
+      cell("Take profit", "tpsl", px(k.tp), away(k.tp, k.px)),
+      cell("Stop loss", "tpsl", px(k.sl), away(k.sl, k.px))),
+    v.why ? h("p", {className: `verdict ${v.do || "none"}`}, h("b", {text: "Your agent"}), ` ${v.why}`) : null);
+}
+
+// ---- the settings it decides by ----
+function settings(d) {
+  const L = d.limits, V = L.values, any = L.activity_min === 0 && L.activity_max === 100, dl = L.daily;
+  const rows = [
+    ["Risk per trade", "risk", `${L.risk_per_trade}% of the balance at the stop loss`, `${+(2 * L.risk_per_trade).toFixed(2)}% at confidence 0.60 or more`],
+    ["Adds per call", "adds", L.max_adds ? `up to ${L.max_adds}` : "none: never adds", L.horizon > 1 ? "followed at horizon 1 only" : ""],
+    ["Horizon", "horizon", V.horizon, L.horizon > 1 ? `take profit and stop loss ${L.far.toFixed(1)} times as far as our call's, ${Math.round(L.size * 100)}% of the size` : "our call's take profit and stop loss, held as our account holds them"],
+    ["Coins", "coins", V.coins, ""],
+    ["Activity allowed", "actrange", any ? "any (0 to 100)" : `${L.activity_min} to ${L.activity_max}`, ""],
+    ["Cap per position", "cap", V.max_position_usd, ""],
+    ["Exposure cap", "maxx", V.max_x, `${money(L.exposure_usd, 0)} at the balance counted now`],
+    ["Balance counted", "ceiling", num(L.max_balance_usd) ? money(L.max_balance_usd, 0) : "the whole account", num(L.max_balance_usd) && L.balance > L.max_balance_usd ? `of ${money(L.balance, 0)} on the account` : ""],
+    ["Daily loss stop", "daily", V.daily_loss_frac, dl ? `${money(dl.allowed)} today` : ""],
+    ["Close after no signal for", "stale", V.stale_flat_min, ""],
+    ["Short-term wait", "wait", L.scalp_wait ? `${L.scalp_wait}%` : "none: opens at once", ""],
+  ];
+  put($("sizing"), [rows, L.example], () => [h("dl", {className: "kv"}, rows.map(([k, t, v, sub]) => [h("dt", null, k, help(t, lower1(k))), h("dd", null, v, sub ? h("small", {text: sub}) : null)])),
+    h("p", {className: "ex"}, h("b", {text: "At your settings: "}), lower1(L.example))]);
+  const frac = Math.round(L.daily_frac * 100);
   put($("daily"), [dl, frac], () => {
     if (!dl) return [h("p", null, h("b", {text: `Daily loss stop, ${frac}%`})), h("small", {text: "It measures from the balance at the start of the UTC day, once the agent runs today."})];
     const used = Math.max(0, Math.min(1, dl.used || 0)), bar = h("div", {className: "val" + (used >= 0.75 ? " hot" : "")});
@@ -205,16 +294,15 @@ function limits(d) {
       h("div", {className: "trk", role: "img", "aria-label": `${Math.round(used * 100)} percent of today's loss stop used`}, bar),
       h("small", {text: `Lost today ${money(dl.lost)} of ${money(dl.allowed)}. Everything closes until the next UTC day if the balance reaches ${money(dl.floor)}.`})];
   });
-  put($("lim-do"), [L.risk_per_trade, L.values.stale_flat_min, L.values.max_adds, L.values.coins, L.horizon], () => {
+  put($("lim-do"), [L.risk_per_trade], () => {
     const lo = lower(L);
-    return [line(`Close everything after no live signal for: ${L.values.stale_flat_min}.`),
-      line(`Adds per call: ${L.values.max_adds}. Coins: ${L.values.coins}. Horizon: ${L.values.horizon}; change it with `, cmd("fuze limits --horizon N"), " (1 scalper to 10 slow), for the next calls."),
-      line(h("b", {text: "Lower"}), " (applies at once): ", cmd(`fuze limits ${lo.flag}`), " or tell your AI tool ", say(lo.ask), "."),
-      line(h("b", {text: "Raise"}), " in your own terminal, with ", cmd("fuze limits"), " and the new value; it asks you to type RAISE. Your AI tool raises one only when you ask it to, adding --confirm RAISE to the same command. ", cmd("fuze limits -h"), " lists every setting.")];
+    return [line(h("b", {text: "Lower"}), " (applies at once): ", cmd(`fuze limits ${lo.flag}`), " or tell your AI tool ", say(lo.ask), "."),
+      line(h("b", {text: "Raise"}), " in your own terminal, with ", cmd("fuze limits"), " and the new value; it asks you to type RAISE. Your AI tool raises one only when you ask it to, adding --confirm RAISE to the same command."),
+      line(h("b", {text: "Horizon"}), ": ", cmd("fuze limits --horizon N"), ", 1 scalper to 10 slow, for the next calls. ", cmd("fuze limits -h"), " lists every setting.")];
   });
 }
 
-function lower(L) {                      // an example of a smaller size than the current one, as a flag and as a sentence
+function lower(L) {                      // an example of a smaller risk per trade than the current one, as a flag and as a sentence
   const v = Math.max(0.1, Math.round(L.risk_per_trade * 5) / 10); return {flag: `--risk-per-trade ${v}`, ask: `lower my FUZE risk per trade to ${v}%`};
 }
 
@@ -265,7 +353,7 @@ function beat(d) {
 }
 
 function draw(d) {
-  hero(d); positions(d); signal(d); limits(d); orders(d); setup(d); beat(d);
+  hero(d); positions(d); signal(d); settings(d); orders(d); setup(d); beat(d);
   $("version").textContent = `FUZE ${d.version}`;
 }
 

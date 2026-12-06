@@ -9,7 +9,7 @@ folder is private to your user. No file in it is sent anywhere; the reports the 
 | `config.json` | Your mode, sizing, limits, Lighter account and key indexes, and public or private with your handle. No secret | All |
 | `status.json` | What the agent last did: balance, positions, what it aims for per coin, the latest signal, its reason, flags | All |
 | `trades.jsonl` | One line per order or fill, with explorer links on Lighter | All |
-| `state.json` | The agent's memory between steps: the revision it follows, what it last set, the day's starting balance | All |
+| `state.json` | The agent's memory between steps: the revision it follows, the call it holds on each coin (its horizon, adds and loss at the stop, which the local page shows), what it last set, the day's starting balance | All |
 | `guard.json` | The timestamp of the newest signal accepted (the replay guard) | All |
 | `agent.lock` | Held while `fuze run` runs, so a second agent refuses to start | All |
 | `agent.key` | The agent's own signing key for its reports, made on first use. Readable by you only, never printed. Moving it away gives the agent a new id | All |
@@ -21,6 +21,7 @@ folder is private to your user. No file in it is sent anywhere; the reports the 
 | `pending.json` | An order in flight, written before it is sent, so a restart never sends it twice | Testnet, mainnet |
 | `lighter-testnet.json`, `lighter-mainnet.json` | The take profit and stop loss the agent placed | Testnet, mainnet |
 | `lighter-testnet-guards.json`, `lighter-mainnet-guards.json` | The emergency stops the agent placed | Testnet, mainnet |
+| `lighter-testnet-leverage.json`, `lighter-mainnet-leverage.json` | The leverage the agent set on each Lighter market (market, leverage, account index, transaction), so it is sent once | Testnet, mainnet |
 | `rehearsal.json` | The last testnet rehearsal: each step's result, the testnet account and key index, time, version, machine and each order's transaction hash (which `fuze mode mainnet` asks Lighter testnet to confirm) | Testnet, mainnet |
 | `keys.json` | Where each key is kept (keyring or file), never the key | Testnet, mainnet |
 | `lighter-testnet.key`, `lighter-mainnet.key` | The API key, only when there is no OS keyring. Readable by you only | Testnet, mainnet |

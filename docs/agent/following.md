@@ -87,11 +87,13 @@ times your horizon's size factor (1 at horizon 1, half at 10). See [Sizing](sizi
 is the sum of its entries. Then, every step:
 
 1. it is cut to your cap per position, if you set one;
-2. HYPE is cut to 20 times your counted balance, LIT to 5 times and Monero (XMR) to 10 times, the highest leverage
-   Lighter allows on them;
+2. it is cut to the highest leverage Lighter allows on its market times your counted balance (on 6 December 2026:
+   Bitcoin and Ether 50, HYPE 20, LIT 5, Monero 10, read from Lighter's market list);
 3. if the coins together exceed your exposure cap (`max_x` times your balance), all are scaled down; positions held at a
    horizon above 1 count first, and only what is left goes to the calls being opened;
-4. a change smaller than **$10 or 2% of your balance** (whichever is larger) is skipped, unless the target is zero.
+4. if their margin together (each position's value divided by its coin's highest leverage) is more than 90% of your
+   counted balance, all are scaled down until it is 90%; positions held at a horizon above 1 count first;
+5. a change smaller than **$10 or 2% of your balance** (whichever is larger) is skipped, unless the target is zero.
    `fuze status` shows, per coin, what the agent aims for and what you hold, and says when the difference is under this
    step.
 
@@ -99,9 +101,10 @@ is the sum of its entries. Then, every step:
 
 Each call you hold gets its own take profit and stop loss, sized to the whole position (shrunk if a cap cut the coin):
 one pair per coin. After an add the pair is placed again for the whole position. On Lighter they rest on the exchange
-as reduce-only orders, so they work when the agent is off. How far they rest, and how long the position is held, is
-your **horizon**: a whole number from 1 (scalper) to 10 (slow), set at `fuze init` and changed with
-`fuze limits --horizon N`.
+as reduce-only orders, so they work when the agent is off; Lighter lets an order rest at most 30 days, so the agent
+places each pair for 28 and places it again at the first change in our calls after it is 14 days old. How far they
+rest, and how long the position is held, is your **horizon**: a whole number from 1 (scalper) to 10 (slow), set at
+`fuze init` and changed with `fuze limits --horizon N`.
 
 - **Horizon 1, the scalper (the standard).** The agent holds the call as our account holds it: our take profit and stop
   loss, moved when we move them, our adds followed up to your adds per call, turned when we turn and closed when we

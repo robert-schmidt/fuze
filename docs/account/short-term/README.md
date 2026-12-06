@@ -32,6 +32,6 @@ hours, each with its own take profit and stop loss. The pages follow one trade f
 | Sides | Long or short |
 | Take profit / stop loss | About 1.5% / 1% from the average entry by default; never a stop more than 1% from it |
 | Time limit | 8 hours |
-| Leverage | Bitcoin 20x to 40x and Ether 20x to 25x, from the decider's confidence; HYPE 20x; LIT 5x (the most Lighter allows on each of these two) |
+| Leverage | Bitcoin and Ether 20x to 40x, from the decider's confidence (Lighter allows 50x); HYPE 20x; LIT 5x (the most Lighter allows on each of these two) |
 | Margin per entry | A fixed share of the balance (5% at the time of writing) |
 | Entries per position | Up to 5 |

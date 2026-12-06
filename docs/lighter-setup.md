@@ -66,8 +66,15 @@ loss and may cancel it, and `fuze mode` refuses an account that already holds po
 A standard account can create up to 4 sub-accounts, and Lighter's fee page says "Sub accounts cannot be deleted."
 (https://docs.lighter.xyz/trading/trading-fees.md). Use one you can keep for FUZE.
 
-FUZE does not change your margin mode or leverage on Lighter. Your sizing and `max_x` decide how big the positions are;
-if the account cannot margin an order, Lighter refuses it and `fuze status` reports an order that did not fill.
+Lighter keeps one leverage setting per market for the whole account, and a market nobody set runs at Lighter's
+default (on 6 December 2026: Bitcoin and Ether 20 times where 50 is allowed, HYPE 15 where 20 is). Before its first
+order that opens or adds on a market, the FUZE agent sets that market to the highest leverage Lighter allows there, in
+cross margin, and records it in `~/.fuze/lighter-<mode>-leverage.json`; your API key may do this, also when it is
+restricted to these markets. It sizes so that the margin of all positions together stays within 90% of the balance it
+counts ([Sizing](agent/sizing.md#leverage-and-margin-on-lighter)). Leave these markets in cross margin: Lighter does not
+switch a market's margin mode while a position or order rests on it, and while it refuses the setting the agent opens
+nothing on that coin and says so in `fuze status`. If you change a market's leverage in Lighter's app, the agent sets it
+back before its next order that opens there.
 
 Source: https://docs.lighter.xyz/developers/getting-started/core-concepts.md and
 https://docs.lighter.xyz/developers/integration-guides/deposits-transfers-and-withdrawals.md

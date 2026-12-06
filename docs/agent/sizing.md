@@ -65,12 +65,42 @@ once.
 After the entries are added up, every step:
 
 1. a coin is cut to your cap per position, if you set one;
-2. HYPE is cut to 20 times your counted balance, LIT to 5 times and Monero (XMR) to 10 times, the highest leverage
-   Lighter allows on them;
+2. a coin is cut to the highest leverage Lighter allows on its market times your counted balance;
 3. if the coins together exceed your exposure cap (`max_x` times your balance), all are scaled down; positions held at
-   a horizon above 1 count first.
+   a horizon above 1 count first;
+4. if the margin of all positions together is more than **90% of your counted balance**, all are scaled down by the
+   same factor until it is 90%; positions held at a horizon above 1 count first.
 
 When a cap cuts a coin, its take profit and stop loss are sized to what is held. See [Limits and safety switches](limits.md).
+
+### Leverage and margin on Lighter
+
+Lighter's market list gives each market's highest leverage. On 6 December 2026:
+
+| Coin | Highest leverage | Margin for $1,000 of it |
+|---|---|---|
+| Bitcoin | 50 times | $20 |
+| Ether | 50 times | $20 |
+| HYPE | 20 times | $50 |
+| LIT | 5 times | $200 |
+| Monero (XMR) | 10 times | $100 |
+
+Before its first order that opens or adds on a market, the agent sets that market on your Lighter account to its
+highest leverage, in cross margin, once. A market nobody set runs at Lighter's default, which is lower (Bitcoin and
+Ether 20 times, HYPE 15 times), so a position the caps allow would need more margin than the agent counted. In cross
+margin every position draws on the same balance: the margin of all of them together must fit in it, or Lighter refuses
+the next order. The agent reads the leverage from Lighter's market list every 30 seconds, so it follows when Lighter
+changes it, and sets the market again when the market list or the account shows something else. Change it in Lighter's app and
+the agent sets it back before its next order that opens there. In simulation the agent uses the table above.
+
+The 90% leaves room for the price to move between sizing and the fill, and for a small loss without nearing Lighter's
+maintenance margin, below which it starts closing positions.
+
+At the standard exposure cap of 3 the margin cap never binds: even $3,000 all on LIT holds $600 of margin on $1,000. It
+matters above an exposure cap of 4.5. Example on $1,000 with an exposure cap of 25: LIT long $4,000 ($800 of margin) and
+Bitcoin short $10,000 ($200) ask $1,000 of margin, over $900, so both are scaled by 0.9: LIT $3,600 and Bitcoin $9,000,
+$900 of margin. `fuze status` then says "Scaled down so the margin Lighter holds for all positions together stays within
+90% of your balance".
 
 ## Small sizes
 

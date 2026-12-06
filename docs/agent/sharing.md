@@ -23,7 +23,8 @@ characters of its fingerprint (SHA-256). Each report is signed with that key and
 so nobody else can report as your agent and an old report cannot be sent again.
 
 Reports are sent in the background, over HTTPS, to the server in your settings (`https://fuze.trade`). A report that
-cannot be sent is dropped; a trade is tried again with the next report, up to 20 times. Sending never waits for the
+cannot be sent is dropped; a trade is tried again with the next report, up to 20 times. A trade that arrives twice (the
+answer to the first try was lost) is kept once. Sending never waits for the
 trading: the agent hands a report to a queue and carries on, and an error in reporting cannot stop, delay or change an
 order. The server's answer is never read by the trading code.
 
@@ -115,11 +116,22 @@ limit how many new agents one address can add, and never writes it to disk.
 | Who sees the reports | FUZE only | Anyone, on the site |
 | Counts in the combined figures on the homepage | Yes, as one of many: counts and middle values only | Yes |
 | Listed in the FUZE Fellowship | No | Yes, at `https://fuze.trade/fellowship/<id>` |
-| Shown about this agent | Nothing | Your handle, the mode, the settings above, how long the agent has been running, its result in percent, its last trades, and on Lighter its account number after `fuze share prove` |
+| Shown about this agent | Nothing | Your handle, the mode, the settings above, how long the agent has been running, its result in percent, its last trades (in simulation, each with its proof: below), and on Lighter its account number after `fuze share prove` |
 | Handle and account number kept by the server | No: going private removes them | Yes |
 
 A public agent's page shows what the reports say, nothing more. Others can see your handle next to your result, and,
 once you prove it, your Lighter account number, which opens that account's public page on Lighter's explorer.
+
+## Simulation trades are time-stamped on Bitcoin
+
+Since 6 December 2026, the FUZE server time-stamps every trade your agent reports while it runs in simulation, as the
+report arrives, with OpenTimestamps on the Bitcoin blockchain. Nothing more is sent for it: the server keeps the trade
+report exactly as your agent signed it, and only its fingerprint (a SHA-256) goes to the public OpenTimestamps
+calendars. Trades on the test exchange or with real money are not stamped: they are already transactions on Lighter.
+
+Private, the records stay on the server and are never shown. Public, each simulation trade on your agent's page links
+to its record and its stamp, so anyone can check when FUZE received it and that your agent's key signed it.
+[Proof of results](../record/proofs.md#an-agents-simulation-trades) shows how.
 
 ## The two proofs
 

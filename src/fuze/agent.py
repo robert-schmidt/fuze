@@ -8,8 +8,11 @@ One code path for every mode. The order step follows these rules on every venue:
     sends it again;
   - reductions are reduce-only and every market order has a worst price (venue.SLIP_ADD / SLIP_REDUCE);
   - each call the agent holds rests under its own take profit and stop loss on the venue (one pair per coin), sized to
-    the position, never larger than it nor on the other side of it, re-placed when its size or levels change and
-    cancelled before any order that closes or turns it; if the venue does not show them after placing, it is closed;
+    the position, never larger than it nor on the other side of it, re-placed when its size or levels change or it is
+    PAIR_AGE_S old (Lighter lets an order rest 28 days) and cancelled before any order that closes or turns it; if the
+    venue does not show them after placing, it is closed;
+  - an order that opens or adds on Lighter first sets its market to the highest leverage Lighter allows, cross margin
+    (lighter_venue); if Lighter refuses that, no order is sent and only that coin waits MISS_WAIT_S;
   - a position opened at a horizon above 1 rests under its own, wider pair (follow.wider) and is held until one end
     fills;
   - anything held that no pair covers (a slow part an older agent opened) rests under an emergency stop on the venue,
@@ -33,10 +36,10 @@ from pathlib import Path
 
 from fuze import __version__
 from fuze.config import LIMITS, ensure_home, load, read_json, write_json
-from fuze.follow import GUARD_FRAC, STALE_S, decide, guard_plan, migrate, min_change, utc_day
+from fuze.follow import GUARD_AGE_S, GUARD_FRAC, STALE_S, decide, guard_plan, migrate, min_change, utc_day
 from fuze.protocol import COINS, NAMES, PATHS, PINNED, Guard
 from fuze.sizing import counted
-from fuze.venue import open_venue, tx_link
+from fuze.venue import LeverageRefused, open_venue, tx_link
 
 log = logging.getLogger("fuze")
 MAX_LINE = 65_536
@@ -46,6 +49,7 @@ INFLIGHT_WAIT_S = 10.0  # an order found in pending.json at a start: read the ac
 READS = 3  # read-backs after an order, settle_s apart, before calling it not (fully) filled
 HEX = re.compile(r"(?:0x)?[0-9a-fA-F]{32,}")
 BEAT_S = 300.0  # a beat report (result, positions as multiples of the balance, state) this often
+PAIR_AGE_S = GUARD_AGE_S  # a take profit / stop loss pair is placed again after 14 days, like the emergency stop
 
 
 class ScrubHex(logging.Filter):
@@ -371,6 +375,13 @@ class Agent:
         carry on. An order that reduces or closes is tried again after the wait and reported every time."""
         c = p["coin"]
         self.aside[c] = now + MISS_WAIT_S
+        if isinstance(e, LeverageRefused):  # no order was sent: the market's leverage could not be set first
+            why = HEX.sub("[hex removed]", str(e))  # whole: it says what to change on Lighter (Lighter's part is cut)
+            if c not in self.aside_said:
+                self.aside_said.add(c)
+                log.error("%s The other coins carry on; %s is tried again every %g s.", why, c, MISS_WAIT_S)
+            self.notes.append(f"{why} The other coins carry on.")
+            return
         if p["reduce_only"]:
             log.error("Lighter refused the order that reduces or closes the %s position (%s); it is tried again in "
                       "%g s. Check that your API key may trade the %s market.", c, _plain(e), MISS_WAIT_S, NAMES[c])
@@ -398,6 +409,11 @@ class Agent:
         try:
             self.pending["tx"] = self.ex.market(coin, units, ref, worst, reduce_only)
             write_json(self.home / "pending.json", self.pending)
+        except LeverageRefused as e:  # refused before the order: nothing was sent, nothing to read back
+            p, self.pending = self.pending, None
+            (self.home / "pending.json").unlink(missing_ok=True)
+            self._set_aside(p, e, self.clock())
+            return False
         except Exception as e:  # it may still have reached the exchange: the account read decides
             log.error("%s order: %s (the account read decides whether it went through)", coin, _plain(e))
             # an answer, not a lost connection (a time-out is an OSError): settle may set only this coin aside
@@ -474,7 +490,12 @@ class Agent:
             return
         want, prots = {**br, "units": units}, m.setdefault("prots", {})
         placed = prots.get(c)
-        if placed and _same(want, placed) and (self.acct.get("brackets") or {}).get(c) == placed["id"]:
+        if placed is not None:
+            placed.setdefault("t", self.clock())  # an earlier agent kept no time: its age counts from now
+        # Lighter lets a resting order live 28 days (the SDK's default): the pair is placed again after PAIR_AGE_S,
+        # or a slow position would lose it and be taken for one that closed at its take profit or stop loss
+        aged = placed is not None and self.clock() - placed["t"] >= PAIR_AGE_S
+        if placed and not aged and _same(want, placed) and (self.acct.get("brackets") or {}).get(c) == placed["id"]:
             return
         ex.cancel(c)  # whatever rests on this coin; the pair is placed fresh
         prots.pop(c, None)
@@ -485,7 +506,7 @@ class Agent:
         self.sleep(ex.settle_s)
         self.acct = ex.account(fresh=True)
         if (self.acct.get("brackets") or {}).get(c) == br["id"]:
-            prots[c] = want
+            prots[c] = {**want, "t": self.clock()}
             log.info("Protected %s %+.6f (call %s): take profit %g, stop loss %g.", c, units, br["id"], br["tp"], br["sl"])
             return
         log.error("The take profit / stop loss for %s are not on the exchange: closing the position.", c)

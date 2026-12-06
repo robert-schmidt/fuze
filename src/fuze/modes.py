@@ -38,7 +38,8 @@ def realer_note(mode: str, source: str | None) -> str:
     yours = {"testnet": "test money", "mainnet": "REAL money"}[mode]
     return (f"You follow with {yours} on Lighter {mode}, while the account you follow trades "
             f"{SOURCE_NAMES[source]}. Its results cost it {'nothing' if source == 'paper' else 'only test money'}; "
-            f"yours are {yours}. x is a ratio, so the sizes still apply.")
+            f"yours are {yours}. The calls are the same in every mode: your agent sizes each one from your own "
+            f"balance and settings.")
 
 
 def sdk_installed() -> bool:
@@ -178,7 +179,9 @@ def blockers(cfg, mode: str | None = None) -> list:
 
 def rehearse(ex, sleep=time.sleep, say=print, coin: str = "BTC") -> dict:
     """The testnet rehearsal, on a venue (normally Lighter testnet). Every step is confirmed by reading the account:
-      open     buy twice the smallest order Lighter takes; the account shows the position
+      open     buy twice the smallest order Lighter takes (the venue first sets the market to the highest leverage
+               Lighter allows, cross margin, as before any first order that opens on a market); the account shows
+               the position
       guard    the emergency stop for one half, as far from the price as the agent sets it; the account shows it, and
                does not take it for a take profit / stop loss
       protect  a reduce-only take profit (+3%) and stop loss (-3%) for the other half, one cancels the other; the

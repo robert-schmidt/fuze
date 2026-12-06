@@ -7,7 +7,7 @@ import pytest
 from conftest import call, payload
 from fake_lighter import FakeLighter
 from fuze import config
-from fuze.agent import INFLIGHT_WAIT_S, MISS_WAIT_S, Agent
+from fuze.agent import INFLIGHT_WAIT_S, MISS_WAIT_S, PAIR_AGE_S, Agent
 from fuze.lighter_venue import LighterVenue
 from fuze.venue import TESTNET_SLIP, Venue, account_link, tx_link, worst_price
 
@@ -68,7 +68,7 @@ BTC_GUARD = ("stop", 1, 30, False, 720000, 748800)  # ... so it rests under an e
 
 def test_markets_decimals_and_minimums_come_from_the_exchange(fake):
     v = venue(fake)
-    assert v.m["BTC"] == {"id": 1, "sd": 5, "pd": 1, "min_base": 0.0002, "min_quote": 10.0, "px": 60000.0}
+    assert v.m["BTC"] == {"id": 1, "sd": 5, "pd": 1, "min_base": 0.0002, "min_quote": 10.0, "imf": 200, "px": 60000.0}
     assert v.round("BTC", -1.8 * 0.1 * 1000 / 60000) == -0.003 and v.round("BTC", -0.0012345) == -0.00123
     assert v.round("ETH", 0.12349) == 0.1234
     assert v.tradable("BTC", 0.0002, 60000.0) and not v.tradable("BTC", 0.00019, 60000.0)
@@ -101,7 +101,7 @@ def test_account_reading(fake):
     fake.pos, fake.bal = {0: 0.5, 1: -0.01}, 1234.5
     a = venue(fake).account(fresh=True)
     assert a == {"balance": 1234.5, "positions": {"ETH": 0.5, "BTC": -0.01}, "brackets": {}, "guards": {},
-                 "absent": []}
+                 "absent": [], "leverage": {"ETH": 50, "BTC": 50, "HYPE": 20, "LIT": 5, "XMR": 10}}
 
 
 def test_markets_resolve_by_symbol_on_either_network(fake):
@@ -560,7 +560,7 @@ def test_xmr_is_found_by_its_symbol_and_sized_on_lighters_grid(fake):
     """On mainnet Lighter lists XMR as market 77: 3 size and 3 price decimals, smallest 0.010 XMR and $10."""
     v = LighterVenue(fake, config.ensure_home() / "lighter-mainnet.json", Clock(), net="mainnet", index=77)
     assert v.absent == [] and v.m["XMR"] == {"id": 77, "sd": 3, "pd": 3, "min_base": 0.01, "min_quote": 10.0,
-                                             "px": 416.0}
+                                             "imf": 1000, "px": 416.0}
     assert v.round("XMR", 0.123456) == 0.123 and v.round("XMR", -0.0999999999) == -0.1 and v.round("XMR", 0.0009) == 0
     assert not v.tradable("XMR", 0.009, 2000.0)  # under the smallest size, whatever the price
     assert not v.tradable("XMR", 0.0239, 416.0) and v.tradable("XMR", 0.025, 416.0)  # $9.94 and $10.40
@@ -680,3 +680,163 @@ def test_without_a_refusal_an_order_that_did_not_fill_still_stops_the_step(fake,
         send(a, signer, c, seq=2 if knob == "none" else 3)
         assert [s[1] for s in fake.markets_sent()[n:]] == [1]  # Bitcoin only: the step stopped there
         assert a.aside == {} and a.memory["retry_at"] == pytest.approx(c.t + MISS_WAIT_S)
+
+
+# --- leverage and margin: each market at the highest leverage Lighter allows, the margin of all of them in the balance
+
+BTC_LONG = call(id=9, side="long", tp=60600.0, sl=59580.0)  # a turn on Bitcoin: close the short, open a long
+
+def leverage_record():
+    return {c: (r["market"], r["leverage"], r["account"])
+            for c, r in config.read_json(config.home() / "lighter-testnet-leverage.json", {}).items()}
+
+
+def test_each_market_is_set_to_its_highest_leverage_once_before_its_first_order(fake, signer):
+    """Lighter runs a market nobody set at its default (Bitcoin and Ether 20 times, where 50 is allowed): before the
+    first order that opens on a market, the agent sets it to the highest Lighter allows there, from Lighter's market
+    list, and records it. A close needs none, and nothing is sent twice, also across a restart."""
+    fake.pos[77] = -0.24  # an older agent's Monero position, with no call now: closed reduce-only
+    c = Clock()
+    a = agent(fake, signer, c)
+    send(a, signer, c)
+    # Bitcoin's before any order; Ether's after Bitcoin's order and pair, before its own order; none for the close
+    assert fake.levs == [("leverage", 1, 50, 0), ("leverage", 0, 50, 2)]
+    assert fake.sent[:4] == [BTC_SELL, PAIR, ETH_SELL, ETH_PAIR] and fake.pos[77] == 0.0
+    assert leverage_record() == {"BTC": (1, 50, 77), "ETH": (0, 50, 77)}
+    assert a.acct["leverage"] == {"ETH": 50, "BTC": 50, "HYPE": 20, "LIT": 5, "XMR": 10}  # what the sizes count
+    c.t += 6
+    send(a, signer, c, seq=2, rev=2, calls=[BTC_LONG, ETH_CALL])
+    assert fake.pos[1] == pytest.approx(0.002) and len(fake.levs) == 2  # opened again on Bitcoin: already set
+    c.t += 6
+    b = agent(fake, signer, c)  # a restart: the record on disk says both are set
+    send(b, signer, c, seq=3, rev=3, calls=[call(id=10), ETH_CALL])
+    assert fake.pos[1] == pytest.approx(-0.002) and len(fake.levs) == 2
+
+
+def test_the_leverage_is_set_again_when_lighters_highest_or_the_app_changes_it(fake, signer, caplog):
+    caplog.set_level("INFO", logger="fuze")
+    c = Clock()
+    a = agent(fake, signer, c, {"coins": ["BTC"]})
+    send(a, signer, c, call=BTC_CALL)
+    fake.top[1] = 250  # Lighter lowers Bitcoin's highest leverage to 40 times
+    a.ex.price("BTC", fresh=True)  # the market list, read again
+    c.t += 6
+    send(a, signer, c, seq=2, rev=2, call=BTC_LONG)
+    assert [x[2] for x in fake.levs_for(1)] == [50, 40] and leverage_record()["BTC"] == (1, 40, 77)
+    assert a.acct["leverage"]["BTC"] == 40 and fake.imf[1] == 250
+    fake.imf[1], fake.mode[1] = 1000, 1  # someone sets it to 10 times, isolated, in Lighter's app
+    c.t += 6
+    send(a, signer, c, seq=3, rev=3, call=BTC_LONG)  # the account read shows it: the record goes
+    assert "BTC" not in leverage_record() and len(fake.levs_for(1)) == 2  # nothing opens now: nothing sent
+    said = [r.getMessage() for r in caplog.records if "another leverage or margin mode" in r.getMessage()]
+    assert len(said) == 1 and said[0].startswith("Lighter shows the BTC market")
+    c.t += 6
+    send(a, signer, c, seq=4, rev=4, call=call(id=11))  # the next order that opens sets it again first
+    assert [x[2] for x in fake.levs_for(1)] == [50, 40, 40] and fake.levs_for(1)[-1][3] == len(fake.sent) - 2
+    assert fake.mode[1] == 0 and fake.pos[1] == pytest.approx(-0.002)
+
+
+def test_a_refused_leverage_opens_nothing_on_that_market_and_the_others_carry_on(fake, signer, caplog):
+    """Lighter refuses to set Monero's leverage (its market is in isolated margin with a position, say): no Monero
+    order is sent at all, nothing is left in flight, Bitcoin opens, and Monero is tried again after MISS_WAIT_S."""
+    caplog.set_level("INFO", logger="fuze")
+    fake.lev_refuse = {77: RuntimeError("leverage refused by Lighter: invalid margin mode")}
+    c = Clock()
+    a = agent(fake, signer, c)
+    both = {"prices": {"BTC": 60000.0, "XMR": 416.0}, "calls": [BTC_CALL, XMR_CALL]}
+    send(a, signer, c, **both)
+    assert fake.levs == [("leverage", 1, 50, 0), ("leverage", 77, 10, 2)]
+    assert [s[1] for s in fake.markets_sent()] == [1] and fake.pos.get(77, 0.0) == 0.0  # no Monero order sent
+    assert fake.pos[1] == pytest.approx(-0.002) and a.acct["brackets"] == {"BTC": 7}
+    assert a.aside["XMR"] == pytest.approx(c.t + MISS_WAIT_S) and "retry_at" not in a.memory
+    assert not (config.home() / "pending.json").exists() and leverage_record() == {"BTC": (1, 50, 77)}
+    rows = [json.loads(x) for x in (config.home() / "trades.jsonl").read_text().splitlines()]
+    assert [r["coin"] for r in rows] == ["BTC"]  # nothing was sent on Monero, so nothing to record
+    assert ("Lighter did not set the Monero market to 10 times leverage in cross margin (leverage refused by Lighter: "
+            "invalid margin mode), so no XMR position is opened.") in a.last_reason
+    assert "must be in cross margin" in a.last_reason and "The other coins carry on." in a.last_reason
+    c.t += 10
+    send(a, signer, c, seq=2, **both)
+    assert len(fake.levs) == 2  # Monero waits
+    fake.lev_refuse = {}
+    c.t += MISS_WAIT_S
+    send(a, signer, c, seq=3, **both)
+    assert fake.levs[-1] == ("leverage", 77, 10, len(fake.sent) - 2)  # then its order, then its pair
+    assert fake.pos[77] == pytest.approx(-0.288) and a.acct["brackets"] == {"BTC": 7, "XMR": 5}
+    said = [r.getMessage() for r in caplog.records if r.levelname == "ERROR" and "did not set" in r.getMessage()]
+    assert len(said) == 1 and said[0].endswith("The other coins carry on; XMR is tried again every 60 s.")  # once
+
+
+def test_the_margin_of_all_positions_stays_inside_a_small_balance(signer):
+    """$100, risk per trade 10%, exposure cap 25: LIT is cut to 5 times the balance, then both coins are scaled down
+    until their margin (each one's value over its market's highest leverage) is 90% of the balance. Without that cap
+    LIT $473 and Bitcoin $2,027 would ask $135 of margin of a $100 account, and Lighter would refuse the second."""
+    fake = FakeLighter(balance=100.0)
+    c = Clock()
+    a = agent(fake, signer, c, {"max_position_usd": None, "risk_per_trade": 10.0, "max_x": 25.0})
+    send(a, signer, c, prices={"BTC": 60000.0, "LIT": 2.5},
+         calls=[BTC_CALL, call(coin="LIT", id=10, side="long", entry=2.5, tp=2.55, sl=2.47)])
+    assert fake.levs == [("leverage", 1, 50, 0), ("leverage", 120, 5, 2)]
+    lit, btc = fake.pos[120] * 2.5, -fake.pos[1] * 60000.0
+    assert lit == pytest.approx(315.0) and btc == pytest.approx(1350.0)
+    assert lit / 5 + btc / 50 <= 90.0 + 1e-9
+    assert "Cut LIT to 5 times your balance" in a.last_reason and "within 90% of your balance" in a.last_reason
+
+
+def test_the_client_sets_leverage_in_cross_margin_and_says_a_refusal(monkeypatch):
+    """LighterClient with a stand-in SDK: the leverage goes out as the SDK's update_leverage, cross margin."""
+    import sys
+    import types
+
+    from fuze import lighter_venue
+
+    seen, answer = [], {"err": None}
+
+    class Resp:
+        code, tx_hash, message = 200, "1e" * 32, "ok"
+
+    class Client:
+        CROSS_MARGIN_MODE = 0
+
+        def __init__(self, **kw):
+            pass
+
+        def check_client(self):
+            return None
+
+        async def update_leverage(self, **kw):
+            seen.append(kw)
+            return (None, None, answer["err"]) if answer["err"] else (None, Resp(), None)
+
+        async def close(self):
+            pass
+
+    sdk, sc = types.ModuleType("lighter"), types.ModuleType("lighter.signer_client")
+    sdk.SignerClient, sc.CreateOrderTxReq = Client, object
+    monkeypatch.setitem(sys.modules, "lighter", sdk)
+    monkeypatch.setitem(sys.modules, "lighter.signer_client", sc)
+    client = lighter_venue.LighterClient("testnet", 77, 4, "5e" * 40)
+    assert client.leverage(4096, 50) == "1e" * 32
+    assert seen == [{"market_index": 4096, "margin_mode": 0, "leverage": 50}]
+    answer["err"] = "invalid margin mode"
+    with pytest.raises(RuntimeError, match="leverage refused by Lighter: invalid margin mode"):
+        client.leverage(4096, 50)
+
+
+def test_a_pair_is_placed_again_before_lighter_lets_it_expire(fake, signer):
+    """Lighter lets a resting order live 28 days (the SDK's default): a pair is placed again once it is 14 days old,
+    so a slow position never loses it and is never taken for one that closed at its take profit or stop loss."""
+    c = Clock()
+    a = agent(fake, signer, c)
+    send(a, signer, c, call=BTC_CALL)
+    assert a.memory["prots"]["BTC"]["t"] == c.t
+    n = len(fake.sent)
+    c.t += PAIR_AGE_S - 60
+    send(a, signer, c, seq=2, rev=2, call=BTC_CALL)  # a new revision, the pair a minute short of 14 days: kept
+    assert fake.sent[n:] == []
+    c.t += 60
+    send(a, signer, c, seq=3, rev=3, call=BTC_CALL)
+    assert [s[0] for s in fake.sent[n:]] == ["cancel", "cancel", "tp_sl"] and fake.sent[-1] == PAIR
+    assert a.memory["prots"]["BTC"]["t"] == c.t and a.acct["brackets"] == {"BTC": 7}
+    assert fake.markets_sent() == [BTC_SELL]
+

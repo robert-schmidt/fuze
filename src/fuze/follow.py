@@ -422,8 +422,9 @@ def decide(signal, received_at, now, account, cfg, flags, memory) -> Decision:
     m["waiting"] = {c + " call": w for c, w in wait.items()}
 
     wide = {c for c, cur in mine.items() if cur["h"] > 1 and opened.get(c) == cur["id"] and c in units}
-    taken = sum(abs(units[c]) * px[c] for c in wide)  # what the held wide ones take of max_x
-    f, cut = fit({c: u * px[c] for c, u in units.items() if c not in wide}, cfg, bal, taken)  # the caps
+    taken = {c: units[c] * px[c] for c in wide}  # what the held wide ones take of max_x and of the margin
+    f, cut = fit({c: u * px[c] for c, u in units.items() if c not in wide}, cfg, bal, taken,
+                 account.get("leverage"))  # the caps; each market's leverage as the exchange gives it
     notes += cut
     wanted = {c: units[c] * (1.0 if c in wide else f[c]) if c in units else 0.0 for c in COINS}
     targets = {}

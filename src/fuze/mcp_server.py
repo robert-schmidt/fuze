@@ -77,9 +77,12 @@ DOCS = {
               "trade. "
               "daily_loss_frac (0.01 to 0.5): if the balance falls this much in a UTC day, everything closes until "
               "the next day. stale_flat_min: close everything after this many minutes without a live signal. When "
-              "a cap cuts a position, its take profit and stop loss cover what is held. On Lighter's markets with a "
-              "lower highest leverage, a position is never larger than that many times the balance (HYPE 20, LIT 5, "
-              "XMR 10). coins (standard BTC, ETH, HYPE, LIT, XMR): "
+              "a cap cuts a position, its take profit and stop loss cover what is held. From Lighter, not settings: no "
+              "coin is larger than the highest leverage Lighter allows on its market times the balance (from its "
+              "market list; on 6 December 2026 BTC and ETH 50, HYPE 20, LIT 5, XMR 10), and the margin of all "
+              "positions together (each one's value over that leverage) stays within 90% of the balance, all scaled "
+              "down alike when over. On Lighter the agent sets each market to that leverage, cross margin, before "
+              "it opens there. coins (standard BTC, ETH, HYPE, LIT, XMR): "
               "the coins followed; any other is not opened, and what is held of it is closed. activity_min and "
               "activity_max (0 to 100, standard 0 and 100): when the agent opens. Each coin carries an activity score: "
               "how busy its market is now against its own last six days, 0 its quietest hour, 100 its busiest. A "
@@ -255,7 +258,8 @@ def build() -> MCPServer:
             + setup_report()
 
     @app.tool(description="The local FUZE page (`fuze ui`): its address on this computer and whether it is running. "
-                          "The page shows status, mode, balance, positions, the signal, limits and setup checks; it "
+                          "The page shows status, mode, balance, each position with its margin and risk at its stop, our calls and "
+                          "what the agent does with each, the settings, recent orders and setup checks; it "
                           "only reads. If it is not running, tell the user to start it with `fuze ui --open` (you may "
                           "run that for them: it only reads). Read only.")
     def ui() -> dict:

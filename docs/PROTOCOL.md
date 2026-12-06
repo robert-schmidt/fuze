@@ -69,7 +69,7 @@ A live message from our account carries a price on every coin it has one for, an
 | `rev` | rises only when a call opens, adds, moves its take profit or stop loss, or closes, or when `state` or `source` changes. **Act on a new `rev`**, not on every message. `prices` and `activity` change without a new `rev` |
 | `ts`, `expires` | unix seconds. `ts` rises with every message and **is the replay guard**. A message is valid until `expires` (60 s after `ts`); a heartbeat comes every 5 s |
 | `source` | the account we trade: `paper` (practice money), `testnet`, `mainnet`. Independent of the follower's own mode: since the signal carries no size, a follower in any mode (simulation, testnet, mainnet) can follow any source; an agent should say so when its mode risks more real money than the source |
-| `state` | `live`: follow `calls`. `flat`: we closed everything and are staying out; close and stay out. `offline`: we have no fresh reading of our account; hold what you have, open nothing new |
+| `state` | `live`: follow `calls`. `flat`: we closed everything by hand and are staying out (an emergency stop of ours); close and stay out. Our daily loss stop and a switch of our account are not `flat`: our calls then end one by one as we close them. `offline`: we have no fresh reading of our account; hold what you have, open nothing new |
 | `prices` | one price per coin, keyed by its symbol (BTC, ETH, HYPE, LIT, XMR), in our account's prices: the prices our take profit and stop loss rest at on Lighter, so a follower's checks of a stop against the price read right. A coin is present when the server has its price; an `offline` message may carry none |
 | `activity` | optional: per coin, a whole number from 0 to 100, how busy the coin's market is now against its own last six days (see [What the activity score means](#what-the-activity-score-means)). It moves with the hour and makes no new `rev`. A coin is left out when the server does not know it |
 | `calls` | the calls our account holds: a list, possibly empty, at most one per coin |
@@ -163,8 +163,10 @@ One entry is sized `risk_per_trade/100 × balance ÷ max(0.005, |price − sl| /
 where the confidence factor rises in a straight line from 1 at confidence 0.50 to 2 at 0.60 and above, and the size
 factor is `f` below. So a full stop loss on one entry costs `risk_per_trade` percent of the balance at confidence 0.50
 and horizon 1. A position is the sum of its entries, each fixed when taken. Then the agent's caps apply: cap per
-position, the highest leverage Lighter allows on HYPE (20), LIT (5) and XMR (10), the exposure cap `max_x` across
-coins, the balance ceiling, the daily loss stop and the smallest order.
+position, the highest leverage Lighter allows on each coin's market (from Lighter's market list; on 6 December 2026
+BTC and ETH 50, HYPE 20, LIT 5, XMR 10), the exposure cap `max_x` across coins, the margin of all positions together
+(each one's value over that leverage) within 90% of the balance, the balance ceiling, the daily loss stop and the
+smallest order. On Lighter the agent sets each market to that leverage, cross margin, before it opens there.
 
 At horizon 1 the agent rests the call's own `tp` and `sl` on the exchange for the whole position and moves them when the
 signal does. From the horizon `h` it takes a bracket factor `m = 10^((h-1)/9)` and a size factor `f = m^-0.3`: 1 and 1

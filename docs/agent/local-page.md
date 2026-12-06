@@ -16,21 +16,30 @@ starts the page first if it is not running.
 
 ## What it shows
 
-- Whether the agent is running, paused or stopped, and since when.
+- Whether the agent is running, paused or stopped, and since when, and its last step in its own words: what it aims
+  for on each coin and why.
 - The mode, with real money impossible to miss.
-- Your balance and today's result, and how much of today's loss stop is used.
-- Each position with its size, entry, current price, result and emergency stop; each call (one per coin at most)
-  between its take profit and stop loss, with what it loses at its stop loss in percent of your balance, and whether it
-  is held at horizon 1 (our levels, added to, turned and closed with us) or at a higher horizon (its own levels, held
-  until one fills). A call of ours you do not hold shows its side and confidence.
-- Per coin, what the agent aims for at your settings next to what you hold, in dollars, and a note when the difference
-  is under the smallest change the agent makes.
-- The signal: state, our calls (side, call number, confidence, entries, take profit and stop loss), revision, age,
-  whether the signature checked out, and which of our accounts it comes from.
-- Your sizing and limits in plain words, with your risk per trade, adds per call, horizon, coins and activity allowed,
-  each coin's activity score, each call skipped and why, and each call waiting for its price.
+- Your balance and today's result; what you hold in all, as a multiple of your balance; the margin all positions tie
+  up; and how much of today's loss stop is used.
+- **Each position**, with the call it is held under: its size in coins and dollars, its margin (its value at the entry
+  over its market's leverage, "at 50× leverage" under the amount), its entry, the price now, its result so far, the
+  take profit and stop loss it has placed (our call's at horizon 1, its own wider pair above 1) with how far each is
+  from the price, its entries and adds, and what it loses at its stop in percent of your balance. A line between the
+  take profit and the stop loss shows where the price is, and an emergency stop is shown when one rests.
+- **Our calls**: per coin, the side, call number, confidence, entries, our average entry, take profit, stop loss and
+  the activity it opened at, and what your agent does with it at your settings: holds it, does not open it (and why:
+  your activity allowed, your coins, its stop loss too far, under the smallest change), waits for its price, or closed
+  it. The signal carries no size: your agent decides from your own settings.
+- The signal itself: state, each coin's activity now, revision, age, whether the signature checked out, and which of
+  our accounts it comes from.
+- **Your settings**, one per line: risk per trade, adds per call, horizon, coins, activity allowed, cap per position,
+  exposure cap, balance counted, daily loss stop, close after no signal, short-term wait, and what one Bitcoin entry
+  would be at your balance.
 - Recent orders, with explorer links in testnet and mainnet.
 - The setup checks, and whether keys are "set" or "missing".
+
+Each term has a **?** next to it. Its help opens when you point at it, or when you tap it on a phone (Enter with the
+keyboard); a tap anywhere else or Escape closes it.
 
 ## What it does not do
 

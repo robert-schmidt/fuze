@@ -9,7 +9,13 @@ and $10). Knobs:
   down   True: reading a transaction back fails as if testnet could not be reached
   listed the symbols the market list shows (a testnet may not list every coin)
   refuse  market id -> the exception its market orders raise, nothing filled (an API key that may not trade it)
-Every transaction it returns a hash for is kept in `txs`, as Lighter's /api/v1/tx shows it, for tx().
+  lev_refuse  market id -> the exception its leverage transaction raises (a market in isolated margin with a position)
+  top    market id -> min_initial_margin_fraction, in ten-thousandths, as the market list shows it (MIN_IMF)
+Every transaction it returns a hash for is kept in `txs`, as Lighter's /api/v1/tx shows it, for tx(). Orders and
+cancels are kept in `sent`; leverage transactions in `levs`, as ("leverage", market id, leverage, n), n being how many
+entries `sent` had when it came, so a test sees it came before a market's first order. Each market's leverage setting
+shows on the account read as Lighter shows it: initial_margin_fraction in percent ("2.00" is 50 times; DEF_IMF until
+one is set) and margin_mode (0 cross); `imf` and `mode` hold it per market id, to change it as Lighter's app would.
 """
 
 import time
@@ -17,6 +23,10 @@ import time
 COINS = {0: "ETH", 1: "BTC", 24: "HYPE", 120: "LIT", 77: "XMR"}
 DEC = {0: (4, 2), 1: (5, 1), 24: (2, 4), 120: (1, 5), 77: (3, 3)}  # market id -> (size decimals, price decimals)
 MIN_BASE = {0: "0.0050", 1: "0.00020", 24: "0.07", 120: "1.0", 77: "0.010"}
+# min_initial_margin_fraction and default_initial_margin_fraction, as Lighter's mainnet market list showed them on
+# 6 December 2026: highest leverage 50, 50, 20, 5 and 10; a market nobody set runs at 20, 20, 15, 5 and 10
+MIN_IMF = {0: 200, 1: 200, 24: 500, 120: 2000, 77: 1000, 2: 200}
+DEF_IMF = {0: 500, 1: 500, 24: 666, 120: 2000, 77: 1000, 2: 666}
 
 
 class FakeLighter:
@@ -26,7 +36,7 @@ class FakeLighter:
         self.listed = {"BTC", "ETH", "HYPE", "LIT", "XMR", "SOL"}
         self.fill, self.pair, self.stop, self.next = "full", "ok", "ok", 100
         self.account_index, self.key_index, self.txs, self.down = account, key_index, {}, False
-        self.refuse = {}
+        self.refuse, self.lev_refuse, self.top, self.levs, self.imf, self.mode = {}, {}, dict(MIN_IMF), [], {}, {}
 
     def _tx(self, h):
         self.txs[h] = {"code": 200, "hash": h, "account_index": self.account_index, "api_key_index": self.key_index,
@@ -42,16 +52,33 @@ class FakeLighter:
 
     def markets(self):
         out = [{"symbol": c, "market_id": m, "size_decimals": DEC[m][0], "price_decimals": DEC[m][1],
-                "min_base_amount": MIN_BASE[m], "min_quote_amount": "10.000000", "last_trade_price": self.px[c]}
+                "min_base_amount": MIN_BASE[m], "min_quote_amount": "10.000000", "last_trade_price": self.px[c],
+                "min_initial_margin_fraction": self.top[m], "default_initial_margin_fraction": DEF_IMF[m]}
                for m, c in COINS.items()]
         out.append({"symbol": "SOL", "market_id": 2, "size_decimals": 3, "price_decimals": 3,
-                    "min_base_amount": "0.050", "min_quote_amount": "10.000000", "last_trade_price": 150.0})
+                    "min_base_amount": "0.050", "min_quote_amount": "10.000000", "last_trade_price": 150.0,
+                    "min_initial_margin_fraction": self.top[2], "default_initial_margin_fraction": DEF_IMF[2]})
         return [d for d in out if d["symbol"] in self.listed]
 
     def account(self):
+        held = {**{m: 0.0 for m in self.imf}, **self.pos}  # Lighter lists a market once its leverage is set
         return {"total_asset_value": f"{self.bal:.6f}",
-                "positions": [{"market_id": m, "position": f"{abs(u):.8f}", "sign": -1 if u < 0 else 1}
-                              for m, u in self.pos.items()]}
+                "positions": [{"market_id": m, "position": f"{abs(u):.8f}", "sign": -1 if u < 0 else 1,
+                               "initial_margin_fraction": f"{self.imf.get(m, DEF_IMF.get(m, 500)) / 100:.2f}",
+                               "margin_mode": self.mode.get(m, 0)}
+                              for m, u in held.items()]}
+
+    def leverage(self, market_id, lev):
+        self.levs.append(("leverage", market_id, lev, len(self.sent)))
+        if market_id in self.lev_refuse:
+            raise self.lev_refuse[market_id]
+        if 10_000 // lev < self.top[market_id]:
+            raise RuntimeError("leverage refused by Lighter: invalid initial margin fraction")
+        self.imf[market_id], self.mode[market_id] = 10_000 // lev, 0
+        return self._tx("1e" * 32)
+
+    def levs_for(self, market_id):
+        return [x for x in self.levs if x[1] == market_id]
 
     def active_orders(self, market_id):
         return [o for o in self.orders.values() if o["market_index"] == market_id]

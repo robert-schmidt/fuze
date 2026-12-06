@@ -9,7 +9,7 @@ On your Lighter testnet account, with test money, each step confirmed by reading
 
 | Step | Order | Passes when |
 |---|---|---|
-| open | Buy twice the smallest Bitcoin position Lighter accepts | The account shows the position |
+| open | Set the Bitcoin market to the highest leverage Lighter allows, cross margin (once; the agent does the same before its first order on each market), then buy twice the smallest Bitcoin position Lighter accepts | The account shows the position |
 | guard | Place the emergency stop for one half, 20% under the price | The account shows it, and not as a take profit / stop loss |
 | protect | Place a reduce-only take profit (+3%) and stop loss (-3%) for the other half | The account shows them beside the emergency stop |
 | cancel | Cancel the take profit and stop loss | The account shows none, and the emergency stop still rests |

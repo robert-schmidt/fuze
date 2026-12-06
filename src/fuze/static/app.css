@@ -82,14 +82,33 @@ h3{margin:1.25rem 0 .25rem;font-weight:700;font-size:1.0625rem}
 .posn{border-left:.3rem solid var(--wire);padding:.1rem 0 .1rem .9rem;margin:0 0 1.1rem}
 .posn.short{border-color:var(--short)}.posn.long{border-color:var(--long)}
 .posn h3{margin:0 0 .3rem;font-weight:900;font-stretch:118%;font-size:1.5rem;line-height:1.1}
-.posn h3 .s{color:var(--short)}.posn h3 .l{color:var(--long)}
-.nums{display:grid;grid-template-columns:repeat(auto-fit,minmax(6.5rem,1fr));gap:.4rem 1.25rem;margin:0}
+.posn h3 .s,.call h3 .s{color:var(--short)}.posn h3 .l,.call h3 .l{color:var(--long)}
+.posn h3 small,.call h3 small{margin-left:.6rem;font-size:.875rem;font-weight:400;font-stretch:100%;color:var(--soft);letter-spacing:0;white-space:nowrap}
+.nums{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.55rem 1.25rem;margin:0;max-width:34rem}
 .nums dt{color:var(--soft);font-size:.8125rem}
-.nums dd{margin:0;font-weight:700;font-size:1.0625rem}
+.nums dd{margin:0;font-weight:700;font-size:1.0625rem;overflow-wrap:anywhere}
 .nums dd small{display:block;font-weight:400;font-size:.8125rem;color:var(--soft)}
+@media (max-width:30rem){.nums{gap:.5rem .75rem}.posn h3 small,.call h3 small{display:block;margin:.15rem 0 0}}
 
-/* the fuse rail: the short-term part between its take profit and stop loss; the spark is the price now */
-.fuse{margin:.5rem 0 0}
+/* our calls: one block per coin, and what the agent does with it */
+.lede{margin:0 0 1rem;color:var(--soft);max-width:40rem}
+.call{border-left:.2rem solid var(--wire);padding:.1rem 0 .1rem .8rem;margin:0 0 1.1rem}
+.call.short{border-color:var(--short)}.call.long{border-color:var(--long)}
+.call h3{margin:0 0 .3rem;font-weight:800;font-stretch:112%;font-size:1.25rem;line-height:1.15}
+.verdict{margin:.5rem 0 0;color:var(--soft);font-size:.9375rem}
+.verdict b{color:var(--ink);font-weight:700}
+.verdict.held{color:var(--ink)}
+
+/* the "?" next to a term: its help is a popover (one per term), shown on hover with a pointer that hovers, on tap or Enter */
+.hq{position:relative;display:inline-grid;place-items:center;width:1.15em;height:1.15em;margin-left:.3em;padding:0;border:1px solid var(--wire);border-radius:50%;background:none;color:var(--soft);font-family:inherit;font-size:.72em;font-weight:700;line-height:1;font-stretch:100%;cursor:help;vertical-align:.1em}
+.hq::after{content:"";position:absolute;inset:-.55em}   /* a larger target for a finger, the circle stays small */
+.hq:hover,.hq:focus-visible{color:var(--ink);border-color:var(--ink)}
+.tipbox{max-width:min(20rem,calc(100vw - 1.5rem));padding:.6rem .75rem;border:1px solid var(--rule);border-radius:.375rem;background:var(--bg);color:var(--ink);font-size:.875rem;font-weight:400;font-stretch:100%;line-height:1.45;text-align:left;box-shadow:0 6px 20px rgb(0 0 0/.14)}
+@supports (position-area:bottom){.tipbox{inset:auto;margin:.35rem;position-area:bottom span-right;position-try-fallbacks:flip-inline,flip-block,flip-block flip-inline}}   /* beside its "?"; elsewhere the browser centres it */
+@supports (position-area:bottom){@media (max-width:30rem){.tipbox{position-area:bottom span-all;width:calc(100vw - 1.5rem);max-width:none;margin:.35rem .75rem;position-try-fallbacks:flip-block}}}   /* a phone: the whole width, under its "?" */
+
+/* the fuse rail: a position between its take profit and stop loss; the spark is the price now */
+.fuse{margin:.6rem 0 0}
 .fuse svg{display:block;width:100%;height:auto;overflow:visible;margin:.25rem 0 0}
 .wire{stroke:var(--wire);stroke-width:3;stroke-linecap:round}
 .burnt{stroke:var(--burnt);stroke-width:5;stroke-linecap:round}
@@ -105,7 +124,7 @@ h3{margin:1.25rem 0 .25rem;font-weight:700;font-size:1.0625rem}
 .cap b{color:var(--ink);font-weight:600}
 
 /* key / value lists */
-.kv{display:grid;grid-template-columns:minmax(7.5rem,max-content) 1fr;gap:.4rem 1.25rem;margin:.25rem 0 0}
+.kv{display:grid;grid-template-columns:minmax(7.5rem,max-content) 1fr;gap:.45rem 1.25rem;margin:.25rem 0 0}
 .kv dt{color:var(--soft)}.kv dd{margin:0;min-width:0;overflow-wrap:anywhere;font-weight:600}
 .kv dd small{display:block;font-weight:400;color:var(--soft);font-size:.875rem}
 @media (max-width:30rem){.kv{grid-template-columns:1fr;gap:0}.kv dd{margin-bottom:.5rem}}
@@ -114,11 +133,9 @@ h3{margin:1.25rem 0 .25rem;font-weight:700;font-size:1.0625rem}
 .why q{color:var(--ink)}
 .out{margin:1rem 0 0;font-weight:600}
 
-/* limits */
-.lines{list-style:none;margin:0;padding:0}
-.lines li{padding:.4rem 0;border-top:1px solid var(--rule)}
-.lines li:first-child{border-top:0;padding-top:0;font-weight:600}
-.lines li.ex{color:var(--soft)}
+/* settings */
+.ex{margin:1rem 0 0;color:var(--soft);font-size:.9375rem}
+.ex b{color:var(--ink);font-weight:600}
 .meter{margin:1rem 0 0}
 .meter p{margin:0 0 .35rem}
 .meter .trk{position:relative;height:.6rem;background:var(--raise);border-radius:999px;overflow:hidden}
@@ -156,4 +173,4 @@ footer b{color:var(--ink)}
 @media (forced-colors:active){.plate{border-color:CanvasText}}
 @media (min-width:40rem){.panel{grid-template-columns:repeat(auto-fill,minmax(12rem,1fr));gap:.9rem 2rem}}
 .cap.stale{margin:0 0 1rem}
-#pos-asked span{display:block}   /* what the signal asks for next to what is held: one line per coin */
+#pos-asked span{display:block}   /* what the agent aims for next to what is held: one line per coin */

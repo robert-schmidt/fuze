@@ -343,7 +343,9 @@ def test_lighters_highest_leverage_on_lit_bounds_its_position():
     s = sig(prices={"LIT": 2.5}, call=call(coin="LIT", id=4, side="long", confidence=0.6, entry=2.5, tp=2.55,
                                           sl=2.49))  # $5,000 of LIT before the cap
     d = run(s, cfg={"risk_per_trade": 10.0, "max_x": 25.0})
-    assert d.targets["LIT"] * 2.5 == pytest.approx(5000) and "highest leverage Lighter allows" in d.reason
+    # cut to 5 times the $1,000 balance, then to the margin cap: $5,000 at 5x holds $1,000 of margin, over 90% of it
+    assert d.targets["LIT"] * 2.5 == pytest.approx(4500) and "highest leverage Lighter allows" in d.reason
+    assert "within 90% of your balance" in d.reason
 
 
 # --- the emergency stop -------------------------------------------------------------------------------------------

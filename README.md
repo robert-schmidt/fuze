@@ -242,19 +242,22 @@ fuze run
 
 Files live in `~/.fuze` (or `$FUZE_HOME`), private to your user: `config.json`, the simulated account `dry.json`, the
 trade and order log `trades.jsonl`, `status.json`, and in live modes the order in flight `pending.json`, the
-protective orders placed `lighter-<mode>.json`, the rehearsal `rehearsal.json`, the key file `lighter-<mode>.key`
-if there is no OS keyring, `ui.json` (the local page's port while `fuze ui` runs), and for the reports the agent's own
-signing key `agent.key`, its counter `report.json` and its result index `equity.json`.
+protective orders placed `lighter-<mode>.json` and `lighter-<mode>-guards.json`, the leverage set on each market
+`lighter-<mode>-leverage.json`, the rehearsal `rehearsal.json`, the key file `lighter-<mode>.key` if there is no OS
+keyring, `ui.json` (the local page's port while `fuze ui` runs), and for the reports the agent's own signing key
+`agent.key`, its counter `report.json` and its result index `equity.json`.
 
 ## The local page
 
 `fuze ui` serves a page on this computer only, at **http://127.0.0.1:3893** (3893 is F-U-Z-E on a phone keypad;
 `--port` picks another, `--open` opens your browser). It shows, live, whether the agent is running, paused or stopped
-and since when; the mode, with real money impossible to miss; your balance and today's result; each position with its
-size, entry, price and result; each trade between its take profit and stop loss, with its horizon; the signal (state, revision,
-age, signature check, which of our accounts it comes from); your sizing and limits in plain words and how much of
-today's loss stop is used; recent orders with explorer links in testnet and mainnet; the setup checks; whether keys are
-"set" or "missing". It works without `fuze run` and says so; then it reads the public signal itself.
+and since when, and what it aims for and why; the mode, with real money impossible to miss; your balance, today's
+result and the margin in use; each position with its size, margin, entry, price, result, entries, the take profit and
+stop loss it has placed, its horizon and what it loses at its stop; our calls (side, confidence, entries, take profit,
+stop loss, activity) and what your agent does with each; the signal (state, revision, age, signature check, which of
+our accounts it comes from); your settings and how much of today's loss stop is used; recent orders with explorer links
+in testnet and mainnet; the setup checks; whether keys are "set" or "missing". A **?** next to each term explains it.
+It works without `fuze run` and says so; then it reads the public signal itself.
 
 The page only reads. It never trades and never changes a setting: next to each thing you might change, it shows the
 command to type (`fuze pause`, `fuze limits ...`, `fuze mode ...`) or the sentence to say to your AI tool. It
@@ -288,10 +291,13 @@ where a key is stored. Links lead to [fuze.trade](https://fuze.trade) (our publi
    because of activity. If our stop loss is on the wrong side of the price or more than 1.5% away, or our take profit
    is on the wrong side, a call is not opened and an add not followed. `fuze status` says each skip in plain words.
 4. Each entry is sized from your **risk per trade** (see [How big are my positions](#how-big-are-my-positions)), then
-   the position is cut to your cap per position (and HYPE to 20, LIT to 5, XMR to 10 times your balance, the highest
-   leverage Lighter allows on them), then the total across coins is cut down to your `max_x` if it is larger. Changes
-   smaller than the larger of $10 and 2% of your balance are skipped, unless the target is zero. `fuze status`, the MCP
-   `status` tool and the local page show, per coin, what the agent aims for and what you hold in dollars.
+   the position is cut to your cap per position and to the highest leverage Lighter allows on its coin times your
+   balance (BTC and ETH 50, HYPE 20, LIT 5, XMR 10 on 6 December 2026, read from Lighter's market list), then the total
+   across coins is cut down to your `max_x` if it is larger, and all are scaled down if their margin together (each
+   position's value over that leverage) is more than 90% of your balance. On Lighter the agent sets each market to that
+   leverage, cross margin, before its first order there. Changes smaller than the larger of $10 and 2% of your balance
+   are skipped, unless the target is zero. `fuze status`, the MCP `status` tool and the local page show, per coin, what
+   the agent aims for and what you hold in dollars.
 5. Each call held gets its own take profit and stop loss for the whole position, one pair per coin (on Lighter:
    resting on the exchange), placed again after an add. Your **horizon** (1 to 10, standard 1) decides where the pair
    rests and how long the position is held:

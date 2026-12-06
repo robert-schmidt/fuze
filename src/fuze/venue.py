@@ -4,14 +4,18 @@ Every venue has:
   live, settle_s          True for a real exchange; seconds to wait after an order before reading the account back
   account(fresh=False)    {"balance", "positions": {coin: units}, "brackets": {coin: id of the scalp part whose take
                           profit / stop loss still rests}, "guards": {coin: {"units", "stop", "ref", "t"}} for each
-                          emergency stop still resting, "absent": [coins this exchange lists no market for]}
+                          emergency stop still resting, "absent": [coins this exchange lists no market for]; on Lighter
+                          also "leverage": {coin: the highest leverage Lighter allows on its market, from its market
+                          list}, which the margin cap (sizing.fit) uses; without it sizing.MAX_LEVERAGE}
                           fresh=True: read now, never a cached reading (always after an order); the open orders of a
                           coin with an order of ours since its last read, or whose position moved, are read with it
   price(coin)             the venue's own last price, or None (also for a coin it has no market for)
   round(coin, units)      units rounded toward zero to the size step the exchange accepts
   tradable(coin, units, px)   at least the exchange's smallest order
   market(coin, units, ref_px, worst=None, reduce_only=False)   buy (units > 0) or sell at market, never at a price
-                          worse than `worst`; returns the transaction hash on a real exchange
+                          worse than `worst`; returns the transaction hash on a real exchange. On Lighter an order that
+                          opens or adds first sets its market to the highest leverage Lighter allows, cross margin
+                          (once per market); when Lighter refuses that, it raises LeverageRefused and sends no order
   protect(coin, units, tp, sl, id)   rest a reduce-only take profit and stop loss, one cancels the other, for `units`
   cancel(coin)            remove that coin's take profit / stop loss (never its emergency stop); one pair per coin
   guard(coin, units, stop, ref)   rest ONE reduce-only stop order, the emergency stop (follow.guard_plan), for `units`
@@ -41,6 +45,11 @@ TESTNET_SLIP = (0.03, 0.04)
 HOSTS = {"mainnet": "https://mainnet.zklighter.elliot.ai", "testnet": "https://api.testnet.lighter.xyz"}
 CHAIN_ID = {"mainnet": 304, "testnet": 300}  # passed explicitly: the SDK guesses 304 (mainnet) for the testnet host
 EXPLORER = {"mainnet": "https://app.lighter.xyz/explorer", "testnet": "https://testnet.app.lighter.xyz/explorer"}
+
+
+class LeverageRefused(RuntimeError):
+    """The exchange refused to set a market's leverage, so no order was sent on it. The message says why in plain
+    words."""
 
 
 def account_link(net: str, index) -> str | None:

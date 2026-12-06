@@ -10,6 +10,14 @@ Two layers:
                  emergency stop. The two kinds of resting order are told apart by Lighter's own order type: the pair is
                  a take-profit-limit and a stop-loss-limit, the emergency stop a stop-loss (a market order once
                  triggered), so neither is ever mistaken for the other, also when a record on disk is lost.
+                 Leverage: Lighter keeps one leverage setting per market for the whole account, and a market nobody set
+                 runs at Lighter's default (on 6 December 2026: Bitcoin and Ether 20 times where 50 is allowed, HYPE 15
+                 where 20 is). Before the first order that opens or adds on a market, the venue sets that market to
+                 the highest leverage Lighter allows there (10,000 over the market's min_initial_margin_fraction, from
+                 the market list), in cross margin, and records it in lighter-<mode>-leverage.json; it sets it again
+                 when that highest changes, when the account index changes, or when the account read shows the market
+                 at less (changed in Lighter's app). The sizes (sizing.fit) count each position's margin at that
+                 leverage. If Lighter refuses the setting, no order is sent on that market (LeverageRefused).
 Tests replace LighterClient with a fake; nothing in the tests talks to Lighter.
 """
 
@@ -28,8 +36,9 @@ from pathlib import Path
 
 from fuze import keys
 from fuze.config import read_json, write_json
-from fuze.protocol import COINS
-from fuze.venue import CHAIN_ID, HOSTS, SLIP_ADD, SLIP_REDUCE, TESTNET_SLIP, Venue, account_link
+from fuze.protocol import COINS, NAMES
+from fuze.sizing import MAX_LEVERAGE
+from fuze.venue import CHAIN_ID, HOSTS, SLIP_ADD, SLIP_REDUCE, TESTNET_SLIP, LeverageRefused, Venue, account_link
 
 log = logging.getLogger("fuze")
 
@@ -61,6 +70,7 @@ GUARD_SLIP = 0.04  # the emergency stop's worst price, past its trigger: it must
 #                    from the mark price is for limit orders)
 GUARD_TYPE = "stop-loss"  # how Lighter's order list names the emergency stop's order type
 MAX_BODY = 4_000_000
+CROSS = 0  # Lighter's margin mode "cross" (1 is isolated), as the account read shows a market's `margin_mode`
 
 
 class Pace:
@@ -220,6 +230,12 @@ class LighterClient:
     def cancel_order(self, market_id, order_index):
         return self._send(self.c.cancel_order(market_index=market_id, order_index=order_index), "cancel")
 
+    def leverage(self, market_id, leverage: int):
+        """Set one market to `leverage` times in cross margin, for the whole account (Lighter keeps one setting per
+        market). The SDK sends it as the initial margin fraction 10,000 / leverage, in ten-thousandths."""
+        return self._send(self.c.update_leverage(market_index=market_id, margin_mode=self.c.CROSS_MARGIN_MODE,
+                                                 leverage=leverage), "leverage")
+
 
 def connect(cfg, net: str) -> LighterClient:
     """A client for `net` with the stored key. Raises RuntimeError in plain words when something is missing."""
@@ -255,6 +271,10 @@ class LighterVenue(Venue):
         self.pairs = read_json(self.path, {}) or {}  # coin -> the protective pair we placed {"id", "units", "tp", "sl"}
         self.gpath = self.path.with_name(self.path.stem + "-guards.json")
         self.guards = read_json(self.gpath, {}) or {}  # coin -> the emergency stop we placed {"units", "stop", "ref", "t"}
+        self.lpath = self.path.with_name(self.path.stem + "-leverage.json")
+        self.levs = {c: r for c, r in (read_json(self.lpath, {}) or {}).items()  # coin -> the leverage we set
+                     if isinstance(r, dict)}  # {"market", "leverage", "account", "t", "tx"}
+        self.lev_said = set()  # coins whose leverage the account read showed changed, said once a run
         self.o_seen = {}  # coin -> when its open orders were last read
         self.dirty = set()  # coins with an order of ours sent since their orders were last read
         self.held = {}  # the positions at the last account read: a coin whose position moved has its orders read
@@ -276,6 +296,7 @@ class LighterVenue(Venue):
                 m[d["symbol"]] = {"id": int(d["market_id"]), "sd": int(d["size_decimals"]),
                                   "pd": int(d["price_decimals"]), "min_base": _num(d.get("min_base_amount")),
                                   "min_quote": _num(d.get("min_quote_amount")),
+                                  "imf": int(_num(d.get("min_initial_margin_fraction"))),
                                   "px": _num(d.get("last_trade_price")) or _num(d.get("mark_price")) or None}
         m = {**self.m, **m}
         if not m:
@@ -291,6 +312,33 @@ class LighterVenue(Venue):
         if coin not in self.m:
             raise ValueError(f"Lighter {self.net} lists no {coin} market: FUZE does not trade {coin} there")
         return self.m[coin]
+
+    def top(self, coin: str) -> int:
+        """The highest leverage Lighter allows on this coin's market, in whole times: 10,000 over the market's
+        min_initial_margin_fraction (in ten-thousandths), or sizing.MAX_LEVERAGE when the market list gives none."""
+        imf = self._market(coin)["imf"]
+        return max(1, 10_000 // imf if imf > 0 else int(MAX_LEVERAGE[coin]))
+
+    def _leverage(self, coin: str) -> None:
+        """Before an order that opens or adds on this coin: its market at the highest leverage Lighter allows, cross
+        margin. Sent once and recorded; sent again when that highest, the market or the account changed, or when the
+        account read dropped the record. A refusal raises LeverageRefused, so the order is never sent."""
+        mk, lev = self._market(coin), self.top(coin)
+        want = {"market": mk["id"], "leverage": lev, "account": self.index}
+        if all((self.levs.get(coin) or {}).get(k) == v for k, v in want.items()):
+            return
+        try:
+            tx = self.c.leverage(mk["id"], lev)
+        except Exception as e:  # refused, or no answer: either way no order on this market until it is set
+            raise LeverageRefused(
+                f"Lighter did not set the {NAMES[coin]} market to {lev} times leverage in cross margin "
+                f"({str(e)[:160]}), so no {coin} position is opened. On Lighter the {coin} market must be in cross "
+                f"margin (it cannot be switched while a position or order rests on it), and your API key must be "
+                f"allowed to trade {coin}.") from None
+        self.levs[coin] = {**want, "t": self.clock(), "tx": tx}
+        write_json(self.lpath, self.levs)
+        log.info("Lighter %s: the %s market is set to %d times leverage, cross margin, the highest Lighter allows "
+                 "there.", self.net, coin, lev)
 
     def flatten(self) -> list:
         self._markets()  # a close is priced from a price read now, not one up to PRICE_EVERY_S old
@@ -315,6 +363,8 @@ class LighterVenue(Venue):
         for p in a.get("positions") or []:
             coin = ids.get(p.get("market_id"))
             units = _num(p.get("position")) * (-1 if int(p.get("sign") or 1) < 0 else 1)
+            if coin:
+                self._lev_check(coin, p)
             if coin and units:
                 pos[coin] = units
                 value = _num(p.get("position_value"))  # display only: fields as Lighter's docs name them
@@ -348,8 +398,30 @@ class LighterVenue(Venue):
                 write_json(self.gpath, self.guards)
         self.held = pos
         self.cache, self.cache_t = {"balance": _num(a.get("total_asset_value")), "positions": pos,
-                                    "brackets": brackets, "guards": guards, "absent": list(self.absent)}, now
+                                    "brackets": brackets, "guards": guards, "absent": list(self.absent),
+                                    "leverage": {c: self.top(c) for c in self.m}}, now
         return self.cache
+
+    def _lev_check(self, coin: str, p: dict) -> None:
+        """The account read lists each market the account has settings for, with its initial margin fraction (in
+        percent: "2.00" is 200 ten-thousandths, 50 times) and margin mode. A market we set that now shows less leverage
+        or isolated margin (changed in Lighter's app) loses its record, so it is set again before the next order that
+        opens or adds there."""
+        rec = self.levs.get(coin)
+        if not rec:
+            return
+        lev = rec.get("leverage")
+        shown = round(_num(p.get("initial_margin_fraction")) * 100)  # a field Lighter leaves out reads as 0: no change
+        if isinstance(lev, int) and lev > 0 and int(_num(p.get("margin_mode"))) == CROSS and shown <= 10_000 // lev:
+            return
+        self.levs.pop(coin)
+        write_json(self.lpath, self.levs)
+        if coin not in self.lev_said:
+            self.lev_said.add(coin)
+            log.warning("Lighter shows the %s market at another leverage or margin mode than the agent set (%s%%, "
+                        "margin mode %s): it is set to the highest Lighter allows, cross margin, again before the "
+                        "next order that opens or adds there.", coin, p.get("initial_margin_fraction"),
+                        p.get("margin_mode"))
 
     def link(self):
         return account_link(self.net, self.index)
@@ -387,6 +459,8 @@ class LighterVenue(Venue):
         base = self._base(coin, units)
         if base <= 0:
             raise ValueError(f"{coin} order of {units} is smaller than Lighter's size step")
+        if not reduce_only:  # opens or adds: its market at the highest leverage first (a close needs none)
+            self._leverage(coin)
         if worst is None:
             worst = self.worst(ref_px or self.price(coin, fresh=True), units, reduce_only)
         self.client_index += 1

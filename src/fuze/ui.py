@@ -1,9 +1,9 @@
 """`fuze ui`: a read-only page about the agent, on this computer only (default http://127.0.0.1:3893).
 
 The page polls /api/status every few seconds. It works with or without `fuze run`: it reads the files the agent writes
-in the FUZE folder (status.json, trades.jsonl, the PAUSE / FLATTEN flags) and config.json, and when the agent is not
-running it reads the public signal itself to say what the signal is now (checked against the pinned key; nothing is
-written, the agent's replay guard is not touched).
+in the FUZE folder (status.json, its memory state.json, trades.jsonl, the PAUSE / FLATTEN flags) and config.json, and
+when the agent is not running it reads the public signal itself to say what the signal is now (checked against the
+pinned key; nothing is written, the agent's replay guard is not touched).
 
 This process sits next to the API key, so:
   - it binds 127.0.0.1 only; there is no option to bind anything else;
@@ -31,10 +31,10 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from importlib import resources
 from urllib.parse import urlsplit
 
-from fuze import __version__, config, keys, modes
+from fuze import __version__, config, keys, modes, sizing
 from fuze.checks import setup_report
 from fuze.protocol import COINS, NAMES, PATHS, PINNED, VERSION, clean, verify
-from fuze.sizing import LABELS, counted, describe, fmt
+from fuze.sizing import LABELS, counted, example, fmt
 from fuze.venue import EXPLORER, account_link
 
 HOST = "127.0.0.1"  # never anything else: this page is for the person at this computer
@@ -151,8 +151,67 @@ def _signal(sig) -> dict | None:
             "calls": [{"coin": k["coin"], "name": NAMES[k["coin"]], "side": k.get("side") if k.get("side") in
                        ("long", "short") else None, "confidence": _num(k.get("confidence")),
                        "entries": score(k.get("entries")), "entry": _num(k.get("entry")), "tp": _num(k.get("tp")),
-                       "sl": _num(k.get("sl")), "id": score(k.get("id")), "activity": score(k.get("activity"))}
+                       "sl": _num(k.get("sl")), "id": score(k.get("id")), "activity": score(k.get("activity")),
+                       "opened": _num(k.get("opened"))}
                       for k in calls]}
+
+
+def _int(v, lo: int = 0, hi: int = 10 ** 9):
+    return v if isinstance(v, int) and not isinstance(v, bool) and lo <= v <= hi else None
+
+
+def leverage(coin: str, read: dict | None = None) -> float | None:
+    """The leverage a coin's market runs at: the highest Lighter allows there, which the agent sets on Lighter before it
+    opens (lighter_venue), as the agent's last account read gives it (`read`), else sizing.MAX_LEVERAGE."""
+    v = _num((read or {}).get(coin))
+    return v if v and v >= 1 else sizing.MAX_LEVERAGE.get(coin)
+
+
+def _verdict(k: dict, cfg: dict, state: str, fresh: bool, held: dict, mine: dict, done: dict, waiting: dict,
+             rows: list, tol, absent, px: dict) -> dict:
+    """What the agent does with one of our calls, checked in the order follow.decide checks it, in its words:
+    {"do": "held" | "skipped" | "closed" | "off" | "waiting" | "", "why": plain words}."""
+    from fuze.follow import call_problem, outside
+    c, name, cid = k["coin"], k["name"], k["id"]
+    cur = mine.get(c) or {}
+    if held.get(c) and cur.get("id") == cid:
+        h = cur.get("h") or 1
+        return {"do": "held", "why": "holds it" + (f" at horizon {h}, under its own take profit and stop loss."
+                                                    if h > 1 else " at horizon 1: it adds, turns and closes with our "
+                                                                  "account.")}
+    if c not in cfg["coins"]:
+        return {"do": "skipped", "why": f"does not follow it: {name} is not among your coins."}
+    if c in absent:
+        return {"do": "skipped", "why": f"does not follow it: the exchange lists no {c} market here."}
+    if held.get(c) and (cur.get("h") or 1) > 1 and cur.get("id") is not None:
+        return {"do": "skipped", "why": f"does not follow it: your position from call {cur['id']} is held at "
+                                        f"horizon {cur['h']} until its own take profit or stop loss fills."}
+    if done.get(c) == cid:
+        return {"do": "closed", "why": "closed it at its take profit or stop loss; the same call is not opened "
+                                       "again."}
+    quiet = outside(cfg, k["activity"])
+    if quiet:
+        return {"do": "skipped", "why": f"does not open it: it opened at {quiet}."}
+    off = {"never": "it is not running", "stopped": "it is not running", "paused": "PAUSE is on",
+           "flatten": "FLATTEN is on", "daily_stop": "your daily loss stop has closed everything for today"}.get(state)
+    if off:
+        return {"do": "off", "why": f"does not open it while {off}."}
+    if not fresh:
+        return {"do": "off", "why": "does not open it while the signal is not fresh."}
+    w = cfg.get("scalp_wait") or 0.0
+    if waiting.get(c) and w and k["entry"] and k["side"]:
+        point = k["entry"] * (1 - (1 if k["side"] == "long" else -1) * w / 100)
+        return {"do": "waiting", "why": f"waits to open it until the price reaches {point:,.6g}, your wait of {w:g}% "
+                                        f"from our entry."}
+    p = px.get(c)
+    problem = call_problem(k, p) if p and k["side"] and None not in (k["tp"], k["sl"]) else ""
+    if problem:
+        return {"do": "skipped", "why": f"does not open it: {problem}."}
+    r = next((r for r in rows if r["coin"] == c), None)
+    if r and r["under_min_change"] and abs(r["held_usd"]) < 0.005:
+        return {"do": "skipped", "why": f"does not open it: its entry, ${abs(r['asked_usd']):,.0f}, is under "
+                                        f"${tol:,.0f}, the smallest change it makes."}
+    return {"do": "", "why": "does not hold it right now; its last step, at the top of this page, says why."}
 
 
 def peek(server: str, timeout: float = 4.0) -> dict | None:
@@ -223,37 +282,82 @@ def snapshot(now: float | None = None, peeker: Peeker | None = None) -> dict:
     agent_mode = s.get("mode") if s.get("mode") in config.MODES else None
     trading = agent_mode if running and agent_mode else mode
 
-    # the account the agent last read
+    # the account the agent last read, and the agent's memory of the calls it holds (follow.decide: per coin the call
+    # it follows, its horizon, its adds and what it loses at its stop loss), when that memory is of the same account
     a = s.get("account") if isinstance(s.get("account"), dict) else {}
     bal = _num(a.get("balance"))
     held = a.get("positions") if isinstance(a.get("positions"), dict) else {}
+    held = {c: _num(v) for c, v in held.items() if c in COINS and _num(v)}
     brackets = {c: b for c, b in a["brackets"].items() if c in COINS and isinstance(b, int)} \
         if isinstance(a.get("brackets"), dict) else {}
     book = s.get("book") if isinstance(s.get("book"), dict) else {}
     guards = a.get("guards") if isinstance(a.get("guards"), dict) else {}
+    absent = [c for c in a.get("absent") or [] if c in COINS] if isinstance(a.get("absent"), list) else []
+    levs = a.get("leverage") if isinstance(a.get("leverage"), dict) else {}  # Lighter's highest, per market
+    prots = s.get("protected") if isinstance(s.get("protected"), dict) else {}
+    if "coin" in prots:  # a status.json written by agent 0.5.0: one pair, and the ids the exchange showed as a list
+        prots = {prots["coin"]: prots} if prots.get("coin") in COINS else {}
+        if isinstance(a.get("brackets"), list):
+            brackets = {c: p.get("id") for c, p in prots.items() if p.get("id") in a["brackets"]}
+    prots = {c: p for c, p in prots.items() if c in COINS and isinstance(p, dict)}
+    mem = _read(h / "state.json")
+    ours = mem.get("mode") == s.get("mode") and bool(s)
+    mine, done = {}, {}
+    for c, k in (mem.get("calls") if ours and isinstance(mem.get("calls"), dict) else {}).items():
+        if c in COINS and isinstance(k, dict) and _int(k.get("id")) is not None:
+            mine[c] = {"id": k["id"], "h": _int(k.get("h"), 1, 10) or 1, "adds": _int(k.get("adds")),
+                       "risk": _num(k.get("risk"))}
+    for c, i in (mem.get("done") if ours and isinstance(mem.get("done"), dict) else {}).items():
+        if c in COINS and _int(i) is not None:
+            done[c] = i
+    for c, p in prots.items():  # no memory of it (an agent before 0.11.0): the pair says which call it holds
+        if c not in mine and _int(p.get("id")) is not None:
+            mine[c] = {"id": p["id"], "h": _int(p.get("h"), 1, 10) or 1, "adds": None, "risk": _num(p.get("risk"))}
     sig = _signal(s.get("signal"))
     received = _num(s.get("received_at"))
     sig_px = {x["coin"]: x["px"] for x in (sig or {}).get("prices", [])}
+    sig_calls = {k["coin"]: k for k in (sig or {}).get("calls", [])}
+    cfg_adds = cfg["max_adds"]
     positions = []
     for c in COINS:
-        units = _num(held.get(c))
+        units = held.get(c)
         if not units:
             continue
         b = book.get(c) if isinstance(book.get(c), dict) else {}
         entry, mark = _num(b.get("entry")) or None, _num(b.get("mark")) or sig_px.get(c)
         result = units * (mark - entry) if entry and mark else None
         g = guards.get(c) if isinstance(guards.get(c), dict) else {}
+        prot = prots.get(c, {})
+        pid = _int(prot.get("id"))
+        cur = mine.get(c) or {}
+        if pid is not None and cur.get("id") != pid:  # the memory is of another call than the pair resting
+            cur = {}
+        call = pid if pid is not None else cur.get("id")
+        h_ = cur.get("h") or _int(prot.get("h"), 1, 10) or 1
+        risk = cur.get("risk") if cur.get("risk") is not None else _num(prot.get("risk"))
+        k = sig_calls.get(c)
+        lev, at = leverage(c, levs), entry or mark
         positions.append({"coin": c, "name": NAMES[c], "side": "short" if units < 0 else "long", "units": units,
                           "stop": _num(g.get("stop")) or None, "stop_units": _num(g.get("units")) or None,
                           "usd": abs(units) * mark if mark else None, "entry": entry, "mark": mark,
                           "result": result, "result_pct": result / (abs(units) * entry) * 100 if result is not None
-                          else None})
+                          else None,
+                          "lev": lev, "margin": abs(units) * at / lev if lev and at else None,
+                          "call": call, "horizon": h_, "tp": _num(prot.get("tp")) or None,
+                          "sl": _num(prot.get("sl")) or None, "pair_units": _num(prot.get("units")) or None,
+                          "protected": pid is not None and brackets.get(c) == pid, "risk": risk,
+                          "adds": cur.get("adds"), "max_adds": cfg_adds if h_ == 1 else 0,
+                          "entries": cur["adds"] + 1 if cur.get("adds") is not None else None,
+                          "our_entries": k["entries"] if k and call is not None and k["id"] == call else None})
     exposure = sum(p["usd"] or 0 for p in positions)
-    from fuze.follow import describe_compare, from_status
+    margin = sum(p["margin"] or 0 for p in positions)
+    from fuze.follow import describe_compare, from_status, widen
     rows, tol = from_status(s) if running else ([], None)
     late = s.get("waiting") if running and isinstance(s.get("waiting"), dict) else {}  # calls held back by the wait
-    asked = {"rows": rows, "lines": [_text(x, 400) for x in describe_compare(rows, tol)]
-             + [_text(x, 400) for c, x in late.items() if c.split(" ")[0] in COINS and isinstance(x, str)],
+    waiting = {c.split(" ")[0]: _text(x, 400) for c, x in late.items()
+               if isinstance(c, str) and c.split(" ")[0] in COINS and isinstance(x, str)}
+    shown = [r for r in rows if abs(r["asked_usd"]) >= 0.005 or abs(r["held_usd"]) >= 0.005]  # coins with something
+    asked = {"rows": rows, "lines": [_text(x, 400) for x in describe_compare(shown, tol)], "waiting": waiting,
              "min_change": _num(tol) or None}
     day_start = _num(s.get("day_start"))
     today_known = bool(bal and day_start and s.get("day") == _utc_day(now))
@@ -263,29 +367,6 @@ def snapshot(now: float | None = None, peeker: Peeker | None = None) -> dict:
         allowed, lost = counted(cfg, day_start) * frac, max(0.0, day_start - bal)
         daily = {"day_start": day_start, "floor": day_start - allowed, "allowed": allowed, "lost": lost,
                  "used": min(1.0, lost / allowed) if allowed else None}
-
-    # the calls, one per coin: what the agent placed (memory "prots"), else what the signal has
-    prots = s.get("protected") if isinstance(s.get("protected"), dict) else {}
-    if "coin" in prots:  # a status.json written by agent 0.5.0: one pair, and the ids the exchange showed as a list
-        prots = {prots["coin"]: prots} if prots.get("coin") in COINS else {}
-        if isinstance(a.get("brackets"), list):
-            brackets = {c: p.get("id") for c, p in prots.items() if p.get("id") in a["brackets"]}
-    shorts = []
-    for c in COINS:
-        prot = prots.get(c) if isinstance(prots.get(c), dict) else None
-        mark = _num((book.get(c) or {}).get("mark") if isinstance(book.get(c), dict) else None) or sig_px.get(c)
-        if prot and _num(prot.get("units")):
-            shorts.append({"coin": c, "name": NAMES[c], "side": "short" if prot["units"] < 0 else "long",
-                           "units": _num(prot["units"]), "usd": abs(prot["units"]) * mark if mark else None,
-                           "tp": _num(prot.get("tp")), "sl": _num(prot.get("sl")), "mark": mark,
-                           "protected": brackets.get(c) == prot.get("id"), "held": True,
-                           "risk": _num(prot.get("risk")) or None, "confidence": None, "activity": None, "horizon": prot.get("h") if isinstance(prot.get("h"), int) else 1})
-        elif sig and running:
-            k = next((x for x in sig["calls"] if x["coin"] == c), None)
-            if k and k["side"]:
-                shorts.append({"coin": c, "name": NAMES[c], "side": k["side"], "units": None, "usd": None,
-                               "tp": k["tp"], "sl": k["sl"], "mark": sig_px.get(c), "protected": False, "held": False,
-                               "risk": None, "confidence": k["confidence"], "activity": k["activity"]})
 
     # the signal: the agent's last verified one, or (agent not running) the public one read by this page
     origin = "agent"
@@ -298,10 +379,16 @@ def snapshot(now: float | None = None, peeker: Peeker | None = None) -> dict:
                    fresh=bool(sig["expires"] and now < sig["expires"] and received and now - received <= 60),
                    source_words=modes.SOURCE_NAMES.get(sig["source"], ""),
                    note=modes.realer_note(trading, sig["source"]) if sig["source"] else "")
+        px = {x["coin"]: x["px"] for x in sig["prices"] if x["px"]}
+        for k in sig["calls"]:  # what the agent does with each of our calls, and why
+            k["px"] = px.get(k["coin"])
+            k["agent"] = _verdict(k, cfg, state, sig["fresh"] or origin == "page", held, mine, done, waiting, rows,
+                                  tol, absent, px)
 
     nets = {net: {"key": keys.state(net), "account": cfg[f"{net}_account"],
                   "link": _link(account_link(net, cfg[f"{net}_account"]))} for net in config.NETS}
     sizing_bal = bal if bal and bal > 0 else cfg["dry_balance"]
+    far, size = widen(cfg["horizon"])
     try:
         checks = [{"ok": bool(r["ok"]), "check": _text(r["check"], 120), "detail": _text(r["detail"], 300)}
                   for r in setup_report()]
@@ -311,7 +398,7 @@ def snapshot(now: float | None = None, peeker: Peeker | None = None) -> dict:
     return {
         "now": now, "version": __version__, "links": {"site": SITE, "docs": DOCS}, "server": cfg["server"],
         "agent": {"state": state, "running": running, "since": since, "last_step": t, "age": age,
-                  "reason": _text(s.get("reason"), 600), "mode": agent_mode,
+                  "reason": _text(s.get("reason"), 1500), "mode": agent_mode,
                   "version": _text(s.get("version"), 20), "last_drop": _text(s.get("last_drop"), 200)},
         "flags": {**flags, "pause_since": _since(pause), "flatten_since": _since(flatten)},
         "mode": {"name": mode, "trading": trading, "real_money": "mainnet" in (mode, trading),
@@ -320,14 +407,18 @@ def snapshot(now: float | None = None, peeker: Peeker | None = None) -> dict:
         "account": {"balance": bal, "simulated_start": cfg["dry_balance"] if mode == "simulation" else None,
                     "today_known": today_known, "today": bal - day_start if today_known else None,
                     "today_pct": (bal - day_start) / day_start * 100 if today_known else None,
-                    "exposure": exposure, "exposure_x": exposure / bal if bal else None},
-        "positions": positions, "asked": asked, "shorts": shorts, "signal": sig,
-        "limits": {"lines": describe(cfg, sizing_bal), "balance": sizing_bal, "risk_per_trade": cfg["risk_per_trade"],
-                   "max_adds": cfg["max_adds"],
-                   "coins": list(cfg["coins"]), "activity_min": cfg["activity_min"], "horizon": cfg["horizon"],
-                   "activity_max": cfg["activity_max"],
+                    "exposure": exposure, "exposure_x": exposure / bal if bal else None,
+                    "margin": margin if positions else None, "margin_pct": margin / bal * 100 if bal and positions
+                    else None},
+        "positions": positions, "asked": asked, "signal": sig,
+        "limits": {"balance": sizing_bal, "counted": counted(cfg, sizing_bal), "risk_per_trade": cfg["risk_per_trade"],
+                   "max_adds": cfg["max_adds"], "coins": list(cfg["coins"]), "activity_min": cfg["activity_min"],
+                   "activity_max": cfg["activity_max"], "horizon": cfg["horizon"], "far": far, "size": size,
+                   "max_x": cfg["max_x"], "exposure_usd": cfg["max_x"] * counted(cfg, sizing_bal),
+                   "max_position_usd": cfg["max_position_usd"], "max_balance_usd": cfg["max_balance_usd"],
+                   "stale_flat_min": cfg["stale_flat_min"], "scalp_wait": cfg["scalp_wait"],
                    "values": {k: fmt(k, cfg[k]) for k in LABELS}, "labels": dict(LABELS), "daily": daily,
-                   "daily_frac": frac},
+                   "daily_frac": frac, "example": example(cfg, sizing_bal)},
         "trades": _tail(h / "trades.jsonl"), "checks": checks, "keys": nets,
         "rehearsal": "passed" if not rehearsal else rehearsal, "config_error": cfg_error,
     }
@@ -419,8 +510,8 @@ def where() -> dict:
             "say": (f"The FUZE page is open at {url} (only on this computer, read-only)." if up else
                     f"The FUZE page is not running. Start it in a terminal with `fuze ui --open`; it will be at "
                     f"{url}."),
-            "read_only": "The page shows status, balance, positions, the signal, limits and setup; it cannot trade or "
-                         "change settings."}
+            "read_only": "The page shows status, balance, positions with their margin, our calls and what the agent "
+                         "does with each, the settings and setup; it cannot trade or change settings."}
 
 
 def _say(text: str) -> None:

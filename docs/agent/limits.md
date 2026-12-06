@@ -24,10 +24,21 @@ typed at a terminal, or `--confirm RAISE` when you ask your AI tool to do it.
 When a cap cuts a coin's position, its take profit and stop loss are sized to what is held. The signal can never loosen
 any of these: it carries no size at all, only our calls.
 
-More limits come from Lighter and are not settings: HYPE is held at no more than 20 times your counted balance, LIT
-at no more than 5 times and Monero (XMR) at no more than 10 times, the highest leverage Lighter allows on them. When that cuts a coin, `fuze status` says
-"Cut HYPE to 20 times your balance, the highest leverage Lighter allows on it." FUZE does not change the leverage set on
-your Lighter account.
+More limits come from Lighter and are not settings:
+
+- **Each coin's highest leverage.** No coin is held at more than the highest leverage Lighter allows on its market
+  times your counted balance. On 6 December 2026 Lighter's market list gave Bitcoin 50, Ether 50, HYPE 20, LIT 5 and
+  Monero (XMR) 10; on Lighter the agent reads them from that list, so they follow Lighter's changes. When this cuts a
+  coin, `fuze status` says "Cut LIT to 5 times your balance, the highest leverage Lighter allows on it."
+- **The margin of everything together.** A position's margin is its value divided by its coin's highest leverage
+  ($1,000 of LIT holds $200, $1,000 of Bitcoin $20). All of them together are kept within 90% of your counted balance;
+  over it, every coin is scaled down by the same factor, and `fuze status` says "Scaled down so the margin Lighter
+  holds for all positions together stays within 90% of your balance". At an exposure cap of 4.5 or less it never binds.
+
+For this the agent sets each market on your Lighter account to its highest leverage, in cross margin, before its first
+order that opens or adds there (a market nobody set runs at Lighter's lower default: Bitcoin and Ether 20 times, HYPE
+15). If Lighter refuses that, nothing is opened on that coin, the other coins carry on, and `fuze status` says why;
+see [Sizing: Leverage and margin on Lighter](sizing.md#leverage-and-margin-on-lighter).
 
 ## Horizon
 

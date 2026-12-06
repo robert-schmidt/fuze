@@ -5,8 +5,11 @@ its take profit and stop loss rest. The agent sizes each entry itself (entry_uni
   risk_per_trade% of the counted balance is what one entry loses if the price goes from here to the call's stop loss,
   times the confidence factor (1 at confidence 0.50, rising to 2 at 0.60 and above, as our own leverage does),
   times the horizon's size factor (follow.widen: 1 at horizon 1, half at 10, where the stop rests ten times as far).
-Then the caps: `max_position_usd` on any one coin, the highest leverage Lighter allows on that coin's market
-(MAX_LEVERAGE) × the counted balance, and `max_x` × the counted balance across coins.
+Then the caps (fit): `max_position_usd` on any one coin, the highest leverage Lighter allows on that coin's market ×
+the counted balance, `max_x` × the counted balance across coins, and the margin: Lighter's cross margin holds each
+position's value over its market's leverage, and all of it together must stay within MARGIN_USE of the counted balance.
+On Lighter the agent sets every market it opens on to the highest leverage Lighter allows there (lighter_venue), so a
+position's margin is its value over that leverage.
 
 Which calls are followed at all is decided before (follow.decide): a coin not in `coins` is wanted at 0, and a call is
 not opened while the activity it opened at is outside `activity_min` to `activity_max`.
@@ -18,13 +21,13 @@ STOP_FLOOR = 0.005  # ponytail: an entry is sized as if its stop were at least 0
 #                     price (our stop ladder) never makes a huge entry; the caps bound the rest
 CONF_FULL = 0.60  # the confidence at which the size doubles (our account: leverage from 20x at 0.50 to 40x at 0.60)
 EXAMPLE = {"confidence": 0.55, "stop": 0.01}  # the worked example: a call at confidence 0.55 with its stop 1% away
-# The highest leverage Lighter allows on a market, where it is under the exposure cap's highest value of 25 (as of
-# 28 November 2026: HYPE 20 times, LIT 5 times, XMR 10 times; Bitcoin and Ether allow more, so the exposure cap bounds
-# them). FUZE
-# does not change the leverage setting on Lighter; instead no position is sized larger than this many times the
-# balance, so the market's own margin rule is not the reason an order fails. The same in every mode, so a simulation
-# shows what Lighter would take.
-MAX_LEVERAGE = {"HYPE": 20.0, "LIT": 5.0, "XMR": 10.0}
+# The highest leverage Lighter allows on each market, 10,000 over its min_initial_margin_fraction, as Lighter's mainnet
+# market list (orderBookDetails) showed it on 6 December 2026: 200, 200, 500, 2000 and 1000 ten-thousandths. Exchange
+# data, not a rule. On Lighter the agent reads these from the market list itself and sets each market to them before it
+# opens there (lighter_venue); this table is for the simulation, `fuze limits`, and a market the list gives none for.
+MAX_LEVERAGE = {"BTC": 50.0, "ETH": 50.0, "HYPE": 20.0, "LIT": 5.0, "XMR": 10.0}
+# Headroom: the price moves between sizing and the fill, and a small loss must not bring maintenance margin near
+MARGIN_USE = 0.9  # the margin of all positions together stays within 90% of the counted balance
 LABELS = {"risk_per_trade": "risk per trade", "max_adds": "adds per call", "max_position_usd": "cap per position", "max_x": "exposure cap", "max_balance_usd": "balance ceiling",
           "daily_loss_frac": "daily loss stop",
           "stale_flat_min": "close after no signal for", "coins": "coins",
@@ -56,25 +59,37 @@ def at_stop(usd: float, stop: float, bal: float) -> float:
     return round(min(100.0, abs(usd) * stop / bal * 100), 2) if bal > 0 else 100.0
 
 
-def fit(usd: dict, cfg, bal: float, taken: float = 0.0) -> tuple:
-    """Per-coin factors (at most 1) that bring position values inside the cap per position, then inside max_x.
-    taken: dollars of exposure already held outside `usd` (positions held under their own pair at a horizon above 1),
-    counted against max_x first.
+def fit(usd: dict, cfg, bal: float, taken: dict | None = None, lev: dict | None = None) -> tuple:
+    """Per-coin factors (at most 1) that bring position values inside the cap per position, the highest leverage of
+    each coin's market, max_x, then the margin of all positions together (MARGIN_USE of the counted balance).
+    taken: {coin: dollars} held outside `usd` (positions held under their own pair at a horizon above 1): counted
+    against max_x and the margin first, and never cut here.
+    lev: {coin: the highest leverage the exchange allows on its market} as the venue read it (account "leverage");
+    MAX_LEVERAGE for any coin it does not give.
 
     Returns (factors, notes).
     """
-    cap, bal = cfg.get("max_position_usd"), counted(cfg, bal)
+    cap, bal, taken = cfg.get("max_position_usd"), counted(cfg, bal), taken or {}
+    lev = {**MAX_LEVERAGE, **{c: x for c, x in (lev or {}).items() if x and x > 0}}
     f = {c: cap / abs(v) if cap and abs(v) > cap else 1.0 for c, v in usd.items()}
     notes = [f"Cut to your cap of ${cap:,.0f} per position."] if any(k < 1 for k in f.values()) else []
-    lev = [c for c, v in usd.items() if c in MAX_LEVERAGE and abs(v) * f[c] > MAX_LEVERAGE[c] * bal]
-    for c in lev:
-        f[c] = MAX_LEVERAGE[c] * bal / abs(usd[c])
-        notes.append(f"Cut {c} to {MAX_LEVERAGE[c]:g} times your balance, the highest leverage Lighter allows on it.")
+    for c in [c for c, v in usd.items() if abs(v) * f[c] > lev[c] * bal]:
+        f[c] = lev[c] * bal / abs(usd[c])
+        notes.append(f"Cut {c} to {lev[c]:g} times your balance, the highest leverage Lighter allows on it.")
+    held = sum(abs(v) for v in taken.values())
     total = sum(abs(v) * f[c] for c, v in usd.items())
-    if total and total > cfg["max_x"] * bal - taken:  # nothing new to cut: what is held wide stays as it is
-        k = max(0.0, cfg["max_x"] * bal - taken) / total
+    if total and total > cfg["max_x"] * bal - held:  # nothing new to cut: what is held wide stays as it is
+        k = max(0.0, cfg["max_x"] * bal - held) / total
         f = {c: x * k for c, x in f.items()}
         notes.append(f"Scaled down to your exposure cap of {cfg['max_x']:g} times the balance.")
+    room = MARGIN_USE * bal - sum(abs(v) / lev[c] for c, v in taken.items())
+    need = sum(abs(v) * f[c] / lev[c] for c, v in usd.items())  # each position's value over its market's leverage
+    if need and need > room:
+        k = max(0.0, room) / need
+        f = {c: x * k for c, x in f.items()}
+        notes.append(f"Scaled down so the margin Lighter holds for all positions together stays within "
+                     f"{MARGIN_USE:.0%} of your balance (a position's margin is its value divided by the highest "
+                     "leverage Lighter allows on its coin).")
     return f, notes
 
 

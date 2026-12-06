@@ -3,6 +3,23 @@
 What changed in each version of the FUZE agent. Every new version asks for a new testnet rehearsal (`fuze rehearse`)
 before mainnet unlocks on a computer again; the entries say whether it changes how orders are sent.
 
+## 0.12.0 (6 December 2026)
+
+This version changes which orders are sent on Lighter, so it asks for a new testnet rehearsal before mainnet.
+
+- Leverage on Lighter: before its first opening order on a market, the agent sets that market to the highest leverage
+  Lighter allows there (Bitcoin and Ether 50x, HYPE 20x, LIT 5x, Monero 10x as of today, read from Lighter's market
+  list), in cross margin, and sets it again if Lighter's maximum changes or the account shows less. Before, every
+  market ran at Lighter's default (Bitcoin and Ether 20x, HYPE 15x), so positions your limits allowed could be
+  refused. If Lighter refuses the leverage, nothing is opened on that coin and `fuze status` says why.
+- Margin: the margin of all positions together (each one's value over its market's leverage) stays within 90% of
+  the counted balance; above that, new entries are scaled down. With the standard exposure cap of 3 it never binds.
+- The take profit / stop loss pair on Lighter is placed again once it is 14 days old (Lighter's orders expire after
+  28): a slow position held longer no longer loses its pair.
+- The local page (`fuze ui`): each position with its margin and leverage, entries and adds, its own take profit and
+  stop loss, and what it loses at its stop; each of our calls with what your agent does about it and why; the
+  settings in the new terms; a "?" beside each term opens its help (hover, tap or Enter).
+
 ## 0.11.1 (6 December 2026)
 
 This version sends the same orders as 0.11.0 except in one case: an agent holding positions at a horizon above 1 that
