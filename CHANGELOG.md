@@ -3,6 +3,13 @@
 What changed in each version of the FUZE agent. Every new version asks for a new testnet rehearsal (`fuze rehearse`)
 before mainnet unlocks on a computer again; the entries say whether it changes how orders are sent.
 
+## 0.11.1 (6 December 2026)
+
+This version sends the same orders as 0.11.0 except in one case: an agent holding positions at a horizon above 1 that
+together exceed its most across coins (`max_x`), with no other call to follow, stopped at every step with a division
+by zero; it now keeps what it holds and carries on. A position opened at a horizon above 1 by agent 0.10 now reports
+what it loses at its own stop loss, in the log, `fuze status` and the trade report, instead of 0%.
+
 ## 0.11.0 (6 December 2026)
 
 This version changes which orders are sent: the signal carries our calls and no size, and the agent decides on each

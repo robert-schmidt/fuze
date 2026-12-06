@@ -436,7 +436,8 @@ def decide(signal, received_at, now, account, cfg, flags, memory) -> Decision:
     for c, cur in mine.items():
         if c not in units or not targets[c] * cur["units"] > 0:
             continue
-        if c in wide:  # its own pair, as placed: nothing is replaced
+        if c in wide:  # its own pair, as placed: nothing is replaced; what it loses at its own stop, now
+            cur["risk"] = at_stop(units[c] * px[c], abs(px[c] - prots[c]["sl"]) / px[c], bal)
             brackets[c] = dict(prots[c])
             continue
         k = calls[c]

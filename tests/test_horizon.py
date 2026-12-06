@@ -171,3 +171,13 @@ def test_a_changed_horizon_is_reported_again(fuze_home):
     config.save({**config.load(), "horizon": 7})
     a.tick()
     assert rec.hellos == [1, 7]
+
+
+def test_a_wide_position_from_0_10_reports_its_risk_at_its_own_stop():
+    """A position an agent 0.10 opened wide carries no risk figure: it is worked out from its own pair (0.11.1)."""
+    old = {"prots": {"BTC": {"coin": "BTC", "units": -0.0814, "tp": 54000.0, "sl": 64200.0, "id": 7, "score": 60,
+                             "h": 10}}, "rev": 1, "set": {"BTC": -0.0814}}
+    d = run(sig(seq=2, rev=2), pos={"BTC": -0.0814}, brackets={"BTC": 7}, memory=old)
+    # 0.0814 BTC with its stop 4,200 above 60,000, on $1,000: 34.19% of the balance
+    assert d.memory["calls"]["BTC"]["risk"] == pytest.approx(34.19, abs=0.01) and "34.19% of the balance" in d.reason
+    assert d.brackets["BTC"]["tp"] == 54000.0 and d.targets["BTC"] == -0.0814  # its own pair, held as it was

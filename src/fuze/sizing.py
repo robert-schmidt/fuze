@@ -71,7 +71,7 @@ def fit(usd: dict, cfg, bal: float, taken: float = 0.0) -> tuple:
         f[c] = MAX_LEVERAGE[c] * bal / abs(usd[c])
         notes.append(f"Cut {c} to {MAX_LEVERAGE[c]:g} times your balance, the highest leverage Lighter allows on it.")
     total = sum(abs(v) * f[c] for c, v in usd.items())
-    if total > cfg["max_x"] * bal - taken:
+    if total and total > cfg["max_x"] * bal - taken:  # nothing new to cut: what is held wide stays as it is
         k = max(0.0, cfg["max_x"] * bal - taken) / total
         f = {c: x * k for c, x in f.items()}
         notes.append(f"Scaled down to your exposure cap of {cfg['max_x']:g} times the balance.")
