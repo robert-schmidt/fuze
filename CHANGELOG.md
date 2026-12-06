@@ -3,6 +3,11 @@
 What changed in each version of the FUZE agent. Every new version asks for a new testnet rehearsal (`fuze rehearse`)
 before mainnet unlocks on a computer again; the entries say whether it changes how orders are sent.
 
+## 0.10.1 (6 December 2026)
+
+Reporting only; orders are sent as in 0.10.0. A changed horizon is reported to the FUZE Fellowship at the running
+agent's next step, as a changed limit is, so its page shows the new one without a restart.
+
 ## 0.10.0 (6 December 2026)
 
 This version changes which orders are sent: one position per coin, with no slow part, and a new setting, the horizon.

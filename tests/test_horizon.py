@@ -150,3 +150,24 @@ def test_the_agent_on_lighter_rests_the_wide_pair_and_keeps_it(signer):
     t[0] += 6
     send(seq=2, rev=2, scalp=None, targets={"BTC": {"x": 0.0, "px": 60000.0}})  # our trade closed: the agent holds
     assert len(fake.sent) == n and fake.pos[1] == pytest.approx(-0.001)
+
+
+def test_a_changed_horizon_is_reported_again(fuze_home):
+    """The Fellowship shows the horizon: a change reaches the running agent's next step and its hello."""
+    class Rec:
+        def __init__(self):
+            self.hellos = []
+
+        def hello(self, cfg):
+            self.hellos.append(cfg.get("horizon"))
+
+        def __getattr__(self, name):
+            return lambda *a, **k: None
+
+    config.save(dict(config.DEFAULTS))
+    rec = Rec()
+    a = Agent(home=config.ensure_home(), keys={}, clock=lambda: 1010.0, reporter=rec)
+    a.tick()
+    config.save({**config.load(), "horizon": 7})
+    a.tick()
+    assert rec.hellos == [1, 7]

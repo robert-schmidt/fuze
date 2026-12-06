@@ -195,7 +195,8 @@ class Agent:
                 log.error("config.json is not valid (%s); keeping the last good limits.", e)
         flags = {"pause": (self.home / "PAUSE").exists(), "flatten": (self.home / "FLATTEN").exists()}
         self.flags = flags
-        said = (self.mode, *(self.cfg.get(k) for k in LIMITS), self.cfg.get("public"), self.cfg.get("handle"))
+        said = (self.mode, *(self.cfg.get(k) for k in LIMITS), self.cfg.get("horizon"), self.cfg.get("public"),
+                self.cfg.get("handle"))
         if said != self.said:  # at start, and when a setting or the sharing changes
             self.said = said
             self._report("hello", self.cfg)
