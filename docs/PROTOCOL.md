@@ -87,10 +87,10 @@ A live message carries a price on every coin the server has one for, and may car
 | `calls[i].activity` | optional: the activity its coin had when the call opened, fixed for its `id`. Left out when the server does not know it |
 | `why` | the same thing in plain words |
 
-A call starts when our algorithm calls a side on a coin, and ends by the call's own rules: its own take profit or stop
-loss from `px`, its time limit, or our algorithm ending it. When it ends, it leaves `calls` with a new `rev`.
-
-> **TODO (server, 11 December 2026):** the exact end rules of a call: the time limit, and when our algorithm ends one.
+A call starts when our algorithm calls a side on a coin. It ends when our account's position on it closes: at that
+position's take profit or stop loss, 8 hours after its last entry, for a burst (a call against the slow trend) 60
+minutes after it opened if it is losing then, or when we stop our account. When it ends, it leaves `calls` with a new
+`rev`.
 
 ## Rules
 
