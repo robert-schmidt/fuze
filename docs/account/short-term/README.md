@@ -15,8 +15,8 @@ hours, each with its own take profit and stop loss. The pages follow one trade f
    limit. See [The bracket](bracket.md).
 5. **A size.** Each entry sets aside a fixed share of the balance as margin; the decider's confidence sets the leverage.
    See [Leverage and size](leverage-size.md).
-6. **Maybe more entries.** A later call on the same side can add to a position that is at least 50 bps in profit, up
-   to five entries. See [Adding to a position](adding.md).
+6. **Maybe more entries.** A later call on the same side adds to a position that is at a loss or at least 50 bps in
+   profit, up to four entries. See [Adding to a position](adding.md).
    A new position is not opened while another coin opened one on the same side less than 15 minutes before: one call
    that picks several coins the same way is one bet. On the 98 trades from 28 November to 2 December 2026, 14 of 21 such
    groups all won or all lost together.
