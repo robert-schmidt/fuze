@@ -1,5 +1,8 @@
 # What the AI is shown and asked
 
+Since 11 December 2026 the AI is paused: [our own algorithm](algorithm.md) makes every call. This page describes how the
+AI decided until then; its calls stay in the record.
+
 This page describes the question the AI (Claude Opus, Anthropic's largest model) answers on each trigger: what it sees,
 what it must answer, and what the code does with that answer. It describes the instructions in words; the instruction
 text itself is not published.

@@ -5,7 +5,7 @@ install anything.
 
 ## The strategy
 
-- **You follow one source of calls.** Our algorithm and an AI make every call, and our account trades it first, as
+- **You follow one source of calls.** Our algorithm makes every call, and our account trades it first, as
   its track record. There is no second opinion and no hedge: when the calls lose, the ones your agent followed lose
   too. What your agent follows is set by you (risk per trade, adds per call, horizon, coins,
   activity allowed, daily loss stop), so your result is your own and can be better or worse than the account's.

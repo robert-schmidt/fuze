@@ -5,7 +5,7 @@ This page is the authoritative specification of the signal. For the same thing i
 
 FUZE publishes **signed trading calls**: per coin, long or short, how sure we are of it (the confidence), how many
 entries it has, its average entry, its take profit and its stop loss, all in our account's prices, and each coin's
-price. Our algorithm and an AI make the calls, and our account trades every call first, as its track record. The
+price. Our algorithm makes the calls, and our account trades every call first, as its track record. The
 signal publishes **no size**: no amount, no multiple of our balance, no leverage. Each agent decides how much to put
 on a call, and whether to open, add, turn or close, from its own settings. It does not publish orders either: an agent
 that starts late, reconnects, or misses a message still sees the same calls.

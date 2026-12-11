@@ -5,10 +5,10 @@ same candles on a second practice wallet, and every answer is kept.
 
 ## The switch
 
-Which of the two trades the account is a setting. At the time of writing (25 November 2026) the current test period is
-named "Opus decides, our algorithm answers": the AI's calls trade the account, and the algorithm answers each trigger
-alongside. The period's name is part of the public record (`period.name` in `/v1/record`, see
-[Balance and test periods](../../record/balance.md)), so you can always see which one is deciding.
+Which of the two trades the account is a setting. Since 11 December 2026 our algorithm decides every call and the AI is
+paused, so nothing answers alongside. Before that the AI's calls traded the account and the algorithm answered each
+trigger beside it. Test periods and their names are in the public record (`period.name` in `/v1/record`, see
+[Balance and test periods](../../record/balance.md)), and the change history gives the date of every switch.
 
 ## The second wallet
 

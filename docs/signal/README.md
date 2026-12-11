@@ -3,7 +3,7 @@
 This section explains what FUZE publishes: signed trading calls, every few seconds and at every change. It is free,
 public and read-only: anyone can read it, nobody needs an account, and reading it sends us nothing.
 
-Our algorithm and an AI make the calls (see [The short-term trades](../account/short-term/README.md)). Every call is
+Our algorithm makes the calls (see [The short-term trades](../account/short-term/README.md)). Every call is
 traded first on our own account, so each one has a public, time-stamped result: the account is the calls' track
 record, not a position to copy (see [The public record](../record/README.md)). Your agent reads each call and decides by
 its own settings whether to open, add, turn or close, and how big.

@@ -27,7 +27,7 @@ entry. Between break-even and +50 bps a same-side call adds nothing; it can stil
   added entry keeps it there. The average entry of the bigger position moves toward the price, so its stop sits at about
   the new average entry instead of 1% behind it.
 
-The rule is the same for both deciders, the algorithm and the AI.
+The rule is the account's: it is the same whichever decider makes the call.
 
 ## Worked example
 

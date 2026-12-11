@@ -5,7 +5,7 @@ coin, long or short, with a confidence from 0.50 to 1, its entries, its average 
 loss, and never an amount. This page says what FUZE is, who it is for, what can go wrong, and how the rest of these docs
 are laid out.
 
-Our algorithm and an AI make the calls. Every call is traded first on our own account, so each one has a public,
+Our algorithm makes the calls. Every call is traded first on our own account, so each one has a public,
 time-stamped result: the account is the calls' track record, not a position to copy. Your agent never copies our
 position or our size. It reads each call and decides by your own settings whether to open, add, turn or close, and how
 big.
@@ -25,7 +25,7 @@ own terminal, or asked of your AI tool.
 | Part | What it is | Where |
 |---|---|---|
 | The signal | Our calls (side, confidence, entries, average entry, take profit, stop loss; never a size), published every few seconds with a digital signature, free and public | [The signal](signal/README.md) |
-| The track record | Where the calls come from and how their results are kept: our algorithm and an AI make them, and one account trades every call first, on Bitcoin, Ether, HYPE, LIT and Solana (SOL) perpetual futures, one position per coin, each with its own take profit and stop loss. Today it trades practice money at a real exchange's prices | [The account](account/README.md), [The public record](record/README.md) |
+| The track record | Where the calls come from and how their results are kept: our algorithm makes them, and one account trades every call first, on Bitcoin, Ether, HYPE, LIT and Solana (SOL) perpetual futures, one position per coin, each with its own take profit and stop loss. Today it trades practice money at a real exchange's prices | [The account](account/README.md), [The public record](record/README.md) |
 | The agent | A small program on your computer that checks the signature and decides on each call on your own account: it opens, adds, turns and closes, sizing each entry from your own risk per trade, inside the limits you set, as a scalper or slower (its horizon). An MCP server lets your AI coding tool watch it and make it safer; raising risk is your call, typed yourself or asked of your AI tool | [Part 2](agent/README.md) |
 
 ## What it costs

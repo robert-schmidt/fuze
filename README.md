@@ -10,7 +10,7 @@ FUZE publishes signed trading calls on Bitcoin, Ether, HYPE, LIT and Solana (SOL
 one coin, long or short, with a confidence from 0.50 to 1, its entries, its average entry, its take profit and its stop
 loss, and never an amount.
 
-Our algorithm and an AI make the calls. Every call is traded first on our own account (practice money at a real
+Our algorithm makes the calls. Every call is traded first on our own account (practice money at a real
 exchange's prices for now), so each one has a public result, with its orders time-stamped in a Bitcoin block. The
 account is the calls' track record, not a position to copy.
 
@@ -435,7 +435,7 @@ holds a mainnet key.**
 
 ## Risks
 
-- The signal is our calls, made by our algorithm and an AI, and your agent decides on them by your own settings (risk
+- The signal is our calls, made by our algorithm, and your agent decides on them by your own settings (risk
   per trade, adds, horizon, coins, activity allowed). Your result is your own and can be better or worse than the calls'
   track record on our account. When the calls lose, the ones your agent followed lose too.
 - Most scalping rules we have tested lose money after trading costs. Past results promise nothing about the future.

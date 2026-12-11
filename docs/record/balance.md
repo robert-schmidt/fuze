@@ -39,8 +39,8 @@ Times are Unix seconds.
 
 The account's balance is reset when the way of trading changes in a way that would make old and new results
 meaningless to compare: a new decider, new sizing, a new exchange. Each reset starts a **test period** with a name that
-says what is being tested and its starting balance. The current one, "Opus decides, our algorithm answers; $100 start",
-began on 25 November 2026 with $100 of practice money.
+says what is being tested and its starting balance. The current one, "Opus trades with the day's news; $1,000 start",
+began on 27 November 2026 with $1,000 of practice money.
 
 The Advanced view lists every past period with its start, trades, wins and result, and the change history says what
 changed and why. A reset never removes earlier trades; they stay in the closed-trades table with their proofs.
