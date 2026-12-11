@@ -90,7 +90,7 @@ def test_envelopes_verify_and_carry_only_fields_from_the_contract(fuze_home):
     hello, beat, trade = wire.payloads()[:3]
     st = hello["settings"]
     assert set(st) <= SETTINGS and st["cap"] is True and st["ceiling"] is False
-    assert (st["risk_per_trade"], st["max_adds"], st["horizon"]) == (1.0, 4, 1)
+    assert (st["risk_per_trade"], st["max_adds"], st["horizon"]) == (1.0, 3, 1)
     assert st["coins"] == ["BTC", "ETH", "HYPE", "LIT", "SOL"] and not {"percent", "size_mode", "risk_allowed"} & set(st)
     tp, close = wire.payloads()[3:5]
     assert (tp["part"], tp["risk"]) == ("scalp", 0.75) and "part" not in close and "risk" not in close
@@ -352,14 +352,15 @@ def test_a_stop_loss_found_filled_is_reported(fuze_home, signer):
     step(1, 60000.0)
     assert rec.of("beat")[0][0][3] == "following"
     entry = a.memory["entries"]["BTC"]
-    step(2, 60500.0)  # through the stop loss at 60,420
+    sl = entry * 1.007  # the call's 0.7% from the agent's own entry
+    step(2, 60500.0)  # through the stop loss
     found = [(args, kw) for args, kw in rec.of("trade") if args[2] == "sl"]
     assert len(found) == 1
     args, kw = found[0]
-    assert args[:2] == ("BTC", "buy") and args[4] == 60420.0 and (kw["part"], kw["risk"]) == ("scalp", 1.5)
-    assert args[3] == pytest.approx(ONE * 60420 / 1000, rel=1e-2)
+    assert args[:2] == ("BTC", "buy") and args[4] == pytest.approx(sl) and (kw["part"], kw["risk"]) == ("scalp", 1.5)
+    assert args[3] == pytest.approx(ONE * sl / 1000, rel=1e-2)
     # measured on the balance before the fill ($1,000 less the opening's cost)
-    assert kw["result"] == pytest.approx(-ONE * (60420 - entry) / 1000 * 100, rel=1e-3) and kw["result"] < -1.5
+    assert kw["result"] == pytest.approx(-ONE * (sl - entry) / 1000 * 100, rel=1e-3) and kw["result"] < -0.7
 
 
 def test_a_stop_loss_that_filled_while_the_agent_was_off_is_reported_at_the_first_step(fuze_home, signer):

@@ -3,7 +3,7 @@ import pytest
 from fuze import config
 from fuze.sizing import (STOP_FLOOR, at_stop, conf_factor, describe, entry_usd, example, fit, fmt, raised)
 
-BASE = config.validate({})  # risk per trade 1%, 4 adds, no cap per position, max_x 3, daily loss 10%, horizon 1
+BASE = config.validate({})  # risk per trade 1%, 3 adds, no cap per position, max_x 3, daily loss 10%, horizon 1
 
 
 def cfg(**kw):

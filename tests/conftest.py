@@ -55,8 +55,8 @@ def signer():
     return Signer()
 
 
-CALL = {"coin": "BTC", "id": 7, "side": "short", "confidence": 0.55, "entries": 1, "entry": 60000.0, "tp": 59400.0,
-        "sl": 60420.0, "opened": 990.0}  # the usual call: a Bitcoin short, stop loss 0.7% and take profit 1% away
+CALL = {"coin": "BTC", "id": 7, "side": "short", "confidence": 0.55, "px": 60000.0, "tp": 59400.0, "sl": 60420.0,
+        "repeats": 1, "opened": 990.0}  # the usual call: a Bitcoin short, stop loss 0.7% and take profit 1% from its price
 
 
 def call(**kw) -> dict:
@@ -65,9 +65,9 @@ def call(**kw) -> dict:
 
 
 def payload(**kw) -> dict:
-    """A version 4 payload. Shortcut for tests: `call=` (one call or None) becomes `calls`; a call given as a dict
+    """A version 5 payload. Shortcut for tests: `call=` (one call or None) becomes `calls`; a call given as a dict
     gets the fields of CALL it does not have. Anything else given is left as it is."""
-    p = {"v": 4, "seq": 1, "rev": 1, "ts": 1000.0, "expires": 1060.0, "source": "paper", "state": "live",
+    p = {"v": 5, "seq": 1, "rev": 1, "ts": 1000.0, "expires": 1060.0, "source": "paper", "state": "live",
          "prices": {"BTC": 60000.0, "ETH": 2000.0}, "calls": [dict(CALL)], "why": "test"}
     if "call" in kw:
         k = kw.pop("call")
@@ -75,6 +75,16 @@ def payload(**kw) -> dict:
     p.update(kw)
     if isinstance(p.get("calls"), list):
         p["calls"] = [{**CALL, **k} if isinstance(k, dict) and "coin" in k else k for k in p["calls"]]
+    return p
+
+
+def payload_v4(**kw) -> dict:
+    """A version 4 payload, as /v4/signal served it for agents 0.11 to 0.13: our account's position per call."""
+    p = {"v": 4, "seq": 1, "rev": 1, "ts": 1000.0, "expires": 1060.0, "source": "paper", "state": "live",
+         "prices": {"BTC": 60000.0, "ETH": 2000.0}, "why": "test",
+         "calls": [{"coin": "BTC", "id": 7, "side": "short", "confidence": 0.55, "entries": 1, "entry": 60000.0,
+                    "tp": 59400.0, "sl": 60420.0, "opened": 990.0}]}
+    p.update(kw)
     return p
 
 

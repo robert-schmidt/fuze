@@ -150,7 +150,7 @@ def _signal(sig) -> dict | None:
                        for c, v in prices.items() if c in COINS],
             "calls": [{"coin": k["coin"], "name": NAMES[k["coin"]], "side": k.get("side") if k.get("side") in
                        ("long", "short") else None, "confidence": _num(k.get("confidence")),
-                       "entries": score(k.get("entries")), "entry": _num(k.get("entry")), "tp": _num(k.get("tp")),
+                       "repeats": score(k.get("repeats")), "open_px": _num(k.get("px")), "tp": _num(k.get("tp")),
                        "sl": _num(k.get("sl")), "id": score(k.get("id")), "activity": score(k.get("activity")),
                        "opened": _num(k.get("opened"))}
                       for k in calls]}
@@ -177,8 +177,10 @@ def _verdict(k: dict, cfg: dict, state: str, fresh: bool, held: dict, mine: dict
     if held.get(c) and cur.get("id") == cid:
         h = cur.get("h") or 1
         return {"do": "held", "why": "holds it" + (f" at horizon {h}, under its own take profit and stop loss."
-                                                    if h > 1 else " at horizon 1: it adds, turns and closes with our "
-                                                                  "account.")}
+                                                    if h > 1 else " at horizon 1, under its own take profit and stop "
+                                                                  "loss from its own average entry: it adds by your "
+                                                                  "add rule when the call repeats, and closes when "
+                                                                  "the call ends.")}
     if c not in cfg["coins"]:
         return {"do": "skipped", "why": f"does not follow it: {name} is not among your coins."}
     if c in absent:
@@ -199,12 +201,13 @@ def _verdict(k: dict, cfg: dict, state: str, fresh: bool, held: dict, mine: dict
     if not fresh:
         return {"do": "off", "why": "does not open it while the signal is not fresh."}
     w = cfg.get("scalp_wait") or 0.0
-    if waiting.get(c) and w and k["entry"] and k["side"]:
-        point = k["entry"] * (1 - (1 if k["side"] == "long" else -1) * w / 100)
+    if waiting.get(c) and w and k["open_px"] and k["side"]:
+        point = k["open_px"] * (1 - (1 if k["side"] == "long" else -1) * w / 100)
         return {"do": "waiting", "why": f"waits to open it until the price reaches {point:,.6g}, your wait of {w:g}% "
-                                        f"from our entry."}
+                                        f"from the call's price."}
     p = px.get(c)
-    problem = call_problem(k, p) if p and k["side"] and None not in (k["tp"], k["sl"]) else ""
+    problem = call_problem({**k, "px": k["open_px"]}, p) if p and k["side"] and None not in (
+        k["tp"], k["sl"], k["open_px"]) else ""
     if problem:
         return {"do": "skipped", "why": f"does not open it: {problem}."}
     r = next((r for r in rows if r["coin"] == c), None)
@@ -306,13 +309,14 @@ def snapshot(now: float | None = None, peeker: Peeker | None = None) -> dict:
     for c, k in (mem.get("calls") if ours and isinstance(mem.get("calls"), dict) else {}).items():
         if c in COINS and isinstance(k, dict) and _int(k.get("id")) is not None:
             mine[c] = {"id": k["id"], "h": _int(k.get("h"), 1, 10) or 1, "adds": _int(k.get("adds")),
-                       "risk": _num(k.get("risk"))}
+                       "risk": _num(k.get("risk")), "moved": _num(k.get("stop")) is not None or k.get("be") is True}
     for c, i in (mem.get("done") if ours and isinstance(mem.get("done"), dict) else {}).items():
         if c in COINS and _int(i) is not None:
             done[c] = i
     for c, p in prots.items():  # no memory of it (an agent before 0.11.0): the pair says which call it holds
         if c not in mine and _int(p.get("id")) is not None:
-            mine[c] = {"id": p["id"], "h": _int(p.get("h"), 1, 10) or 1, "adds": None, "risk": _num(p.get("risk"))}
+            mine[c] = {"id": p["id"], "h": _int(p.get("h"), 1, 10) or 1, "adds": None, "risk": _num(p.get("risk")),
+                       "moved": False}
     sig = _signal(s.get("signal"))
     received = _num(s.get("received_at"))
     sig_px = {x["coin"]: x["px"] for x in (sig or {}).get("prices", [])}
@@ -348,7 +352,8 @@ def snapshot(now: float | None = None, peeker: Peeker | None = None) -> dict:
                           "protected": pid is not None and brackets.get(c) == pid, "risk": risk,
                           "adds": cur.get("adds"), "max_adds": cfg_adds if h_ == 1 else 0,
                           "entries": cur["adds"] + 1 if cur.get("adds") is not None else None,
-                          "our_entries": k["entries"] if k and call is not None and k["id"] == call else None})
+                          "moved": bool(cur.get("moved")) and h_ == 1,  # its stop moved by the ladder or an add in profit
+                          "repeats": k["repeats"] if k and call is not None and k["id"] == call else None})
     exposure = sum(p["usd"] or 0 for p in positions)
     margin = sum(p["margin"] or 0 for p in positions)
     from fuze.follow import describe_compare, from_status, widen
@@ -412,7 +417,8 @@ def snapshot(now: float | None = None, peeker: Peeker | None = None) -> dict:
                     else None},
         "positions": positions, "asked": asked, "signal": sig,
         "limits": {"balance": sizing_bal, "counted": counted(cfg, sizing_bal), "risk_per_trade": cfg["risk_per_trade"],
-                   "max_adds": cfg["max_adds"], "coins": list(cfg["coins"]), "activity_min": cfg["activity_min"],
+                   "max_adds": cfg["max_adds"], "add_at_loss": cfg["add_at_loss"], "add_from_bps": cfg["add_from_bps"],
+                   "trail": cfg["trail"], "coins": list(cfg["coins"]), "activity_min": cfg["activity_min"],
                    "activity_max": cfg["activity_max"], "horizon": cfg["horizon"], "far": far, "size": size,
                    "max_x": cfg["max_x"], "exposure_usd": cfg["max_x"] * counted(cfg, sizing_bal),
                    "max_position_usd": cfg["max_position_usd"], "max_balance_usd": cfg["max_balance_usd"],

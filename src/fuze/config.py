@@ -18,8 +18,15 @@ DEFAULTS = {
     # entry loses if its stop loss fills, at confidence 0.50 and horizon 1. The signal carries no size: each agent
     # sizes its own trades from this. Confidence 0.60 or more doubles it; a higher horizon is wider and smaller.
     "risk_per_trade": 1.0,
-    # When our account adds to a call it holds, the agent adds one entry too, up to this many adds (horizon 1 only).
-    "max_adds": 4,
+    # When our algorithm makes a call again (its repeats rise), the agent adds one entry to the position it holds on it,
+    # up to this many adds (horizon 1 only): when that position is at a loss (add_at_loss) or at least add_from_bps in
+    # profit from its own average entry; in between it adds nothing (follow.add_problem). Our account's rules.
+    "max_adds": 3,   # owner 2026-12-11 ("same rules as ours"): 3 adds, so at most 4 entries, as our account
+    "add_at_loss": True,
+    "add_from_bps": 50.0,
+    # The moving stop (follow.own_levels): once a position held at horizon 1 is 50 bps in profit from its own average
+    # entry its stop loss keeps 25 bps of profit, at 80 it keeps 50, then 30 more every 30 bps; it never moves back.
+    "trail": True,
     "max_position_usd": None,
     "max_x": 3.0,
     "max_balance_usd": None,  # the most of the account's balance the agent counts; None: all of it
@@ -35,8 +42,9 @@ DEFAULTS = {
     # (a short waits for a bounce up, a long for a dip): a better price, fewer trades (follow.wait_check). 0: at once.
     "scalp_wait": 0.0,
     # Scalper or slow, from 1 to 10 (follow.widen): a position opened at horizon h rests its take profit and stop loss
-    # 10^((h-1)/9) times as far from our entry as ours (1: ours, 10: ten times), at a smaller size (10: half), and is
-    # held until one of them fills. 1 follows our account's trade, its moves and its close.
+    # 10^((h-1)/9) times as far from the call's price as the call's (10: ten times), at a smaller size (10: half), and
+    # is held until one of them fills. 1 holds the call at its distances from the agent's own average entry, adds by
+    # the add rule and closes when the call ends.
     "horizon": 1,
     "testnet_account": None,  # Lighter account index (public: it is in the explorer's address); set with `fuze keys`
     "testnet_key_index": 4,  # the API key's index on that account; Lighter keeps 0 to 3 for its own apps
@@ -48,15 +56,16 @@ DEFAULTS = {
 RANGES = {"risk_per_trade": (0.1, 10.0), "max_position_usd": (10.0, 1e6),
           "max_balance_usd": (10.0, 1e9),
           "max_x": (0.1, 25.0), "daily_loss_frac": (0.01, 0.5), "dry_balance": (10.0, 1e9),
-          "stale_flat_min": (1.0, 10080.0), "scalp_wait": (0.0, 10.0)}
+          "stale_flat_min": (1.0, 10080.0), "scalp_wait": (0.0, 10.0), "add_from_bps": (0.0, 1000.0)}
 MAX_ADDS = 10
 RETIRED = ("size_mode", "percent", "fixed_usd", "risk_allowed")  # agent 0.10.x and before (validate() migrates them)
 # Every setting that sizes or bounds what the agent holds. A change to one reaches the running agent at its next step
-# (follow.decide): a cap applies at once, risk_per_trade and max_adds to the next entry. Raising one needs RAISE typed at
-# a terminal (sizing.raised). Coins and the activity range are here too: one more coin or a wider range of activity lets
-# the agent hold more. The horizon is not, since it never resizes what is held, but raising it is a raise too.
+# (follow.decide): a cap applies at once, risk_per_trade and the add rule to the next entry, the moving stop to the next
+# step. Raising one needs RAISE typed at a terminal (sizing.raised). Coins and the activity range are here too: one more
+# coin or a wider range of activity lets the agent hold more. The horizon is not, since it never resizes what is held,
+# but raising it is a raise too.
 LIMITS = ("risk_per_trade", "max_adds", "max_position_usd", "max_x", "max_balance_usd", "daily_loss_frac",
-          "stale_flat_min", "coins", "activity_min", "activity_max")
+          "stale_flat_min", "coins", "activity_min", "activity_max", "add_at_loss", "add_from_bps", "trail")
 LOCAL_HOSTS = ("localhost", "127.0.0.1")
 MODES = ("simulation", "testnet", "mainnet")  # in order of how real the money is
 NETS = ("testnet", "mainnet")
@@ -264,7 +273,7 @@ def validate(cfg) -> dict:
         if not (_whole(idx) and 4 <= idx <= 254):
             raise ValueError(f"{net}_key_index must be a whole number from 4 to 254 "
                              "(Lighter keeps 0 to 3 for its own apps)")
-    for name in ("dry_balance", "risk_per_trade", "max_x", "daily_loss_frac", "scalp_wait"):
+    for name in ("dry_balance", "risk_per_trade", "max_x", "daily_loss_frac", "scalp_wait", "add_from_bps"):
         out[name] = _number(name, out[name])
     for name in ("max_position_usd", "max_balance_usd", "stale_flat_min"):
         if out[name] is not None:
@@ -276,8 +285,9 @@ def validate(cfg) -> dict:
     out["horizon"] = horizon(out["horizon"])
     if out["activity_min"] > out["activity_max"]:
         raise ValueError("activity_min must not be above activity_max")
-    if not isinstance(out["public"], bool):
-        raise ValueError("public must be true or false")
+    for name in ("public", "add_at_loss", "trail"):
+        if not isinstance(out[name], bool):
+            raise ValueError(f"{name} must be true or false")
     if out["handle"] is not None:
         from fuze.report import handle
         h = handle(out["handle"])

@@ -367,7 +367,8 @@ class LighterVenue(Venue):
                 self._lev_check(coin, p)
             if coin and units:
                 pos[coin] = units
-                value = _num(p.get("position_value"))  # display only: fields as Lighter's docs name them
+                value = _num(p.get("position_value"))  # the mark for display; the average entry sets the agent's own
+                # take profit and stop loss at horizon 1 (follow.own_levels). Fields as Lighter's docs name them
                 self.seen[coin] = {"entry": _num(p.get("avg_entry_price")) or None,
                                    "mark": value / abs(units) if value > 0 else self.m[coin]["px"]}
         brackets, guards = {}, {}

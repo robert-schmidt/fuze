@@ -23,11 +23,11 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 
 PINNED = {"k1": "4YwkvSXI90nvycvuDte8h9N1ULf00v+PM95Yj3+8iNU="}  # from the protocol page, never from the server
 
-env = json.load(urllib.request.urlopen("https://fuze.trade/v4/signal"))
+env = json.load(urllib.request.urlopen("https://fuze.trade/v5/signal"))
 key = Ed25519PublicKey.from_public_bytes(base64.b64decode(PINNED[env["kid"]]))
 key.verify(base64.b64decode(env["sig"]), env["payload"].encode())  # raises InvalidSignature if forged
 msg = json.loads(env["payload"])                                    # parse only after verifying
-assert msg["v"] == 4 and time.time() < msg["expires"]
+assert msg["v"] == 5 and time.time() < msg["expires"]
 print(msg["state"], msg["rev"], msg["why"])
 ```
 
@@ -38,7 +38,7 @@ If the signature is wrong, `verify` raises `InvalidSignature` and nothing after 
 
 1. The `kid` is one you pinned, and the signature verifies over the payload **text**. Never re-format the JSON before
    verifying: the signature covers the exact bytes.
-2. `v` is 4. Agent 0.11.0 refuses a message of an earlier version.
+2. `v` is 5. Agent 0.14.0 refuses a message of an earlier version.
 3. `ts` is newer than the newest message you accepted before. Keep that timestamp on disk, so a restart cannot be fed an
    old message. (The agent keeps it in its `guard.json` file.)
 4. Now is before `expires`, and `ts` is not more than 30 seconds in the future.

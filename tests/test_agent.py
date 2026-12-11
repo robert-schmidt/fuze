@@ -37,13 +37,13 @@ class Server:
                     self.send_response(302)
                     self.send_header("Location", "http://example.com/")
                     self.end_headers()
-                elif self.path == "/v4/stream" and stream:
+                elif self.path == "/v5/stream" and stream:
                     self.send_response(200)
                     self.send_header("Content-Type", "text/event-stream")
                     self.end_headers()
                     for i, e in enumerate(events):
                         self.wfile.write(f"id: {i}\ndata: {json.dumps(e)}\n\n".encode())
-                elif self.path == "/v4/signal":
+                elif self.path == "/v5/signal":
                     body = json.dumps(VECTORS["valid"][0]).encode()
                     self.send_response(200)
                     self.end_headers()
@@ -158,59 +158,61 @@ def test_log_lines_reach_only_the_scrubbing_handler():
         agent.log.propagate = True
 
 
-def test_a_stop_moved_into_profit_and_an_added_entry_are_followed(fuze_home, signer):
-    """Our stop follows a call that is in profit, and our account adds only once it is. Each arrives as a new revision:
-    the agent replaces its resting pair at the moved stop, then adds one entry and re-places the pair for the whole
-    position, and the moved stop closes the position when the price comes back. It is not opened again."""
+def test_the_moving_stop_and_an_add_in_profit_are_followed(fuze_home, signer):
+    """The pair rests at the call's distances from the agent's own fill; the moving stop lifts it on the same revision
+    once 50 bps in profit; a repeat in profit adds one entry and the stop goes to the new average entry; the price
+    coming back through it closes the position, and the call is not opened again."""
     from conftest import call, payload
     config.save({**config.DEFAULTS, "max_x": 25.0})
     now = [1010.0]
     agent = Agent(home=config.ensure_home(), keys=signer.keys, clock=lambda: now[0])
 
-    def step(seq, rev, px, entries, sl):
+    def step(seq, rev, px, repeats):
         now[0] = 1005.0 + 5 * seq
         agent.handle(json.dumps(signer.envelope(payload(
             seq=seq, rev=rev, ts=now[0], expires=now[0] + 60, prices={"BTC": px, "ETH": 2000.0},
-            call=call(entries=entries, tp=59100.0, sl=sl)))))
+            call=call(repeats=repeats, tp=59100.0, sl=60600.0)))))
 
-    step(1, 1, 60000.0, 1, 60600.0)  # short, under a stop 1% above its entry: $1,500 at confidence 0.55
-    first = agent.acct["positions"]["BTC"]
-    assert agent.memory["prots"]["BTC"]["sl"] == 60600.0 and first == pytest.approx(-0.025)
-    step(2, 2, 59640.0, 1, 59850.0)  # 60 bps in profit: the stop moved to 25 bps in profit
-    assert agent.memory["prots"]["BTC"]["sl"] == 59850.0 and agent.acct["brackets"] == {"BTC": 7}
-    assert agent.acct["positions"]["BTC"] == first  # nothing traded
-    step(3, 3, 59640.0, 2, 59850.0)  # our account adds; the stop is kept
-    both = agent.memory["calls"]["BTC"]["units"]
-    assert both == pytest.approx(first - 0.01 * 1000 / 0.005 * 1.5 / 59640, rel=1e-2)  # the stop 0.35% away: sized at 0.5%
-    assert agent.acct["positions"]["BTC"] == pytest.approx(both, rel=1e-6)
-    assert agent.memory["prots"]["BTC"]["sl"] == 59850.0 and agent.memory["prots"]["BTC"]["units"] == pytest.approx(both)
-    step(4, 3, 59860.0, 2, 59850.0)  # the price comes back through the moved stop
+    def pair():
+        return agent.memory["prots"]["BTC"]["tp"], agent.memory["prots"]["BTC"]["sl"]
+
+    step(1, 1, 60000.0, 1)  # short, the call's stop 1% above its price: $1,500 at confidence 0.55
+    first, e = agent.acct["positions"]["BTC"], agent.entries()["BTC"]
+    assert first == pytest.approx(-0.025) and e < 60000.0  # the simulation fills a little worse than the price
+    assert pair() == (pytest.approx(e * 0.985), pytest.approx(e * 1.01))  # from its own entry, not the call's price
+    step(2, 1, 59640.0, 1)  # the same revision, about 59 bps in profit: the stop keeps 25
+    assert pair()[1] == pytest.approx(e * 0.9975) and agent.acct["positions"]["BTC"] == first
+    step(3, 2, 59640.0, 2)  # our algorithm makes the call again, the position in profit: one entry more
+    both, avg = agent.acct["positions"]["BTC"], agent.entries()["BTC"]
+    assert both == pytest.approx(first - 0.01 * 1000 / 0.01 * 1.5 / 59640, rel=1e-2) and e > avg > 59640.0  # balance: with its gain
+    assert pair() == (pytest.approx(avg * 0.985), pytest.approx(avg)) and agent.memory["prots"]["BTC"]["units"] == both
+    step(4, 2, avg + 30, 2)  # the price comes back through the stop at the new average entry
     assert agent.acct["brackets"] == {} and not agent.acct["positions"].get("BTC")
-    step(5, 3, 59700.0, 2, 59850.0)  # still the same revision: the closed call stays closed
+    step(5, 2, 59700.0, 2)  # still the same call: it stays closed
     assert agent.acct["brackets"] == {} and not agent.acct["positions"].get("BTC")
 
 
-def test_a_new_revision_with_the_same_levels_keeps_the_resting_pair(fuze_home, signer):
+def test_a_new_revision_keeps_the_resting_pair(fuze_home, signer):
     """A new revision for another coin leaves Bitcoin's size and its resting pair as they are (sizes are fixed when an
-    entry is taken). A moved stop still replaces it."""
+    entry is taken); the moving stop still replaces it."""
     from conftest import call, payload
     config.save(dict(config.DEFAULTS))
     now = [1010.0]
     agent = Agent(home=config.ensure_home(), keys=signer.keys, clock=lambda: now[0])
     calls, place = [], agent.ex.protect
     agent.ex.protect = lambda *a: (calls.append(a), place(*a))[1]
-    eth = call(coin="ETH", id=9, side="long", confidence=0.5, entry=2000.0, tp=2020.0, sl=1980.0)
+    eth = call(coin="ETH", id=9, side="long", confidence=0.5, px=2000.0, tp=2020.0, sl=1980.0)
 
-    def step(seq, rev, px, with_eth, sl=60600.0):
+    def step(seq, rev, px, with_eth):
         now[0] = 1005.0 + 5 * seq
         agent.handle(json.dumps(signer.envelope(payload(
             seq=seq, rev=rev, ts=now[0], expires=now[0] + 60, prices={"BTC": px, "ETH": 2000.0},
-            calls=[call(tp=59100.0, sl=sl)] + ([eth] if with_eth else [])))))
+            calls=[call(tp=59100.0, sl=60600.0)] + ([eth] if with_eth else [])))))
 
     step(1, 1, 60000.0, False)
     step(2, 2, 60130.0, True)  # another coin changed: a new revision
     step(3, 3, 59870.0, False)
-    btc = [a for a in calls if a[0] == "BTC"]
-    assert len(btc) == 1 and agent.acct["brackets"] == {"BTC": 7}
-    step(4, 4, 59870.0, False, sl=60300.0)  # the stop moved
-    assert len([a for a in calls if a[0] == "BTC"]) == 2 and agent.memory["prots"]["BTC"]["sl"] == 60300.0
+    assert len([a for a in calls if a[0] == "BTC"]) == 1 and agent.acct["brackets"] == {"BTC": 7}
+    step(4, 3, 59450.0, False)  # about 91 bps in profit: the moving stop keeps 50
+    assert len([a for a in calls if a[0] == "BTC"]) == 2
+    assert agent.memory["prots"]["BTC"]["sl"] == pytest.approx(agent.entries()["BTC"] * 0.995)

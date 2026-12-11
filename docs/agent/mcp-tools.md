@@ -13,7 +13,7 @@ read; three only reduce risk.
 | `ui` | Read | none |
 | `pause` | Reduce risk | none |
 | `flatten` | Reduce risk | none |
-| `lower_limits` | Reduce risk | any of `risk_per_trade`, `max_adds`, `max_position_usd`, `max_x`, `max_balance_usd`, `daily_loss_frac`, `coins`, `activity_min`, `activity_max` |
+| `lower_limits` | Reduce risk | any of `risk_per_trade`, `max_adds`, `add_at_loss`, `add_from_bps`, `trail`, `max_position_usd`, `max_x`, `max_balance_usd`, `daily_loss_frac`, `coins`, `activity_min`, `activity_max` |
 
 There is no tool to resume, unflatten, raise a limit, change the horizon, change the mode or the server, or take or show
 a key. The horizon is changed with `fuze limits --horizon N`: lowering it needs nothing, raising it is a raise (`RAISE`
@@ -26,8 +26,8 @@ or logged.
 
 ```text
 lower_limits(max_x=0.5, mode="mainnet")
--> error: "The lower_limits tool does not take mode; it takes activity_max, activity_min, coins, daily_loss_frac,
-   max_adds, max_balance_usd, max_position_usd, max_x, risk_per_trade. This tool cannot change the mode, the server, or any key, and cannot resume or unflatten: the user does
+-> error: "The lower_limits tool does not take mode; it takes activity_max, activity_min, add_at_loss, add_from_bps,
+   coins, daily_loss_frac, max_adds, max_balance_usd, max_position_usd, max_x, risk_per_trade, trail. This tool cannot change the mode, the server, or any key, and cannot resume or unflatten: the user does
    that in a terminal with the `fuze` command. A key must never be pasted into a chat; ... Nothing was changed."
 ```
 
@@ -56,11 +56,12 @@ no tool changes them: the user does, with `fuze share` in a terminal.
 status()
 -> {"mode": "simulation", "mode_in_words": "simulation (a simulated account, no money)",
     "account": {"balance": 1000.04, "positions": {"BTC": -0.00145}, "brackets": {"BTC": 4411}},
-    "risk_per_trade": 1.0, "max_adds": 4, "horizon": 1, "coins": ["BTC", "ETH", "HYPE", "LIT", "SOL"],
+    "risk_per_trade": 1.0, "max_adds": 3, "horizon": 1, "coins": ["BTC", "ETH", "HYPE", "LIT", "SOL"],
+    "add_at_loss": true, "add_from_bps": 50.0, "trail": true,
     "activity_min": 30, "activity_max": 100,
     "activity": {"BTC": 12, "ETH": 41, "HYPE": 23, "LIT": 9, "SOL": 64},
-    "calls": [{"coin": "BTC", "id": 4411, "side": "short", "confidence": 0.55, "entries": 1, "entry": 90950.0,
-               "tp": 90500.0, "sl": 91400.0, "opened": 1795859100, "activity": 71}],
+    "calls": [{"coin": "BTC", "id": 4411, "side": "short", "confidence": 0.55, "px": 90950.0,
+               "tp": 90500.0, "sl": 91400.0, "repeats": 1, "opened": 1795859100, "activity": 71}],
     "waiting": [],
     "reason": "Following revision 5; nothing to change.", "running": true,
     "positions_in_words": ["BTC: the agent aims for short $1,516, you hold short $1,516"],
@@ -78,11 +79,11 @@ The latest verified signal the agent accepted, and when it arrived. Its `why` te
 
 ```text
 signal()
--> {"signal": {"v": 4, "rev": 57, "state": "live", "source": "paper",
+-> {"signal": {"v": 5, "rev": 57, "state": "live", "source": "paper",
                "prices": {"BTC": 90950.0, "ETH": 3010.5, ...},
-               "calls": [{"coin": "BTC", "id": 4411, "side": "short", "confidence": 0.55, "entries": 1,
-                          "entry": 90950.0, "tp": 90500.0, "sl": 91400.0, "opened": 1795859100}],
-               "why": "We hold a short on Bitcoin (call 4411, confidence 0.55, 1 entry): ..."},
+               "calls": [{"coin": "BTC", "id": 4411, "side": "short", "confidence": 0.55, "px": 90950.0,
+                          "tp": 90500.0, "sl": 91400.0, "repeats": 1, "opened": 1795859100}],
+               "why": "Our algorithm calls a short on Bitcoin (call 4411, confidence 0.55, made once): ..."},
     "received_at": 1795605824.44}
 ```
 
@@ -150,7 +151,8 @@ Lowers one or more limits. `risk_per_trade` (percent of the balance one entry lo
 can only go down; `max_position_usd` and `max_balance_usd` (the balance ceiling) can be added or lowered, never removed
 or raised; `daily_loss_frac` is a fraction (0.05 = 5%); `coins` is a list that can only drop coins (`["BTC", "ETH"]`),
 never add one; `activity_min` can only go up and `activity_max` only down, so the range of activity in which the agent
-opens can only be narrowed. Anything that would raise risk, widening that range included, is refused. A running agent
+opens can only be narrowed. `add_at_loss` can only be turned off, `add_from_bps` only raised (adds later in profit), and
+`trail` (the moving stop) only turned on. Anything that would raise risk, widening that range included, is refused. A running agent
 applies a lowered cap to what you hold within seconds, and a lowered risk per trade or adds per call to its next entry.
 
 ```text

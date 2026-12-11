@@ -42,8 +42,8 @@ def agent(fake, signer, clock, cfg=None):
 
 
 BTC_CALL = call()  # a Bitcoin short, take profit 59,400, stop loss 60,420
-ETH_CALL = call(coin="ETH", id=8, entry=2000.0, tp=1980.0, sl=2014.0)
-SOL_CALL = call(coin="SOL", id=5, entry=100.0, tp=99.0, sl=101.0)
+ETH_CALL = call(coin="ETH", id=8, px=2000.0, tp=1980.0, sl=2014.0)
+SOL_CALL = call(coin="SOL", id=5, px=100.0, tp=99.0, sl=101.0)
 
 
 def send(a, signer, clock, **kw):
@@ -127,7 +127,7 @@ def test_a_coin_the_network_does_not_list_is_not_traded_there(fake, signer, caps
     c = Clock()
     a = agent(fake, signer, c)
     send(a, signer, c, prices={"BTC": 60000.0, "LIT": 2.5},
-         calls=[BTC_CALL, call(coin="LIT", id=9, side="long", entry=2.5, tp=2.53, sl=2.47)])
+         calls=[BTC_CALL, call(coin="LIT", id=9, side="long", px=2.5, tp=2.53, sl=2.47)])
     assert [s[1] for s in fake.markets_sent()] == [1]  # Bitcoin only
     assert "The exchange lists no LIT market here: LIT is not traded." in a.last_reason
 
@@ -414,8 +414,8 @@ def test_an_unreadable_account_sends_nothing(fake, signer):
 
 
 FOUR = {"BTC": 60000.0, "ETH": 2000.0, "HYPE": 34.0, "LIT": 2.5}
-FOUR_CALLS = [BTC_CALL, ETH_CALL, call(coin="HYPE", id=9, entry=34.0, tp=33.66, sl=34.24),
-              call(coin="LIT", id=10, side="long", entry=2.5, tp=2.525, sl=2.482)]
+FOUR_CALLS = [BTC_CALL, ETH_CALL, call(coin="HYPE", id=9, px=34.0, tp=33.66, sl=34.24),
+              call(coin="LIT", id=10, side="long", px=2.5, tp=2.525, sl=2.482)]
 
 
 def quiet_minute(fake, signer, monkeypatch, **kw) -> dict:
@@ -593,7 +593,7 @@ def test_a_testnet_without_hype_and_lit_skips_them_with_one_clear_line(fake, sig
     assert a.ex.absent == ["HYPE", "LIT"]
     said = [r.getMessage() for r in caplog.records if "lists no" in r.getMessage()]
     assert said == ["Lighter testnet lists no HYPE or LIT market: the agent does not trade them there."]
-    lit = call(coin="LIT", id=9, side="long", entry=2.5, tp=2.53, sl=2.47)
+    lit = call(coin="LIT", id=9, side="long", px=2.5, tp=2.53, sl=2.47)
     send(a, signer, c, prices={"BTC": 60000.0, "LIT": 2.5, "SOL": 100.0}, calls=[BTC_CALL, lit, SOL_CALL])
     assert sorted(s[1] for s in fake.markets_sent()) == [1, 2] and sorted(s[1] for s in fake.sent if s[0] == "tp_sl") == [1, 2]
     assert "The exchange lists no LIT market here: LIT is not traded." in a.last_reason
@@ -604,7 +604,7 @@ def test_a_coin_the_agent_does_not_know_is_said_once_and_never_traded(fake, sign
     caplog.set_level("INFO", logger="fuze")
     c = Clock()
     a = agent(fake, signer, c)
-    doge = {"coin": "DOGE", "id": 8, "side": "long", "confidence": 0.6, "entries": 1, "entry": 0.18, "tp": 0.182,
+    doge = {"coin": "DOGE", "id": 8, "side": "long", "confidence": 0.6, "repeats": 1, "px": 0.18, "tp": 0.182,
             "sl": 0.178, "opened": 990.0}
     for seq in (1, 2):
         c.t += 6
@@ -778,7 +778,7 @@ def test_the_margin_of_all_positions_stays_inside_a_small_balance(signer):
     c = Clock()
     a = agent(fake, signer, c, {"max_position_usd": None, "risk_per_trade": 10.0, "max_x": 25.0})
     send(a, signer, c, prices={"BTC": 60000.0, "LIT": 2.5},
-         calls=[BTC_CALL, call(coin="LIT", id=10, side="long", entry=2.5, tp=2.55, sl=2.47)])
+         calls=[BTC_CALL, call(coin="LIT", id=10, side="long", px=2.5, tp=2.55, sl=2.47)])
     assert fake.levs == [("leverage", 1, 50, 0), ("leverage", 120, 5, 2)]
     lit, btc = fake.pos[120] * 2.5, -fake.pos[1] * 60000.0
     assert lit == pytest.approx(315.0) and btc == pytest.approx(1350.0)

@@ -61,21 +61,25 @@ function out(href, text) { return h("a", {href, target: "_blank", rel: "noopener
 // ---- the help behind each "?": one popover per term, appended once, shared by every "?" of that term (popovertarget).
 // A tap or Enter opens it, a tap outside or Escape closes it; a pointer that hovers also opens it on hover.
 const TIPS = {
-  conf: "How sure our account is of this call, from 0.50 to 1. Your agent sizes each entry from it: at 0.50 an entry loses your risk per trade if its stop loss fills, at 0.60 or more twice that. It does not say a win is likely.",
-  act: "How busy the coin's market is against its own last six days: 0 is its quietest hour, 100 its busiest. A call keeps the score its coin had when we opened it, and your agent opens the call only when that score is inside your activity allowed. It says nothing about how likely a win is.",
-  ourentries: "How many times our account has bought into this call (sold, for a short): the first entry and each add. When it adds, your agent adds one entry too, up to your adds per call, at horizon 1 only.",
-  entry: "The average price of all entries. For one of our calls, our account's; for your position, your own, as the exchange shows it.",
-  tpsl: "Two orders that close the whole position: the take profit in profit, the stop loss at a loss. When one fills, the other is cancelled. At horizon 1 they are our call's and move when ours move; above 1 they are your agent's own, further from our entry, and stay where they were placed. On Lighter they rest on the exchange, so they work while your agent is off.",
-  rev: "Goes up each time one of our calls opens, adds, moves its take profit or stop loss, or closes. Your agent acts on each new revision.",
+  conf: "How sure our algorithm is of this call, from 0.50 to 1. Your agent sizes each entry from it: at 0.50 an entry loses your risk per trade if its stop loss fills, at 0.60 or more twice that. It does not say a win is likely.",
+  act: "How busy the coin's market is against its own last six days: 0 is its quietest hour, 100 its busiest. A call keeps the score its coin had when it opened, and your agent opens the call only when that score is inside your activity allowed. It says nothing about how likely a win is.",
+  repeats: "How many times our algorithm has made this call: 1 when it opened, one more each time it made the same call again while it was open. When it rises, your agent adds one entry to its own position by your add rule: at a loss, or from your profit level, up to your adds per call, at horizon 1 only.",
+  callpx: "The price at which our algorithm made this call. Its take profit and stop loss were set from it when it opened and never move. Your agent rests its own at the same distances from its own average entry.",
+  entry: "The average price of all your agent's entries in this position, as the exchange shows it. At horizon 1 its take profit and stop loss are measured from it.",
+  tpsl: "Two orders that close the whole position: the take profit in profit, the stop loss at a loss. When one fills, the other is cancelled. At horizon 1 they are your agent's own, at the call's distances from your average entry: an add in profit lifts the stop loss to at least the new average entry, an add at a loss moves both out with the average, and the moving stop lifts the stop loss once in profit. Above 1 they are wider, measured from the call's price, and stay where they were placed. On Lighter they rest on the exchange, so they work while your agent is off.",
+  calltpsl: "The take profit and stop loss our algorithm set when it made this call, from the call's price. They never move. Your agent rests its own at the same distances from its own average entry.",
+  rev: "Goes up each time one of our calls opens, is made again, or ends. Your agent acts on each new revision.",
   size: "What your agent holds of this coin, in coins and in dollars at the price now. Your agent sized it itself, from your risk per trade, the call's stop loss and confidence, your horizon and your caps. The signal carries no size.",
   margin: "The money this position ties up on Lighter: its value at the entry divided by its market's leverage. Your agent sets each market to the highest leverage Lighter allows there, in cross margin: all positions draw on the one account balance, so a loss on one is paid from the whole balance.",
-  entries: "How many times your agent bought into this call (sold, for a short): its first entry and each add. It adds when our account adds, up to your adds per call, at horizon 1 only.",
+  entries: "How many times your agent bought into this call (sold, for a short): its first entry and each add. It adds when our algorithm makes the call again, by your add rule, up to your adds per call, at horizon 1 only.",
   res: "What the position has made or lost so far at the price now: its size times the move from the entry, before fees and funding. It is settled when the position closes.",
   riskstop: "What this position loses if its stop loss fills, in percent of your balance, as your agent worked it out when it last set the take profit and stop loss.",
   guard: "One stop order 20% from the price for any part of a position that has no take profit and stop loss of its own. While your agent follows a live signal it moves it with the price; it fills only when nobody moves it.",
-  horizon: "From 1, the scalper, to 10, slow. At 1 your agent holds a call as our account does: under our take profit and stop loss as they move, adding, turning and closing with us. Above 1 it opens on our call at a smaller size, with its own take profit and stop loss further out (at 10: ten times as far, half the size), and holds until one of them fills. A position keeps the horizon it opened at.",
-  risk: "How much of your balance one entry loses if the price goes from where it opens to the call's stop loss: this much at confidence 0.50, twice at 0.60 or more. Your agent sizes every entry from it. A change applies to the next entry.",
-  adds: "When our account adds to a call your agent holds at horizon 1, your agent adds one entry too, sized the same way, up to this many per call. 0: it never adds.",
+  horizon: "From 1, the scalper, to 10, slow. At 1 your agent holds a call under its own take profit and stop loss at the call's distances from its own average entry, adds by your add rule, moves its stop by your moving stop, turns when the call turns and closes when the call ends. Above 1 it opens on our call at a smaller size, with its own take profit and stop loss further out (at 10: ten times as far, half the size), and holds until one of them fills. A position keeps the horizon it opened at.",
+  risk: "How much of your balance one entry loses over the call's stop distance: this much at confidence 0.50, twice at 0.60 or more. Your agent sizes every entry from it. A change applies to the next entry.",
+  adds: "When our algorithm makes a call again while your agent holds it at horizon 1, your agent may add one entry, sized the same way, up to this many per call, by your add rule. 0: it never adds.",
+  addrule: "When an add is allowed: at a loss (if adding at a loss is on), or once the position is at least this far in profit from its own average entry. In between, nothing is added. Our account's rule: at a loss, or from +50 bps.",
+  trail: "The moving stop. Once a position is 50 bps in profit from its own average entry, its stop loss keeps 25 bps of profit; at 80 bps it keeps 50; then every 30 bps further it keeps 30 more. It never moves back. Our account runs it.",
   coins: "The coins your agent follows. A call on any other coin is not opened, and what is held of it is closed.",
   actrange: "The activity scores at which your agent opens a call. Outside them it opens nothing on that coin; what it holds is kept and still closes with the signal. 0 to 100: at any activity.",
   cap: "The largest position on any one coin, in dollars. A bigger one is cut to it at once.",
@@ -83,7 +87,7 @@ const TIPS = {
   ceiling: "The most of the account's balance your agent counts. Sizes, the exposure cap and the daily loss stop are worked out on it, so money beyond it never makes a position bigger.",
   daily: "If the balance falls this far within one UTC day, from where it started the day, your agent closes everything and opens nothing until the next UTC day starts.",
   stale: "When no live signal has arrived for this long, your agent closes everything. Off: it holds what it has and opens nothing new until the signal returns.",
-  wait: "Your agent opens a call only once the price has moved this far against it from our entry: a short after a bounce up, a long after a dip. A call that reaches its take profit or stop loss first is not opened. None: it opens at once.",
+  wait: "Your agent opens a call only once the price has moved this far against it from the call's price: a short after a bounce up, a long after a dip. A call that reaches its take profit or stop loss first is not opened. None: it opens at once.",
   held: "Everything your agent holds now, at the price now, and that as a multiple of your balance. Your exposure cap is the most it may reach.",
   margins: "The margin all positions tie up together: each one's value at its entry divided by its market's leverage on Lighter. Lighter uses cross margin, so the whole balance stands behind them.",
   aim: "What your agent wants to hold on each coin at your settings, next to what the account holds. A difference under the smallest change it makes, the larger of $10 and 2% of your balance, is not traded.",
@@ -181,7 +185,7 @@ function position(d, p, box) {
   const H = p.horizon || 1, live = d.mode.trading !== "simulation", far = Math.pow(10, (H - 1) / 9);
   const tag = p.call != null ? `call ${p.call} · horizon ${H}${H === 1 ? ", scalper" : H === 10 ? ", slow" : ""}` : "held without a call of ours";
   const ent = [H === 1 ? (num(p.adds) ? `${p.adds} of your ${p.max_adds} adds` : "") : `no adds at horizon ${H}`,
-    num(p.our_entries) ? `ours ${p.our_entries}` : ""].filter(Boolean).join(" · ");
+    num(p.repeats) ? `call made ${p.repeats}×` : ""].filter(Boolean).join(" · ");
   const nums = h("dl", {className: "nums"},     // three across: the money, the prices, the exits
     cell("Size", "size", money(p.usd, 0), units(p.units, p.coin)),
     cell("Margin", "margin", money(p.margin), num(p.lev) ? `at ${p.lev}× leverage` : ""),
@@ -190,7 +194,7 @@ function position(d, p, box) {
     cell("Price now", null, px(p.mark)),
     cell("Entries", "entries", num(p.entries) ? String(p.entries) : "–", ent),
     cell("Take profit", "tpsl", num(p.tp) ? px(p.tp) : "none", away(p.tp, p.mark)),
-    cell("Stop loss", "tpsl", num(p.sl) ? px(p.sl) : "none", away(p.sl, p.mark)),
+    cell("Stop loss", "tpsl", num(p.sl) ? px(p.sl) : "none", [away(p.sl, p.mark), p.moved ? "moved into profit" : ""].filter(Boolean).join(" · ")),
     cell("Risk at its stop", "riskstop", num(p.risk) ? `${p.risk}%` : "–", "of your balance"),
     num(p.stop) ? cell("Emergency stop", "guard", px(p.stop), `for ${units(p.stop_units, p.coin)}`) : null);
   const card = h("div", {className: `posn ${p.side}`},
@@ -199,7 +203,7 @@ function position(d, p, box) {
   if (num(p.tp) && num(p.sl)) card.append(rail(d, p, box));
   const cap = h("p", {className: "cap"});
   if (num(p.tp) && num(p.sl)) cap.append(h("b", {text: !p.protected ? "Its take profit and stop loss are not shown on the exchange right now." : live ? "Its take profit and stop loss rest on the exchange." : d.agent.running ? "Its take profit and stop loss are set in the simulated account." : "Its take profit and stop loss are set in the simulated account, which checks them only while your agent runs."}),
-    H === 1 ? " Our call's levels: they move when ours move, and your agent adds, turns and closes with our account." : ` Its own levels, ${far.toFixed(1)} times as far from our entry as our call's: held until one of them fills, whatever our account does.`);
+    H === 1 ? " Its own levels, at the call's distances from your average entry: your add rule and moving stop move them, and it closes when the call ends." : ` Its own levels, ${far.toFixed(1)} times as far from the call's price as the call's: held until one of them fills, whatever the call does.`);
   else cap.append(h("b", {text: "No take profit or stop loss of its own"}), num(p.stop) ? ": the emergency stop covers it." : ".");
   card.append(cap);
   return card;
@@ -226,12 +230,12 @@ function signal(d) {
   const calls = s && s.state === "live" ? s.calls || [] : [];
   put($("calls"), [calls, s && s.state, d.now - (d.now % 60)], () => {
     if (!s) return h("p", {className: "empty", text: d.agent.running ? "Waiting for the first signed message." : "None yet. The agent reads the signal when it runs."});
-    if (!calls.length) return h("p", {className: "empty", text: {flat: "None: our account is out of the market, and your agent closes everything.", offline: "None: our account is not trading. Your agent holds what it has and opens nothing new."}[s.state] || "No call open right now."});
+    if (!calls.length) return h("p", {className: "empty", text: {flat: "None: our algorithm is out of the market, and your agent closes everything.", offline: "None: no fresh calls. Your agent holds what it has and opens nothing new."}[s.state] || "No call open right now."});
     return calls.map(k => call(d, k));
   });
   const rows = [];
   if (s) {
-    const what = {live: "Live", flat: "Flat: our account is out of the market", offline: "Offline: our account is not trading"}[s.state] || "–";
+    const what = {live: "Live", flat: "Flat: our algorithm is out of the market", offline: "Offline: no fresh calls"}[s.state] || "–";
     rows.push(["State", null, what, s.fresh || s.origin === "page" ? "" : "Not fresh: your agent holds what it has and opens nothing new."]);
     const busy = s.prices.filter(t => num(t.activity)).map(t => `${t.name} ${t.activity}`);
     if (s.state === "live" && busy.length) rows.push(["Activity now", "act", busy.join(", "), ""]);
@@ -259,11 +263,11 @@ function call(d, k) {
     h("h3", null, h("span", {className: k.side === "short" ? "s" : "l", text: k.side === "short" ? "Short" : "Long"}), ` ${k.name}`, h("small", {text: [`call ${k.id}`, opened].filter(Boolean).join(" · ")})),
     h("dl", {className: "nums"},
       cell("Confidence", "conf", num(k.confidence) ? k.confidence.toFixed(2) : "–"),
-      cell("Entries", "ourentries", num(k.entries) ? String(k.entries) : "–"),
+      cell("Repeats", "repeats", num(k.repeats) ? String(k.repeats) : "–"),
       cell("Activity", "act", num(k.activity) ? String(k.activity) : "not known", "when it opened"),
-      cell("Entry", "entry", px(k.entry), num(k.px) ? `price now ${px(k.px)}` : ""),
-      cell("Take profit", "tpsl", px(k.tp), away(k.tp, k.px)),
-      cell("Stop loss", "tpsl", px(k.sl), away(k.sl, k.px))),
+      cell("Call price", "callpx", px(k.open_px), num(k.px) ? `price now ${px(k.px)}` : ""),
+      cell("Take profit", "calltpsl", px(k.tp), away(k.tp, k.px)),
+      cell("Stop loss", "calltpsl", px(k.sl), away(k.sl, k.px))),
     v.why ? h("p", {className: `verdict ${v.do || "none"}`}, h("b", {text: "Your agent"}), ` ${v.why}`) : null);
 }
 
@@ -273,7 +277,9 @@ function settings(d) {
   const rows = [
     ["Risk per trade", "risk", `${L.risk_per_trade}% of the balance at the stop loss`, `${+(2 * L.risk_per_trade).toFixed(2)}% at confidence 0.60 or more`],
     ["Adds per call", "adds", L.max_adds ? `up to ${L.max_adds}` : "none: never adds", L.horizon > 1 ? "followed at horizon 1 only" : ""],
-    ["Horizon", "horizon", V.horizon, L.horizon > 1 ? `take profit and stop loss ${L.far.toFixed(1)} times as far as our call's, ${Math.round(L.size * 100)}% of the size` : "our call's take profit and stop loss, held as our account holds them"],
+    ["Add when", "addrule", L.add_at_loss ? `at a loss, or from +${L.add_from_bps} bps` : `from +${L.add_from_bps} bps, never at a loss`, "from your own average entry; nothing in between"],
+    ["Moving stop", "trail", L.trail ? "on" : "off", L.trail ? "50 bps in profit keeps 25, 80 keeps 50, then 30 more every 30" : "the stop loss stays where it was set"],
+    ["Horizon", "horizon", V.horizon, L.horizon > 1 ? `take profit and stop loss ${L.far.toFixed(1)} times as far as the call's, ${Math.round(L.size * 100)}% of the size` : "the call's take profit and stop loss, from your own average entry"],
     ["Coins", "coins", V.coins, ""],
     ["Activity allowed", "actrange", any ? "any (0 to 100)" : `${L.activity_min} to ${L.activity_max}`, ""],
     ["Cap per position", "cap", V.max_position_usd, ""],

@@ -1,29 +1,35 @@
 """The follow decision: a pure function from (signal, account, limits, flags, memory) to target positions.
 
 No I/O here. `memory` is a small dict the agent keeps between calls; decide() returns the updated copy. Per coin it
-remembers the call it follows and what it took of it (`calls`), the take profit and stop loss the agent placed
-(`prots`) and the call that already closed at one of them (`done`), so that call is never opened again.
+remembers the call it follows and what it took of it (`calls`: its units, adds, the repeats it has seen, and its own
+moving stop), the take profit and stop loss the agent placed (`prots`) and the call that already closed at one of them
+(`done`), so that call is never opened again.
 
-The signal carries calls, never sizes (protocol v4, owner 2026-12-06): per coin our account's call, its side and
-confidence, how many entries it has, its take profit and stop loss. What to do with it is decided here, from the user's
-settings alone (followed(), decide()):
-- open: a call on one of the user's coins, opened at an activity in the user's range, with its stop loss on the losing
-  side of the price and no more than 1.5% away, is opened with one entry sized from `risk_per_trade`
-  (entry_units, sizing.entry_usd). An agent that first sees a call with several entries opens one.
-- add: when our account adds to the call (its entries rise), one more entry, sized the same way at that moment, up to
-  the user's `max_adds`, at horizon 1 only.
+The signal carries our algorithm's calls and nothing of any account (protocol v5, owner 2026-12-11: "the signal should
+be agent agnostic"): per coin the open call, its side and confidence, the price it opened at (`px`), the take profit
+and stop loss it set then, and how many times our algorithm has made it (`repeats`). What to do with it is decided
+here, from the user's settings alone (followed(), decide()); the standard settings are the rules our own account runs:
+- open: a call on one of the user's coins, opened at an activity in the user's range, while the price is still between
+  its take profit and stop loss and with its stop loss no more than 1.5% from its price, is opened with one entry sized
+  from `risk_per_trade` on the call's stop distance (entry_units, sizing.entry_usd).
+- levels (own_levels): at horizon 1 the take profit and stop loss rest at the call's distances from the agent's OWN
+  average entry, as the exchange shows it. After an add in profit the stop loss is at least that new average entry;
+  after an add at a loss both move out with the average. With `trail` on, the stop climbs our ladder once the
+  position is far enough in profit from its own entry (lock_bps: 50 bps keeps 25, 80 keeps 50, then every 30 bps 30
+  more) and never moves back. The pair is placed again only when one of its levels changes.
+- add: when our algorithm repeats the call (`repeats` rises), one more entry, sized the same way at that moment, if
+  the position has fewer than `max_adds` adds and is at a loss (with `add_at_loss`) or at least `add_from_bps` in
+  profit from its own average entry; in between nothing is added (add_problem). Horizon 1 only.
 - turn: a new call on the other side of a coin held at horizon 1 closes what is held and opens the new side; the agent
   cancels the old take profit and stop loss, closes with a reduce-only order, then opens (agent.trade).
-- close: at horizon 1, when the call leaves the signal (our take profit, stop loss or close), or when its own pair
-  fills first.
+- close: at horizon 1, when the call leaves the signal, or when its own pair fills first.
 Sizes are fixed when an entry is taken: the price moving does not resize a position. The caps (sizing.fit) apply at
 every step. One position per coin, as the exchange holds it.
 
-The horizon (widen()): from 1 (scalper) to 10 (slow). At 1 the agent holds the call as our account does, under our take
-profit and stop loss as they move. Above 1 it opens the call the same way, at a smaller size, with its own take profit
-and stop loss further from our entry (wider()); from then on that pair alone closes it: our moves, adds, turns and
-close no longer change it, and our next call on that coin is not followed while it is open. A position keeps the
-horizon it opened at when the user changes the setting.
+The horizon (widen()): from 1 (scalper) to 10 (slow). At 1 the agent holds the call under its own pair as above.
+Above 1 it opens the call the same way, at a smaller size, with its own take profit and stop loss further from the
+call's price (wider()); from then on that pair alone closes it: the call's repeats, its end and our next call on that
+coin no longer change it. A position keeps the horizon it opened at when the user changes the setting.
 
 When the agent opens (outside()): the user's `activity_min` to `activity_max` is the range of a coin's activity score
 in which a call may be opened. A call carries the activity its coin had when it opened, fixed for its id, so it is
@@ -36,15 +42,19 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 
 from fuze.config import LIMITS
-from fuze.protocol import COINS, NAMES, VERSION
+from fuze.protocol import COINS, NAMES, VERSION, call_of
 from fuze.sizing import at_stop, counted, entry_usd, fit
 
 MIN_DIFF_USD = 10.0  # ignore changes smaller than this ...
 MIN_DIFF_FRAC = 0.02  # ... or than 2% of the balance, unless the target is zero
 NOISE_USD = 1.0  # a difference under a dollar (balance and price wiggle) is not worth a word
 STALE_S = 60.0  # no valid message for this long = offline
-SCALP_SL_MAX = 0.015  # a call whose stop loss is further than 1.5% from the price is not opened or added to
-WIDEST = 10.0  # horizon 10: take profit and stop loss ten times as far from our entry as ours (stop 1% -> 10%)
+SCALP_SL_MAX = 0.015  # a call whose stop loss is further than 1.5% from its price is not opened or added to
+# Our account's moving stop (owner 2026-11-27), the `trail` setting's ladder: (bps in profit from the average entry,
+# bps of profit the stop loss then keeps); past the last rung, every LADDER_STEP bps further it keeps LADDER_STEP more
+LADDER = ((50.0, 25.0), (80.0, 50.0))
+LADDER_STEP = 30.0
+WIDEST = 10.0  # horizon 10: take profit and stop loss ten times as far from the call's price as the call's (1% -> 10%)
 SIZE_POW = 0.3  # ... at that factor ** -0.3 of the size: half at horizon 10, so leverage falls, but far less than the
 #                 stop widens: a full stop loss costs factor ** 0.7 times as much (5 times at 10)
 FAR = 0.5  # no widened level further than half the price away (a short's take profit stays above 0)
@@ -75,7 +85,10 @@ def migrate(memory) -> dict:
     pair resting on the exchange at the update is still known, and a closed trade is not opened again. 0.10.x and
     before followed sizes, not calls: a position they hold under its pair is taken as the call it follows (its units,
     its horizon), so the pair keeps working, with the call's entries as the signal shows them next (`seen` None), so
-    the update itself never adds; `parts`, `scalp` and the re-check notes are dropped."""
+    the update itself never adds; `parts`, `scalp` and the re-check notes are dropped. 0.11.0 to 0.13.x followed
+    signal v4, whose calls counted our account's entries: each call it holds forgets the count (`seen` None), so the
+    first v5 message sets it from the call's repeats and the update itself never adds; its pair is placed again at the
+    agent's own levels by the next step (no order to the position)."""
     m = dict(memory or {})
     if "prot" in m:
         p = m.pop("prot")
@@ -91,6 +104,10 @@ def migrate(memory) -> dict:
         m["calls"] = {c: {"id": p["id"], "side": "long" if p["units"] > 0 else "short", "h": p.get("h", 1),
                           "seen": None, "adds": 0, "units": p["units"], "risk": float(p.get("risk", 0.0))}
                       for c, p in (m.get("prots") or {}).items() if c in COINS and p.get("units")}
+        m["v"] = VERSION
+    if m.get("v") != VERSION:  # a v4 agent's memory: `seen` counted our account's entries, not the call's repeats
+        m["calls"] = {c: {**cur, "seen": None} for c, cur in (m.get("calls") or {}).items()}
+        m["v"] = VERSION
     return m
 
 
@@ -112,17 +129,17 @@ def outside(cfg, activity) -> str:
 
 
 def widen(h: int) -> tuple:
-    """(how many times as far from our entry the take profit and stop loss rest, the size factor) at horizon h:
+    """(how many times as far from the call's price the take profit and stop loss rest, the size factor) at horizon h:
     (1, 1) at 1, (10, 0.5) at 10, evenly on a log scale between."""
     m = WIDEST ** ((h - 1) / 9)
     return m, m ** -SIZE_POW
 
 
 def wider(call: dict, m: float) -> tuple:
-    """(tp, sl) of a call at m times their distances from our entry, no further than FAR of it. From our entry, not
-    from the price the agent opens at (owner 2026-12-06): a position opened after a wait (scalp_wait) or late keeps
-    its full width; a price between our take profit and stop loss is always inside the wider pair."""
-    e, s = call["entry"], (1 if call["side"] == "long" else -1)
+    """(tp, sl) of a call at m times their distances from the call's price, no further than FAR of it. From the call's
+    price, not from the price the agent opens at (owner 2026-12-06): a position opened after a wait (scalp_wait) or
+    late keeps its full width; a price between the call's take profit and stop loss is always inside the wider pair."""
+    e, s = call["px"], (1 if call["side"] == "long" else -1)
 
     def far(level):
         return min(FAR, m * abs(level - e) / e)
@@ -131,13 +148,61 @@ def wider(call: dict, m: float) -> tuple:
 
 
 def entry_units(call: dict, px: float, cfg, bal: float, h: int) -> float:
-    """One entry of a call in coin units, signed: sized on the distance from `px` to the stop loss it rests under (ours,
-    or at a horizon above 1 the wider one, over its widening m: so an entry loses risk_per_trade x m x the size factor
-    at its own stop wherever it opens), times the horizon's size factor (sizing.entry_usd)."""
+    """One entry of a call in coin units, signed, bought or sold at `px`. At horizon 1 it is sized on the call's stop
+    distance (its stop loss from its price), the distance the agent's own stop rests from its own entry; above 1 on
+    the distance from `px` to the wider stop loss, over its widening m, so an entry loses risk_per_trade x m x the size
+    factor at its own stop wherever it opens. Times the horizon's size factor (sizing.entry_usd)."""
     m, f = widen(h)
-    sl = call["sl"] if h == 1 else wider(call, m)[1]
-    usd = entry_usd(cfg, bal, call["confidence"], abs(px - sl) / px / m, f)
+    stop = abs(call["sl"] / call["px"] - 1) if h == 1 else abs(px - wider(call, m)[1]) / px / m
+    usd = entry_usd(cfg, bal, call["confidence"], stop, f)
     return (1 if call["side"] == "long" else -1) * usd / px
+
+
+def lock_bps(g: float) -> float | None:
+    """The profit in bps from the average entry that the stop loss keeps once a position is g bps in profit (LADDER,
+    then LADDER_STEP); None under the first rung. 50 -> 25, 80 -> 50, 110 -> 80, 140 -> 110, ..."""
+    lock = max((b for a, b in LADDER if g >= a), default=None)
+    top, kept = LADDER[-1]
+    if lock is not None and LADDER_STEP and g >= top:
+        lock = max(lock, kept + LADDER_STEP * int((g - top) / LADDER_STEP + 1e-9))
+    return lock
+
+
+def own_levels(call: dict, cur: dict, entry: float, price: float | None = None, trail: bool = False) -> tuple:
+    """(tp, sl, stop) of a call held at horizon 1, from the agent's own average entry: the call's take profit and stop
+    loss scaled from its price to that entry (the same distances). After an add in profit (cur["be"]) the stop loss is
+    at least the entry. cur["stop"] is a stop the ladder moved, an absolute price that never moves back; with `trail`
+    the ladder runs at `price` and may move it further. Returns the moved stop to remember (or None) as `stop`."""
+    s = 1 if call["side"] == "long" else -1
+    better = max if s > 0 else min
+    tp, sl, stop = entry * call["tp"] / call["px"], entry * call["sl"] / call["px"], cur.get("stop")
+    rung = lock_bps(s * (price / entry - 1) * 1e4) if trail and price else None
+    if rung is not None:
+        x = entry * (1 + s * rung / 1e4)
+        stop = x if stop is None else better(stop, x)
+    if cur.get("be"):
+        sl = better(sl, entry)
+    if stop is not None:
+        sl = better(sl, stop)
+    return tp, sl, stop
+
+
+def add_problem(cfg, cur: dict, call: dict, entry: float, price: float) -> str:
+    """Empty when a repeat of the call adds one entry to the position the agent holds on it: horizon 1, fewer than
+    `max_adds` adds, and the position at a loss (with `add_at_loss`) or at least `add_from_bps` in profit from its
+    own average entry. Otherwise why not, in plain words."""
+    n, lo = cfg["max_adds"], cfg["add_from_bps"]
+    if cur["h"] > 1:
+        return f"it is held at horizon {cur['h']}"
+    if not n:
+        return "you allow no adds"
+    if cur["adds"] >= n:
+        return f"it has your {n} add{'s' if n > 1 else ''} already"
+    g = (1 if call["side"] == "long" else -1) * (price / entry - 1) * 1e4
+    if not (g >= lo or g < 0 and cfg["add_at_loss"]):
+        rule = f"at a loss or from {lo:+g} bps" if cfg["add_at_loss"] else f"from {lo:+g} bps, never at a loss"
+        return f"it is {round(g):+d} bps from your average entry, and you add {rule}"
+    return call_problem(call, price)
 
 
 def followed(signal, cfg, absent=(), held=None, opened=None) -> tuple:
@@ -171,8 +236,8 @@ def followed(signal, cfg, absent=(), held=None, opened=None) -> tuple:
 
 
 def wait_check(signal, cfg, m, opened, px) -> tuple:
-    """The user's `scalp_wait`: a call is opened only once the price has moved scalp_wait% against it from our entry
-    (a short waits for a bounce up, a long for a dip). Updates m["armed"] (coin -> id of a call whose point was
+    """The user's `scalp_wait`: a call is opened only once the price has moved scalp_wait% against it from the call's
+    price (a short waits for a bounce up, a long for a dip). Updates m["armed"] (coin -> id of a call whose point was
     reached) and m["seen"]; returns ({coin: point price not reached yet}, a point was reached on this step).
 
     The price is checked at each step, so a wick between two steps is not seen (ponytail: a resting limit order on the
@@ -189,7 +254,7 @@ def wait_check(signal, cfg, m, opened, px) -> tuple:
         if not w or opened.get(c) == k["id"] or armed.get(c) == k["id"]:
             continue
         s = 1 if k["side"] == "long" else -1
-        point = k["entry"] * (1 - s * w / 100)
+        point = k["px"] * (1 - s * w / 100)
         if s * (px[c] - point) <= 0:
             armed[c], new = k["id"], True
         else:
@@ -271,15 +336,15 @@ def utc_day(now: float) -> str:
 
 
 def call_problem(call: dict, px: float) -> str:
-    """Empty if the call's stop loss and take profit make sense around `px` for opening or adding."""
-    short = call["side"] == "short"
-    sl, tp = call["sl"], call["tp"]
-    if (sl <= px) if short else (sl >= px):
-        return "its stop loss is not on the losing side of the price"
-    if abs(sl - px) / px > SCALP_SL_MAX:
-        return f"its stop loss is more than {SCALP_SL_MAX:.1%} away from the price"
-    if (tp >= px) if short else (tp <= px):
-        return "its take profit is not on the winning side of the price"
+    """Empty if the call may be opened or added to at the price `px`: the price still between the call's stop loss and
+    take profit, and its stop loss no further than SCALP_SL_MAX from its price."""
+    s = 1 if call["side"] == "long" else -1
+    if (px - call["sl"]) * s <= 0:
+        return "the price is past its stop loss"
+    if abs(call["sl"] / call["px"] - 1) > SCALP_SL_MAX:
+        return f"its stop loss is more than {SCALP_SL_MAX:.1%} from its price"
+    if (call["tp"] - px) * s <= 0:
+        return "the price is past its take profit"
     return ""
 
 
@@ -362,7 +427,16 @@ def decide(signal, received_at, now, account, cfg, flags, memory) -> Decision:
     changed = same and m.get("limits") not in (None, limits)  # `fuze limits` or the MCP tool changed them
     opened = {c: p["id"] for c, p in prots.items() if shown.get(c) == p["id"]}  # the calls held under their pair now
     pending, reached = wait_check(signal, cfg, m, opened, px)
-    if same and not drift and not changed and not reached:
+    entries = account.get("entries") or {}  # each held coin's average entry, as the exchange shows it
+
+    def own(c, k, cur, e=None):  # (tp, sl, stop) of the call held on c at horizon 1, from its own average entry
+        return own_levels(k, cur, e or entries.get(c) or k["px"], px.get(c), cfg["trail"])
+
+    # a held pair whose own levels changed (the ladder moved its stop, its average entry moved): placed again
+    moved = any(cur["h"] == 1 and opened.get(c) == cur["id"] and k and k["id"] == cur["id"] and c in px
+                and own(c, k, cur)[:2] != (prots[c]["tp"], prots[c]["sl"])
+                for c, cur, k in ((c, cur, call_of(signal, c)) for c, cur in (m.get("calls") or {}).items()))
+    if same and not drift and not changed and not reached and not moved:
         return hold(f"Following revision {rev}; nothing to change.")
 
     notes = []
@@ -373,14 +447,15 @@ def decide(signal, received_at, now, account, cfg, flags, memory) -> Decision:
     calls, skipped = followed(signal, cfg, account.get("absent") or (), held, opened)
     notes += skipped
     before = dict(m.get("calls") or {})
-    mine, units, wait = dict(before), {}, {}
+    mine, units, wait, avg = dict(before), {}, {}, {}  # avg: the average entry expected after this step's order
+    stops = {c: cur.get("stop") for c, cur in before.items()}  # the moving stops before this step
     for c in COINS:
         k, cur = calls.get(c), mine.get(c)
         if cur and done.get(c) == cur["id"]:  # its own take profit or stop loss filled: that call is over here
             mine.pop(c)
             cur = None
         if cur and cur["h"] > 1 and opened.get(c) == cur["id"] and c in cfg["coins"] and c in px:
-            if k and k["id"] != cur["id"]:  # held under its own pair, whatever our account does
+            if k and k["id"] != cur["id"]:  # held under its own pair, whatever the call does
                 notes.append(f"{NAMES[c]}: the position opened on call {cur['id']} is held until its own take profit "
                              f"or stop loss; call {k['id']} is not followed.")
             # held at what its pair covers, the size it opened at after the caps: cur["units"] was the entry before
@@ -391,11 +466,6 @@ def decide(signal, received_at, now, account, cfg, flags, memory) -> Decision:
             mine.pop(c)
             cur = None
         if not k:
-            continue
-        if cur and cur["h"] == 1 and not same and (px[c] - k["sl"]) * (1 if k["side"] == "long" else -1) <= 0:
-            done[c] = k["id"]  # the price is past our stop loss: closed, as our own stop closes ours, and not reopened
-            mine.pop(c)
-            notes.append(f"The {NAMES[c]} call {k['id']} is closed: the price is past its stop loss.")
             continue
         if not cur and c in pending:
             wait[c] = (f"{NAMES[c]}: call {k['id']} waits for the price to reach {pending[c]:,.6g} "
@@ -408,22 +478,28 @@ def decide(signal, received_at, now, account, cfg, flags, memory) -> Decision:
                 notes.append(f"The {NAMES[c]} call {k['id']} is not opened: {problem}.")
                 continue
             h = cfg["horizon"]
-            cur = mine[c] = {"id": k["id"], "side": k["side"], "h": h, "seen": k["entries"], "adds": 0,
-                             "units": entry_units(k, px[c], cfg, bal, h)}
-        elif cur["seen"] is None:  # migrated from 0.10.x: what it holds already follows these entries
-            cur["seen"] = k["entries"]
-        elif k["entries"] > cur["seen"]:  # our account added to the call
-            why = (f"it is held at horizon {cur['h']}" if cur["h"] > 1 else "you allow no adds" if not cfg["max_adds"]
-                   else f"it has your {cfg['max_adds']} add{'s' if cfg['max_adds'] > 1 else ''} already"
-                   if cur["adds"] >= cfg["max_adds"] else call_problem(k, px[c]))
+            cur = mine[c] = {"id": k["id"], "side": k["side"], "h": h, "seen": k["repeats"], "adds": 0,
+                             "units": entry_units(k, px[c], cfg, bal, h), "be": False, "stop": None}
+            avg[c] = px[c]  # opened at about the price now; agent.apply sets its pair from the entry it got
+        elif cur["seen"] is None:  # migrated from an older agent: what it holds already follows these repeats
+            cur["seen"] = k["repeats"]
+        elif k["repeats"] > cur["seen"]:  # our algorithm made the call again
+            e = entries.get(c) or k["px"]
+            if cur["h"] == 1:  # the ladder at this price on the entry before the add
+                cur["stop"] = own(c, k, cur, e)[2]
+            why = add_problem(cfg, cur, k, e, px[c])
             if why:
-                notes.append(f"{NAMES[c]}: our account added to call {k['id']}; the agent does not add ({why}).")
+                notes.append(f"{NAMES[c]}: our algorithm repeated call {k['id']}; the agent does not add ({why}).")
             else:
-                cur["units"] += entry_units(k, px[c], cfg, bal, 1)
+                more = entry_units(k, px[c], cfg, bal, 1)
+                was = held.get(c, 0.0) if held.get(c, 0.0) * more > 0 else cur["units"]
+                avg[c] = (abs(was) * e + abs(more) * px[c]) / (abs(was) + abs(more))  # about where the average goes
+                cur["be"] = cur.get("be") or (px[c] - e) * (1 if k["side"] == "long" else -1) > 0  # an add in profit
+                cur["units"] += more
                 cur["adds"] += 1
-                notes.append(f"{NAMES[c]}: our account added to call {k['id']}; the agent adds one entry "
+                notes.append(f"{NAMES[c]}: our algorithm repeated call {k['id']}; the agent adds one entry "
                              f"({cur['adds']} of your {cfg['max_adds']}).")
-            cur["seen"] = k["entries"]
+            cur["seen"] = k["repeats"]
         units[c] = cur["units"]
     notes += wait.values()
     m["waiting"] = {c + " call": w for c, w in wait.items()}
@@ -449,9 +525,13 @@ def decide(signal, received_at, now, account, cfg, flags, memory) -> Decision:
             brackets[c] = dict(prots[c])
             continue
         k = calls[c]
-        tp, sl = (k["tp"], k["sl"]) if cur["h"] == 1 else \
-            (prots[c]["tp"], prots[c]["sl"]) if (prots.get(c) or {}).get("id") == k["id"] else \
-            wider(k, widen(cur["h"])[0])
+        if cur["h"] == 1:  # its own levels from its own average entry; the ladder's stop is remembered
+            tp, sl, cur["stop"] = own(c, k, cur, avg.get(c))
+            if cur["stop"] is not None and cur["stop"] != stops.get(c):
+                notes.append(f"{NAMES[c]}: the moving stop sets the stop loss at {cur['stop']:,.6g}.")
+        else:
+            tp, sl = (prots[c]["tp"], prots[c]["sl"]) if (prots.get(c) or {}).get("id") == k["id"] else \
+                wider(k, widen(cur["h"])[0])
         cur["risk"] = at_stop(wanted[c] * px[c], abs(px[c] - sl) / px[c], bal)
         # the pair is the call's size (agent.protect: never more than is held); what else is held, a piece added by
         # hand or a step under the smallest change, rests under the emergency stop

@@ -6,7 +6,7 @@ This page explains how the book is organised and the conventions it uses, so you
 
 | Part | Answers | Read it if |
 |---|---|---|
-| [Part 1: The signal and its track record](signal/README.md) | What the calls say and how to check them; where they come from (our algorithm, an AI, and the account that trades every call first), which data they read, how ideas are tested, how to read the public record | You want to know what the calls are and how they have done, or you only want to read the signal |
+| [Part 1: The signal and its track record](signal/README.md) | What the calls say and how to check them; where they come from (our algorithm, an AI, and our own account, a public example running the same agent), which data they read, how ideas are tested, how to read the public record | You want to know what the calls are and how they have done, or you only want to read the signal |
 | [Part 2: The agent and its MCP server](agent/README.md) | How the agent decides on each call, how to install and run it, its modes, keys, sizing and limits, how to use it from an AI coding tool | You want to follow the calls |
 
 Each page covers one idea and opens with a sentence or two saying what it covers. Pages link to each other where one

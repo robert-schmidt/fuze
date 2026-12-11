@@ -1,11 +1,12 @@
-"""FUZE signal protocol v4: verify, check and validate envelopes (see docs/PROTOCOL.md).
+"""FUZE signal protocol v5: verify, check and validate envelopes (see docs/PROTOCOL.md).
 
-Version 4 (6 December 2026) publishes calls, never sizes: per coin the call our account holds, its side, its confidence,
-how many entries it has, its average entry, take profit and stop loss, all in our account's prices, and each coin's
-price. How much to put on a call is decided here, from the user's own settings (sizing.entry_units). Versions 1 to 3
-published our position as a multiple of our balance; they are no longer served, and this agent refuses them in plain
-words. A coin this agent does not know is not a reason to refuse the message: it must still be well formed, and is then
-left out of what clean() returns and named in its `ignored` list, so a newer coin needs no version 5.
+Version 5 (11 December 2026) publishes our algorithm's calls and nothing of any account: per coin the open call, its
+side, its confidence, the price it opened at (`px`), the take profit and stop loss it set then (fixed for the call), how
+many times our algorithm has made it (`repeats`), and each coin's price. Everything an agent does with a call (its
+size, its adds, its own take profit and stop loss, its moving stop) is decided here, from the user's own settings
+(follow.decide). Versions 1 to 4 described our account's position; this agent refuses them in plain words. A coin this
+agent does not know is not a reason to refuse the message: it must still be well formed, and is then left out of what
+clean() returns and named in its `ignored` list, so a newer coin needs no new version.
 """
 
 from __future__ import annotations
@@ -25,18 +26,18 @@ from fuze.config import read_json, write_json
 # The only keys this release trusts. A new key arrives in a release, never over the network.
 PINNED = {"k1": "4YwkvSXI90nvycvuDte8h9N1ULf00v+PM95Yj3+8iNU="}
 
-VERSION = 4
-PATHS = ("/v4/signal", "/v4/stream")  # one message, and the same messages as server-sent events
+VERSION = 5
+PATHS = ("/v5/signal", "/v5/stream")  # one message, and the same messages as server-sent events
 COINS = ("BTC", "ETH", "HYPE", "LIT", "SOL")  # the coins this agent trades, in this order everywhere
 NAMES = {"BTC": "Bitcoin", "ETH": "Ether", "HYPE": "HYPE", "LIT": "LIT", "SOL": "Solana"}  # in plain words
 COIN_NAME = re.compile(r"[A-Za-z0-9]{1,20}")  # any coin a message names, known or not (checked with fullmatch)
 MAX_COINS = 32  # the most coins one message may name
-OLDER = (1, 2, 3)  # versions an older server sent; this agent refuses them in plain words
+OLDER = (1, 2, 3, 4)  # versions older agents read; this agent refuses them in plain words
 STATES = ("live", "flat", "offline")
 SOURCES = ("paper", "testnet", "mainnet")
 MAX_PAYLOAD = 16_384  # bytes; a real payload is well under 1 KB
 SIDES = ("long", "short")
-MAX_ENTRIES = 100  # a call's entries: 1 plus our adds
+MAX_REPEATS = 1000  # how many times our algorithm made a call: 1 at its open, 1 more each time it makes it again
 MAX_FUTURE_S = 30.0
 MAX_SCORE = 100  # the activity score: how busy a coin's market is against its own last six days, 0 to 100
 MAX_LIFETIME_S = 60.0  # PROTOCOL.md: a message is valid until `expires`, 60 s after `ts`; a longer life is dropped
@@ -86,13 +87,14 @@ def _score(v) -> bool:
 
 
 def clean(msg: dict) -> dict | None:
-    """Strict shape check of a verified v4 payload, every rule of docs/PROTOCOL.md. Returns only the known fields, or
+    """Strict shape check of a verified v5 payload, every rule of docs/PROTOCOL.md. Returns only the known fields, or
     None. Every coin is checked by every rule, known or not; a coin not in COINS is then left out of `prices`,
     `activity` and `calls` (the agent wants 0 of it and never opens it) and named in `ignored`, so the agent can say so.
 
-    A call: one per coin, for a coin that has a price; its side; confidence from 0.5 to 1; entries from 1; average
-    entry, take profit and stop loss as prices, the take profit on the winning side of the stop loss; when it opened;
-    optionally the activity its coin had then."""
+    A call: one per coin, for a coin that has a price; its side; confidence from 0.5 to 1; the price it opened at,
+    its take profit and stop loss as prices, the take profit on the winning side of that price and the stop loss on
+    the losing side; repeats, a whole number from 1 to MAX_REPEATS; when it opened; optionally the activity its coin
+    had then."""
     if not (_int(msg.get("seq")) and _int(msg.get("rev"))):
         return None
     ts, exp = msg.get("ts"), msg.get("expires")
@@ -119,15 +121,16 @@ def clean(msg: dict) -> dict | None:
                 or any(o["coin"] == k["coin"] for o in out):
             return None  # at most one per coin, each coin priced
         if not (_int(k.get("id")) and k.get("side") in SIDES and _num(k.get("confidence"), 0.5, 1.0)
-                and _int(k.get("entries")) and 1 <= k["entries"] <= MAX_ENTRIES and _price(k.get("entry"))
+                and _int(k.get("repeats")) and 1 <= k["repeats"] <= MAX_REPEATS and _price(k.get("px"))
                 and _price(k.get("tp")) and _price(k.get("sl")) and _num(k.get("opened"), 0)):
             return None
-        if (k["tp"] - k["sl"]) * (1 if k["side"] == "long" else -1) <= 0:  # the take profit on the winning side
+        s = 1 if k["side"] == "long" else -1
+        if (k["tp"] - k["px"]) * s <= 0 or (k["px"] - k["sl"]) * s <= 0:  # take profit and stop loss on their sides
             return None
         if "activity" in k and not _score(k["activity"]):  # optional: its coin's activity when the call opened
             return None
         out.append({"coin": k["coin"], "id": k["id"], "side": k["side"], "confidence": float(k["confidence"]),
-                    "entries": k["entries"], "entry": float(k["entry"]), "tp": float(k["tp"]), "sl": float(k["sl"]),
+                    "px": float(k["px"]), "tp": float(k["tp"]), "sl": float(k["sl"]), "repeats": k["repeats"],
                     "opened": float(k["opened"]), **({"activity": k["activity"]} if "activity" in k else {})})
     if msg["state"] != "live" and out:  # flat and offline carry no call
         return None
@@ -141,7 +144,7 @@ def clean(msg: dict) -> dict | None:
 
 
 def call_of(signal, coin: str) -> dict | None:
-    """The coin's call in a cleaned v4 signal, or None."""
+    """The coin's call in a cleaned v5 signal, or None."""
     return next((k for k in (signal or {}).get("calls") or [] if k["coin"] == coin), None)
 
 

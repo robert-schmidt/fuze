@@ -2,7 +2,7 @@ import json
 
 import pytest
 
-from conftest import CALL, TEST_KEYS, VECTORS, call, payload, payload_v1, payload_v3
+from conftest import CALL, TEST_KEYS, VECTORS, call, payload, payload_v1, payload_v3, payload_v4
 from fuze.protocol import COINS, MAX_COINS, PINNED, Guard, call_of, clean, verify
 
 
@@ -61,35 +61,37 @@ def test_lifetime_is_at_most_60_s_as_the_protocol_says(tmp_path, signer, life, o
 
 def test_unknown_version_dropped(tmp_path, signer):
     g = Guard(tmp_path / "g.json", signer.keys)
-    assert g.accept(signer.envelope(payload(v=5)), 1010.0) is None and g.why == "unknown protocol version"
+    assert g.accept(signer.envelope(payload(v=6)), 1010.0) is None and g.why == "unknown protocol version"
     assert g.accept(signer.envelope(payload(v=0)), 1010.0) is None and g.why == "unknown protocol version"
     assert g.accept(signer.envelope(payload(v=True)), 1010.0) is None
     assert g.accept(signer.envelope(payload(v=2.5)), 1010.0) is None
     assert g.accept(signer.envelope(payload(v=3.0)), 1010.0) is None and g.why == "unknown protocol version"
 
 
-@pytest.mark.parametrize("old", [payload_v1(), payload_v1(v=2), payload_v3()])
+@pytest.mark.parametrize("old", [payload_v1(), payload_v1(v=2), payload_v3(), payload_v4()])
 def test_an_older_version_is_refused_in_plain_words(tmp_path, signer, old):
-    """Versions 1 to 3 published our position as a multiple of our balance; this agent reads version 4 and says so."""
+    """Versions 1 to 4 described our account's position; this agent reads version 5 and says so."""
     g = Guard(tmp_path / "g.json", signer.keys)
     assert g.accept(signer.envelope(old), 1010.0) is None
-    assert g.why == f"a version {old['v']} message: this agent reads version 4 of the signal (/v4/signal)"
+    assert g.why == f"a version {old['v']} message: this agent reads version 5 of the signal (/v5/signal)"
     assert g.last_ts == 0.0
 
 
-def test_an_older_shape_under_v4_is_refused(tmp_path, signer):
+def test_an_older_shape_under_v5_is_refused(tmp_path, signer):
     g = Guard(tmp_path / "g.json", signer.keys)
-    assert g.accept(signer.envelope(payload_v3(v=4)), 1010.0) is None and "shape" in g.why
-    assert g.accept(signer.envelope(payload_v1(v=4)), 1010.0) is None and "shape" in g.why
+    for old in (payload_v4(v=5), payload_v3(v=5), payload_v1(v=5)):  # our account's entries and levels: not a v5 call
+        assert g.accept(signer.envelope(old), 1010.0) is None and "shape" in g.why
 
 
-def test_the_v4_vector_cleans_to_the_known_fields():
+def test_the_v5_vector_cleans_to_the_known_fields():
     msg = clean(verify(VECTORS["valid"][0], TEST_KEYS))
-    assert msg["v"] == 4 and msg["prices"] == {"BTC": 60000.0, "ETH": 2000.0} and msg["activity"] == {}
-    assert msg["calls"] == [{"coin": "BTC", "id": 7, "side": "short", "confidence": 0.55, "entries": 1,
-                             "entry": 60000.0, "tp": 59400.0, "sl": 60420.0, "opened": 990.0}]
+    assert msg["v"] == 5 and msg["prices"] == {"BTC": 60000.0, "ETH": 2000.0} and msg["activity"] == {}
+    assert msg["calls"] == [{"coin": "BTC", "id": 7, "side": "short", "confidence": 0.55, "px": 60000.0,
+                             "tp": 59400.0, "sl": 60420.0, "repeats": 1, "opened": 990.0}]
     assert msg["ignored"] == [] and "targets" not in msg and "scalps" not in msg
-    assert clean(verify(VECTORS["valid"][2], TEST_KEYS))["calls"] == []  # we hold nothing
+    assert clean(verify(VECTORS["valid"][2], TEST_KEYS))["calls"] == []  # no call open
+    assert not any(w in e["payload"] for e in VECTORS["valid"]  # nothing of an account in any message
+                   for w in ('"entries"', '"entry"', '"x"', '"units"', '"usd"', '"balance"', '"lev"'))
 
 
 def test_call_of():
@@ -128,14 +130,18 @@ MALFORMED = [
     _mut(["calls", 0, "side"], "sell"), _mut(["calls", 0, "side"], None),
     _mut(["calls", 0, "confidence"], 0.49), _mut(["calls", 0, "confidence"], 1.01),
     _mut(["calls", 0, "confidence"], "0.6"), _mut(["calls", 0, "confidence"], True),
-    _mut(["calls", 0, "entries"], 0), _mut(["calls", 0, "entries"], 101), _mut(["calls", 0, "entries"], 1.5),
-    _mut(["calls", 0, "entries"], True),
-    _mut(["calls", 0, "entry"], 0), _mut(["calls", 0, "tp"], None), _mut(["calls", 0, "sl"], -1.0),
-    _mut(["calls", 0, "opened"], -1.0), _mut(["calls", 0, "opened"], "990"),
-    _mut(["calls", 0, "tp"], 60500.0),  # a short's take profit is under its stop loss
-    _mut(["calls", 0, "side"], "long"),  # ... and a long's above it
+    _mut(["calls", 0, "repeats"], 0), _mut(["calls", 0, "repeats"], 1001), _mut(["calls", 0, "repeats"], 1.5),
+    _mut(["calls", 0, "repeats"], True), _mut(["calls", 0, "repeats"], "2"), _mut(["calls", 0, "repeats"], -1),
+    _mut(["calls", 0, "px"], 0), _mut(["calls", 0, "px"], "60000"), _mut(["calls", 0, "tp"], None),
+    _mut(["calls", 0, "sl"], -1.0), _mut(["calls", 0, "opened"], -1.0), _mut(["calls", 0, "opened"], "990"),
+    _mut(["calls", 0, "tp"], 60500.0),  # a short's take profit is under its price
+    _mut(["calls", 0, "tp"], 60000.0),  # ... not at it
+    _mut(["calls", 0, "sl"], 59900.0),  # ... and its stop loss above it
+    _mut(["calls", 0, "sl"], 60000.0),
+    _mut(["calls", 0, "px"], 59000.0),  # a price outside its own take profit and stop loss
+    _mut(["calls", 0, "side"], "long"),  # a long's take profit is above its price
     _mut(["calls", 0, "activity"], 101), _mut(["calls", 0, "activity"], 50.0), _mut(["calls", 0, "activity"], None),
-    *[_drop(f) for f in ("coin", "id", "side", "confidence", "entries", "entry", "tp", "sl", "opened")],
+    *[_drop(f) for f in ("coin", "id", "side", "confidence", "px", "tp", "sl", "repeats", "opened")],
     payload(calls=[CALL, call(id=8)]),  # at most one call per coin
     payload(state="flat"),  # flat and offline carry no call
     payload(state="offline"),
@@ -154,19 +160,22 @@ def test_signed_but_malformed_is_dropped(tmp_path, signer, bad):
     assert g.last_ts == 0.0  # nothing was remembered
 
 
-def test_a_long_call_and_the_confidence_range():
+def test_a_long_call_the_confidence_and_the_repeats_ranges():
     long = call(side="long", tp=60600.0, sl=59580.0)
     assert clean(payload(call=long))["calls"][0]["side"] == "long"
     for c in (0.5, 1.0, 1):
         assert clean(payload(call=call(confidence=c)))["calls"][0]["confidence"] == float(c)
-    assert clean(payload(call=call(entries=5)))["calls"][0]["entries"] == 5
+    for n in (1, 5, 1000):
+        assert clean(payload(call=call(repeats=n)))["calls"][0]["repeats"] == n
+    k = clean(payload(call=call(px=60100, tp=59400, sl=60420)))["calls"][0]  # whole numbers as prices: read as floats
+    assert (k["px"], k["tp"], k["sl"]) == (60100.0, 59400.0, 60420.0) and isinstance(k["px"], float)
 
 
 def test_five_coins_with_a_call_each(tmp_path, signer):
     g = Guard(tmp_path / "g.json", signer.keys)
     prices = {"BTC": 90000.0, "ETH": 3000.0, "HYPE": 34.0, "LIT": 2.5, "SOL": 100.0}
-    calls = [{"coin": c, "id": i, "side": "short" if i % 2 else "long", "confidence": 0.5 + i / 10, "entries": 1,
-              "entry": px, "tp": px * (0.99 if i % 2 else 1.01), "sl": px * (1.01 if i % 2 else 0.99), "opened": 900.0}
+    calls = [{"coin": c, "id": i, "side": "short" if i % 2 else "long", "confidence": 0.5 + i / 10, "repeats": 1,
+              "px": px, "tp": px * (0.99 if i % 2 else 1.01), "sl": px * (1.01 if i % 2 else 0.99), "opened": 900.0}
              for i, (c, px) in enumerate(prices.items())]
     msg = g.accept(signer.envelope(payload(prices=prices, calls=calls, activity={"BTC": 0, "SOL": 100})), 1010.0)
     assert [k["coin"] for k in msg["calls"]] == list(COINS) and msg["ignored"] == []
@@ -204,7 +213,7 @@ def test_seq_restart_is_accepted_when_ts_is_newer(tmp_path, signer):
 
 # --- a coin this agent does not know is ignored, never a reason to refuse ------------------------------------------
 
-DOGE_CALL = {"coin": "DOGE", "id": 8, "side": "long", "confidence": 0.6, "entries": 1, "entry": 0.18, "tp": 0.182,
+DOGE_CALL = {"coin": "DOGE", "id": 8, "side": "long", "confidence": 0.6, "repeats": 1, "px": 0.18, "tp": 0.182,
              "sl": 0.178, "opened": 990.0}
 
 

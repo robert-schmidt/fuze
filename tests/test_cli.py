@@ -161,7 +161,7 @@ def test_init_asks_risk_per_trade_adds_and_coins_in_one_plain_sentence_each(fuze
     assert cfg["risk_per_trade"] == 2.0 and cfg["max_adds"] == 3 and cfg["coins"] == ["BTC", "ETH"]  # fixed order
     assert any(q.startswith("Risk per trade: how much of your balance may one entry lose if its stop loss fills")
                and q.endswith("[1]: ") for q in asked)
-    assert any(q.startswith("Adds per call:") and q.endswith("[4]: ") for q in asked)
+    assert any(q.startswith("Adds per call:") and q.endswith("[3]: ") for q in asked)
     assert "Which coins? BTC, ETH, HYPE, LIT, SOL, standard all five [BTC,ETH,HYPE,LIT,SOL]: " in asked
     assert not any("risk score" in q or "share of your balance" in q for q in asked)
     out = capsys.readouterr().out
@@ -253,8 +253,21 @@ def test_limits_shows_the_sizing(fuze_home, capsys):
     capsys.readouterr()
     assert cli.main(["limits"]) == 0
     out = capsys.readouterr().out
-    assert "Risk per trade: 0.5%." in out and "Adds per call: up to 4 adds per call." in out
+    assert "Risk per trade: 0.5%." in out and "Adds per call: up to 3 adds per call." in out
     assert "fuze limits --risk-per-trade 0.5" in out
+
+
+def test_the_add_rule_and_the_moving_stop_flags(fuze_home, monkeypatch, capsys):
+    cli.main(["init"])
+    monkeypatch.setattr("sys.stdin", io.StringIO(""))  # no terminal to type RAISE at
+    assert cli.main(["limits", "--add-at-loss", "off", "--add-from-bps", "80"]) == 0  # stricter: no confirmation
+    out = capsys.readouterr().out
+    assert "only when its position is at least 80 bps in profit from its own average entry, never at a loss" in out
+    assert "Moving stop: on." in out
+    assert cli.main(["limits", "--trail", "off"]) != 0 and config.load()["trail"] is True  # a raise
+    assert cli.main(["limits", "--trail", "maybe"]) != 0
+    cfg = config.load()
+    assert (cfg["add_at_loss"], cfg["add_from_bps"], cfg["trail"]) == (False, 80.0, True)
 
 
 def test_ctrl_d_at_a_question_saves_nothing(fuze_home, monkeypatch):
@@ -269,9 +282,9 @@ def test_ctrl_d_at_a_question_saves_nothing(fuze_home, monkeypatch):
 
 # --- status in plain words, the small-size warning, the MCP settings helper -----------------------------------------
 
-SIGNAL = {"v": 4, "rev": 5, "state": "live", "source": "paper", "why": "We hold a short on Bitcoin.", "seq": 1,
+SIGNAL = {"v": 5, "rev": 5, "state": "live", "source": "paper", "why": "We hold a short on Bitcoin.", "seq": 1,
           "ts": 1.0, "expires": 61.0, "prices": {"BTC": 58000.0, "ETH": 1600.0}, "activity": {},
-          "calls": [{"coin": "BTC", "id": 3, "side": "short", "confidence": 0.55, "entries": 2, "entry": 58000.0,
+          "calls": [{"coin": "BTC", "id": 3, "side": "short", "confidence": 0.55, "repeats": 2, "px": 58000.0,
                      "tp": 57400.0, "sl": 58500.0, "opened": 0.5}]}
 
 
@@ -286,7 +299,7 @@ def test_status_is_plain_words_not_python_dicts(fuze_home, capsys):
     out = capsys.readouterr().out
     assert "{" not in out and "['" not in out and "': " not in out  # no Python dict or list printed
     assert "BTC: the agent aims for short $17, you hold none" in out and "under $20" in out
-    assert "Our calls: BTC short (call 3, confidence 0.55, 2 entries)" in out and "signal asks" not in out
+    assert "Our calls: BTC short (call 3, confidence 0.55, made 2 times)" in out and "signal asks" not in out
     assert "Flatten: ON (undo with `fuze unflatten`)" in out and "Pause: off" in out
     assert "practice money (paper)" in out
 

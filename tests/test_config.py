@@ -8,7 +8,7 @@ from fuze import config
 def test_defaults_and_private_files(fuze_home):
     cfg = config.save(dict(config.DEFAULTS))
     assert cfg == config.load() and cfg["mode"] == "simulation"
-    assert cfg["risk_per_trade"] == 1.0 and cfg["max_adds"] == 4 and cfg["max_position_usd"] is None
+    assert cfg["risk_per_trade"] == 1.0 and cfg["max_adds"] == 3 and cfg["max_position_usd"] is None
     assert not {"size_mode", "percent", "fixed_usd", "risk_allowed"} & set(cfg)
     assert stat.S_IMODE(fuze_home.stat().st_mode) == 0o700
     assert stat.S_IMODE((fuze_home / "config.json").stat().st_mode) == 0o600
@@ -104,7 +104,7 @@ def test_a_0_10_config_file_loads_with_its_sizing_carried_over(fuze_home):
            "size_mode": "percent", "percent": 100.0, "fixed_usd": 100.0, "risk_allowed": 60, "horizon": 10}
     config.write_json(fuze_home / "config.json", old)
     cfg = config.load()
-    assert cfg["risk_per_trade"] == 10.0 and cfg["max_adds"] == 4 and cfg["horizon"] == 10
+    assert cfg["risk_per_trade"] == 10.0 and cfg["max_adds"] == 3 and cfg["horizon"] == 10
 
 
 def test_risk_per_trade_and_max_adds():
@@ -116,6 +116,21 @@ def test_risk_per_trade_and_max_adds():
         config.validate({"max_adds": 11})
     assert {"risk_per_trade", "max_adds"} <= set(config.LIMITS)
     assert not {"size_mode", "percent", "fixed_usd", "risk_allowed"} & set(config.LIMITS)
+
+
+def test_the_add_rule_and_the_moving_stop_default_to_our_accounts_rules():
+    from fuze.sizing import raised
+    cfg = config.validate({})
+    assert (cfg["add_at_loss"], cfg["add_from_bps"], cfg["trail"], cfg["max_adds"]) == (True, 50.0, True, 3)
+    assert config.validate({"add_from_bps": 0})["add_from_bps"] == 0.0
+    for bad in ({"add_from_bps": -1}, {"add_from_bps": 1001}, {"add_at_loss": "yes"}, {"trail": 1}):
+        with pytest.raises(ValueError):
+            config.validate(bad)
+    assert {"add_at_loss", "add_from_bps", "trail"} <= set(config.LIMITS)
+    assert config.validate({"max_adds": 4})["max_adds"] == 4  # a config saved with the old standard keeps 4
+    safer = {**cfg, "add_at_loss": False, "add_from_bps": 80.0}
+    assert raised(cfg, safer, 1000.0) == [] and raised(safer, cfg, 1000.0) == ["add_at_loss", "add_from_bps"]
+    assert raised(cfg, {**cfg, "trail": False}, 1000.0) == ["trail"] and raised({**cfg, "trail": False}, cfg, 1000.0) == []
 
 
 def test_current_balance(fuze_home):

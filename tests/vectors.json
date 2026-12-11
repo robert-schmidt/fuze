@@ -2,24 +2,24 @@
  "public_key": "A6EHv/POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg=",
  "valid": [
   {
-   "payload": "{\"v\":4,\"seq\":1,\"rev\":1,\"ts\":1000.0,\"expires\":1060.0,\"source\":\"paper\",\"state\":\"live\",\"prices\":{\"BTC\":60000.0,\"ETH\":2000.0},\"calls\":[{\"coin\":\"BTC\",\"id\":7,\"side\":\"short\",\"confidence\":0.55,\"entries\":1,\"entry\":60000.0,\"tp\":59400.0,\"sl\":60420.0,\"opened\":990}],\"why\":\"We hold a short on Bitcoin (call 7, confidence 0.55, 1 entry): take profit 59,400, stop loss 60,420.\"}",
-   "sig": "IT5Wo6f4SAdct8LOfE8kZkCFXl5jteywqEtXz6deIsfe9N1Su7u5JzX9G3FC0CcQX77djrvAzKoekT8abC5xDw==",
+   "payload": "{\"v\":5,\"seq\":1,\"rev\":1,\"ts\":1000.0,\"expires\":1060.0,\"source\":\"paper\",\"state\":\"live\",\"prices\":{\"BTC\":60000.0,\"ETH\":2000.0},\"calls\":[{\"coin\":\"BTC\",\"id\":7,\"side\":\"short\",\"confidence\":0.55,\"px\":60000.0,\"tp\":59400.0,\"sl\":60420.0,\"repeats\":1,\"opened\":990}],\"why\":\"Our algorithm calls a short on Bitcoin (call 7, confidence 0.55, made once): take profit 59,400, stop loss 60,420.\"}",
+   "sig": "ekeII5BJQHwAxSRH/CQFBKQCllrCLymY0XDzu2Qmi5wtThunTayUZyZ95vzDssEt2N+zD+vT2B/wT37si3NjCg==",
    "kid": "test"
   },
   {
-   "payload": "{\"v\":4,\"seq\":2,\"rev\":1,\"ts\":1006.0,\"expires\":1066.0,\"source\":\"paper\",\"state\":\"live\",\"prices\":{\"BTC\":60000.0,\"ETH\":2000.0},\"calls\":[{\"coin\":\"BTC\",\"id\":7,\"side\":\"short\",\"confidence\":0.55,\"entries\":1,\"entry\":60000.0,\"tp\":59400.0,\"sl\":60420.0,\"opened\":990}],\"why\":\"We hold a short on Bitcoin (call 7, confidence 0.55, 1 entry): take profit 59,400, stop loss 60,420.\"}",
-   "sig": "iJ4zj8gO7jNHmO0BsdvZ52yJCzg4YFBm8UaIRifKuZ8bPwJa24XB7QzEdt8+iGvb/ttrXRl/T42K+3FUwEYHAw==",
+   "payload": "{\"v\":5,\"seq\":2,\"rev\":1,\"ts\":1006.0,\"expires\":1066.0,\"source\":\"paper\",\"state\":\"live\",\"prices\":{\"BTC\":60000.0,\"ETH\":2000.0},\"calls\":[{\"coin\":\"BTC\",\"id\":7,\"side\":\"short\",\"confidence\":0.55,\"px\":60000.0,\"tp\":59400.0,\"sl\":60420.0,\"repeats\":1,\"opened\":990}],\"why\":\"Our algorithm calls a short on Bitcoin (call 7, confidence 0.55, made once): take profit 59,400, stop loss 60,420.\"}",
+   "sig": "sQF1MsNBR6pnNlf3HLv/mp9EFdrrHyGZmSSOl42niSzn1HraXJRGN2jDrIJQuN5MCQwKMoHEIYKREB++n58bDA==",
    "kid": "test"
   },
   {
-   "payload": "{\"v\":4,\"seq\":3,\"rev\":2,\"ts\":1007.0,\"expires\":1067.0,\"source\":\"paper\",\"state\":\"live\",\"prices\":{\"BTC\":60000.0,\"ETH\":2000.0},\"calls\":[],\"why\":\"We hold nothing.\"}",
-   "sig": "mcl/j9/4pKfP4ATnFqnCUYvnb4LHI9S6mQvzsYZP0uLTM0EQ8GtCafhEjxeIaEN9nRYskpmwwDv4rgW3d8F3CA==",
+   "payload": "{\"v\":5,\"seq\":3,\"rev\":2,\"ts\":1007.0,\"expires\":1067.0,\"source\":\"paper\",\"state\":\"live\",\"prices\":{\"BTC\":60000.0,\"ETH\":2000.0},\"calls\":[],\"why\":\"No call is open.\"}",
+   "sig": "j5qApPmLmdDmNEy1gsVccwRNzmGc2aHCAmiY/M0bNaUXXt6HG4srqQ34/mwuyvl6978AxxIzrPLKnATwo/G5DA==",
    "kid": "test"
   }
  ],
  "tampered": {
-  "payload": "{\"v\":4,\"seq\":1,\"rev\":1,\"ts\":1000.0,\"expires\":1060.0,\"source\":\"paper\",\"state\":\"live\",\"prices\":{\"BTC\":60000.0,\"ETH\":2000.0},\"calls\":[{\"coin\":\"BTC\",\"id\":7,\"side\":\"long\",\"confidence\":0.55,\"entries\":1,\"entry\":60000.0,\"tp\":59400.0,\"sl\":60420.0,\"opened\":990}],\"why\":\"We hold a short on Bitcoin (call 7, confidence 0.55, 1 entry): take profit 59,400, stop loss 60,420.\"}",
-  "sig": "IT5Wo6f4SAdct8LOfE8kZkCFXl5jteywqEtXz6deIsfe9N1Su7u5JzX9G3FC0CcQX77djrvAzKoekT8abC5xDw==",
+  "payload": "{\"v\":5,\"seq\":1,\"rev\":1,\"ts\":1000.0,\"expires\":1060.0,\"source\":\"paper\",\"state\":\"live\",\"prices\":{\"BTC\":60000.0,\"ETH\":2000.0},\"calls\":[{\"coin\":\"BTC\",\"id\":7,\"side\":\"long\",\"confidence\":0.55,\"px\":60000.0,\"tp\":59400.0,\"sl\":60420.0,\"repeats\":1,\"opened\":990}],\"why\":\"Our algorithm calls a short on Bitcoin (call 7, confidence 0.55, made once): take profit 59,400, stop loss 60,420.\"}",
+  "sig": "ekeII5BJQHwAxSRH/CQFBKQCllrCLymY0XDzu2Qmi5wtThunTayUZyZ95vzDssEt2N+zD+vT2B/wT37si3NjCg==",
   "kid": "test"
  }
 }

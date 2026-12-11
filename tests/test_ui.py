@@ -58,20 +58,22 @@ def test_mainnet_running_snapshot(fuze_home):
     assert btc["usd"] == pytest.approx(0.0743 * 58520) and btc["result"] == pytest.approx(-0.0743 * (58520 - 58911))
     # each position with the call it is held under: its pair, horizon, entries and what it loses at its stop
     assert btc == {**btc, "call": 796, "horizon": 1, "tp": 58029.0, "sl": 59180.0, "protected": True, "risk": 2.02,
-                   "entries": 2, "adds": 1, "max_adds": 4, "our_entries": 2}
+                   "entries": 2, "adds": 1, "max_adds": 3, "repeats": 2, "moved": False}
     assert eth == {**eth, "call": 795, "horizon": 5, "tp": 1713.3, "sl": 1588.08, "protected": True, "risk": 1.46,
-                   "entries": 1, "adds": 0, "max_adds": 0, "our_entries": 1}  # its own wider pair, no adds above 1
+                   "entries": 1, "adds": 0, "max_adds": 0, "repeats": 1}  # its own wider pair, no adds above 1
     assert [k["name"] for k in d["signal"]["calls"]] == ["Bitcoin", "Ether", "HYPE"]
     assert d["signal"]["calls"][0] == {"coin": "BTC", "name": "Bitcoin", "side": "short", "confidence": 0.58,
-                                       "entries": 2, "entry": 58911.0, "tp": 58029.0, "sl": 59180.0, "id": 796,
+                                       "repeats": 2, "open_px": 58911.0, "tp": 58029.0, "sl": 59180.0, "id": 796,
                                        "activity": 71, "opened": pytest.approx(time.time() - 3 * 3600, abs=60),
-                                       "px": 58520.0, "agent": {"do": "held", "why": "holds it at horizon 1: it adds, "
-                                                                "turns and closes with our account."}}
+                                       "px": 58520.0, "agent": {"do": "held", "why": "holds it at horizon 1, under its "
+                                                                "own take profit and stop loss from its own average "
+                                                                "entry: it adds by your add rule when the call "
+                                                                "repeats, and closes when the call ends."}}
     assert d["signal"]["calls"][1]["agent"] == {"do": "held", "why": "holds it at horizon 5, under its own take "
                                                                      "profit and stop loss."}
     assert d["signal"]["prices"][0] == {"coin": "BTC", "name": "Bitcoin", "px": 58520.0, "activity": 63}
     assert not {"targets", "scalps"} & set(d["signal"]) and "shorts" not in d
-    assert (d["limits"]["risk_per_trade"], d["limits"]["max_adds"], d["limits"]["horizon"]) == (0.5, 4, 1)
+    assert (d["limits"]["risk_per_trade"], d["limits"]["max_adds"], d["limits"]["horizon"]) == (0.5, 3, 1)
     assert d["limits"]["values"]["coins"] == "BTC, ETH, HYPE, LIT, SOL"
     assert d["limits"]["exposure_usd"] == pytest.approx(3 * 2431.8) and (d["limits"]["far"], d["limits"]["size"]) == (1, 1)
     assert d["limits"]["example"].startswith("With $2,432, a call at confidence 0.55 with its stop loss 1% away opens")
@@ -120,7 +122,7 @@ def test_what_the_agent_does_with_each_call(fuze_home):
     st["waiting"] = {"HYPE call": "HYPE: call 797 waits for the price to reach 34.22 (your wait of 0.3%)."}
     config.write_json(fuze_home / "status.json", st)
     assert verdicts(scalp_wait=0.3)["HYPE"] == {"do": "waiting", "why": "waits to open it until the price reaches "
-                                                                        "34.2224, your wait of 0.3% from our entry."}
+                                                                        "34.2224, your wait of 0.3% from the call's price."}
     mem = config.read_json(fuze_home / "state.json")
     mem["done"] = {"HYPE": 797}  # its own take profit or stop loss filled in this account
     config.write_json(fuze_home / "state.json", mem)
@@ -132,7 +134,7 @@ def test_what_the_agent_does_with_each_call(fuze_home):
     (fuze_home / "PAUSE").unlink()
     st["signal"]["calls"][2]["sl"] = 35.0  # 2.6% from the price: not opened
     config.write_json(fuze_home / "status.json", st)
-    assert verdicts()["HYPE"]["why"] == "does not open it: its stop loss is more than 1.5% away from the price."
+    assert verdicts()["HYPE"]["why"] == "does not open it: its stop loss is more than 1.5% from its price."
     st["signal"]["calls"][1]["id"] = 799  # a new Ether call while the horizon-5 position from 795 is held
     config.write_json(fuze_home / "status.json", st)
     assert verdicts()["ETH"]["why"] == ("does not follow it: your position from call 795 is held at horizon 5 until "
@@ -184,7 +186,7 @@ def test_states_without_a_running_agent(fuze_home):
 def test_the_page_reads_the_signal_when_the_agent_is_not_running(fuze_home):
     config.save(dict(config.DEFAULTS))
     seen = []
-    msg = {"v": 4, "seq": 9, "rev": 3, "ts": time.time() - 1, "expires": time.time() + 59, "source": "mainnet",
+    msg = {"v": 5, "seq": 9, "rev": 3, "ts": time.time() - 1, "expires": time.time() + 59, "source": "mainnet",
            "state": "live", "prices": {"BTC": 60000.0}, "activity": {}, "calls": [], "why": "x"}
     peeker = ui.Peeker(lambda server: seen.append(server) or msg)
     d = ui.snapshot(peeker=peeker)
@@ -315,7 +317,7 @@ def test_agent_writes_what_the_page_needs(fuze_home):
     st = run_agent(fuze_home, Server(stream=False), lambda s: (s.get("signal") or {}).get("seq") == 1)
     assert st["started"] and st["book"]["BTC"]["entry"] > 0 and st["book"]["BTC"]["mark"] > 0
     assert st["protected"]["BTC"]["id"] == 7 and st["protected"]["BTC"]["risk"] == 1.5 and st["day"]
-    assert (st["limits"]["risk_per_trade"], st["limits"]["max_adds"]) == (1.0, 4) and "risk_allowed" not in st["limits"]
+    assert (st["limits"]["risk_per_trade"], st["limits"]["max_adds"]) == (1.0, 3) and "risk_allowed" not in st["limits"]
     assert st["limits"]["coins"] == ["BTC", "ETH", "HYPE", "LIT", "SOL"]
     mem = config.read_json(fuze_home / "state.json")  # the page reads each call's horizon, adds and risk from here
     assert mem["mode"] == st["mode"] and mem["calls"]["BTC"]["id"] == 7
@@ -359,7 +361,8 @@ def test_every_term_has_its_help(fuze_home):
     js = (ui.resources.files("fuze") / "static" / "app.js").read_text()
     css = (ui.resources.files("fuze") / "static" / "app.css").read_text()
     tips = dict(re.findall(r"^  (\w+): \"([^\"]+)\",$", js, re.M))
-    for k in ("conf", "act", "risk", "adds", "horizon", "size", "margin", "entry", "tpsl", "entries", "ourentries",
+    for k in ("conf", "act", "risk", "adds", "horizon", "size", "margin", "entry", "tpsl", "entries", "repeats",
+              "callpx", "calltpsl", "addrule", "trail",
               "res", "riskstop", "maxx", "daily", "ceiling", "cap", "coins", "actrange", "stale", "wait", "held",
               "margins", "rev", "guard", "aim"):
         assert len(tips.get(k, "")) > 60, k

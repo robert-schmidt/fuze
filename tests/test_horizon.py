@@ -17,7 +17,8 @@ from fuze.venue import Venue
 
 CFG = {"risk_per_trade": 1.0, "max_adds": 4, "max_position_usd": None, "max_x": 3.0, "max_balance_usd": None,
        "daily_loss_frac": 0.1, "stale_flat_min": None, "coins": ["BTC", "ETH", "HYPE", "LIT", "SOL"],
-       "activity_min": 0, "activity_max": 100, "horizon": 10}
+       "activity_min": 0, "activity_max": 100, "horizon": 10, "add_at_loss": True, "add_from_bps": 50.0,
+       "trail": True}
 DAY = 86400.0 * 20000
 # the usual call: a Bitcoin short at confidence 0.55 under a take profit 1% and a stop loss 0.7% from the price
 ONE = 0.01 * 1000 / 0.007 * 1.5 / 60000  # one entry at horizon 1, in BTC
@@ -66,7 +67,7 @@ def test_a_wide_position_is_held_when_our_call_closes_and_a_new_one_is_not_follo
     d2 = run(gone, pos=held, brackets={"BTC": 7}, memory=placed(d))
     assert d2.targets["BTC"] == held["BTC"] and d2.brackets["BTC"] == d.brackets["BTC"]  # the same pair: nothing replaced
     new = sig(seq=3, rev=3, prices={"BTC": 59000.0, "ETH": 2000.0},
-              call=call(id=8, side="long", entry=59000.0, tp=59600.0, sl=58500.0))
+              call=call(id=8, side="long", px=59000.0, tp=59600.0, sl=58500.0))
     d3 = run(new, pos=held, brackets={"BTC": 7}, memory=placed(d2))
     assert d3.targets["BTC"] == held["BTC"] and d3.brackets["BTC"]["id"] == 7
     assert "held until its own take profit or stop loss; call 8 is not followed" in d3.reason
@@ -75,12 +76,12 @@ def test_a_wide_position_is_held_when_our_call_closes_and_a_new_one_is_not_follo
 def test_a_wide_position_does_not_add_with_our_account():
     d = run(sig())
     held = {"BTC": d.targets["BTC"]}
-    d2 = run(sig(seq=2, rev=2, call=call(entries=2)), pos=held, brackets={"BTC": 7}, memory=placed(d))
+    d2 = run(sig(seq=2, rev=2, call=call(repeats=2)), pos=held, brackets={"BTC": 7}, memory=placed(d))
     assert d2.targets["BTC"] == held["BTC"] and d2.brackets["BTC"] == d.brackets["BTC"]
 
 
 FOLLOW2 = {"horizon": 5, "max_x": 1.0, "coins": ["BTC", "ETH"], "scalp_wait": 0.3}  # with risk per trade 1%
-K877 = call(id=877, confidence=0.53, entry=43678.0, tp=43116.0, sl=43934.0)
+K877 = call(id=877, confidence=0.53, px=43678.0, tp=43116.0, sl=43934.0)
 
 
 def test_a_wide_position_cut_by_the_caps_stays_at_what_its_pair_covers():
@@ -94,7 +95,7 @@ def test_a_wide_position_cut_by_the_caps_stays_at_what_its_pair_covers():
     # so the 0.3% wait left the stop at 0.74% instead of the full width)
     assert b["sl"] == pytest.approx(43678 + widen(5)[0] * 256, abs=0.01) and b["h"] == 5
     held = {"BTC": d.targets["BTC"]}
-    added = sig(seq=2, rev=2, call={**K877, "entries": 2}, prices={"BTC": 43962.0, "ETH": 2000.0})
+    added = sig(seq=2, rev=2, call={**K877, "repeats": 2}, prices={"BTC": 43962.0, "ETH": 2000.0})
     d2 = run(added, pos=held, brackets={"BTC": 877}, memory=placed(d), **FOLLOW2)
     assert d2.targets["BTC"] == held["BTC"] and d2.brackets["BTC"] == b
     assert d2.memory["calls"]["BTC"]["units"] == held["BTC"]
@@ -115,7 +116,7 @@ def test_the_simulated_agent_closes_a_capped_wide_position_whole_at_its_own_stop
     for px, rev, n in ((43817.0, 1, 1), (43962.0, 2, 2), (44400.0, 2, 2)):  # opened, our account adds, its stop (44,390)
         t[0] += 300
         a.handle(json.dumps(signer.envelope(payload(seq=int(t[0]), rev=rev, ts=t[0], expires=t[0] + 60,
-                                                    prices={"BTC": px, "ETH": 2000.0}, call={**K877, "entries": n}))))
+                                                    prices={"BTC": px, "ETH": 2000.0}, call={**K877, "repeats": n}))))
     assert trades == ["open", "sl"] and not a.acct["positions"].get("BTC")
 
 
@@ -125,7 +126,7 @@ def test_when_its_own_pair_fills_it_is_flat_and_the_next_call_opens():
     d2 = run(gone, pos={}, brackets={}, memory=placed(d))  # the take profit filled: nothing held, no pair shown
     assert d2.memory["done"]["BTC"] == 7 and d2.targets["BTC"] == 0.0 and d2.brackets == {}
     new = sig(seq=3, rev=3, prices={"BTC": 54000.0},
-              call=call(id=8, side="long", entry=54000.0, tp=54600.0, sl=53500.0))
+              call=call(id=8, side="long", px=54000.0, tp=54600.0, sl=53500.0))
     d3 = run(new, memory=placed(d2))
     assert d3.brackets["BTC"]["id"] == 8 and d3.targets["BTC"] > 0
 
@@ -144,7 +145,7 @@ def test_a_position_keeps_the_horizon_it_opened_at():
 
 def test_a_wide_position_counts_against_the_exposure_cap():
     d = run(sig(call=call(confidence=0.6, sl=60300.0)))  # $2,000 of Bitcoin short, held wide
-    eth = call(coin="ETH", id=9, side="long", confidence=0.6, entry=2000.0, tp=2040.0, sl=1990.0)  # $4,000 of Ether
+    eth = call(coin="ETH", id=9, side="long", confidence=0.6, px=2000.0, tp=2040.0, sl=1990.0)  # $4,000 of Ether
     s = sig(seq=2, rev=2, calls=[eth])
     d2 = run(s, pos={"BTC": d.targets["BTC"]}, brackets={"BTC": 7}, memory=placed(d), horizon=1)
     btc, ethv = abs(d2.targets["BTC"]) * 60000, abs(d2.targets["ETH"]) * 2000

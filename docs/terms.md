@@ -10,7 +10,7 @@ This page defines the terms used in these docs, in alphabetical order.
 | Balance | The account's value, including open positions |
 | bps (basis points) | Hundredths of a percent. 100 bps = 1% |
 | Bracket | The take profit and stop loss set around a trade |
-| Call | What the signal publishes per coin: the side our account holds (long or short), its confidence, how many entries it has, its average entry, take profit and stop loss. Never a size |
+| Call | What the signal publishes per coin: the side our algorithm calls (long or short), its confidence, the price it opened at, the take profit and stop loss it set then, and how many times it has been made (`repeats`). Never a size, nothing of any account |
 | Confidence | A call's own measure of how sure it was, from 0.50 to 1. Our account takes 20x leverage at 0.50, up to 40x at 0.60 and above, and the agent sizes the same way. Not a probability of winning |
 | Candle | A summary of the price over a fixed period: open, high, low, close and volume |
 | Cross margin | All positions share one margin pool, the whole balance |

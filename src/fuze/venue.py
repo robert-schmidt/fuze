@@ -26,7 +26,8 @@ Every venue has:
   mark(prices)            prices seen in the signal (the simulator uses them; a real exchange ignores them)
   link()                  the account's page on the exchange's public explorer, or None
   book()                  {coin: {"entry", "mark"}} for held coins, from the last account read (no extra request);
-                          for display only (`fuze ui`), never for a decision
+                          the entry is the average entry the agent's own take profit and stop loss are measured from
+                          at horizon 1 (follow.own_levels); the mark is for display only (`fuze ui`)
 """
 
 from __future__ import annotations

@@ -30,20 +30,21 @@ def mainnet_home(now: float | None = None, pid: int | None = None, key_file: boo
                                              "version": __version__, "t": now - 86400,
                                              "steps": [{"step": s, "ok": True} for s in modes.STEPS]})
     link = "https://app.lighter.xyz/explorer/accounts/281474"
-    sig = {"v": 4, "seq": 90211, "rev": 412, "ts": now - 3, "expires": now + 57, "source": "paper", "state": "live",
+    sig = {"v": 5, "seq": 90211, "rev": 412, "ts": now - 3, "expires": now + 57, "source": "paper", "state": "live",
            "prices": {"BTC": 58520.0, "ETH": 1642.4, "HYPE": 34.12, "LIT": 2.59, "SOL": 59.01},
            "activity": {"BTC": 63, "ETH": 48, "HYPE": 12, "LIT": 31},  # SOL's activity: not known
-           "calls": [{"coin": "BTC", "id": 796, "side": "short", "confidence": 0.58, "entries": 2, "entry": 58911.0,
+           "calls": [{"coin": "BTC", "id": 796, "side": "short", "confidence": 0.58, "repeats": 2, "px": 58911.0,
                       "tp": 58029.0, "sl": 59180.0, "opened": now - 3 * 3600, "activity": 71},
-                     {"coin": "ETH", "id": 795, "side": "long", "confidence": 0.51, "entries": 1, "entry": 1630.1,
+                     {"coin": "ETH", "id": 795, "side": "long", "confidence": 0.51, "repeats": 1, "px": 1630.1,
                       "tp": 1660.0, "sl": 1615.0, "opened": now - 2 * 3600, "activity": 48},
-                     {"coin": "HYPE", "id": 797, "side": "short", "confidence": 0.52, "entries": 1, "entry": 34.12,
+                     {"coin": "HYPE", "id": 797, "side": "short", "confidence": 0.52, "repeats": 1, "px": 34.12,
                       "tp": 33.8, "sl": 34.4, "opened": now - 60, "activity": 12}],
            "why": "Short Bitcoin and HYPE after a failed push higher; long Ether on its own strength."}
     day = time.strftime("%Y-%m-%d", time.gmtime(now))
-    # Bitcoin: two entries at risk per trade 0.5% and confidence 0.58 (the second when our account added), at horizon 1
-    # under our call's take profit and stop loss. Ether: one entry opened at horizon 5 before the setting went back to
-    # 1, held under its own pair, 2.78 times as far as ours, at 74% of the size (follow.widen, follow.wider).
+    # Bitcoin: two entries at risk per trade 0.5% and confidence 0.58 (the second when our algorithm made the call again),
+    # at horizon 1 under the call's take profit and stop loss distances from its own average entry. Ether: one entry
+    # opened at horizon 5 before the setting went back to 1, held under its own pair, 2.78 times as far as the call's,
+    # at 74% of the size (follow.widen, follow.wider).
     prots = {"BTC": {"coin": "BTC", "units": -0.0743, "tp": 58029.0, "sl": 59180.0, "id": 796, "risk": 2.02},
              "ETH": {"coin": "ETH", "units": 0.652, "tp": 1713.3, "sl": 1588.08, "id": 795, "risk": 1.46, "h": 5}}
     config.write_json(h / "state.json", {

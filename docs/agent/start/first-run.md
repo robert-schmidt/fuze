@@ -24,11 +24,12 @@ It prints your sizing in words, with a worked example:
 ```text
 Your sizing, shown on a $1,000 balance:
   Risk per trade: 0.5%. An entry loses about 0.5% of your balance if its stop loss fills, at confidence 0.50; at 0.60 or more twice that, 1%. The signal carries no size: the agent sizes each entry from this, the call's stop loss and your balance.
-  Adds per call: up to 4 adds per call. When our account adds to a call, the agent adds one entry too, sized the same way, while it follows that call at horizon 1.
+  Adds per call: up to 3 adds per call. When our algorithm makes a call again, the agent adds one entry, sized the same way, when its position is at a loss, or at least 50 bps in profit from its own average entry; in between it adds nothing. Horizon 1 only. After an add in profit the stop loss is at least the new average entry; after an add at a loss the take profit and stop loss move out with the average.
+  Moving stop: on. Once a position is 50 bps in profit from its own average entry, its stop loss keeps 25 bps of profit; at 80 bps it keeps 50; then every 30 bps further it keeps 30 more. It never moves back. Horizon 1 only.
   Largest position on one coin: $300.
   Most you hold across coins: 2 times your balance.
   Daily loss stop: 5% of the balance in a UTC day closes everything.
-  Horizon: 1, scalper. Each call is held as our account holds it, under our take profit and stop loss as they move: the agent adds when we add (up to your adds per call), turns when we turn, and closes when we close.
+  Horizon: 1, scalper. Each call is held under its take profit and stop loss, at the call's distances from your own average entry: the agent adds by your add rule when our algorithm repeats the call, moves its stop by your moving stop, turns when the call turns, and closes when the call ends.
   Coins: BTC, ETH, HYPE, LIT, SOL. Any other coin is not opened, and what is held of it is closed.
   Activity allowed: any (0 to 100). The agent opens at any hour, busy or quiet.
   With $1,000, a call at confidence 0.55 with its stop loss 1% away opens $300 of Bitcoin ($750 before your caps); if that stop loss fills it loses $3.00, 0.30% of the balance.
@@ -52,7 +53,7 @@ In its own terminal window:
 fuze run
 ```
 
-With the settings above, while our account holds a Bitcoin short and a LIT long, its log reads like this:
+With the settings above, while our algorithm calls a Bitcoin short and a LIT long, its log reads like this:
 
 ```text
 FUZE agent (simulated account, no real money). Ctrl+C to stop.
@@ -80,8 +81,8 @@ Positions (what the agent aims for at your settings, and what you hold):
   BTC: the agent aims for short $300, you hold short $300
   LIT: the agent aims for long $300, you hold long $300
 Take profit and stop loss (each call held): BTC -0.00329852, take profit 90,500.00, stop loss 91,400.00, LIT +115.83, take profit 2.64, stop loss 2.56
-Signal: revision 57, live, from our practice money (paper) account. Why (data from the server): We hold a short on Bitcoin (call 4411, confidence 0.55, 2 entries): ...
-Our calls: BTC short (call 4411, confidence 0.55, 2 entries), LIT long (call 4412, confidence 0.60, 1 entry)
+Signal: revision 57, live; our own account trades practice money (paper). Why (data from the server): Our algorithm calls a short on Bitcoin (call 4411, confidence 0.55, made twice): ...
+Our calls: BTC short (call 4411, confidence 0.55, made 2 times), LIT long (call 4412, confidence 0.60, made once)
 Activity now (0 is a coin's quietest hour of its last six days, 100 its busiest): BTC 58, ETH 41, HYPE 23, LIT 9, SOL 64. You allow 0 to 100.
 Last step: Following revision 57; nothing to change.
 Pause: off. Flatten: off.
@@ -91,7 +92,7 @@ Sizing:
 
 Per coin it shows what the agent aims for at your settings and what you hold, in dollars; our calls as the signal
 carries them; and each call it skips or waits for, because of your coins, your activity allowed, a stop loss too far
-from the price or your adds per call, and each coin the exchange does not list. Here both entries are cut to your cap of
+from its price or your add rule, and each coin the exchange does not list. Here both entries are cut to your cap of
 $300 per position (see [How following works](../following.md)).
 
 ## 5. Try the safety switches

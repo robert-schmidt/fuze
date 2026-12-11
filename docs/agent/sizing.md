@@ -5,13 +5,13 @@ with `fuze limits`.
 
 ## The idea
 
-The signal carries no size. It gives, per coin, our call if there is one: long or short, how sure we are of it (its
-confidence, from 0.50 to 1), and where its take profit and stop loss rest. Our account trades the call at its own size;
-your agent never copies that size. Your agent decides how much to put on it from
-your own settings, so an agent on $200 and an agent on $200,000 follow the same calls, each at its own size.
+The signal carries no size. It gives, per coin, our algorithm's call if there is one: long or short, how sure it is
+(its confidence, from 0.50 to 1), the price it opened at and where its take profit and stop loss are from that price.
+Your agent decides how much to put on it from your own settings, so an agent on $200 and an agent on $200,000 follow
+the same calls, each at its own size. Our own account is a public example: it runs this same agent with the standard
+settings.
 
-The setting is your **risk per trade**: how much of your balance one entry loses if the price goes from where it is
-opened to the call's stop loss.
+The setting is your **risk per trade**: how much of your balance one entry loses over the call's stop distance.
 
 ## How one entry is sized
 
@@ -19,20 +19,23 @@ opened to the call's stop loss.
 entry value = risk_per_trade% × your balance ÷ distance to the stop loss × confidence factor × horizon factor
 ```
 
-- **Distance to the stop loss:** from the price when the agent opens to the call's stop loss, as a share of the price.
-  A stop 1% away gives an entry worth 100 times your risk. It is never counted as less than 0.5%, so a stop that rests
-  very close to the price never makes a huge entry; the caps below bound the rest.
-- **Confidence factor:** 1 at confidence 0.50, rising in a straight line to 2 at 0.60 and above (1.5 at 0.55). Our own
-  account takes more leverage on a surer call in the same way.
+- **Distance to the stop loss:** the call's, from its price to its stop loss, as a share of its price. Your agent's own
+  stop loss rests at that distance from its own entry, so one entry risks your risk per trade at its stop. A stop 1%
+  away gives an entry worth 100 times your risk. It is never counted as less than 0.5%, so a stop that rests very close
+  never makes a huge entry; the caps below bound the rest.
+- **Confidence factor:** 1 at confidence 0.50, rising in a straight line to 2 at 0.60 and above (1.5 at 0.55).
 - **Horizon factor:** 1 at horizon 1, smaller above it (half at 10). See [Limits: Horizon](limits.md#horizon).
-- **Distance to the stop loss** at a horizon above 1: the agent's own stop loss rests m times as far from our entry as
-  ours (m = 10 at horizon 10); the distance counted is the one from the price to that stop loss, divided by m. An entry
+- **Distance to the stop loss** at a horizon above 1: the agent's own stop loss rests m times as far from the call's
+  price as the call's (m = 10 at horizon 10); the distance counted is the one from the price to that stop loss, divided by m. An entry
   opened after a wait or a bounce therefore keeps the full width and risks the same share of your balance at its stop.
 
 | Setting | Flag | Range | Default |
 |---|---|---|---|
 | Risk per trade | `--risk-per-trade` | 0.1 to 10 (percent of your balance) | 1 |
-| Adds per call | `--max-adds` | 0 to 10, whole numbers | 4 |
+| Adds per call | `--max-adds` | 0 to 10, whole numbers | 3 |
+| Add at a loss | `--add-at-loss` | on or off | on |
+| Add from this profit | `--add-from-bps` | 0 to 1,000 bps from its own average entry | 50 |
+| Moving stop | `--trail` | on or off | on |
 
 ## Worked examples on a $1,000 balance
 
@@ -51,11 +54,19 @@ At 0.5% risk per trade every entry is half these sizes; at 2%, twice.
 
 ## Adds
 
-When our account adds to a call it holds (its entries go from 1 to 2, and so on), your agent adds one entry too, sized
-the same way at that moment, up to your adds per call. With the standard 4, a call can hold five entries. With 0 the
-agent never adds. Adds happen at horizon 1 only: above it a position is held under its own take profit and stop loss
-and our adds do not change it. An agent that first sees a call after we added to it opens one entry, not one for each
-of ours.
+When our algorithm makes a call again while your agent holds it (its repeats go from 1 to 2, and so on), your agent
+may add one entry, sized the same way at that moment, up to your adds per call. Your add rule decides when:
+
+- **at a loss** (`--add-at-loss on`, the standard): the position is below its own average entry, or
+- **from your profit level** (`--add-from-bps 50`, the standard): the position is at least 50 bps (0.5%) in profit from
+  its own average entry.
+
+In between, from break even to +50 bps, nothing is added. These standards are the rules our own account runs. With the
+standard 3 adds, a call can hold four entries. With 0 the agent never adds. Adds happen at horizon 1 only: above it a
+position is held under its own take profit and stop loss and never added to. An agent that first sees a call made
+several times opens one entry, not one for each repeat. After an add in profit the stop loss is at least the new average
+entry; after an add at a loss the take profit and stop loss move out with it (see
+[How following works](following.md#5-take-profit-stop-loss-and-your-horizon)).
 
 ## Sizes are fixed when an entry is taken
 
@@ -121,6 +132,8 @@ fuze limits                          # shows your sizing and the worked example 
 fuze limits --risk-per-trade 0.5     # lowering: applies to the next entry
 fuze limits --risk-per-trade 2       # raising: asks you to type RAISE
 fuze limits --max-adds 0             # never add to a call
+fuze limits --add-at-loss off        # add only in profit, never to a losing position
+fuze limits --add-from-bps 80        # add in profit only from +80 bps
 ```
 
 ## Settings from an earlier agent
@@ -129,4 +142,6 @@ A `config.json` written by agent 0.10.x or earlier sized by a share of the balan
 had a risk allowed. It loads unchanged and is read this way: a share of the balance becomes a risk per trade of a tenth
 of it (10% becomes 1%, 100% becomes 10%, kept between 0.1 and 10), since our entries risked about a tenth of the share
 that followed them at our stop; a fixed amount takes the standard 1%. The risk allowed is dropped: the agent now works
-out each entry's risk itself. `fuze limits` shows the result; check it once after updating.
+out each entry's risk itself. A file from agent 0.13.x or earlier has no add rule or moving stop: they take the
+standard values (add at a loss or from +50 bps, moving stop on). `fuze limits` shows the result; check it once after
+updating.

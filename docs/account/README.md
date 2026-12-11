@@ -1,9 +1,9 @@
 # The account
 
 This page explains where FUZE's calls come from and how their results are kept. Our algorithm makes the
-calls; every call is traded first on our own account (one balance, short-term trades, one position per coin), so each
-one has a public, time-stamped result. The account is the calls' track record, not a position to copy: the signal
-publishes the calls, never the account's sizes, and each follower's agent decides by its own settings.
+calls. Our own account (one balance, short-term trades, one position per coin) is a public example: it runs this same
+agent with the standard settings, with a public, time-stamped result. The signal publishes the calls, never anything of
+the account, and each follower's agent decides by its own settings.
 
 ## What the account trades
 

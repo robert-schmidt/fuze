@@ -1,8 +1,10 @@
 """How big the agent's positions are. Pure functions, no I/O; used by follow, the CLI and the MCP server.
 
-The signal carries no size (protocol v4, owner 2026-12-06): a call says which coin, which side, how sure we are, where
-its take profit and stop loss rest. The agent sizes each entry itself (entry_units):
-  risk_per_trade% of the counted balance is what one entry loses if the price goes from here to the call's stop loss,
+The signal carries no size (protocol v5, owner 2026-12-06 and 2026-12-11): a call says which coin, which side, how sure
+our algorithm is, the price it opened at and its take profit and stop loss. The agent sizes each entry itself
+(follow.entry_units):
+  risk_per_trade% of the counted balance is what one entry loses over the call's stop distance (its stop loss from its
+  price, the distance the agent's own stop rests from its own entry),
   times the confidence factor (1 at confidence 0.50, rising to 2 at 0.60 and above, as our own leverage does),
   times the horizon's size factor (follow.widen: 1 at horizon 1, half at 10, where the stop rests ten times as far).
 Then the caps (fit): `max_position_usd` on any one coin, the highest leverage Lighter allows on that coin's market ×
@@ -28,7 +30,9 @@ EXAMPLE = {"confidence": 0.55, "stop": 0.01}  # the worked example: a call at co
 MAX_LEVERAGE = {"BTC": 50.0, "ETH": 50.0, "HYPE": 20.0, "LIT": 5.0, "SOL": 25.0}
 # Headroom: the price moves between sizing and the fill, and a small loss must not bring maintenance margin near
 MARGIN_USE = 0.9  # the margin of all positions together stays within 90% of the counted balance
-LABELS = {"risk_per_trade": "risk per trade", "max_adds": "adds per call", "max_position_usd": "cap per position", "max_x": "exposure cap", "max_balance_usd": "balance ceiling",
+LABELS = {"risk_per_trade": "risk per trade", "max_adds": "adds per call", "add_at_loss": "add at a loss",
+          "add_from_bps": "add from this profit", "trail": "moving stop",
+          "max_position_usd": "cap per position", "max_x": "exposure cap", "max_balance_usd": "balance ceiling",
           "daily_loss_frac": "daily loss stop",
           "stale_flat_min": "close after no signal for", "coins": "coins",
           "activity_min": "lowest activity allowed", "activity_max": "highest activity allowed",
@@ -113,6 +117,12 @@ def fmt(name: str, value) -> str:
         return f"{value:g}% of the balance at the stop loss"
     if name == "max_adds":
         return "never adds" if value == 0 else f"up to {value} add{'s' if value > 1 else ''} per call"
+    if name == "add_at_loss":
+        return "yes" if value else "no, never to a losing position"
+    if name == "add_from_bps":
+        return f"{value:+g} bps from the average entry"
+    if name == "trail":
+        return "on: the stop loss climbs once in profit and never moves back" if value else "off"
     if name == "max_position_usd":
         return "no cap" if value is None else f"${value:,.0f}"
     if name == "max_balance_usd":
@@ -135,15 +145,38 @@ def horizon_words(cfg) -> str:
     from fuze.follow import widen
     h = cfg.get("horizon", 1)
     if h == 1:
-        return ("Horizon: 1, scalper. Each call is held as our account holds it, under our take profit and stop loss "
-                "as they move: the agent adds when we add (up to your adds per call), turns when we turn, and closes "
-                "when we close.")
+        return ("Horizon: 1, scalper. Each call is held under its take profit and stop loss, at the call's distances "
+                "from your own average entry: the agent adds by your add rule when our algorithm repeats the call, "
+                "moves its stop by your moving stop, turns when the call turns, and closes when the call ends.")
     m, f = widen(h)
     return (f"Horizon: {h} of 10, {'slow' if h == 10 else 'between scalper and slow'}. A trade opens on our signal at "
-            f"{f:.0%} of the size, with its take profit and stop loss {m:.1f} times as far from our entry as ours "
-            f"(a 1% stop becomes {m:g}%), and is held until one of them fills, whatever our account does: it does "
-            f"not add, and an opposite call does not turn it. A full stop loss costs {m * f:.1f} times what it does at "
+            f"{f:.0%} of the size, with its take profit and stop loss {m:.1f} times as far from the call's price as "
+            f"the call's (a 1% stop becomes {m:g}%), and is held until one of them fills, whatever the call does: it "
+            f"does not add, and an opposite call does not turn it. A full stop loss costs {m * f:.1f} times what it does at "
             f"horizon 1.").replace(f"{m:g}%", f"{m:.1f}%")
+
+
+def add_words(cfg) -> str:
+    """The add rule in plain words."""
+    if not cfg["max_adds"]:
+        return "The agent never adds to a position."
+    lo = cfg["add_from_bps"]
+    when = (f"when its position is at a loss, or at least {lo:g} bps in profit from its own average entry"
+            if cfg["add_at_loss"] else f"only when its position is at least {lo:g} bps in profit from its own "
+                                       "average entry, never at a loss")
+    return (f"When our algorithm makes a call again, the agent adds one entry, sized the same way, {when}; in "
+            "between it adds nothing. Horizon 1 only. After an add in profit the stop loss is at least the new "
+            "average entry; after an add at a loss the take profit and stop loss move out with the average.")
+
+
+def trail_words(cfg) -> str:
+    """The moving stop in plain words."""
+    if not cfg["trail"]:
+        return ("Moving stop: off. The stop loss stays at the call's distance from your average entry (at least "
+                "that entry after an add in profit).")
+    return ("Moving stop: on. Once a position is 50 bps in profit from its own average entry, its stop loss keeps "
+            "25 bps of profit; at 80 bps it keeps 50; then every 30 bps further it keeps 30 more. It never moves "
+            "back. Horizon 1 only.")
 
 
 def activity_words(cfg) -> str:
@@ -163,8 +196,8 @@ def describe(cfg, bal: float) -> list:
     return [f"Risk per trade: {r:g}%. An entry loses about {r:g}% of your balance if its stop loss fills, at "
             f"confidence 0.50; at 0.60 or more twice that, {2 * r:g}%. The signal carries no size: the agent sizes "
             "each entry from this, the call's stop loss and your balance.",
-            f"Adds per call: {fmt('max_adds', cfg['max_adds'])}. When our account adds to a call, the agent adds one "
-            "entry too, sized the same way, while it follows that call at horizon 1.",
+            f"Adds per call: {fmt('max_adds', cfg['max_adds'])}. {add_words(cfg)}",
+            trail_words(cfg),
             f"Largest position on one coin: {fmt('max_position_usd', cap)}.",
             f"Most you hold across coins: {cfg['max_x']:g} times your balance.",
             f"Daily loss stop: {cfg['daily_loss_frac']:.0%} of the balance in a UTC day closes everything.",
@@ -174,7 +207,7 @@ def describe(cfg, bal: float) -> list:
             f"Coins: {', '.join(cfg['coins'])}. Any other coin is not opened, and what is held of it is closed.",
             activity_words(cfg),
             *([f"Short-term wait: {cfg['scalp_wait']:g}%. A call is opened only once the price has moved "
-               f"{cfg['scalp_wait']:g}% against it from our entry (a short after a bounce up, a long after a "
+               f"{cfg['scalp_wait']:g}% against it from the call's price (a short after a bounce up, a long after a "
                "dip). A call that reaches its take profit or stop loss first is never opened."]
               if cfg.get("scalp_wait") else []),
             example(cfg, bal)]
@@ -184,6 +217,12 @@ def raised(cur, new, bal: float) -> list:
     """Names of the settings whose change lets the agent take more risk. Anything listed needs the user's
     typed confirmation in a terminal; the MCP server refuses it outright."""
     up = [k for k in ("risk_per_trade", "max_adds", "max_x", "daily_loss_frac") if new[k] > cur[k]]
+    if new["add_at_loss"] and not cur["add_at_loss"]:  # adds to a losing position too
+        up.append("add_at_loss")
+    if new["add_from_bps"] < cur["add_from_bps"]:  # adds sooner
+        up.append("add_from_bps")
+    if cur["trail"] and not new["trail"]:  # a position in profit may give it all back
+        up.append("trail")
     for k in ("max_position_usd", "max_balance_usd", "stale_flat_min"):  # None (no cap, never) is the riskiest
         if cur.get(k) is not None and (new.get(k) is None or new[k] > cur[k]):
             up.append(k)

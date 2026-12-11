@@ -66,8 +66,11 @@ An opposite call does not close the position and does not open the other side. O
 keeps its stop and target. Over 2023 to 2026, reversing on an opposite signal lost about 13 bps more than holding, and
 closing early made no measurable difference. See [What the tests found](../../research/findings.md).
 
-## In the account
+## In your agent
 
-Every add is part of the coin's one short-term trade, and the signal publishes the trade with its adds. A follower at
-horizon 1 follows them; a follower at a slower horizon holds the size it opened with (see
-[Limits: Horizon](../../agent/limits.md#horizon)).
+The signal publishes the call, never this account's entries: each time our algorithm makes the same call again, the
+call's `repeats` rises by one. Each agent then decides from its own add rule whether to add to its own position. The
+standard rule is this page's: at a loss, or from +50 bps from its own average entry, nothing in between, with the take
+profit and stop loss set again from its own new average entry. You can change each part with `fuze limits` (see
+[Sizing: Adds](../../agent/sizing.md#adds)). A follower at a slower horizon never adds and holds the size it opened with
+(see [Limits: Horizon](../../agent/limits.md#horizon)).

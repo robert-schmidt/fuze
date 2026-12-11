@@ -59,7 +59,7 @@ def test_status_shows_sizing_in_plain_words(fuze_home):
     st = call("status")
     text = " ".join(st["sizing"])
     assert "Risk per trade: 1%." in text and "opens $1,500 of Bitcoin" in text
-    assert (st["risk_per_trade"], st["max_adds"], st["horizon"]) == (1.0, 4, 1)
+    assert (st["risk_per_trade"], st["max_adds"], st["horizon"]) == (1.0, 3, 1)
 
 
 def test_lower_limits_lowers_risk_per_trade_adds_and_caps_only(fuze_home):
@@ -85,6 +85,17 @@ def test_lower_limits_lowers_risk_per_trade_adds_and_caps_only(fuze_home):
     assert (cfg["risk_per_trade"], cfg["max_adds"], cfg["max_position_usd"]) == (0.5, 0, 200.0)
 
 
+def test_lower_limits_makes_the_add_rule_stricter_only(fuze_home):
+    config.save(dict(config.DEFAULTS))
+    assert call("lower_limits", add_at_loss=False, add_from_bps=80.0)["add_at_loss"] is False
+    for raise_ in ({"add_at_loss": True}, {"add_from_bps": 60.0}, {"trail": False}):
+        with pytest.raises(ToolError, match="--add-at-loss on|--add-from-bps 60|--trail off"):
+            call("lower_limits", **raise_)
+    assert call("lower_limits", trail=True)["trail"] is True
+    cfg = config.load()
+    assert (cfg["add_at_loss"], cfg["add_from_bps"], cfg["trail"]) == (False, 80.0, True)
+
+
 @pytest.mark.parametrize("old", ["percent", "fixed_usd", "risk_allowed", "size_mode"])
 def test_the_retired_sizing_arguments_are_refused(fuze_home, old):
     config.save(dict(config.DEFAULTS))
@@ -99,7 +110,7 @@ def test_no_tool_switches_the_mode_the_horizon_or_removes_a_cap():
     tools = {t.name: t for t in asyncio.run(build().list_tools())}
     props = set(tools["lower_limits"].input_schema["properties"])
     assert props == {"risk_per_trade", "max_adds", "max_position_usd", "max_x", "daily_loss_frac", "max_balance_usd",
-                     "coins", "activity_min", "activity_max"}
+                     "coins", "activity_min", "activity_max", "add_at_loss", "add_from_bps", "trail"}
     assert not any(k in t.input_schema.get("properties", {}) for t in tools.values() for k in ("size_mode", "horizon"))
 
 
@@ -145,12 +156,12 @@ def test_switches_without_an_agent_in_the_folder_are_errors(fuze_home):
 
 def test_status_shows_our_calls_what_the_agent_aims_for_and_what_is_held_in_dollars(fuze_home):
     config.save(dict(config.DEFAULTS))
-    btc = {"coin": "BTC", "id": 3, "side": "short", "confidence": 0.55, "entries": 1, "entry": 58000.0, "tp": 57400.0,
+    btc = {"coin": "BTC", "id": 3, "side": "short", "confidence": 0.55, "repeats": 1, "px": 58000.0, "tp": 57400.0,
            "sl": 58500.0, "opened": 0.5}
     config.write_json(fuze_home / "status.json", {
         "t": 0, "account": {"balance": 1000.0, "positions": {}, "brackets": {}}, "min_change_usd": 20.0,
         "wanted": {"BTC": -17 / 58000, "ETH": 0.0},
-        "signal": {"v": 4, "rev": 5, "state": "live", "source": "paper", "why": "", "prices": {"BTC": 58000.0,
+        "signal": {"v": 5, "rev": 5, "state": "live", "source": "paper", "why": "", "prices": {"BTC": 58000.0,
                    "ETH": 1600.0}, "activity": {"BTC": 40}, "calls": [btc]}})
     st = call("status")
     btc_row = next(r for r in st["positions_usd"] if r["coin"] == "BTC")

@@ -3,6 +3,36 @@
 What changed in each version of the FUZE agent. Every new version asks for a new testnet rehearsal (`fuze rehearse`)
 before mainnet unlocks on a computer again; the entries say whether it changes how orders are sent.
 
+## 0.14.0 (11 December 2026)
+
+This version reads version 5 of the signal and changes which orders are sent, so it asks for a new testnet rehearsal
+before mainnet. The signal now carries our algorithm's calls and nothing of any account (owner, 11 December 2026: "the
+signal should be agent agnostic"); your agent decides everything else itself, with our own account's rules as the
+standard settings. Our own account is a public example: it runs this same agent with the standard settings.
+
+- **Signal version 5** (`/v5/signal`, `/v5/stream`). Each call has its price when it opened (`px`), the take profit and
+  stop loss it set then (fixed for the call), and how many times our algorithm has made it (`repeats`), in place of our
+  account's entries and average entry. A message of version 4 or earlier is refused in plain words. See
+  [the protocol](docs/PROTOCOL.md).
+- **Its own take profit and stop loss.** At horizon 1 they rest at the call's distances from your own average entry,
+  as the exchange shows it, not at our account's prices. After an add in profit the stop loss is at least the new
+  average entry; after an add at a loss both move out with the average.
+- **The add rule**, new settings `add_at_loss` (standard on) and `add_from_bps` (standard 50, 0 to 1,000): when the
+  call is made again, the agent adds one entry, up to `max_adds`, when its position is at a loss or at least that many
+  bps in profit from its own average entry; nothing in between. `fuze limits --add-at-loss off`, `--add-from-bps 80`.
+- **The moving stop**, new setting `trail` (standard on): once 50 bps in profit from its own average entry the stop loss
+  keeps 25 bps, at 80 keeps 50, then 30 more every 30 bps; it never moves back. The pair is placed again only when its
+  levels change. `fuze limits --trail off`.
+- **Adds per call: standard 3** (was 4), so a call holds at most 4 entries, as our own account's (owner, 11 December
+  2026: "same rules as ours"). A new config (`fuze init`) gets 3.
+- Above horizon 1 the wider pair is measured from the call's price; such a position still never adds.
+- Updating: a saved config keeps its own `max_adds`: `fuze init` writes every setting to `config.json`, so a config
+  made with the old standard still says 4 and keeps 4 adds (5 entries). `fuze limits --max-adds 3` sets the new
+  standard (a lower value, no `RAISE`). A saved config gets the three new settings at their standard values; a position held on a call that is
+  still open stays as it is: the first version 5 message adds nothing and trades nothing, and its take profit and stop
+  loss are placed again at its own levels. Through `lower_limits` an AI tool can turn `add_at_loss` off, raise
+  `add_from_bps` and turn `trail` on; the opposite is a raise.
+
 ## 0.13.2 (6 December 2026)
 
 This version changes which orders are sent at a horizon above 1: the agent's own take profit and stop loss now rest m

@@ -7,17 +7,18 @@
 **F**utures signals, **U**ser-side, **Z**ero-custody **E**xecution.
 
 FUZE publishes signed trading calls on Bitcoin, Ether, HYPE, LIT and Solana (SOL) perpetual futures. Each call is
-one coin, long or short, with a confidence from 0.50 to 1, its entries, its average entry, its take profit and its stop
-loss, and never an amount.
+one coin, long or short, with a confidence from 0.50 to 1, the price it opened at, the take profit and stop loss it set
+then, and how many times our algorithm has made it; never an amount, and nothing of any account.
 
-Our algorithm makes the calls. Every call is traded first on our own account (practice money at a real
-exchange's prices for now), so each one has a public result, with its orders time-stamped in a Bitcoin block. The
-account is the calls' track record, not a position to copy.
+Our algorithm makes the calls. Our own account is a public example: it runs this same agent with the standard settings
+(practice money at a real exchange's prices for now), so its result is public, with its orders time-stamped in a
+Bitcoin block.
 
-This agent never copies our position or our size. It checks every message against a key built into its code, reads
-each call, and decides on **your** account, by **your** settings, whether to open, add, turn or close, and how big:
-each entry is sized from your risk per trade, inside your limits, at your horizon (from 1, the scalper, which adds,
-turns and closes with each call, to 10, slow, which holds it longer under a take profit and stop loss further out).
+This agent checks every message against a key built into its code, reads each call, and decides on **your** account,
+by **your** settings, whether to open, add, turn or close, how big, and where its own take profit and stop loss rest:
+each entry is sized from your risk per trade, inside your limits, at your horizon (from 1, the scalper, which holds
+each call at its distances from your own entry, adds by your add rule and closes when the call ends, to 10, slow,
+which holds it longer under a take profit and stop loss further out).
 Nobody else holds your keys or your money. No promise of profit: the calls can lose, and so can you.
 
 **Vibe trading, with your limits.** Tell your AI coding tool (Claude Code, Codex, GitHub Copilot, Cursor and others),
@@ -36,8 +37,8 @@ The first three are on [fuze.trade](https://fuze.trade), updated every few secon
 
 <p align="center"><a href="https://fuze.trade"><img src=".github/readme/site-home.png" alt="The fuze.trade homepage: a signed crypto futures signal you follow with your own keys" width="100%"></a></p>
 
-**The calls' track record.** Every call as our own account traded it: its side, its confidence, its take profit and
-stop loss, our size and its result so far, with every order time-stamped in a Bitcoin block. Practice money for now, at
+**Our own account, the public example.** It runs this same agent with the standard settings: each position with its
+side, its confidence, its take profit and stop loss, its size and its result so far, with every order time-stamped in a Bitcoin block. Practice money for now, at
 a real exchange's prices.
 
 <p align="center"><a href="https://fuze.trade/#account"><img src=".github/readme/site-account.png" alt="The account right now: open positions with size, entry, take profit, stop loss, risk and result" width="100%"></a></p>
@@ -65,15 +66,15 @@ including order matching and liquidations" (https://lighter.xyz). A standard acc
 orders (https://docs.lighter.xyz/trading/trading-fees.md).
 
 Start in simulation, then testnet with small sizes, and watch it; mainnet after that. The signal server is
-https://fuze.trade (`/v4/signal`, `/v4/stream`; agent 0.11.0 and later read version 4, and earlier versions are no
-longer served); the code is at https://github.com/robert-schmidt/fuze.
+https://fuze.trade (`/v5/signal`, `/v5/stream`; agent 0.14.0 and later read version 5; version 4 stays served for
+agents 0.11.0 to 0.13.x); the code is at https://github.com/robert-schmidt/fuze.
 
 ## Three modes
 
 The signal is the same in every mode: per coin, our call, with no size. Because each agent sizes from its own balance,
-any mode follows any of our accounts (`source` in the signal: our practice account `paper`, `testnet` or `mainnet`). When
-your mode risks more real money than the account you follow, for example real money following our practice account,
-`fuze status`, `fuze check` and the MCP `status` tool say so in plain words.
+any mode follows the calls, whichever mode our own account runs in (`source` in the signal: `paper`, `testnet` or
+`mainnet`). When your mode risks more real money than our account, for example real money while our account trades
+practice money, `fuze status`, `fuze check` and the MCP `status` tool say so in plain words.
 
 | | simulation | testnet | mainnet |
 |---|---|---|---|
@@ -253,9 +254,9 @@ keyring, `ui.json` (the local page's port while `fuze ui` runs), and for the rep
 `--port` picks another, `--open` opens your browser). It shows, live, whether the agent is running, paused or stopped
 and since when, and what it aims for and why; the mode, with real money impossible to miss; your balance, today's
 result and the margin in use; each position with its size, margin, entry, price, result, entries, the take profit and
-stop loss it has placed, its horizon and what it loses at its stop; our calls (side, confidence, entries, take profit,
-stop loss, activity) and what your agent does with each; the signal (state, revision, age, signature check, which of
-our accounts it comes from); your settings and how much of today's loss stop is used; recent orders with explorer links
+stop loss it has placed, its horizon and what it loses at its stop; our calls (side, confidence, repeats, price, take
+profit, stop loss, activity) and what your agent does with each; the signal (state, revision, age, signature check, the
+mode our own account runs in); your settings and how much of today's loss stop is used; recent orders with explorer links
 in testnet and mainnet; the setup checks; whether keys are "set" or "missing". A **?** next to each term explains it.
 It works without `fuze run` and says so; then it reads the public signal itself.
 
@@ -269,27 +270,29 @@ where a key is stored. Links lead to [fuze.trade](https://fuze.trade) (our publi
 ## How following works
 
 1. Every message is checked in this order: the key is pinned in this code and the signature is valid; protocol
-   version 4 (a message of an earlier version is refused; a coin this agent does not know is checked like the others,
+   version 5 (a message of an earlier version is refused; a coin this agent does not know is checked like the others,
    then ignored and named once in the log); its time stamp `ts` is later than the last one accepted (kept on disk in
    `guard.json`, so a restart cannot be replayed); it has not expired (a message lives at most 60 s after `ts`) and is
    not more than 30 s in the future. Then every field is checked for type and range. Anything that fails is dropped.
    See [docs/PROTOCOL.md](docs/PROTOCOL.md).
-2. The agent acts when a call changes (a new revision: a call opened, added, moved its take profit or stop loss, or
-   closed), on the first message after it starts, when your position no longer matches what it last set, and when
+2. The agent acts when a call changes (a new revision: a call opened, was made again, or ended), when the moving stop
+   of a position reaches its next step, on the first message after it starts, when your position no longer matches what it last set, and when
    your limits change: `fuze limits` or the MCP tool `lower_limits` apply your caps to what you hold within seconds, on
    the same revision, and a new risk per trade to the next entry. It never trades because the price moved: a size is
    fixed when each entry is taken.
 3. For each coin among your `coins`, the agent decides on its own:
    - **open** a call it does not hold, with one entry;
-   - **add** one entry when our account adds to the call, up to your `max_adds` (standard 4, horizon 1 only);
+   - **add** one entry when our algorithm makes the call again (its `repeats` rises), up to your `max_adds` (standard 3, so at most 4 entries,
+     horizon 1 only), when your position is at a loss (`add_at_loss`, standard on) or at least `add_from_bps` in
+     profit from its own average entry (standard 50); in between it adds nothing;
    - **turn** when a new call is on the other side (horizon 1): cancel the take profit and stop loss, close with a
      reduce-only order, then open the new side;
-   - **close** when our call ends (horizon 1).
+   - **close** when the call ends (horizon 1).
 
    A coin not among your coins is closed and never opened. With an activity allowed narrower than the standard 0 to
    100 (`activity_min`, `activity_max`), a call opened at an activity outside it is skipped whole; nothing is closed
-   because of activity. If our stop loss is on the wrong side of the price or more than 1.5% away, or our take profit
-   is on the wrong side, a call is not opened and an add not followed. `fuze status` says each skip in plain words.
+   because of activity. If the price is already past the call's stop loss or take profit, or the call's stop loss is
+   more than 1.5% from its price, a call is not opened and a repeat adds nothing. `fuze status` says each skip in plain words.
 4. Each entry is sized from your **risk per trade** (see [How big are my positions](#how-big-are-my-positions)), then
    the position is cut to your cap per position and to the highest leverage Lighter allows on its coin times your
    balance (BTC and ETH 50, HYPE 20, LIT 5, SOL 25 on 6 December 2026, read from Lighter's market list), then the total
@@ -301,12 +304,15 @@ where a key is stored. Links lead to [fuze.trade](https://fuze.trade) (our publi
 5. Each call held gets its own take profit and stop loss for the whole position, one pair per coin (on Lighter:
    resting on the exchange), placed again after an add. Your **horizon** (1 to 10, standard 1) decides where the pair
    rests and how long the position is held:
-   - at 1, the scalper, it is our take profit and stop loss, moved when we move them; adds and turns are followed and
-     the position closes when ours does;
-   - above 1 the agent opens on our call at a smaller size, with its own take profit and stop loss further out, and
-     holds the position until one of them fills, whatever our account does after; our next call on that coin is not
-     followed meanwhile. At horizon 10 the pair rests ten times as far as ours and the size is half: our stop 1% and
-     take profit 1.5% become 10% and 15%, and a full stop loss costs 5 times what it does at horizon 1.
+   - at 1, the scalper, the pair rests at the call's distances from your own average entry. After an add in profit the
+     stop loss is at least the new average entry; after an add at a loss both move out with the average. The moving
+     stop (`trail`, standard on): once 50 bps in profit its stop loss keeps 25 bps, at 80 keeps 50, then 30 more every
+     30 bps, never back. Turns are followed and the position closes when the call ends;
+   - above 1 the agent opens on our call at a smaller size, with its own take profit and stop loss further from the
+     call's price, and holds the position until one of them fills, whatever the call does after; it never adds, and
+     our next call on that coin is not followed meanwhile. At horizon 10 the pair rests ten times as far as the call's
+     and the size is half: a stop 1% and take profit 1.5% become 10% and 15%, and a full stop loss costs 5 times what
+     it does at horizon 1.
 
    Anything no pair covers rests under an emergency stop 20% from the price, which the agent moves with the price and
    which fills only when the agent is off, paused or without a live signal.
@@ -324,20 +330,22 @@ the default) and later with `fuze limits`:
 entry value = risk per trade × your balance ÷ distance to the stop loss × confidence factor × horizon factor
 ```
 
-The distance to the stop loss is never counted under 0.5%. The confidence factor is 1 at confidence 0.50, rising to 2
+The distance to the stop loss is the call's, from its price, never counted under 0.5%. The confidence factor is 1 at confidence 0.50, rising to 2
 at 0.60 and above. The horizon factor is 1 at horizon 1, half at 10.
 
 | Setting | Flag | What it does | With $1,000, a Bitcoin call at confidence 0.55, stop loss 1% away |
 |---|---|---|---|
 | Risk per trade | `--risk-per-trade 1` (0.1 to 10 percent, standard 1) | what one entry loses at its stop loss, at confidence 0.50 | $1,500 of Bitcoin; a full stop loss loses $15. At 0.5%: $750 |
-| Adds per call | `--max-adds 4` (0 to 10, standard 4) | one entry more each time our account adds, up to this many; 0 never adds | up to five entries |
+| Adds per call | `--max-adds 3` (0 to 10, standard 3) | one entry more when our algorithm makes the call again, by your add rule, up to this many; 0 never adds | up to four entries |
+| Add rule | `--add-at-loss on`, `--add-from-bps 50` (0 to 1,000) | add at a loss, or once at least this many bps in profit from your own average entry; nothing in between | |
+| Moving stop | `--trail on` (or `off`) | once 50 bps in profit the stop loss keeps 25, at 80 keeps 50, then 30 more every 30 bps | |
 | Cap per position (optional) | `--max-position-usd 300` (10 to 1,000,000, or `off`) | no coin above $300 | $300 instead of $1,500 |
 | Exposure cap | `--max-x 3` (0.1 to 25) | everything together at most 3 times your **real** balance | at most $3,000 across coins |
 | Daily loss stop | `--daily-loss 10` (percent, 1 to 50) | if the balance falls 10% in a UTC day, everything closes until the next UTC day | |
-| Horizon | `--horizon 1` (1 to 10, standard 1) | 1, the scalper: each call held as ours. Higher: a smaller size (half at 10) under a take profit and stop loss further out (ten times ours at 10), held until one fills | at horizon 10: $752, its stop loss 10% away |
+| Horizon | `--horizon 1` (1 to 10, standard 1) | 1, the scalper: each call held at its distances from your own entry. Higher: a smaller size (half at 10) under a take profit and stop loss further out (ten times the call's at 10), held until one fills | at horizon 10: $752, its stop loss 10% away |
 | Coins | `--coins BTC,ETH` (or `all`, standard) | only these coins are followed; any other is closed | |
 | Activity allowed | `--activity-min 30`, `--activity-max 100` (0 to 100, standard 0 and 100) | the agent opens a call only when the activity its coin had when it opened is in this range | |
-| Short-term wait | `--scalp-wait 0.3` (0 to 10 percent, standard 0) | a call opens only once the price has moved this far against it from our entry | |
+| Short-term wait | `--scalp-wait 0.3` (0 to 10 percent, standard 0) | a call opens only once the price has moved this far against it from the call's price | |
 
 A position is the sum of its entries, each fixed when taken. When a cap cuts a coin's position, its take profit and
 stop loss are sized to what is held. More in [docs/agent/sizing.md](docs/agent/sizing.md).
@@ -347,16 +355,19 @@ stop loss are sized to what is held. More in [docs/agent/sizing.md](docs/agent/s
 | Setting | Range | Default | Meaning |
 |---|---|---|---|
 | `risk_per_trade` | 0.1 – 10 percent | 1 | what one entry loses if its stop loss fills, at confidence 0.50 (twice that at 0.60 and above) |
-| `max_adds` | 0 – 10 | 4 | entries added when our account adds to a call, horizon 1 only; 0 never adds |
+| `max_adds` | 0 – 10 | 3 | entries added when our algorithm makes a call again, horizon 1 only; 0 never adds |
+| `add_at_loss` | true or false | true | an add may go into a position below its own average entry |
+| `add_from_bps` | 0 – 1,000 | 50 | an add goes into a position in profit only from this many bps from its own average entry |
+| `trail` | true or false | true | the moving stop: 50 bps in profit keeps 25, 80 keeps 50, then 30 more every 30 bps; never back |
 | `max_position_usd` | off, or 10 – 1,000,000 | off | largest position on one coin, in dollars |
 | `max_x` | 0.1 – 25 | 3 | most you hold across coins, as a multiple of your balance |
 | `max_balance_usd` | off, or 10 and up | off | balance ceiling: the agent counts no more than this as your balance, whatever the account holds |
 | `daily_loss_frac` | 1% – 50% | 10% | if the balance falls this much in a UTC day, close everything until the next UTC day |
 | `stale_flat_min` | off, or minutes | off | close everything after this long without a live signal |
-| `horizon` | 1 – 10 | 1 | 1, the scalper: each call held as our account holds it. Higher: opened at a smaller size (half at 10) under its own take profit and stop loss further out (ten times ours at 10) and held until one fills. A new horizon applies to the next calls |
+| `horizon` | 1 – 10 | 1 | 1, the scalper: each call held at its distances from your own average entry. Higher: opened at a smaller size (half at 10) under its own take profit and stop loss further out (ten times the call's at 10) and held until one fills. A new horizon applies to the next calls |
 | `coins` | among BTC, ETH, HYPE, LIT, SOL | all five | the coins followed; any other is wanted at 0 |
 | `activity_min`, `activity_max` | 0 – 100, the lowest not above the highest | 0 and 100 | the activity allowed: a coin's activity score (how busy its market is now against its own last six days) when a call opened must be in this range for the agent to open it. Nothing held is closed because of it. The standard opens at any activity |
-| `scalp_wait` | 0 – 10 percent | 0 | open a call only once the price has moved this far against it from our entry |
+| `scalp_wait` | 0 – 10 percent | 0 | open a call only once the price has moved this far against it from the call's price |
 
 `fuze limits` shows them with the worked example at your current balance. Lower any time: `fuze limits
 --risk-per-trade 0.5` (from the next entry), `fuze limits --max-position-usd 300` (a running agent cuts what you hold
@@ -436,8 +447,8 @@ holds a mainnet key.**
 ## Risks
 
 - The signal is our calls, made by our algorithm, and your agent decides on them by your own settings (risk
-  per trade, adds, horizon, coins, activity allowed). Your result is your own and can be better or worse than the calls'
-  track record on our account. When the calls lose, the ones your agent followed lose too.
+  per trade, adds, horizon, coins, activity allowed). Your result is your own and can be better or worse than our own
+  account's, which runs this same agent with the standard settings. When the calls lose, the ones your agent followed lose too.
 - Most scalping rules we have tested lose money after trading costs. Past results promise nothing about the future.
 - Futures use leverage. You can lose everything you put in, and faster than you expect.
 - Software, servers, exchanges and networks fail. Limits and stop losses reduce losses; they do not prevent them.

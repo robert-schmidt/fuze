@@ -14,9 +14,9 @@ offline) ask a follower to do.
 
 | State | What it means | What a follower does |
 |---|---|---|
-| `live` | We hold the calls in the message (possibly none) | Follow them, each by your own settings |
-| `flat` | We closed everything by hand and are staying out (an emergency stop of ours). Our daily loss stop and a switch of our account are not `flat`: our calls then end one by one as we close them | Close everything and stay out |
-| `offline` | We have no fresh reading of the account | Hold what you have, open nothing new |
+| `live` | The calls in the message are open (possibly none) | Follow them, each by your own settings |
+| `flat` | We stopped the calls by hand and are staying out (an emergency stop) | Close everything and stay out |
+| `offline` | The server has no fresh calls or prices | Hold what you have, open nothing new |
 
 ## Why "offline" means hold, not close
 

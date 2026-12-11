@@ -8,7 +8,8 @@ One code path for every mode. The order step follows these rules on every venue:
     sends it again;
   - reductions are reduce-only and every market order has a worst price (venue.SLIP_ADD / SLIP_REDUCE);
   - each call the agent holds rests under its own take profit and stop loss on the venue (one pair per coin), sized to
-    the position, never larger than it nor on the other side of it, re-placed when its size or levels change or it is
+    the position, never larger than it nor on the other side of it; at horizon 1 they are set from the average entry
+    the venue shows after the order (follow.own_levels); re-placed when its size or levels change or it is
     PAIR_AGE_S old (Lighter lets an order rest 28 days) and cancelled before any order that closes or turns it; if the
     venue does not show them after placing, it is closed;
   - an order that opens or adds on Lighter first sets its market to the highest leverage Lighter allows, cross margin
@@ -36,8 +37,8 @@ from pathlib import Path
 
 from fuze import __version__
 from fuze.config import LIMITS, ensure_home, load, read_json, write_json
-from fuze.follow import GUARD_AGE_S, GUARD_FRAC, STALE_S, decide, guard_plan, migrate, min_change, utc_day
-from fuze.protocol import COINS, NAMES, PATHS, PINNED, Guard
+from fuze.follow import GUARD_AGE_S, GUARD_FRAC, STALE_S, decide, guard_plan, migrate, min_change, own_levels, utc_day
+from fuze.protocol import COINS, NAMES, PATHS, PINNED, Guard, call_of
 from fuze.sizing import counted
 from fuze.venue import LeverageRefused, open_venue, tx_link
 
@@ -110,7 +111,7 @@ class Agent:
 
     # --- network -----------------------------------------------------------------------------
     def stream(self, stop: threading.Event):
-        """Yield each `data:` event of /v3/stream as text."""
+        """Yield each `data:` event of the signal's stream (PATHS[1]) as text."""
         req = urllib.request.Request(self.server + PATHS[1], headers={**self.headers, "Accept": "text/event-stream"})
         with self.http.open(req, timeout=20) as r:
             data = []
@@ -230,6 +231,12 @@ class Agent:
         except Exception:
             return {}
 
+    def entries(self) -> dict:
+        """Each held coin's average entry as the venue showed it at its last read: where the agent's own take profit and
+        stop loss are measured from (follow.own_levels), and what a fill is measured against (_found_fills)."""
+        return {c: b["entry"] for c, b in self.book().items()
+                if isinstance(b, dict) and isinstance(b.get("entry"), (int, float)) and b["entry"] > 0}
+
     def step(self, now: float, flags: dict) -> str:
         """Read the account, settle an order left in flight, decide, trade. Returns the reason in plain words."""
         self.read_ok, prev = False, self.acct
@@ -249,7 +256,8 @@ class Agent:
             return (f"An order did not fill in full; the next try is in {self.memory['retry_at'] - now:.0f} s, "
                     "sized from a new account read.")
         cfg = self.cfg
-        d = decide(self.signal, self.received_at, now, self.acct, cfg, flags, self.memory)
+        d = decide(self.signal, self.received_at, now, {**self.acct, "entries": self.entries()}, cfg, flags,
+                   self.memory)
         self.memory, self.notes = d.memory, []
         if d.act:
             try:
@@ -270,8 +278,7 @@ class Agent:
                               f"{MISS_WAIT_S:g} s.")
         # each coin's average entry at the end of the step: what a take profit or stop loss that fills before the next
         # read is measured against (_found_fills), also across a restart
-        self.memory["entries"] = {c: b["entry"] for c, b in self.book().items()
-                                  if isinstance(b, dict) and isinstance(b.get("entry"), (int, float)) and b["entry"] > 0}
+        self.memory["entries"] = self.entries()
         return " ".join([d.reason] + self.notes)
 
     def keep_guards(self, now: float, flags: dict) -> None:
@@ -475,9 +482,19 @@ class Agent:
             ref = d.px.get(c) or ex.price(c)
             filled = self.trade(c, want[c], ref)
             if br:
-                self.protect(br, ref)
+                self.protect(self.relevel(br), ref)
             if not filled and self.aside.get(c, 0) <= now:
                 break  # not filled in full: no further orders now
+
+    def relevel(self, br: dict) -> dict:
+        """A call held at horizon 1 rests at its own levels from the average entry the venue shows now, after this
+        step's order: decide() set them from the price before it (follow.own_levels; the moving stop it kept)."""
+        c = br["coin"]
+        cur, k, e = (self.memory.get("calls") or {}).get(c), call_of(self.signal, c), self.entries().get(c)
+        if br.get("h", 1) > 1 or not (cur and k and e and k["id"] == br["id"] == cur["id"]):
+            return br
+        tp, sl, _ = own_levels(k, cur, e)
+        return {**br, "tp": tp, "sl": sl}
 
     def protect(self, br: dict, ref) -> None:
         """Rest the coin's take profit and stop loss for its call: at most what is held, only on the side held.

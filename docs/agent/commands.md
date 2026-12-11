@@ -39,7 +39,10 @@ fuze init [--risk-per-trade RISK_PER_TRADE] [--max-adds MAX_ADDS]
 | Option | Meaning |
 |---|---|
 | `--risk-per-trade` | 0.1 to 10 percent, standard 1: what one entry loses if its stop loss fills, at confidence 0.50 (twice that at 0.60 or more); the agent sizes each entry from it (see [Sizing](sizing.md)) |
-| `--max-adds` | 0 to 10, standard 4: when our account adds to a call, the agent adds one entry too, up to this many (horizon 1 only); 0 never adds |
+| `--max-adds` | 0 to 10, standard 3 (at most 4 entries): when our algorithm makes a call again, the agent may add one entry, by the add rule below, up to this many (horizon 1 only); 0 never adds |
+| `--add-at-loss` | on or off, standard on: an add may go into a position below its own average entry |
+| `--add-from-bps` | 0 to 1,000, standard 50: an add goes into a position in profit only from this many bps from its own average entry; nothing in between |
+| `--trail` | on or off, standard on: the moving stop. Once 50 bps in profit from its own average entry the stop loss keeps 25 bps, at 80 keeps 50, then 30 more every 30 bps; never back |
 | `--max-position-usd` | Largest position on one coin in dollars, or `off` |
 | `--max-x` | Most you hold across coins, times your balance |
 | `--max-balance-usd` | Balance ceiling: the most of the account the agent counts as your balance, or `off` |
@@ -47,8 +50,8 @@ fuze init [--risk-per-trade RISK_PER_TRADE] [--max-adds MAX_ADDS]
 | `--coins` | The coins to follow, among BTC, ETH, HYPE, LIT, SOL: `BTC,ETH`, or `all` (standard) |
 | `--activity-min` | 0 to 100, standard 0: the agent opens a call only when its coin's activity score was at or above this when we opened it (see [Limits](limits.md#activity-allowed)) |
 | `--activity-max` | 0 to 100, standard 100: ... and at or under this; not under `--activity-min` |
-| `--scalp-wait` | 0 to 10 percent, standard 0: open a call only once the price has moved this far against it from our entry (see [Limits](limits.md#the-short-term-wait)) |
-| `--horizon` | 1 to 10, standard 1: 1 is the scalper (each call held as our account holds it: added to, turned and closed with ours); higher rests the take profit and stop loss further from our entry, up to 10 times ours at 10, at a smaller size (half at 10), and holds the position until one of them fills (see [Limits](limits.md#horizon)) |
+| `--scalp-wait` | 0 to 10 percent, standard 0: open a call only once the price has moved this far against it from the call's price (see [Limits](limits.md#the-short-term-wait)) |
+| `--horizon` | 1 to 10, standard 1: 1 is the scalper (each call held at its distances from your own average entry, added to by your add rule, turned and closed with the call); higher rests the take profit and stop loss further from the call's price, up to 10 times the call's at 10, at a smaller size (half at 10), and holds the position until one of them fills (see [Limits](limits.md#horizon)) |
 | `--yes` | Ask no questions; use the flags and the safe defaults |
 | `--confirm RAISE` | Confirms a raise without typing it, when you asked your AI tool to make it |
 | `--force` | Replace an existing config (raising anything asks you to type `RAISE`, or takes `--confirm RAISE`) |

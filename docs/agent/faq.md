@@ -36,8 +36,9 @@ in its log, so a coin added later never stops the agent; a newer agent trades it
 **How big are my trades?**
 You choose your risk per trade: how much of your balance one entry loses if its stop loss fills (standard 1%, from 0.1
 to 10). The agent sizes each entry from it and the call's stop loss: with $1,000 at 1% and a stop loss 1% away, an
-entry is $1,000 of the coin at confidence 0.50, twice that at 0.60 or more. When our account adds to a call, your agent
-adds one entry, up to your adds per call (standard 4). See [Sizing](sizing.md).
+entry is $1,000 of the coin at confidence 0.50, twice that at 0.60 or more. When our algorithm makes a call again, your
+agent adds one entry if its position is at a loss or at least 50 bps in profit from its own average entry, up to your
+adds per call (standard 3, so at most 4 entries). See [Sizing](sizing.md).
 
 **What is the confidence?**
 Each call carries one, from 0.50 to 1: how sure the call that opened it, or last added to it, was. Our account takes
@@ -51,8 +52,9 @@ them fills, and does not open the long. See [How following works](following.md#3
 
 **Scalper or slow?**
 That is your horizon, from 1 to 10, asked at `fuze init` and changed with `fuze limits --horizon N`. At 1, the scalper
-and the standard, your agent holds each call as our account does: it adds, turns and closes with it. Higher, it opens
-on our call at a smaller size, with its own take profit and stop loss further out (ten times ours and half the size at
+and the standard, your agent holds each call under its own take profit and stop loss at the call's distances from your
+own average entry, adds by your add rule, turns when the call turns and closes when it ends. Higher, it opens on our
+call at a smaller size, with its own take profit and stop loss further out (ten times the call's and half the size at
 10), and holds it until one of them fills; a full stop loss then costs more (5 times at 10), so raising the horizon
 asks you to type `RAISE`. A new horizon applies to the next calls. Nothing we measured says one horizon does better. See
 [Limits: Horizon](limits.md#horizon).
@@ -75,7 +77,8 @@ some countries; check yours.
 
 **Why does my position differ from the account's?**
 It is sized from your own balance and risk per trade, not from ours. Your fills also come at a different moment and
-price, your caps can cut it, your adds per call can stop short of ours, and changes under the larger of $10 and 2% of
+price, its own take profit and stop loss rest at the call's distances from your own entry, your caps can cut it, your
+add rule decides each add, and changes under the larger of $10 and 2% of
 your balance are skipped. `fuze status` shows per coin what the agent aims for and what you hold. See [How following works](following.md).
 
 **I lowered a limit. When does my position shrink?**

@@ -36,7 +36,7 @@ def realer_note(mode: str, source: str | None) -> str:
     if source not in SOURCE_RANK or RANK.get(mode, 0) <= SOURCE_RANK[source]:
         return ""
     yours = {"testnet": "test money", "mainnet": "REAL money"}[mode]
-    return (f"You follow with {yours} on Lighter {mode}, while the account you follow trades "
+    return (f"You follow with {yours} on Lighter {mode}, while our own account, the public example, trades "
             f"{SOURCE_NAMES[source]}. Its results cost it {'nothing' if source == 'paper' else 'only test money'}; "
             f"yours are {yours}. The calls are the same in every mode: your agent sizes each one from your own "
             f"balance and settings.")
