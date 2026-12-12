@@ -3,6 +3,15 @@
 What changed in each version of the FUZE agent. Every new version asks for a new testnet rehearsal (`fuze rehearse`)
 before mainnet unlocks on a computer again; the entries say whether it changes how orders are sent.
 
+## 0.14.2 (12 December 2026)
+
+This version changes only what the log says; the orders sent are the same as 0.14.1's.
+
+- When a call ends, the log says so: "LIT: call 166 ended; its position is closed." 0.14.1 closed the position with no
+  reason given.
+- A stop loss or take profit that filled is no longer logged as "Resync: the held position no longer matched what we
+  last set". That line is kept for a position changed outside the agent.
+
 ## 0.14.1 (12 December 2026)
 
 This version changes which orders are sent, so it asks for a new testnet rehearsal before mainnet. Found in our own

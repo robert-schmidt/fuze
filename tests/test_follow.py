@@ -97,6 +97,13 @@ def test_the_call_leaving_the_signal_closes_it():
     d2 = run(sig(seq=2, rev=2, call=None), pos=dict(d.targets), brackets={"BTC": 7}, memory=placed(d))
     assert d2.act and d2.targets["BTC"] == 0.0 and d2.brackets == {} and d2.memory["calls"] == {}
     assert d2.parts == {"BTC": ("scalp", 1.5)}  # the report: what the closing position risked
+    assert "Bitcoin: call 7 ended; its position is closed." in d2.reason
+
+
+def test_a_fired_stop_is_not_called_a_resync():
+    d = run(sig())
+    d2 = run(sig(seq=2), pos={"BTC": 0.0, "ETH": 0.0}, brackets={}, memory=placed(d))  # its stop loss filled
+    assert "Resync" not in d2.reason and "already closed at its stop loss or take profit" in d2.reason
 
 
 def test_resync_when_position_changed_outside():

@@ -377,8 +377,11 @@ def decide(signal, received_at, now, account, cfg, flags, memory) -> Decision:
         m["day"], m["day_start"] = today, real
     m.setdefault("live_at", now)
     prots, done = dict(m.get("prots") or {}), dict(m.get("done") or {})
+    fired = set()  # coins whose pair fired since the last step: why what is held changed, not a resync
     for c, p in prots.items():
         if shown.get(c) != p["id"]:  # its stop loss or take profit fired (or it was cancelled on the exchange)
+            if done.get(c) != p["id"]:
+                fired.add(c)
             done[c] = p["id"]  # the entry stays in `prots` until the order step cancels whatever is left of the pair
     m["prots"], m["done"] = prots, done
 
@@ -420,8 +423,8 @@ def decide(signal, received_at, now, account, cfg, flags, memory) -> Decision:
     m["min_change"] = tol
     px = dict(signal["prices"])
     last = m.get("set") or {}
-    drift = any(abs(held.get(c, 0.0) - last.get(c, 0.0)) * px.get(c, 1.0) > (tol if c in px else 1e-9)
-                for c in COINS)
+    drift = {c for c in COINS
+             if abs(held.get(c, 0.0) - last.get(c, 0.0)) * px.get(c, 1.0) > (tol if c in px else 1e-9)}
     limits = {k: cfg.get(k) for k in LIMITS}
     same = m.get("rev") == rev
     changed = same and m.get("limits") not in (None, limits)  # `fuze limits` or the MCP tool changed them
@@ -442,7 +445,7 @@ def decide(signal, received_at, now, account, cfg, flags, memory) -> Decision:
     notes = []
     if changed:
         notes.append("Your limits changed: the caps apply now, the rest to the next entry.")
-    elif same and drift:
+    elif same and drift - fired:
         notes.append("Resync: the held position no longer matched what we last set.")
     calls, skipped = followed(signal, cfg, account.get("absent") or (), held, opened)
     notes += skipped
@@ -464,6 +467,8 @@ def decide(signal, received_at, now, account, cfg, flags, memory) -> Decision:
             units[c] = cur["units"] = prots[c]["units"]
             continue
         if cur and (not k or k["id"] != cur["id"]):  # the call it followed ended, or a new one replaced it (a turn)
+            if held.get(c) and call_of(signal, c) is None:
+                notes.append(f"{NAMES[c]}: call {cur['id']} ended; its position is closed.")
             mine.pop(c)
             cur = None
         if not k:
