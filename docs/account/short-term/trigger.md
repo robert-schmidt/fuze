@@ -1,25 +1,25 @@
 # What triggers a look
 
-This page explains when the short-term book considers a trade at all. It does not watch every tick: it waits for a
+This page explains when our algorithm considers a call at all. It does not watch every tick: it waits for a
 particular kind of candle.
 
 ## The trigger: a busy 5-minute candle
 
 A **candle** summarises the price over a fixed period: where it opened, its high, its low, where it closed, and how much
-traded (the volume). The short-term book watches Bitcoin's 5-minute candles. When a candle **closes** with about
+traded (the volume). Our algorithm watches each coin's 5-minute candles. When a candle **closes** with about
 **1.5 times the average volume of the 20 candles before it**, that candle is a **trigger**.
 
 The idea behind it: a burst of volume means many traders acted at once. Something happened, and it is worth a look.
 
 ## How often
 
-Roughly 50 triggers a day, more on busy days and fewer at weekends. Over February 2023 to October 2026 there were about
+On Bitcoin, roughly 50 triggers a day, more on busy days and fewer at weekends. Over February 2023 to October 2026 there were about
 68,000 of them; that history is what the tests on [What the tests found](../../research/findings.md) use.
 
 ## What a trigger is not
 
-A trigger is not a trade. Most triggers end in "skip". It only means the decider is asked, with a fresh snapshot of the
-market, whether to trade now.
+A trigger is not a call. Most triggers end in "skip". It only means the decider is asked, with a fresh snapshot of the
+market, whether to call a side now.
 
 ## What the trigger candle carries
 

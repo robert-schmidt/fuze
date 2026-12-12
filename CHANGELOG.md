@@ -33,6 +33,11 @@ standard settings. Our own account is a public example: it runs this same agent 
   loss are placed again at its own levels. Through `lower_limits` an AI tool can turn `add_at_loss` off, raise
   `add_from_bps` and turn `trail` on; the opposite is a raise.
 
+Followed since 12 December 2026, with no new version: each call is our algorithm's own, opened at Lighter's mid price
+with a take profit and stop loss fixed for its whole life, and ended by them, after 8 hours, or after an hour for a
+losing burst; the record and the real-money lock count the calls' own results. Our own account runs this agent with
+the standard settings on practice money. See [the protocol](docs/PROTOCOL.md).
+
 ## 0.13.2 (6 December 2026)
 
 This version changes which orders are sent at a horizon above 1: the agent's own take profit and stop loss now rest m

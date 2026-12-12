@@ -1,13 +1,15 @@
 # Proof of results
 
-This page explains how each trade record is time-stamped on the Bitcoin blockchain, so it cannot be changed later
-without it showing, and how you can check one yourself. It covers our own account's trades and, since 6 December 2026,
-the trades that agents report while they run in simulation ([below](#an-agents-simulation-trades)).
+This page explains how each call and trade record is time-stamped on the Bitcoin blockchain, so it cannot be changed
+later without it showing, and how you can check one yourself. It covers our algorithm's calls (since 12 December 2026),
+our previous account's trades (until 12 December 2026), and the trades that agents report while they run in simulation
+(since 6 December 2026, [below](#an-agents-simulation-trades)), our own account's included.
 
 ## What is stamped
 
-Since 5 November 2026, every trade record is written when the trade opens and again when it closes. Each record is
-chained to the one before it (it includes a fingerprint of the previous record), and each one is time-stamped with
+Since 12 December 2026, a record is written when each of our algorithm's calls opens and again when it ends; from
+5 November to 12 December 2026 the same was done for every trade of our account. Each record is chained to the one
+before it (it includes a fingerprint of the previous record), and each one is time-stamped with
 **OpenTimestamps**, a free public service that anchors a fingerprint of a file in a Bitcoin transaction.
 
 The result:
@@ -19,10 +21,13 @@ The result:
 The Advanced view on fuze.trade says whether every record since the start is chained and stamped, and shows a warning if
 not.
 
-## How to check a trade
+## How to check a call or a trade
 
-1. On [fuze.trade](https://fuze.trade), open the Advanced view, then **Closed trades**.
-2. In the **Proof** column of a trade, download its record (`open` or `close`) and its stamp (`stamp`).
+1. Find its fingerprint: for a call, `proof.open.proof` or `proof.end.proof` in `https://fuze.trade/v1/record` (see
+   [Balance and test periods](balance.md)); for a trade of our previous account, the **Proof** column of
+   **Closed trades** in the Advanced view on [fuze.trade](https://fuze.trade).
+2. Download the record, `https://fuze.trade/proof/<fingerprint>.json`, and its stamp, the same address ending in
+   `.json.ots`.
 3. Drop both files on [opentimestamps.org](https://opentimestamps.org/). It shows the Bitcoin block that confirms the
    time.
 
@@ -30,10 +35,10 @@ A tick next to the stamp means it is already confirmed in a Bitcoin block. A fre
 
 ## What a proof does and does not show
 
-It shows the record was not changed after it was stamped. It does not show the trade was a good idea, and for a practice
-account it does not show a real exchange filled it: practice trades never reach an exchange, so they have no exchange
-transaction. When the account trades on an exchange, each order also has a public transaction on that exchange's
-explorer.
+It shows the record was not changed after it was stamped. It does not show the call or the trade was a good idea. A
+call carries no money, and for a practice account it does not show a real exchange filled it: practice trades never
+reach an exchange, so they have no exchange transaction. When an account trades on an exchange, each order also has a
+public transaction on that exchange's explorer.
 
 ## An agent's simulation trades
 

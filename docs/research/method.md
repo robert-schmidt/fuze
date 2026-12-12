@@ -1,6 +1,6 @@
 # How we test
 
-This page describes the standard an idea has to meet before it may change how the account trades. Most ideas fail it;
+This page describes the standard an idea has to meet before it may change how our algorithm calls. Most ideas fail it;
 that is the point.
 
 ## The rules of a test

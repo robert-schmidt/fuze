@@ -38,7 +38,7 @@ Where each of these comes from is on [Data sources](../../data/README.md).
 | Answer | Meaning |
 |---|---|
 | Action | Long, short or skip, now |
-| Confidence | Its probability, 0 to 1, that the take profit is hit before the stop loss. It must be at least 0.5 to trade, and it sets the leverage of a new position (see [Leverage and size](leverage-size.md)) |
+| Confidence | Its probability, 0 to 1, that the take profit is hit before the stop loss. It must be at least 0.5 to trade, and it becomes the call's confidence, which each agent sizes from (see [Size and leverage](leverage-size.md)) |
 | Stop level, target level | Prices: the level whose loss proves the trade wrong, and the level it expects to be reached within hours |
 | p_up | Its probability that Bitcoin is higher 15 minutes from now. Graded afterwards, to measure calibration |
 | Risk off | A halt on all new entries, for danger only: a liquidation cascade against the trade, a cross-asset shock, an economic release within 10 minutes, stale data |
@@ -61,12 +61,14 @@ The answer comes back in a fixed structure, so the code can read it without gues
 
 ## What the code does with the answer
 
-The AI never places an order. The trading code reads its answer and applies the account's own rules:
+The AI never places an order. The code reads its answer:
 
-- a named level is moved into the allowed range, and a stop is never more than 1% from the average entry
+- a named level is moved into the allowed range, and a stop is never more than 1% from the price it is measured from
   (see [The bracket](bracket.md));
-- the confidence is turned into leverage on a fixed scale, and the margin is a fixed share of the balance;
 - an answer that arrives too late is not chased.
+
+Until 11 December 2026 its answers traded our previous account, which turned the confidence into leverage and put up a
+fixed share of its balance as margin (see [Our previous account](../netting.md)).
 
 The AI usually answers within 15 to 60 seconds, so the entry comes 20 to 60 seconds after the snapshot.
 

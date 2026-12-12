@@ -10,8 +10,9 @@ This page defines the terms used in these docs, in alphabetical order.
 | Balance | The account's value, including open positions |
 | bps (basis points) | Hundredths of a percent. 100 bps = 1% |
 | Bracket | The take profit and stop loss set around a trade |
+| Burst | A call against the slow trend, made when the last 24 hours, the last hour and the last 15 minutes all moved its way. Its stop loss is at 0.8 of the usual distance, and it ends 60 minutes after it opened if it is losing then |
 | Call | What the signal publishes per coin: the side our algorithm calls (long or short), its confidence, the price it opened at, the take profit and stop loss it set then, and how many times it has been made (`repeats`). Never a size, nothing of any account |
-| Confidence | A call's own measure of how sure it was, from 0.50 to 1. Our account takes 20x leverage at 0.50, up to 40x at 0.60 and above, and the agent sizes the same way. Not a probability of winning |
+| Confidence | A call's own measure of how sure it was, from 0.50 to 1. An agent's entry at 0.60 and above is twice its size at 0.50. Not a probability of winning |
 | Candle | A summary of the price over a fixed period: open, high, low, close and volume |
 | Cross margin | All positions share one margin pool, the whole balance |
 | Drawdown | A fall from a previous high in the balance |
@@ -22,10 +23,10 @@ This page defines the terms used in these docs, in alphabetical order.
 | Exposure cap (`max_x`) | The most the agent may hold across coins, as a multiple of your balance |
 | Fear & Greed index | A daily 0 to 100 reading of crypto market mood |
 | Flatten | Close everything and stay out |
-| Horizon | Your agent's setting from 1 (scalper) to 10 (slow): how far each position's take profit and stop loss rest from the price (up to 10 times ours), at what size (down to half), and whether the position adds, turns and closes with ours (1) or is held until its own take profit or stop loss fills (above 1) |
+| Horizon | Your agent's setting from 1 (scalper) to 10 (slow): how far each position's take profit and stop loss rest from the price (up to 10 times the call's), at what size (down to half), and whether the position adds, turns and closes with the call (1) or is held until its own take profit or stop loss fills (above 1) |
 | Funding | A payment between longs and shorts every hour that keeps a perpetual's price near the spot price. On Lighter it is "fully peer-to-peer with no fees taken by the exchange" and capped at 4% per 8 hours (0.5% an hour) (https://docs.lighter.xyz/trading/funding.md) |
 | Leverage | How many times bigger a position is than the margin set aside for it |
-| Lighter | A decentralized exchange for perpetual futures, built as a zero-knowledge rollup on Ethereum. A standard account pays no trading fee on regular orders; TWAP, advanced orders and RFQ cost 1 bp, and funding and the spread are paid as anywhere (https://docs.lighter.xyz/trading/trading-fees.md). The account's main exchange and where the agent trades in its testnet and mainnet modes |
+| Lighter | A decentralized exchange for perpetual futures, built as a zero-knowledge rollup on Ethereum. A standard account pays no trading fee on regular orders; TWAP, advanced orders and RFQ cost 1 bp, and funding and the spread are paid as anywhere (https://docs.lighter.xyz/trading/trading-fees.md). The calls are priced at its mid price, and the agent trades there in its testnet and mainnet modes |
 | Liquidation | The exchange closing positions by force because the account's margin ran out. Lighter does it in stages on the mark price: below the maintenance margin it cancels the account's open orders and closes its positions at any price, taking up to 1% as a fee for its insurance fund; below the lower close-out margin the fund takes the positions over; when the fund cannot, positions on the other side are cut (auto-deleveraging) (https://docs.lighter.xyz/trading/liquidations-and-llp-insurance-fund.md) |
 | Long / short | A position that gains when the price rises / falls |
 | Mainnet | The real exchange, with real money |
@@ -38,10 +39,10 @@ This page defines the terms used in these docs, in alphabetical order.
 | Paper (practice money) | Simulated trading at real prices, with no money at stake |
 | Perpetual future (perp) | A futures contract with no expiry that tracks the coin's price |
 | Placebo | A deliberately meaningless version of a signal, used to check that a test result is not noise |
-| Proven trade | A trade whose opening and closing records are both time-stamped in a Bitcoin block (OpenTimestamps); mainnet stays locked until more than half of FUZE's proven trades have won |
+| Proven call | One of our algorithm's calls, counted from 12 December 2026, whose opening and end are both time-stamped in a Bitcoin block (OpenTimestamps); it won when it ended above its price for a long, below it for a short. Mainnet stays locked until more than half of FUZE's proven calls have won (the agent's messages say "proven trades"). Until 12 December 2026 the count was over our previous account's trades |
 | Rehearsal | The agent's testnet run that opens, protects and closes the smallest position, required before mainnet |
 | Reduce-only | An order that can only shrink a position, never open or grow one |
-| Revision (`rev`) | The signal's counter that rises only when a call opens, adds, moves its take profit or stop loss, or closes, or the state changes |
+| Revision (`rev`) | The signal's counter that rises only when a call opens, is made again, or ends, or the state changes |
 | Risk per trade | Your agent's setting: how much of your balance one entry loses if its stop loss fills, at confidence 0.50 (standard 1%). The agent sizes every entry from it |
 | Scalp | A short-term trade with a take profit and a stop loss, held minutes to hours |
 | Shadow | Running alongside, logged and graded, without trading |
@@ -52,6 +53,6 @@ This page defines the terms used in these docs, in alphabetical order.
 | Take profit | An order that closes a trade when the price reaches a target in its favour |
 | Testnet | An exchange's test version, with test money |
 | Turn | Closing a position and opening the other side on the same coin: at horizon 1 the agent cancels the take profit and stop loss, closes with a reduce-only order, then opens |
-| Trigger | A 5-minute candle that closes on unusually high volume, which makes the short-term book take a look |
+| Trigger | A 5-minute candle that closes on unusually high volume, which makes our algorithm take a look |
 | VWAP | The day's average price weighted by volume |
-| x | A position's value divided by the balance. Negative is short. The account's pages and the agent's reports use it; the signal carries no size |
+| x | A position's value divided by the balance. Negative is short. The agents' reports use it; the signal carries no size |

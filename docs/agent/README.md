@@ -2,8 +2,8 @@
 
 This page introduces the FUZE agent: the open-source program that reads FUZE's signed calls and decides on your own
 account, by your own settings, whether to open, add, turn or close, and how big; and the MCP server your AI coding tool
-uses to watch and control it. The agent never copies our account's position or size: our account is the calls' track
-record.
+uses to watch and control it. The agent never copies any account's position or size: the calls carry none. Our own
+account is a public example: it runs this same agent with the standard settings.
 
 ## Two programs in one package
 
@@ -27,7 +27,7 @@ time of writing), and, if you use one, your AI tool's subscription.
 |---|---|---|---|
 | `simulation` (default) | A simulated $1,000 account on your computer | None | On from the start |
 | `testnet` | Lighter's test exchange | Test money | Your testnet API key, then `fuze mode testnet` |
-| `mainnet` | Lighter | **Real** | Locked on each machine until that machine passed `fuze rehearse` on testnet, for each new version, and until more than half of FUZE's proven trades have won |
+| `mainnet` | Lighter | **Real** | Locked on each machine until that machine passed `fuze rehearse` on testnet, for each new version, and until more than half of FUZE's proven calls have won |
 
 > **Warning:** start in simulation, then testnet with small sizes, and watch it. Mainnet comes after that, with only
 > money you can afford to lose.

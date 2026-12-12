@@ -19,8 +19,8 @@ the loss is the cost.
 | Hours, sessions, weekdays, expiries, central-bank days | 83 variants | Nothing persists |
 | Funding rates | 198 variants | Extremes do not predict direction |
 | Stops and targets at chart levels | About 70 exit variants on 70,000 candles | None beat the fixed 1.5% / 1% / 8-hour bracket per trade |
-| Moving the stop once a trade is in profit | Over 60 variants on 32,890 trades, 2023 to 2026 | None adds money (0 to 2 bps a trade less); trades closing in profit rise from 43% to between 50% and 76%. The account uses one as a rule: see [The bracket](../account/short-term/bracket.md) |
-| Adding entries to a position | 3 years of calls replayed on an account, 2023 to 2026; 138 added entries on the practice account | An added entry earns the same per dollar as a first entry: adding changes the size, not the quality. Adding at any small profit made the worst month about a third deeper than adding from 50 bps. The account now adds only from 50 bps in profit, never to a losing position |
+| Moving the stop once a trade is in profit | Over 60 variants on 32,890 trades, 2023 to 2026 | None adds money (0 to 2 bps a trade less); trades closing in profit rise from 43% to between 50% and 76%. The agent's moving stop (`trail`, standard on) is one: see [The bracket](../account/short-term/bracket.md#each-agents-own-bracket) |
+| Adding entries to a position | 3 years of calls replayed on an account, 2023 to 2026; 138 added entries on the practice account | An added entry earns the same per dollar as a first entry: adding changes the size, not the quality. Adding at any small profit made the worst month about a third deeper than adding from 50 bps. The standard add rule adds from 50 bps in profit and, since 11 December 2026, also at a loss; adding at a loss was not part of this test |
 | Reversing on an opposite signal | Graded by signal strength | Reversing lost about 13 bps more than holding |
 | Market regime (bull, bear, volatility, mood) | 68,000 triggers by regime | Every regime loses on both sides |
 | Day-scale warnings and pauses after stops | 13 flags, several pause rules | None passes; a pause only loses less by trading less |
@@ -62,7 +62,7 @@ Rule: every 4 hours, the average sign of the 14, 30 and 60-day returns, sized by
 - Weaknesses: its lookbacks sit on a peak of past results, Bitcoin and Ether were picked after another coin failed, and
   over the last three years the result is not statistically solid.
 
-Since 6 December 2026 the account no longer holds it: an exchange account holds one position per coin, and the slow
+Since 6 December 2026 it is no longer held: an exchange account holds one position per coin, and the slow
 position and the short-term trades kept netting against each other (see
 [The slow trend position](../account/trend.md#why-it-stopped)).
 

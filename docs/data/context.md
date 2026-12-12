@@ -8,7 +8,7 @@ calendar, market mood, and a few daily flow readings. Apart from the economic ca
 | Source | What it is | How it is used |
 |---|---|---|
 | Economic calendar (a public weekly feed of scheduled releases) | Dates, times and expected impact of releases such as US inflation or jobs data | No new short-term entry within 10 minutes of a high-impact release |
-| Fear & Greed index (alternative.me) | A daily 0 to 100 reading of crypto market mood | Paced the [slow trend](../account/trend.md), which the account no longer holds since 6 December 2026; it changes no trade |
+| Fear & Greed index (alternative.me) | A daily 0 to 100 reading of crypto market mood | Paced the [slow trend](../account/trend.md), which holds no position since 6 December 2026; it changes no trade |
 
 ## Context only
 

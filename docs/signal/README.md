@@ -3,9 +3,9 @@
 This section explains what FUZE publishes: signed trading calls, every few seconds and at every change. It is free,
 public and read-only: anyone can read it, nobody needs an account, and reading it sends us nothing.
 
-Our algorithm makes the calls (see [The short-term trades](../account/short-term/README.md)). Our own account is a
-public example: it runs this same agent with the standard settings, with a public, time-stamped result (see
-[The public record](../record/README.md)). Your agent reads each call and decides by its own settings whether to open,
+Our algorithm makes the calls (see [The short-term calls](../account/short-term/README.md)), and each call's own
+result, time-stamped, is the public record (see [The public record](../record/README.md)). Our own account is a public
+example: it runs this same agent with the standard settings and follows the calls like any other agent. Your agent reads each call and decides by its own settings whether to open,
 add, turn or close, how big, and where its own take profit and stop loss rest.
 
 ## In one paragraph
@@ -48,7 +48,7 @@ The activity score says how busy a market is. It does not say how likely a trade
 | `https://fuze.trade/v5/signal` | The current message |
 | `https://fuze.trade/v5/stream` | A live stream (Server-Sent Events): the current message at once, then every new one |
 | `https://fuze.trade/v1/key` | The public key, for information only: never trust a key fetched from the server |
-| `https://fuze.trade/v1/record` | Unsigned public numbers for the website: balance, test period, balance curve, the short-term trades with their entries and time stamps |
+| `https://fuze.trade/v1/record` | Unsigned public numbers for the website: our algorithm's latest calls with their results and time stamps, the count behind the real-money lock, and the balance figures |
 
 Try it:
 

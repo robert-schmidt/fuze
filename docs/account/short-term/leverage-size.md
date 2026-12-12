@@ -1,47 +1,47 @@
-# Leverage and size
+# Size and leverage
 
-This page explains how big a short-term trade is: how much of the balance it sets aside (its margin), how much larger
-the position is (its leverage), and how the decider's confidence links the two.
+This page explains why a call has no size, and how an agent, our own account included, decides how big its position on
+a call is.
 
-## Three words
+## A call has no size
 
-- **Margin**: the part of the balance a trade sets aside to hold its position.
-- **Leverage**: how many times bigger the position is than its margin. A $1,300 position on $50 of margin is 26x.
-- **Size** (or position value): margin times leverage.
+A call carries its side, its confidence, its price and its take profit and stop loss: no amount, no leverage, no
+multiple of any balance. The same call serves an agent with $50 and one with $50,000. Each agent sizes it from its own
+settings, and our own account, the public example, does the same with the standard settings.
 
-## The rule
+## How an agent sizes an entry
 
-1. **Margin is a fixed share of the balance on every entry.** At the time of writing it is 5%. It has been 10% before
-   and may change.
-2. **Leverage comes from the confidence of the call that opens the position**, on a straight line: 20x at 0.50, 30x at
-   0.55, 40x at 0.60 and above, in whole numbers. Later entries keep the leverage of the first.
-3. **Our algorithm always answers 0.55**, so its trades open at 30x. The AI's calls have mostly sat between 0.51 and
-   0.58.
+```
+entry value = risk per trade × balance ÷ distance to the stop loss × confidence factor × horizon factor
+```
 
-| Confidence | Leverage | Position on a $1,000 balance at 5% margin ($50) |
+The distance to the stop loss is the call's, from its price to its stop loss (never counted under 0.5%). The confidence
+factor is 1 at confidence 0.50, rising in a straight line to 2 at 0.60 and above. The horizon factor is 1 at horizon 1.
+So a full stop loss on one entry costs the risk per trade at confidence 0.50, and up to twice that on a surer call.
+
+With the standard settings (risk per trade 1%, horizon 1) on a $1,000 balance, a call with its stop loss 1% away:
+
+| Confidence | Entry | If its stop loss fills |
 |---|---|---|
-| 0.50 | 20x | $1,000 (x = 1.0) |
-| 0.53 | 26x | $1,300 (x = 1.3) |
-| 0.55 | 30x | $1,500 (x = 1.5) |
-| 0.60 or more | 40x | $2,000 (x = 2.0) |
+| 0.50 | $1,000 (x = 1.0) | loses $10, 1% of the balance |
+| 0.55 (our algorithm's answer) | $1,500 (x = 1.5) | loses $15, 1.5% |
+| 0.60 or more | $2,000 (x = 2.0) | loses $20, 2% |
 
-A full position of five entries at 40x would be $10,000 on that $1,000 balance (x = 10), with $250 of margin.
+With all 3 standard adds a position on one call holds 4 entries; all coins together stay within the exposure cap,
+3 times the balance as standard. The caps, the worked examples and the other settings are on
+[Sizing](../../agent/sizing.md).
 
-## What a stop costs
+## Leverage
 
-A stop at 1% on a position of x = 1.3 costs about 1.3% of the balance, plus costs. On a full position of x = 10 it would
-cost about 10%. That is why the stop is never beyond 1% from the average entry (see [The bracket](bracket.md)).
+On Lighter an agent sets each market to the highest leverage Lighter allows there, in cross margin, and keeps the
+margin of all its positions together within 90% of its balance (on 6 December 2026: Bitcoin and Ether 50 times, HYPE
+20, LIT 5, Solana 25). The leverage decides how much of the balance a position holds as margin, not how big it is: at
+50 times, $1,500 of Bitcoin holds $30. See [Sizing: Leverage and margin on Lighter](../../agent/sizing.md#leverage-and-margin-on-lighter).
 
-## Reading it from the signal
-
-Since version 4 of the signal (6 December 2026) a call carries no size and no leverage: its side, its `confidence`,
-its number of `entries`, its average entry, take profit and stop loss. For a call with one entry the leverage follows
-from the confidence on the table above (0.53 is 26x: a position of x = 1.3 with 5% of the balance as margin). After an
-add the confidence is the add's, while the leverage stays that of the first entry. A follower's agent uses the
-confidence the same way for its own size (see [Sizing](../../agent/sizing.md)).
+Until 12 December 2026 our previous account sized differently: a fixed share of its balance as margin on each entry, at
+a leverage from the confidence (see [Our previous account](../netting.md)).
 
 ## Sizing is always a share of the balance
 
-There is no dollar limit on a position: every limit is a share of the balance. A larger balance trades larger
-positions, a smaller one smaller. A follower's agent sizes the same way on its own balance, from its own risk per
-trade: see [Sizing](../../agent/sizing.md).
+There is no dollar amount in a call and no dollar limit in the standard settings: every limit is a share of the
+balance. A larger balance trades larger positions, a smaller one smaller.

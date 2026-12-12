@@ -10,9 +10,10 @@ FUZE publishes signed trading calls on Bitcoin, Ether, HYPE, LIT and Solana (SOL
 one coin, long or short, with a confidence from 0.50 to 1, the price it opened at, the take profit and stop loss it set
 then, and how many times our algorithm has made it; never an amount, and nothing of any account.
 
-Our algorithm makes the calls. Our own account is a public example: it runs this same agent with the standard settings
-(practice money at a real exchange's prices for now), so its result is public, with its orders time-stamped in a
-Bitcoin block.
+Our algorithm makes the calls. Each call opens at Lighter's mid price with a take profit and stop loss fixed for its
+whole life, and ends at one of them, after 8 hours, or after an hour for a burst (a call against the slow trend) that
+is losing then; its opening and end are time-stamped in a Bitcoin block, and its own result is the public record. Our own account is a public example: it runs this same agent
+with the standard settings, on $1,000 of practice money since 12 December 2026, and reports like any agent.
 
 This agent checks every message against a key built into its code, reads each call, and decides on **your** account,
 by **your** settings, whether to open, add, turn or close, how big, and where its own take profit and stop loss rest:
@@ -37,9 +38,9 @@ The first three are on [fuze.trade](https://fuze.trade), updated every few secon
 
 <p align="center"><a href="https://fuze.trade"><img src=".github/readme/site-home.png" alt="The fuze.trade homepage: a signed crypto futures signal you follow with your own keys" width="100%"></a></p>
 
-**Our own account, the public example.** It runs this same agent with the standard settings: each position with its
-side, its confidence, its take profit and stop loss, its size and its result so far, with every order time-stamped in a Bitcoin block. Practice money for now, at
-a real exchange's prices.
+**Our own account, the public example.** It runs this same agent with the standard settings, on $1,000 of practice
+money since 12 December 2026: each position with its side, its confidence, its take profit and stop loss, its size and
+its result so far, with every trade time-stamped in a Bitcoin block.
 
 <p align="center"><a href="https://fuze.trade/#account"><img src=".github/readme/site-account.png" alt="The account right now: open positions with size, entry, take profit, stop loss, risk and result" width="100%"></a></p>
 
@@ -59,7 +60,7 @@ and your limits in plain words. The page only reads: every change is a command y
 |---|---|---|
 | `simulation` (default) | a simulated $1,000 account on your computer, no money | on from the start |
 | `testnet` | Lighter's test exchange, test money | your testnet API key (`fuze keys testnet`), then `fuze mode testnet` |
-| `mainnet` | Lighter, **real money** | locked on each machine until that machine passed `fuze rehearse` on testnet, for each new version, and while no more than half of FUZE's proven trades have won |
+| `mainnet` | Lighter, **real money** | locked on each machine until that machine passed `fuze rehearse` on testnet, for each new version, and while no more than half of FUZE's proven calls have won |
 
 Lighter describes itself as "a zero-knowledge rollup on top of Ethereum" that "generates ZK proofs of all operations
 including order matching and liquidations" (https://lighter.xyz). A standard account pays no trading fee on regular
@@ -79,7 +80,7 @@ practice money, `fuze status`, `fuze check` and the MCP `status` tool say so in 
 | | simulation | testnet | mainnet |
 |---|---|---|---|
 | Money | none | Lighter test money | **real** |
-| Needs | nothing | the `lighter` extra (below), a Lighter testnet account and API key | the same on mainnet, plus a passed testnet rehearsal on this machine, confirmed by Lighter testnet, and more than half of FUZE's proven trades won |
+| Needs | nothing | the `lighter` extra (below), a Lighter testnet account and API key | the same on mainnet, plus a passed testnet rehearsal on this machine, confirmed by Lighter testnet, and more than half of FUZE's proven calls won |
 | Switch to it | `fuze mode simulation` | `fuze mode testnet`, type `RAISE` | `fuze mode mainnet`, type `RAISE` and `REAL MONEY` |
 
 - **Choosing**: `fuze init` asks the mode (Enter keeps simulation). Later, `fuze mode` shows it and `fuze mode testnet`
@@ -102,8 +103,9 @@ practice money, `fuze status`, `fuze check` and the MCP `status` tool say so in 
   for a new rehearsal. `fuze mode mainnet` does not trust the record alone: it asks Lighter testnet whether those
   transactions exist, belong to your testnet account and key index, and are from the recorded time, and stays locked
   when testnet cannot confirm it (also when testnet is down).
-- **The record's lock**: mainnet also stays locked until more than half of FUZE's own proven trades have won. A proven
-  trade has its opening and its closing record time-stamped in a Bitcoin block. Every switch to mainnet (`fuze mode
+- **The record's lock**: mainnet also stays locked until more than half of FUZE's own proven calls have won. A proven
+  call is one of our algorithm's calls, counted from 12 December 2026, whose opening and end are both time-stamped in
+  a Bitcoin block; it won when it ended above its price for a long, below it for a short. Every switch to mainnet (`fuze mode
   mainnet`, `fuze go-live`, `fuze init`) reads `proven` from https://fuze.trade/v1/record and checks the count itself
   before it asks you anything; when the record cannot be read, mainnet stays locked. `fuze mode` and the homepage
   show the live count. An agent already in mainnet keeps running, and leaving mainnet always works.

@@ -1,26 +1,30 @@
 # The bracket: take profit, stop loss, time limit
 
-This page explains how every short-term trade ends. A **bracket** is the pair of exit orders set around a trade the
-moment it opens: a take profit above (for a long) and a stop loss below, or the other way round for a short.
+This page explains how every call ends. A **bracket** is the pair of exit levels set around a call the moment it opens:
+a take profit above (for a long) and a stop loss below, or the other way round for a short.
 
-## The three exits
+## The exits
 
-| Exit | What it does | Default distance |
+| Exit | What ends the call | Distance |
 |---|---|---|
-| **Take profit** | Closes the trade when the price reaches a target in its favour | 1.5% (150 bps) from the average entry |
-| **Stop loss** | Closes the trade when the price moves a set distance against it | 1% (100 bps) from the average entry, and never more; it [follows a trade that is in profit](#the-stop-follows-a-trade-that-is-in-profit) |
-| **Time limit** | Closes the trade at market if neither has been hit | 8 hours after the last entry |
+| **Take profit** | Lighter's mid price touches a target in its favour | 1.5% (150 bps) from the call's price |
+| **Stop loss** | Lighter's mid price touches a level against it | 1% (100 bps) from the call's price, and never more; a burst's at 0.8 of the distance |
+| **Time limit** | Neither has been touched | 8 hours after the call opened |
+| **Burst exit** | A burst (a call against the slow trend) is losing | 60 minutes after it opened, checked once |
 
-Whichever comes first ends the trade. The **average entry** is the average price of all the entries in the position
-(see [Adding to a position](adding.md)).
+Whichever comes first ends the call, as does our manual stop. The **call's price** (`px`) is Lighter's mid price when
+it opened. The take profit and stop loss are fixed from it for the call's whole life: a repeat of the call changes
+neither them nor its end, and they never move.
 
 ## Worked example
 
-A short opens at 60,000 with the default bracket:
+A short call opens at 60,000 with the default bracket:
 
 - take profit at 59,100 (1.5% below),
-- stop loss at 60,600 (1% above),
-- closed at market after 8 hours if the price is still between the two.
+- stop loss at 60,600 (1% above), or 60,480 for a burst (0.8%),
+- ended at the mid price after 8 hours if the price is still between the two.
+
+Its result is 150 bps at the take profit, -100 bps at the stop loss, or the move from 60,000 to the price at its end.
 
 ## When the decider names levels
 
@@ -28,46 +32,31 @@ The AI may name a stop level (the level whose loss proves it wrong) and a target
 go). The code then:
 
 1. puts the stop a few bps beyond the named level and the take profit a few bps in front of its target level;
-2. keeps the stop between 60 and 100 bps from the current price, and the target between 100 and 400 bps;
-3. never lets the stop sit more than 1% from the average entry;
+2. keeps the stop between 60 and 100 bps from the price, and the target between 100 and 400 bps;
+3. never lets the stop sit more than 1% from the call's price;
 4. uses the default distance for a level that is missing or on the wrong side of the price.
 
-Our algorithm names no levels, so its trades always use the default bracket.
+Our algorithm names no levels, so its calls always use the default bracket.
 
-## The stop follows a trade that is in profit
+## Each agent's own bracket
 
-Once a trade has moved far enough in its favour, its stop loss moves behind the price in steps, so a trade that was well
-in profit does not end as a loss:
+A call's levels are measured from its price; an agent holds its own entries. At horizon 1 an agent rests its own take
+profit and stop loss at the call's distances from its own average entry, and closes when the call ends. With the moving
+stop on (the standard), once its position is 50 bps in profit its stop loss keeps 25 bps, at 80 bps it keeps 50, then
+30 more every 30 bps, and it never moves back. At a slower horizon it rests a wider pair of its own and holds it. See
+[How following works](../../agent/following.md#5-take-profit-stop-loss-and-your-horizon).
 
-| The trade has been this far in profit | The stop loss moves to |
-|---|---|
-| 50 bps (0.5%) | the average entry + 25 bps |
-| 80 bps | the average entry + 50 bps |
-| 110 bps, 140 bps, and every further 30 bps | 30 bps further each time (+ 80, + 110, ...) |
-
-"+" means on the winning side of the entry: below it for a short, above it for a long.
-
-- **It never moves back.** If the price returns, the trade closes at the last step it reached, in profit.
-- **Adding to the position keeps it.** A new entry moves the average entry and re-sets the levels; the stop stays where
-  the ladder put it if that is the better one, and climbs again from the new average entry.
-- **The take profit and the time limit do not change.**
-
-Example: a short opens at 60,000 with its stop at 60,600. The price falls to 59,700 (50 bps): the stop moves to 59,850.
-At 59,520 (80 bps) it moves to 59,700. If the price then turns, the trade closes near 59,700, about 0.5% in profit,
-instead of running back to 60,600.
-
-What it costs: in our tests on 2023 to 2026 this did not add money. A trade earned 0.5 to 1.5 bps less on average,
-because some trades that would have reached their take profit are closed on the way. What it changes is how trades end:
-59% of them closed in profit instead of 43%. We keep it as a rule of the account: a trade that was well in profit closes
-in profit.
+What the moving stop costs: in our tests on 2023 to 2026 it did not add money. A trade earned 0.5 to 1.5 bps less on
+average, because some trades that would have reached their take profit are closed on the way. What it changes is how
+trades end: 59% of them closed in profit instead of 43%.
 
 ## Why the stop is never beyond 1%
 
-By our own rough arithmetic, a 40x Bitcoin position held on its own (isolated margin) on Lighter would start to be
-liquidated after a move of about 1.3% against it: its margin is 2.5% of the position, and Lighter's maintenance margin
-for Bitcoin is 1.2% (https://docs.lighter.xyz/trading/contract-specifications.md). A stop
-at most 1% from the average entry fires before that, at any leverage the account uses. It is also a rule we keep on purpose:
-cut losses short.
+At high leverage a position is liquidated after a move not much larger than that: by our own rough arithmetic, a 40x
+Bitcoin position held on its own (isolated margin) on Lighter would start to be liquidated after a move of about 1.3%
+against it, since Lighter's maintenance margin for Bitcoin is 1.2%
+(https://docs.lighter.xyz/trading/contract-specifications.md). It is also a rule we keep on purpose: cut losses short.
+An agent does not open a call whose stop loss is more than 1.5% from its price.
 
 ## Why these distances
 
@@ -80,8 +69,6 @@ cut losses short.
 
 ## In the signal
 
-The short-term trade travels in the signal with its take profit and stop loss (`scalp.tp`, `scalp.sl`). A follower's
-agent at horizon 1 places the same bracket on its own exchange, so the trade stays protected even when the agent or the
-signal is down; when the stop moves, the signal carries the new price and the agent places the pair again at it. At a
-slower horizon the agent places a wider bracket of its own and keeps it (see
-[Limits: Horizon](../../agent/limits.md#horizon)). See [How following works](../../agent/following.md).
+Each call carries its price, take profit and stop loss (`px`, `tp`, `sl`), fixed for its `id`, in Lighter's prices. An
+agent places its own pair on its own exchange, so its position stays protected even when the agent or the signal is
+down. See [Protocol, version 5](../../PROTOCOL.md).

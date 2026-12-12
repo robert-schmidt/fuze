@@ -1,55 +1,38 @@
-# One position per coin
+# Our previous account (25 November to 12 December 2026)
 
-This page explains how the short-term trades become orders on one account, and what protects them.
+This page describes how our account traded until 12 December 2026, when a program of its own traded it and the signal
+described its positions. Since then our algorithm's calls are kept on their own, with no money, and our account runs
+the standard agent with the standard settings (see [The calls and our account](README.md)). This account's trades and
+their proofs stay in the public record as history.
 
-## One target per coin
+## One position per coin
 
-One process does all the trading. Every second it reads the short-term trades:
+One process did all the trading, on one balance of practice money priced as Lighter (Lighter's own prices, no trading
+fee, Lighter's short wait on market orders, stop losses on the mark price, hourly funding). Every second it read the
+books and sent one market order for the difference between each coin's target and what the account held:
 
-- **Each coin's target** (Bitcoin, Ether, HYPE, LIT, Solana) = that coin's short-term trade, when one is open, and 0
-  otherwise. The short-term trades of all coins together stay under 12 times the balance: a new trade or add gets the
-  room that is left, whole, in part or not at all, and an open trade is never cut.
+- each coin's target was that coin's short-term trade, and until 6 December 2026 also its
+  [slow trend position](trend.md), added together. An exchange account holds one position per coin at one leverage, so
+  the two netted: a short-term trade against the slow position only made it smaller, and its stop loss covered only
+  part of what was held. That is why the slow position stopped on 6 December;
+- the short-term trades of all coins together stayed under 12 times the balance.
 
-The trades are sized on the account's own balance, so the account holds each one at exactly the size the rules gave it,
-from entry to exit.
+## Its short-term rules
 
-## When it sends an order
+| Rule | Value |
+|---|---|
+| Size | each entry set aside a fixed share of the balance as margin |
+| Leverage | from the confidence: Bitcoin and Ether 20x at 0.50 to 40x at 0.60 and above (30x at 0.55, our algorithm's answer); HYPE 20x, LIT 5x, Solana 25x |
+| Entries | up to 4, added on a same-side call when the position was at least 50 bps in profit, and from 11 December 2026 also at a loss |
+| Take profit / stop loss | 150 / 100 bps from the average entry, set again after each add |
+| Time limit | 8 hours after the last entry |
+| Moving stop | from 27 November 2026: at 50 bps in profit the stop kept 25 bps, at 80 kept 50, then 30 more every 30 bps |
+| Account limits | a daily loss stop, a flatten switch, an exposure cap, cross margin |
 
-It sends one market order for the difference between the target and what the account holds, at once, when a trade
-opens, adds or ends.
+Each trade's take profit and stop loss rested as reduce-only orders sized to it; if they could not be placed, the trade
+was closed.
 
-## Until 6 December 2026: two books on one coin
+## How it ended
 
-Until 6 December 2026 the account also held a [slow trend position](trend.md) on each coin, and the target was the sum
-of the two. An exchange account holds one position per coin at one leverage (checked in Lighter's documentation that
-day), so the two netted: a short-term trade against the slow position only made it smaller, and its take profit and stop
-loss covered only what the account then held on the trade's side. The slow part had no take profit or stop loss of its
-own, only an emergency stop far from the price. Since that day the slow position is closed and not held again; every
-position on the account is a short-term trade under its own take profit and stop loss.
-
-## Protection
-
-- **Every trade** gets a take profit and stop loss of its own, sized to it and resting on the exchange as reduce-only
-  orders (orders that can only shrink a position).
-- If those orders cannot be placed, the trade is closed.
-- If the position shrinks by the trade without an order from us, the exchange's stop or target filled: that trade is
-  over and is not reopened.
-- An entry seen more than 30 seconds after the rules made it is not chased.
-
-## Account-wide limits
-
-- A **daily loss stop**: if the balance falls by a set share since the start of the UTC day, everything closes and
-  nothing new opens until the next day.
-- A **flatten switch**: close everything and stay out.
-- An **exposure cap**: the total of all coins is capped at a multiple of the balance. All positions share one margin
-  pool (cross margin).
-
-## Example
-
-Balance $1,000. A short-term short of $1,290 on Bitcoin opens. The account sends one order to sell $1,290 of Bitcoin,
-then places a take profit and stop loss for those $1,290. When either fills, the account is flat in Bitcoin.
-
-## What the signal publishes of it
-
-The call behind each position: per coin, its side, confidence, entries, average entry, take profit and stop loss, never
-the $1,290. See [The signal](../signal/README.md).
+Its last test period started with $1,000 of practice money on 27 November 2026 and ended at $1,645.52 on 12 December
+2026, when the program was retired. Practice results cost nothing and promise nothing.

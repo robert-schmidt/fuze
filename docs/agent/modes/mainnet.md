@@ -11,7 +11,7 @@ This page covers following with real money on Lighter. Read it to the end before
 - `fuze rehearse` passed on this machine with this version (`fuze mode` tells you), with the same testnet account and
   key index still set: `fuze mode mainnet` asks Lighter testnet to confirm the rehearsal's orders, and stays locked if
   testnet cannot confirm them (also when testnet is down).
-- More than half of FUZE's own proven trades have won. Every switch to mainnet checks FUZE's public record first and
+- More than half of FUZE's own proven calls have won. Every switch to mainnet checks FUZE's public record first and
   refuses before it asks anything while they have not; `fuze mode` shows the live count. See
   [The record's lock](rehearsal.md#the-records-lock).
 - You do not give an AI tool unattended shell access on this machine: the typed confirmations do not stop a program

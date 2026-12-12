@@ -8,7 +8,8 @@ confidence), the price the call opened at, the take profit and stop loss it set 
 made the call, and each coin's price. The signal carries **nothing of any account**: no size, no amount, no multiple
 of a balance, no leverage, no entry of ours. Each agent decides everything else from its own settings: whether to
 open, how much to put on, when to add, where its own take profit and stop loss rest, when to turn and close. Our own
-account is a public example: it runs this same agent with the standard settings. The signal does not publish orders
+account is a public example: it runs this same agent with the standard settings and follows the calls like any other
+agent. The signal does not publish orders
 either: an agent that starts late, reconnects, or misses a message still sees the same calls.
 
 Version 5 (11 December 2026) replaces version 4, which described our account's position on each call (its entries,
@@ -29,7 +30,7 @@ agent is in the signal.
 | `/v5/stream` | Server-Sent Events: the current envelope at once, then each new one (`id:` is `seq`). A stream is closed after an hour; reconnect |
 | `/v4/signal`, `/v4/stream` | version 4, for agents 0.11.0 to 0.13.x |
 | `/v1/key` | `{"kid", "public_key"}`, for information only. **Agents must not trust it**: the key is pinned in the agent's source |
-| `/v1/record` | unsigned public numbers for the website (balance, test period) |
+| `/v1/record` | unsigned public numbers for the website: our algorithm's latest calls with their results and proofs, the count behind the real-money lock, and the balance figures |
 
 ## Envelope
 
@@ -87,10 +88,20 @@ A live message carries a price on every coin the server has one for, and may car
 | `calls[i].activity` | optional: the activity its coin had when the call opened, fixed for its `id`. Left out when the server does not know it |
 | `why` | the same thing in plain words |
 
-A call starts when our algorithm calls a side on a coin. It ends when our account's position on it closes: at that
-position's take profit or stop loss, 8 hours after its last entry, for a burst (a call against the slow trend) 60
-minutes after it opened if it is losing then, or when we stop our account. When it ends, it leaves `calls` with a new
-`rev`.
+A call opens when our algorithm calls a side on a coin that has no open call, at Lighter's mid price then (`px`). Its
+take profit and stop loss are set from `px` and fixed for its whole life: take profit 150 bps and stop loss 100 bps
+from `px`, the stop never more than 1% away; a burst (a call against the slow trend) has its stop loss at 0.8 of that
+distance. Each later call on the same side adds 1 to `repeats` and changes neither its levels nor its end. A call on
+the other side is ignored: a call is never reversed. A call ends at the first of:
+
+- Lighter's mid price touching its take profit or its stop loss;
+- 8 hours after it opened;
+- for a burst, 60 minutes after it opened, if it is losing then;
+- our manual stop (`state: "flat"`).
+
+When it ends, it leaves `calls` with a new `rev`. No account's position opens or ends a call. Each call's opening and
+end are time-stamped with OpenTimestamps, and its own result, in percent from `px` to where it ended, is what the
+public record and the real-money lock count (see [Proof of results](record/proofs.md)).
 
 ## Rules
 

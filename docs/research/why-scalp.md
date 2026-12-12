@@ -1,28 +1,28 @@
 # Why the short trades still run
 
-This page gives the honest reason the account keeps trading short-term when its own tests say that part loses a little
+This page gives the honest reason our algorithm keeps making short-term calls when our own tests say they lose a little
 after costs.
 
 ## The reason
 
-The account trades practice money, and the main purpose of the project is to **learn to trade short-term in the open**:
+The calls carry no money, our own account trades practice money, and the main purpose of the project is to **learn to trade short-term in the open**:
 to run a real trading loop with real prices, real delays and real decisions, measure every part of it, and publish what
 happens, including the losses.
 
 Three things make that worth doing even without an edge:
 
-1. **Practice money costs nothing.** A short-term loss on the practice account loses no one any money.
+1. **Practice money costs nothing.** A losing call or a loss on the practice account loses no one any money.
 2. **Live data that history does not have.** Order books, liquidations, the AI's live reasoning and every fill are only
-   recorded while the account runs. The tape and the side-by-side test need it running.
+   recorded while the calls run. The tape and the side-by-side test need them running.
 3. **A working pipeline.** The same loop is what a future rule would run in, with the same signing, publishing and
    following. A rule that someday passes the tests can be measured live at once.
 
 ## What this means for you
 
-> **Warning:** if you follow the account, you follow its short-term trades, and our tests say they lose a little after
+> **Warning:** if you follow the calls, you follow short-term trades, and our tests say they lose a little after
 > costs. Your limits size them; they do not remove that.
 
-Since 6 December 2026 the account holds only the short-term trades; the slow trend is no longer held (see
+Since 6 December 2026 the calls are short-term only; the slow trend is no longer held (see
 [The slow trend position](../account/trend.md)). A higher horizon in your agent holds the same trades longer, with a
 wider take profit and stop loss; it is not the slow trend. If you follow, do it in simulation or with test money, and
 read [Risks, plainly](../risks.md).

@@ -49,9 +49,11 @@ local record again at every start, without the network.
 
 ## The record's lock
 
-Mainnet also stays locked until more than half of FUZE's own proven trades have won. A proven trade is one whose
-opening and closing records are both time-stamped in a Bitcoin block (see [Proof of results](../../record/proofs.md)).
-This lock comes on top of the rehearsal; passing one does not replace the other.
+Mainnet also stays locked until more than half of FUZE's own proven calls have won. A proven call is one of our
+algorithm's calls, counted from 12 December 2026, whose opening and end are both time-stamped in a Bitcoin block (see
+[Proof of results](../../record/proofs.md)); it won when it ended above its price for a long, below it for a short.
+Until 12 December 2026 the count was over our previous account's trades, and the agent's message still names them
+proven trades. This lock comes on top of the rehearsal; passing one does not replace the other.
 
 Every switch to mainnet (`fuze mode mainnet`, `fuze go-live`, `fuze init` with mainnet) reads `proven` from the public
 record on the server the signal comes from (`https://fuze.trade/v1/record`) before it asks you anything:

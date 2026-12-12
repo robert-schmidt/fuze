@@ -1,26 +1,34 @@
 # The public record
 
-This section explains how to read the account's results as published on [fuze.trade](https://fuze.trade): the balance
-and its test periods, the leverage and margin of what it holds, and the timestamped proofs that the record was not
-changed afterwards.
+This section explains how to read FUZE's results as published on [fuze.trade](https://fuze.trade): our algorithm's
+calls with their results, the count that keeps real money locked, our own account (the public example), the previous
+account's history, and the time-stamped proofs that the record was not changed afterwards.
+
+## What is counted
+
+| From | What the record counts |
+|---|---|
+| 12 December 2026 | **Our algorithm's calls.** Each call's own result, in percent from its price to where it ended; it won when it ended above its price for a long, below it for a short. Its opening and its end are time-stamped. The real-money lock counts these: mainnet opens when more than half of the proven calls won |
+| 12 December 2026 | **Our own account, the public example**: the standard agent with the standard settings on $1,000 of practice money, reported and time-stamped like any agent's |
+| 25 November to 12 December 2026 | **Our previous account** (history): its trades with their proofs; its last test period went from $1,000 on 27 November to $1,645.52 on 12 December |
 
 ## Where it lives
 
 | Where | What you see |
 |---|---|
-| fuze.trade, Simple view | The live position, the short-term trade between its take profit and stop loss, the open positions (each with its take profit and stop loss, its entries and their time stamps), the balance since the test period started, the closed positions of the period, and our own follower |
-| fuze.trade, Advanced view | What the account's own dashboard shows, read-only: the account and both books, results by period and by day, every closed trade with its proof, the change history, the AI against our algorithm, the markets we watch, and raw research tables |
-| `https://fuze.trade/v1/record` | The balance numbers as JSON |
+| fuze.trade | The calls open now, the count behind the real-money lock, and our account |
+| fuze.trade, Advanced view | Read-only research and history: results by period and by day, the previous account's closed trades with their proofs, the change history, the markets we watch |
+| `https://fuze.trade/v1/record` | The record as JSON: the latest calls with their results and proofs, the lock's count, the balance figures (see [Balance and test periods](balance.md)) |
 
 ## The record is shown as it is
 
-Losses are shown like gains. The account trades practice money today, and the site says so wherever a dollar figure
-appears. Nothing on it is a promise about tomorrow.
+Losses are shown like gains. The calls carry no money and our account trades practice money; the site says so wherever
+a dollar figure appears. Nothing on it is a promise about tomorrow.
 
 ## Pages
 
 | Page | Covers |
 |---|---|
-| [Balance and test periods](balance.md) | The balance, the curve, and why the record is split into test periods |
-| [Account leverage, margin and size](leverage.md) | How to read what the account holds |
-| [Proof of results](proofs.md) | How each trade is time-stamped on the Bitcoin blockchain, and how to check one |
+| [Balance and test periods](balance.md) | The record's fields, the calls and the lock's count, and the test periods |
+| [Account leverage, margin and size](leverage.md) | How to read what an account holds |
+| [Proof of results](proofs.md) | How each call and trade is time-stamped on the Bitcoin blockchain, and how to check one |

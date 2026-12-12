@@ -10,9 +10,10 @@ short-term trades still run even though the tests say they lose a little after c
 - On three years of history (2023 to 2026) the short-term trades **lose a little after costs**: about 9 bps per dollar
   traded at Hyperliquid's fees, close to zero at Lighter's costs (no trading fee on a standard account, only the
   spread). Before costs they make about nothing.
-- **Only the slow trend made money** in our tests, with deep drops along the way. The account no longer holds it since
+- **Only the slow trend made money** in our tests, with deep drops along the way. No call is slow since
   6 December 2026.
-- The short-term trades still run because the account trades **practice money** and the point is to learn.
+- The short-term calls still run because they carry no money, our own account trades **practice money**, and the point
+  is to learn.
 
 ## Pages
 

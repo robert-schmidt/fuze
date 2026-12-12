@@ -7,14 +7,13 @@ Nothing. The signal is free and public, the agent is open source, and FUZE takes
 funding on your own trades are yours.
 
 **Is it real money today?**
-The account trades practice money. The agent's default is a simulated account with no money. Mainnet (real money)
+The calls carry no money, and our own account, the public example, trades practice money. The agent's default is a simulated account with no money. Mainnet (real money)
 stays locked on each machine until that machine has passed the testnet rehearsal, and until more than half of FUZE's
-proven trades have won (`fuze mode` and the homepage show the count). See [The three modes](modes/README.md).
+proven calls have won (`fuze mode` and the homepage show the count). See [The three modes](modes/README.md).
 
 **Will I make money?**
 Nobody can say, and we make no claim. Our own tests say the short-term trades lose a little after costs; only the slow
-trend made money in history, and the account no longer holds it since 6 December 2026. The account now holds
-short-term trades only. See [What the tests found](../research/findings.md).
+trend made money in history, and no call is slow since 6 December 2026: the calls are short-term only. See [What the tests found](../research/findings.md).
 
 **Does FUZE see my account, balance or keys?**
 Not your balance and not your keys. Your key stays on your machine and orders are signed there. The signal knows
@@ -28,7 +27,7 @@ No. Every agent reports; you choose private (the default) or public with `fuze s
 needs no account and sends nothing.
 
 **Which coins?**
-Bitcoin, Ether, HYPE, LIT and Solana (SOL): what the account trades, and what the agent trades since 0.13.0 (Solana took
+Bitcoin, Ether, HYPE, LIT and Solana (SOL): what our algorithm calls, and what the agent trades since 0.13.0 (Solana took
 Monero's place on 6 December 2026). A coin the signal names that your agent does not know is ignored and said once
 in its log, so a coin added later never stops the agent; a newer agent trades it. You can follow fewer with
 `fuze limits --coins BTC,ETH`; a coin you leave out is closed and never opened. See [Limits: Coins](limits.md#coins).
@@ -41,14 +40,16 @@ agent adds one entry if its position is at a loss or at least 50 bps in profit f
 adds per call (standard 3, so at most 4 entries). See [Sizing](sizing.md).
 
 **What is the confidence?**
-Each call carries one, from 0.50 to 1: how sure the call that opened it, or last added to it, was. Our account takes
-more leverage on a surer call, and your agent sizes the same way. It is our call's own measure, not a probability of
+Each call carries one, from 0.50 to 1: how sure our algorithm was when it last made the call. Your agent sizes a
+surer call larger: an entry at 0.60 or more is twice an entry at 0.50. It is our call's own measure, not a probability of
 winning; nothing we measured says how likely a trade is to win.
 
-**What happens when the account turns from short to long?**
-At horizon 1 your agent turns too: it cancels the take profit and stop loss, closes the short with a reduce-only order,
-then opens one long entry. At a horizon above 1 it keeps its short under its own take profit and stop loss until one of
-them fills, and does not open the long. See [How following works](following.md#3-choose-what-to-do-on-each-coin).
+**What happens when the calls turn from short to long?**
+A call is never reversed: while a short call is open, a long answer on that coin is ignored. Once it has ended, the next
+call may be a long. At horizon 1 your agent closes when the call ends; if it sees the new long call before it has
+closed, it turns: it cancels the take profit and stop loss, closes the short with a reduce-only order, then opens one
+long entry. At a horizon above 1 it keeps its short under its own take profit and stop loss until one of them fills,
+and does not open the long. See [How following works](following.md#3-choose-what-to-do-on-each-coin).
 
 **Scalper or slow?**
 That is your horizon, from 1 to 10, asked at `fuze init` and changed with `fuze limits --horizon N`. At 1, the scalper
@@ -75,7 +76,7 @@ publicly on Ethereum" (https://lighter.xyz); its sequencer first gives "soft fin
 (https://docs.lighter.xyz/about-lighter/technical-architecture-lighter-core.md). Lighter's terms exclude residents of
 some countries; check yours.
 
-**Why does my position differ from the account's?**
+**Why does my position differ from our account's?**
 It is sized from your own balance and risk per trade, not from ours. Your fills also come at a different moment and
 price, its own take profit and stop loss rest at the call's distances from your own entry, your caps can cut it, your
 add rule decides each add, and changes under the larger of $10 and 2% of
@@ -88,7 +89,7 @@ trade or adds per call applies to the next entry; what is held keeps its size. A
 horizon above 1 is the exception: it stays as it was opened until its own take profit or stop loss fills.
 
 **Can I follow only the slow trend?**
-No. Since 6 December 2026 the account holds no slow trend position, and the signal carries none. To hold trades longer,
+No. Since 6 December 2026 no call is slow, and the signal carries no slow position. To hold trades longer,
 choose a higher horizon.
 
 **What happens if my computer sleeps or the agent stops?**

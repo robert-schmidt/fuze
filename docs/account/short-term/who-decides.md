@@ -1,18 +1,18 @@
 # Who decides: the side-by-side test
 
-This page explains how the AI and our algorithm share the work: one decides the account's trades, the other answers the
-same candles on a second practice wallet, and every answer is kept.
+This page explains how the AI and our algorithm share the work: one makes the calls, the other can answer the same
+candles on a second practice wallet, and every answer is kept.
 
 ## The switch
 
-Which of the two trades the account is a setting. Since 11 December 2026 our algorithm decides every call and the AI is
-paused, so nothing answers alongside. Before that the AI's calls traded the account and the algorithm answered each
-trigger beside it. Test periods and their names are in the public record (`period.name` in `/v1/record`, see
+Which of the two makes the calls is a setting. Since 11 December 2026 our algorithm makes every call and the AI is
+paused, so nothing answers alongside. Before that the AI's calls traded our previous account and the algorithm answered
+each trigger beside it. Test periods and their names are in the public record (`period.name` in `/v1/record`, see
 [Balance and test periods](../../record/balance.md)), and the change history gives the date of every switch.
 
 ## The second wallet
 
-The one that does not decide still trades: its answers run a second practice wallet with the same rules, the same
+While both run, the one that does not decide still trades: its answers run a second practice wallet with the same rules, the same
 bracket and the same sizing. Both start level. So the comparison is not only "which call was right" but "which wallet
 ended higher", with every cost counted.
 
