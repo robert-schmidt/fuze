@@ -154,8 +154,10 @@ cd fuze && git pull && ~/.fuze-venv/bin/pip install '.[mcp]'   # a clone (add li
 Read the release notes before you update. After an update, mainnet asks for a new testnet rehearsal: the version that
 will trade real money must have worked on testnet first.
 
-An agent older than 0.11.0 reads version 3 of the signal, which is no longer served: it holds what it has and opens
-nothing new until you update (with `stale_flat_min` set, it closes everything after that many minutes). 0.11.0 reads your settings unchanged and converts the retired sizing ones (see
+An agent older than 0.14.0 reads version 4 of the signal or an earlier one, none of which is served any more (version 4
+was retired on 12 December 2026): it holds what it has and opens nothing new until you update (with `stale_flat_min`
+set, it closes everything after that many minutes). 0.14.0 reads your settings unchanged: it converts the sizing ones
+retired in 0.11.0 and gives the add rule and the moving stop their standard values (see
 [Sizing: settings from an earlier agent](../sizing.md#settings-from-an-earlier-agent)).
 
 ## Removing

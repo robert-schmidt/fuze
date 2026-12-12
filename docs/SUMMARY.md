@@ -11,7 +11,7 @@
   * [Reading a message](signal/reading.md)
   * [Verifying a message yourself](signal/verify.md)
   * [Freshness and states](signal/states.md)
-  * [Protocol, version 4](PROTOCOL.md)
+  * [Protocol, version 5](PROTOCOL.md)
 * [The calls and our account](account/README.md)
 * [The short-term calls](account/short-term/README.md)
   * [What triggers a look](account/short-term/trigger.md)

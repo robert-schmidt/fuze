@@ -14,7 +14,7 @@ either: an agent that starts late, reconnects, or misses a message still sees th
 
 Version 5 (11 December 2026) replaces version 4, which described our account's position on each call (its entries,
 its average entry and its take profit and stop loss as they moved). Agent 0.14.0 and later read version 5 and refuse
-an earlier version in plain words; version 4 stays served for agents 0.11.0 to 0.13.x (see
+an earlier version in plain words. Version 4 was retired on 12 December 2026: agents before 0.14.0 must update (see
 [Earlier versions](#earlier-versions)).
 
 Reading the signal sends nothing: these endpoints take no input. The agent reports its trades and results on a
@@ -28,7 +28,6 @@ agent is in the signal.
 |---|---|
 | `/v5/signal` | the current envelope |
 | `/v5/stream` | Server-Sent Events: the current envelope at once, then each new one (`id:` is `seq`). A stream is closed after an hour; reconnect |
-| `/v4/signal`, `/v4/stream` | version 4, for agents 0.11.0 to 0.13.x |
 | `/v1/key` | `{"kid", "public_key"}`, for information only. **Agents must not trust it**: the key is pinned in the agent's source |
 | `/v1/record` | unsigned public numbers for the website: our algorithm's latest calls with their results and proofs, the count behind the real-money lock, and the balance figures |
 
@@ -226,13 +225,15 @@ Anything that fails is dropped without acting. With no valid message for 60 s th
 
 | Version | Paths | What it published | Read by |
 |---|---|---|---|
-| 4 | `/v4/signal`, `/v4/stream` (kept for older agents) | our account's calls: side, confidence, its entries, its average entry and its levels as they moved, prices; no size | agents 0.11.0 to 0.13.x |
+| 4 | `/v4/signal`, `/v4/stream` (no longer served since 12 December 2026) | our account's calls: side, confidence, its entries, its average entry and its levels as they moved, prices; no size | agents 0.11.0 to 0.13.x |
 | 3 | `/v3/signal`, `/v3/stream` (no longer served) | our position on five coins as a multiple of our balance, its short-term trades with risk scores | agents 0.7.0 to 0.10.x |
 | 2 | `/v2/signal`, `/v2/stream` (no longer served) | version 3 without Monero | agents 0.6.x |
 | 1 | `/v1/signal`, `/v1/stream` (no longer served) | Bitcoin and Ether only, one short-term trade | agents 0.4.x and 0.5.0 |
 
 Agent 0.14.0 refuses a message of versions 1 to 4 and says why: "a version 4 message: this agent reads version 5 of
-the signal (/v5/signal)". Update an older agent with the install command on [Install](agent/start/install.md). Its
+the signal (/v5/signal)". An agent before 0.14.0 gets no message of its version (the old paths answer 404): it holds
+what it has and opens nothing new until it is updated (with `stale_flat_min` set, it closes everything after that many
+minutes). Update it with the command on [Install: Updating](agent/start/install.md#updating). Its
 settings file loads unchanged, with the add rule and the moving stop at their standard values (see
 [Sizing: Settings from an earlier agent](agent/sizing.md#settings-from-an-earlier-agent)). A position it holds on a call
 that is still open stays open: the first version 5 message adds nothing and trades nothing, and the agent places that

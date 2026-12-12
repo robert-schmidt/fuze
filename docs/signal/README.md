@@ -56,9 +56,9 @@ Try it:
 curl -s https://fuze.trade/v5/signal
 ```
 
-Agent 0.14.0 and later read version 5. Version 4, which described our account's position on each call, stays served
-at `/v4/` for agents 0.11.0 to 0.13.x; versions 1 to 3 are no longer served. An older agent needs the update (see
-[Install](../agent/start/install.md)).
+Agent 0.14.0 and later read version 5. Version 4, which described our account's position on each call, was retired
+on 12 December 2026; versions 1 to 3 before it. None of them is served any more: an agent before 0.14.0 must update
+(see [Install: Updating](../agent/start/install.md#updating)).
 
 ## Pages
 

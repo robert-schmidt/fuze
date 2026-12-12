@@ -67,8 +67,8 @@ including order matching and liquidations" (https://lighter.xyz). A standard acc
 orders (https://docs.lighter.xyz/trading/trading-fees.md).
 
 Start in simulation, then testnet with small sizes, and watch it; mainnet after that. The signal server is
-https://fuze.trade (`/v5/signal`, `/v5/stream`; agent 0.14.0 and later read version 5; version 4 stays served for
-agents 0.11.0 to 0.13.x); the code is at https://github.com/robert-schmidt/fuze.
+https://fuze.trade (`/v5/signal`, `/v5/stream`; agent 0.14.0 and later read version 5; version 4 was retired on
+12 December 2026, so an agent before 0.14.0 must update); the code is at https://github.com/robert-schmidt/fuze.
 
 ## Three modes
 
