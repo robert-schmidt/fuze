@@ -348,7 +348,7 @@ def test_flatten_removes_the_emergency_stops(fake, signer):
     assert a.ex.account(fresh=True)["guards"] == {}
 
 
-def test_an_emergency_stop_left_without_its_record_is_found_and_replaced(fake, signer):
+def test_an_emergency_stop_left_without_its_record_is_found_and_removed(fake, signer):
     c = Clock()
     a = agent(fake, signer, c)
     by_hand(a, signer, c, fake)
@@ -356,7 +356,10 @@ def test_an_emergency_stop_left_without_its_record_is_found_and_replaced(fake, s
     c.t += 6
     b = agent(fake, signer, c)  # a restart without the record
     send(b, signer, c, seq=3, call=BTC_CALL)
-    assert [o["type"] for o in fake.orders.values()].count("stop-loss") == 1 and len(fake.stops_sent()) == 2  # one
+    assert [o["type"] for o in fake.orders.values()].count("stop-loss") == 1 and len(fake.stops_sent()) == 1  # kept
+    c.t += 6  # the restart's pair covers the piece too (0.14.1): the emergency stop is found and removed, not doubled
+    send(b, signer, c, seq=4, call=BTC_CALL)
+    assert [o["type"] for o in fake.orders.values()].count("stop-loss") == 0 and len(fake.stops_sent()) == 1
 
 
 def test_daily_loss_stop_closes_everything_reduce_only(fake, signer):

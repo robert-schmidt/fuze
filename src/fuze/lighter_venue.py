@@ -397,6 +397,9 @@ class LighterVenue(Venue):
             elif g:  # gone: it filled, Lighter let it expire, or it was cancelled on the exchange
                 self.guards.pop(coin)
                 write_json(self.gpath, self.guards)
+            elif stop:  # ours without its record (the file was lost): shown as an old one of no size, so the agent
+                # removes it or places its own in its stead (unguard cancels every stop of ours on the coin)
+                guards[coin] = {"units": 0.0, "stop": _num(stop[0].get("trigger_price")), "ref": 0.0, "t": 0.0}
         self.held = pos
         self.cache, self.cache_t = {"balance": _num(a.get("total_asset_value")), "positions": pos,
                                     "brackets": brackets, "guards": guards, "absent": list(self.absent),

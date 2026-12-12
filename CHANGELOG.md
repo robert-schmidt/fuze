@@ -3,6 +3,23 @@
 What changed in each version of the FUZE agent. Every new version asks for a new testnet rehearsal (`fuze rehearse`)
 before mainnet unlocks on a computer again; the entries say whether it changes how orders are sent.
 
+## 0.14.1 (12 December 2026)
+
+This version changes which orders are sent, so it asks for a new testnet rehearsal before mainnet. Found in our own
+account's first day on 0.14.0: 40 of its 64 trades were the exposure cap resizing positions as other coins' calls opened
+and ended, not opens, adds or closes.
+
+- **A held position never grows by the caps.** When the exposure cap (or the margin) is full, a new call still cuts
+  what is held to make room, as before; when a call ends, the positions left stay the size they are. 0.14.0 grew them
+  back, which was an add outside your add rules, at whatever price, moving the average entry and the pair with it.
+  Only an add under your add rules makes a position bigger.
+- **The take profit and stop loss cover the whole position.** A step under the smallest change the agent makes is kept
+  under the pair too, so the stop loss or take profit closes everything; before, that piece was left under the 20%
+  emergency stop and closed on the next step.
+- An emergency stop of ours found on Lighter without its record (the file was lost) is removed when nothing needs it.
+- The signal sent again when the stream reconnects (every hour) is dropped without a log line; an older message is
+  still logged as a replay.
+
 ## 0.14.0 (11 December 2026)
 
 This version reads version 5 of the signal and changes which orders are sent, so it asks for a new testnet rehearsal

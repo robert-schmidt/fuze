@@ -180,7 +180,7 @@ class Agent:
                     self.unknown_said.add(c)
                     log.info("The signal names %s, which this agent does not know; it is ignored. A newer agent may "
                              "trade it.", c)
-        else:
+        elif self.guard.why:  # no reason: the message we already have, again
             log.info("Dropped a message: %s.", self.guard.why)
         self.tick()
 

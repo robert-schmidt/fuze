@@ -173,7 +173,9 @@ class Guard:
         msg = clean(msg)  # signed but malformed is still dropped
         if msg is None:
             return self._drop("signed message with a bad shape")
-        if msg["ts"] <= self.last_ts:  # 3. replay: time stamps only move forward
+        if msg["ts"] == self.last_ts:  # the message already accepted, sent again when the stream reconnects (hourly)
+            return self._drop("")
+        if msg["ts"] < self.last_ts:  # 3. replay: time stamps only move forward
             return self._drop("not newer than the last accepted message (replay)")
         if not now < msg["expires"]:  # 4. time
             return self._drop("expired")

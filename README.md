@@ -299,8 +299,9 @@ where a key is stored. Links lead to [fuze.trade](https://fuze.trade) (our publi
    the position is cut to your cap per position and to the highest leverage Lighter allows on its coin times your
    balance (BTC and ETH 50, HYPE 20, LIT 5, SOL 25 on 6 December 2026, read from Lighter's market list), then the total
    across coins is cut down to your `max_x` if it is larger, and all are scaled down if their margin together (each
-   position's value over that leverage) is more than 90% of your balance. On Lighter the agent sets each market to that
-   leverage, cross margin, before its first order there. Changes smaller than the larger of $10 and 2% of your balance
+   position's value over that leverage) is more than 90% of your balance. A held position may be cut to make room for
+   a new call, and never grows back when another call ends: only an add makes it bigger. On Lighter the agent sets
+   each market to that leverage, cross margin, before its first order there. Changes smaller than the larger of $10 and 2% of your balance
    are skipped, unless the target is zero. `fuze status`, the MCP `status` tool and the local page show, per coin, what
    the agent aims for and what you hold in dollars.
 5. Each call held gets its own take profit and stop loss for the whole position, one pair per coin (on Lighter:

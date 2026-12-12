@@ -39,6 +39,7 @@ def test_guard_sequence_replay_and_restart(tmp_path):
     v = VECTORS["valid"]
     assert [g.accept(e, 1010.0)["seq"] for e in v] == [1, 2, 3]
     assert g.accept(v[0], 1010.0) is None and "replay" in g.why
+    assert g.accept(v[2], 1010.0) is None and g.why == ""  # the last one again (a reconnect): dropped without a word
     g2 = Guard(tmp_path / "guard.json", TEST_KEYS)  # restart: the last time stamp comes from disk
     assert g2.accept(v[2], 1010.0) is None
 

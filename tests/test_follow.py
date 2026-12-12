@@ -115,10 +115,28 @@ def test_exposure_cap_scales_all_down():
     assert d.brackets["BTC"]["units"] == pytest.approx(d.targets["BTC"])  # the pair rests for what is held
 
 
+def test_a_held_position_is_cut_for_a_new_call_but_never_grows_back():
+    """Under the exposure cap: a new call cuts what is held to make room; when a call ends, what is left stays the
+    size it was (0.14.0 grew it back, an add outside the add rules)."""
+    btc, eth = call(confidence=0.6, sl=60300.0), call(coin="ETH", id=2, side="long", confidence=0.6, px=2000.0,
+                                                      tp=2020.0, sl=1990.0)
+    hype = call(coin="HYPE", id=3, side="long", confidence=0.6, px=50.0, tp=50.5, sl=49.75)
+    px = {"BTC": 60000.0, "ETH": 2000.0, "HYPE": 50.0}
+    d = run(sig(calls=[btc, eth], prices=px))  # $4,000 of each before the cap: $1,500 each
+    d2 = run(sig(seq=2, rev=2, calls=[btc, eth, hype], prices=px), pos=dict(d.targets),
+             brackets={"BTC": 7, "ETH": 2}, memory=placed(d))
+    assert [d2.targets[c] * px[c] for c in ("BTC", "ETH", "HYPE")] == pytest.approx([-1000.0, 1000.0, 1000.0])
+    d3 = run(sig(seq=3, rev=3, calls=[btc], prices=px), pos=dict(d2.targets), brackets={"BTC": 7, "ETH": 2, "HYPE": 3},
+             memory=placed(d2))  # Ether and HYPE ended: Bitcoin would fit $3,000 now, and stays at $1,000
+    assert d3.targets["BTC"] * 60000 == pytest.approx(-1000.0) and d3.targets["ETH"] == d3.targets["HYPE"] == 0.0
+    assert d3.brackets["BTC"]["units"] == pytest.approx(d2.targets["BTC"])
+
+
 def test_small_differences_ignored_unless_target_zero():
     held = {"BTC": -U + 15 / 60000}  # $15 off on BTC: under max($10, 2% of $1,000)
     d = run(sig(), pos=held)
     assert d.targets["BTC"] == held["BTC"]
+    assert d.brackets["BTC"]["units"] == held["BTC"]  # the pair covers all of it: no piece left under it
     d = run(sig(call=None), pos={"BTC": -0.00001, "ETH": 0.0})
     assert d.targets["BTC"] == 0.0
 

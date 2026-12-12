@@ -448,6 +448,7 @@ def decide(signal, received_at, now, account, cfg, flags, memory) -> Decision:
     notes += skipped
     before = dict(m.get("calls") or {})
     mine, units, wait, avg = dict(before), {}, {}, {}  # avg: the average entry expected after this step's order
+    added = {}  # coin -> the units this step's add puts on, before the caps
     stops = {c: cur.get("stop") for c, cur in before.items()}  # the moving stops before this step
     for c in COINS:
         k, cur = calls.get(c), mine.get(c)
@@ -496,6 +497,7 @@ def decide(signal, received_at, now, account, cfg, flags, memory) -> Decision:
                 avg[c] = (abs(was) * e + abs(more) * px[c]) / (abs(was) + abs(more))  # about where the average goes
                 cur["be"] = cur.get("be") or (px[c] - e) * (1 if k["side"] == "long" else -1) > 0  # an add in profit
                 cur["units"] += more
+                added[c] = more
                 cur["adds"] += 1
                 notes.append(f"{NAMES[c]}: our algorithm repeated call {k['id']}; the agent adds one entry "
                              f"({cur['adds']} of your {cfg['max_adds']}).")
@@ -510,6 +512,12 @@ def decide(signal, received_at, now, account, cfg, flags, memory) -> Decision:
                  account.get("leverage"))  # the caps; each market's leverage as the exchange gives it
     notes += cut
     wanted = {c: units[c] * (1.0 if c in wide else f[c]) if c in units else 0.0 for c in COINS}
+    for c, cur in mine.items():  # a held position never grows by the caps (another call ending frees room): only an
+        # add under your add rules makes it bigger. The caps may still cut it to make room for a new call (0.14.1)
+        if c in units and c not in wide and (before.get(c) or {}).get("id") == cur["id"] and last.get(c):
+            top = abs(last[c]) + abs(added.get(c, 0.0) * f[c])
+            if abs(wanted[c]) > top:
+                wanted[c] = top if wanted[c] > 0 else -top
     targets = {}
     for c in COINS:
         want, h = wanted[c], held.get(c, 0.0)
@@ -532,10 +540,10 @@ def decide(signal, received_at, now, account, cfg, flags, memory) -> Decision:
         else:
             tp, sl = (prots[c]["tp"], prots[c]["sl"]) if (prots.get(c) or {}).get("id") == k["id"] else \
                 wider(k, widen(cur["h"])[0])
-        cur["risk"] = at_stop(wanted[c] * px[c], abs(px[c] - sl) / px[c], bal)
-        # the pair is the call's size (agent.protect: never more than is held); what else is held, a piece added by
-        # hand or a step under the smallest change, rests under the emergency stop
-        brackets[c] = {"coin": c, "units": wanted[c], "tp": tp, "sl": sl, "id": k["id"], "risk": cur["risk"],
+        cur["risk"] = at_stop(targets[c] * px[c], abs(px[c] - sl) / px[c], bal)
+        # the pair covers what is held for the call, a step under the smallest change included, so its stop loss or
+        # take profit closes all of it (agent.protect: never more than is held)
+        brackets[c] = {"coin": c, "units": targets[c], "tp": tp, "sl": sl, "id": k["id"], "risk": cur["risk"],
                        **({"h": cur["h"]} if cur["h"] > 1 else {})}
     for c in COINS:
         if abs(targets[c] - held.get(c, 0.0)) > 1e-12:  # what this decision trades on the coin, for the report
