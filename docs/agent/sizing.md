@@ -34,7 +34,7 @@ entry value = risk_per_trade% × your balance ÷ distance to the stop loss × co
 | Risk per trade | `--risk-per-trade` | 0.1 to 10 (percent of your balance) | 1 |
 | Adds per call | `--max-adds` | 0 to 10, whole numbers | 3 |
 | Add at a loss | `--add-at-loss` | on or off | on |
-| Add from this profit | `--add-from-bps` | 0 to 1,000 bps from its own average entry | 1,000 (never in profit) |
+| Adds in profit | `--add-from-bps` | 0 to 1,000 bps from its own average entry | 1,000 (never in profit) |
 | Moving stop | `--trail` | on or off | on |
 
 ## Worked examples on a $1,000 balance
@@ -65,8 +65,9 @@ may add one entry, sized the same way at that moment, up to your adds per call. 
 In between nothing is added. These standards are the rules our own account runs. With the
 standard 3 adds, a call can hold four entries. With 0 the agent never adds. Adds happen at horizon 1 only: above it a
 position is held under its own take profit and stop loss and never added to. An agent that first sees a call made
-several times opens one entry, not one for each repeat. After an add in profit the stop loss is at least the new average
-entry; after an add at a loss the take profit and stop loss move out with it (see
+several times opens one entry, not one for each repeat. After an add at a loss the take profit and stop loss move out
+with the new average entry; after an add in profit (only if you set `--add-from-bps` under 1,000) the stop loss is at
+least the new average entry (see
 [How following works](following.md#5-take-profit-stop-loss-and-your-horizon)).
 
 ## Sizes are fixed when an entry is taken
@@ -133,8 +134,9 @@ fuze limits                          # shows your sizing and the worked example 
 fuze limits --risk-per-trade 0.5     # lowering: applies to the next entry
 fuze limits --risk-per-trade 2       # raising: asks you to type RAISE
 fuze limits --max-adds 0             # never add to a call
-fuze limits --add-at-loss off        # add only in profit, never to a losing position
-fuze limits --add-from-bps 80        # add in profit only from +80 bps
+fuze limits --add-at-loss off        # with the standard: never add (neither at a loss nor in profit)
+fuze limits --add-from-bps 80        # also add in profit, from +80 bps: a raise, asks you to type RAISE
+fuze limits --add-from-bps 1000      # never add in profit (the standard; for an agent set up before 0.15.0)
 ```
 
 ## Settings from an earlier agent

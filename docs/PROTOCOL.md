@@ -158,7 +158,7 @@ opens is the user's choice.
 
 ## How an agent uses it
 
-This is how agent 0.15.0 uses it. Everything about the follower's money is decided in the agent, from its own settings:
+This is how agent 0.15.1 uses it. Everything about the follower's money is decided in the agent, from its own settings:
 `risk_per_trade` (0.1 to 10, in percent of its balance, standard 1), `max_adds` (0 to 10, standard 3, so at most 4 entries), the add rule
 (`add_at_loss`, standard on, and `add_from_bps`, 0 to 1,000, standard 1,000: never in profit), the moving stop (`trail`, standard on),
 `horizon` (1, the scalper, to 10, slow; standard 1), `coins` (among BTC, ETH, HYPE, LIT, SOL, standard all five), the
@@ -193,8 +193,9 @@ balance, the balance ceiling, the daily loss stop and the smallest order. On Lig
 that leverage, cross margin, before it opens there.
 
 At horizon 1 the agent rests its own take profit and stop loss for the whole position at the call's distances from its
-own average entry, as the exchange shows it: `entry × tp / px` and `entry × sl / px`. After an add in profit its stop
-loss is at least the new average entry; after an add at a loss both move out with the average. With `trail` on, the
+own average entry, as the exchange shows it: `entry × tp / px` and `entry × sl / px`. After an add at a loss both move
+out with the average; after an add in profit (only with `add_from_bps` under 1,000) its stop loss is at least the new
+average entry. With `trail` on, the
 moving stop: once the position is 50 bps in profit from its own average entry its stop loss keeps 25 bps of profit,
 at 80 bps it keeps 50, then every 30 bps further it keeps 30 more, and it never moves back. The agent places the pair
 again only when its levels change.

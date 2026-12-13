@@ -3,6 +3,19 @@
 What changed in each version of the FUZE agent. Every new version asks for a new testnet rehearsal (`fuze rehearse`)
 before mainnet unlocks on a computer again; the entries say whether it changes how orders are sent.
 
+## 0.15.1 (13 December 2026)
+
+This version changes only words; the orders sent are the same as 0.15.0's.
+
+- **The add rule in words follows your settings.** With the standard (adds only at a loss), `fuze limits` no longer
+  says what happens after an add in profit, and no longer says "in between it adds nothing". With adds turned off
+  both ways, it says "Your add rule allows none".
+- **The setting is called "adds in profit".** Its values read "never" or "from +80 bps of the average entry". The line
+  after a change reads, for example, "Saved. Adds in profit: never.".
+- **A refused raise names both values**, for example "adds in profit (now never, then from +80 bps of the average
+  entry)".
+- **The local page (`fuze ui`)** shows the standard add rule as "only at a loss, never in profit".
+
 ## 0.15.0 (13 December 2026)
 
 This version changes the standard add rule, so a new agent sends different orders than 0.14.3; it asks for a new

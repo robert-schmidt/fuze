@@ -262,7 +262,7 @@ def test_the_add_rule_and_the_moving_stop_flags(fuze_home, monkeypatch, capsys):
     monkeypatch.setattr("sys.stdin", io.StringIO(""))  # no terminal to type RAISE at
     assert cli.main(["limits", "--add-at-loss", "off"]) == 0  # stricter: no confirmation
     out = capsys.readouterr().out
-    assert "The agent never adds to a position: neither at a loss nor in profit." in out and "Moving stop: on." in out
+    assert "Your add rule allows none: neither at a loss nor in profit." in out and "Saved. Add at a loss: no" in out and "Moving stop: on." in out
     assert cli.main(["limits", "--add-from-bps", "80"]) != 0 and config.load()["add_from_bps"] == 1000.0  # adds in profit: a raise
     assert cli.main(["limits", "--trail", "off"]) != 0 and config.load()["trail"] is True  # a raise
     assert cli.main(["limits", "--trail", "maybe"]) != 0

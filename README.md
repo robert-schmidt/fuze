@@ -307,8 +307,9 @@ where a key is stored. Links lead to [fuze.trade](https://fuze.trade) (our publi
 5. Each call held gets its own take profit and stop loss for the whole position, one pair per coin (on Lighter:
    resting on the exchange), placed again after an add. Your **horizon** (1 to 10, standard 1) decides where the pair
    rests and how long the position is held:
-   - at 1, the scalper, the pair rests at the call's distances from your own average entry. After an add in profit the
-     stop loss is at least the new average entry; after an add at a loss both move out with the average. The moving
+   - at 1, the scalper, the pair rests at the call's distances from your own average entry. After an add at a loss both
+     move out with the average; after an add in profit (only if your add rule allows it; the standard does not) the
+     stop loss is at least the new average entry. The moving
      stop (`trail`, standard on): once 50 bps in profit its stop loss keeps 25 bps, at 80 keeps 50, then 30 more every
      30 bps, never back. Turns are followed and the position closes when the call ends;
    - above 1 the agent opens on our call at a smaller size, with its own take profit and stop loss further from the

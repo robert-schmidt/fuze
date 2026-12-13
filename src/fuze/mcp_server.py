@@ -55,8 +55,8 @@ DOCS = {
                  "and rests its own take profit and stop loss at the call's distances from its own average entry. "
                  "When the call's repeats rise it adds one entry if it has fewer than max_adds adds and its position "
                  "is at a loss (add_at_loss, standard on) or at least add_from_bps (standard 1,000: never) in profit from its "
-                 "own average entry; in between it adds nothing. After an add in profit the stop loss is at least the "
-                 "new average entry; after an add at a loss both move out with the average. The moving stop (trail, "
+                 "own average entry; in between it adds nothing. After an add in profit (only if add_from_bps is set under 1,000) "
+                 "the stop loss is at least the new average entry; after an add at a loss both move out with the average. The moving stop (trail, "
                  "standard on): once 50 bps in profit its stop keeps 25, at 80 keeps 50, then 30 more every 30 bps, "
                  "never back. It closes when the call ends. A call on the other side of a coin it "
                  "holds turns the position: the take profit and stop loss are cancelled, the position closed with a "
@@ -345,7 +345,7 @@ def build() -> MCPServer:
         up = raised(cfg, new, config.current_balance(cfg))
         if up:
             flags = " ".join(f"{FLAG[k]} {_flag_value(k, new[k])}" for k in up if k in asked)
-            raise ToolError("This would raise " + "; ".join(f"{LABELS[k]} from {fmt(k, cfg[k])} to {fmt(k, new[k])}"
+            raise ToolError("This would raise " + "; ".join(f"{LABELS[k]} (now {fmt(k, cfg[k])}, then {fmt(k, new[k])})"
                                                             for k in up) +
                             f". This server can only lower limits. If the user asked for this raise, run `fuze limits {flags}"
                             f" --confirm RAISE`; or the user types `fuze limits {flags}` in a terminal and types RAISE.")

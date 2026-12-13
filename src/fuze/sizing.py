@@ -33,7 +33,7 @@ MAX_LEVERAGE = {"BTC": 50.0, "ETH": 50.0, "HYPE": 20.0, "LIT": 5.0, "SOL": 25.0}
 # Headroom: the price moves between sizing and the fill, and a small loss must not bring maintenance margin near
 MARGIN_USE = 0.9  # the margin of all positions together stays within 90% of the counted balance
 LABELS = {"risk_per_trade": "risk per trade", "max_adds": "adds per call", "add_at_loss": "add at a loss",
-          "add_from_bps": "add from this profit", "trail": "moving stop",
+          "add_from_bps": "adds in profit", "trail": "moving stop",
           "max_position_usd": "cap per position", "max_x": "exposure cap", "max_balance_usd": "balance ceiling",
           "daily_loss_frac": "daily loss stop",
           "stale_flat_min": "close after no signal for", "coins": "coins",
@@ -122,7 +122,7 @@ def fmt(name: str, value) -> str:
     if name == "add_at_loss":
         return "yes" if value else "no, never to a losing position"
     if name == "add_from_bps":
-        return "never in profit" if value >= ADD_NEVER else f"{value:+g} bps from the average entry"
+        return "never" if value >= ADD_NEVER else f"from {value:+g} bps of the average entry"
     if name == "trail":
         return "on: the stop loss climbs once in profit and never moves back" if value else "off"
     if name == "max_position_usd":
@@ -164,21 +164,24 @@ def add_words(cfg) -> str:
         return "The agent never adds to a position."
     lo = cfg["add_from_bps"]
     if lo >= ADD_NEVER and not cfg["add_at_loss"]:
-        return "The agent never adds to a position: neither at a loss nor in profit."
+        return "Your add rule allows none: neither at a loss nor in profit."
     when = ("only when its position is at a loss from its own average entry, never in profit" if lo >= ADD_NEVER
             else f"when its position is at a loss, or at least {lo:g} bps in profit from its own average entry"
             if cfg["add_at_loss"] else f"only when its position is at least {lo:g} bps in profit from its own "
                                        "average entry, never at a loss")
-    return (f"When our algorithm makes a call again, the agent adds one entry, sized the same way, {when}; in "
-            "between it adds nothing. Horizon 1 only. After an add in profit the stop loss is at least the new "
-            "average entry; after an add at a loss the take profit and stop loss move out with the average.")
+    gap = "" if lo >= ADD_NEVER else "; in between it adds nothing"
+    after = "; ".join((["after an add in profit the stop loss is at least the new average entry"] if lo < ADD_NEVER
+                       else []) + (["after an add at a loss the take profit and stop loss move out with the average"]
+                                   if cfg["add_at_loss"] else []))
+    return (f"When our algorithm makes a call again, the agent adds one entry, sized the same way, {when}{gap}. "
+            f"Horizon 1 only. {after[0].upper() + after[1:]}.")
 
 
 def trail_words(cfg) -> str:
     """The moving stop in plain words."""
     if not cfg["trail"]:
-        return ("Moving stop: off. The stop loss stays at the call's distance from your average entry (at least "
-                "that entry after an add in profit).")
+        return ("Moving stop: off. The stop loss stays at the call's distance from your average entry"
+                + (" (at least that entry after an add in profit)." if cfg["add_from_bps"] < ADD_NEVER else "."))
     return ("Moving stop: on. Once a position is 50 bps in profit from its own average entry, its stop loss keeps "
             "25 bps of profit; at 80 bps it keeps 50; then every 30 bps further it keeps 30 more. It never moves "
             "back. Horizon 1 only.")

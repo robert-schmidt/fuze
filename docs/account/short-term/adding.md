@@ -19,7 +19,7 @@ which our own account runs:
 - at most **3 adds**, so 4 entries on one call;
 - the new entry is sized like the first, from the risk per trade at that moment;
 - the take profit and stop loss are set again for the whole position at the call's distances from the new average
-  entry; after an add in profit the stop loss is at least the new average entry.
+  entry, so after an add at a loss both move out with it.
 
 An add at a loss makes the position larger while the trade goes against it: with all 4 entries in, the stop loss closes
 four entries, about four times what one entry loses at its stop.

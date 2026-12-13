@@ -117,8 +117,8 @@ changed with `fuze limits --horizon N`.
   average entry, as the exchange shows it: a call at 60,000 with its stop loss at 60,420 (0.7% above) puts your stop
   loss 0.7% above your own entry. The agent adds by your add rule when the call is made again, turns when the call
   turns and closes when it ends.
-  - **After an add in profit** the stop loss is at least the new average entry: the bigger position cannot turn into
-    a loss at its stop.
+  - **After an add in profit** (only if your add rule allows it; the standard does not) the stop loss is at least the
+    new average entry: the bigger position cannot turn into a loss at its stop.
   - **After an add at a loss** the take profit and stop loss move out with the new average entry, at the same
     distances.
   - **The moving stop** (`--trail`, standard on): once your position is 50 bps in profit from its own average entry,

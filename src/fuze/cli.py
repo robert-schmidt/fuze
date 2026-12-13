@@ -152,7 +152,7 @@ def cmd_limits(args) -> int:
     if up and (code := _confirm_raise(cfg, new, up, bal, args.confirm)):
         return code
     config.save(new)
-    print("Saved: " + ", ".join(f"{LABELS[k]} {fmt(k, new[k])}" for k in asked))
+    print("Saved. " + " ".join(f"{LABELS[k][0].upper() + LABELS[k][1:]}: {fmt(k, new[k])}." for k in asked))
     _show(new, bal)
     _warn_too_small(new, bal)
     if _agent_running():
