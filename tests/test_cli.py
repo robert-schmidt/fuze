@@ -260,14 +260,14 @@ def test_limits_shows_the_sizing(fuze_home, capsys):
 def test_the_add_rule_and_the_moving_stop_flags(fuze_home, monkeypatch, capsys):
     cli.main(["init"])
     monkeypatch.setattr("sys.stdin", io.StringIO(""))  # no terminal to type RAISE at
-    assert cli.main(["limits", "--add-at-loss", "off", "--add-from-bps", "80"]) == 0  # stricter: no confirmation
+    assert cli.main(["limits", "--add-at-loss", "off"]) == 0  # stricter: no confirmation
     out = capsys.readouterr().out
-    assert "only when its position is at least 80 bps in profit from its own average entry, never at a loss" in out
-    assert "Moving stop: on." in out
+    assert "The agent never adds to a position: neither at a loss nor in profit." in out and "Moving stop: on." in out
+    assert cli.main(["limits", "--add-from-bps", "80"]) != 0 and config.load()["add_from_bps"] == 1000.0  # adds in profit: a raise
     assert cli.main(["limits", "--trail", "off"]) != 0 and config.load()["trail"] is True  # a raise
     assert cli.main(["limits", "--trail", "maybe"]) != 0
     cfg = config.load()
-    assert (cfg["add_at_loss"], cfg["add_from_bps"], cfg["trail"]) == (False, 80.0, True)
+    assert (cfg["add_at_loss"], cfg["add_from_bps"], cfg["trail"]) == (False, 1000.0, True)
 
 
 def test_ctrl_d_at_a_question_saves_nothing(fuze_home, monkeypatch):

@@ -12,7 +12,7 @@ typed at a terminal, or `--confirm RAISE` when you ask your AI tool to do it.
 | Risk per trade | `--risk-per-trade` | 0.1 to 10 (percent) | 1 | What one entry loses if its stop loss fills, at confidence 0.50; twice that at 0.60 or more (see [Sizing](sizing.md)) |
 | Adds per call | `--max-adds` | 0 to 10, whole numbers | 3 | When our algorithm makes a call again, the agent may add one entry, up to this many (horizon 1 only); 0 never adds |
 | Add at a loss | `--add-at-loss` | on or off | on | An add may go into a position below its own average entry |
-| Add from this profit | `--add-from-bps` | 0 to 1,000 (bps) | 50 | An add goes into a position in profit only once it is this far from its own average entry; nothing is added in between (see [Sizing: Adds](sizing.md#adds)) |
+| Add from this profit | `--add-from-bps` | 0 to 1,000 (bps) | 1,000 (never in profit) | An add goes into a position in profit only once it is this far from its own average entry; nothing is added in between (see [Sizing: Adds](sizing.md#adds)) |
 | Moving stop | `--trail` | on or off | on | Once 50 bps in profit from its own average entry the stop loss keeps 25 bps, at 80 keeps 50, then 30 more every 30 bps; never back (horizon 1 only) |
 | Horizon | `--horizon` | 1 to 10, whole numbers | 1 | Scalper or slow: how far each position's take profit and stop loss rest, how big it is, and how long it is held (below) |
 | Cap per position | `--max-position-usd` | off, or 10 to 1,000,000 | off | No coin larger than this, in dollars |

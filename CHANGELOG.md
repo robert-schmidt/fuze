@@ -3,6 +3,24 @@
 What changed in each version of the FUZE agent. Every new version asks for a new testnet rehearsal (`fuze rehearse`)
 before mainnet unlocks on a computer again; the entries say whether it changes how orders are sent.
 
+## 0.15.0 (13 December 2026)
+
+This version changes the standard add rule, so a new agent sends different orders than 0.14.3; it asks for a new
+testnet rehearsal before mainnet.
+
+- **The standard agent adds only at a loss, never in profit.** `add_from_bps` is now 1,000 as standard, its most,
+  which never adds in profit. It was 50. A replay of this agent on 50,198 calls of our algorithm over 2023 to 2026 found:
+  - adds in profit cost money in every period;
+  - adds at a loss about broke even;
+  - adding only at a loss did better than the old standard in all three periods (2023-24, 2025, 2026) and on 8 of 8
+    coins, with a smaller worst day. The test rule was written down before the result was computed.
+  - Not adding at all did slightly better again, but not by the margin the test asked for.
+  Over the whole replay every way of managing the calls lost money, because the calls themselves were about flat
+  before costs; adding only at a loss lost less.
+- A saved config keeps its own `add_from_bps`: an agent set up before 0.15.0 keeps 50 until you run
+  `fuze limits --add-from-bps 1000` (stricter: no confirmation).
+- The add rule in words: "only at a loss" when `add_from_bps` is 1,000.
+
 ## 0.14.3 (13 December 2026)
 
 This version changes only what the agent reports; the orders sent are the same as 0.14.2's.

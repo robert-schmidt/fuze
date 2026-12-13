@@ -263,6 +263,9 @@ def test_a_repeat_in_profit_adds_from_add_from_bps_and_the_stop_goes_to_at_least
     (LOSS, {"add_at_loss": False}, "it is -50 bps from your average entry, and you add from +50 bps, never at a loss"),
     (GAIN, {"add_from_bps": 80.0}, "it is +60 bps from your average entry, and you add at a loss or from +80 bps"),
     (LOSS, {"max_adds": 0}, "you allow no adds"),
+    (GAIN, {"add_from_bps": 1000.0}, "it is +60 bps from your average entry, and you add only at a loss"),  # 0.15.0's standard
+    (LOSS, {"add_from_bps": 1000.0, "add_at_loss": False},
+     "it is -50 bps from your average entry, and you add neither at a loss nor in profit"),
 ])
 def test_between_a_loss_and_add_from_bps_nothing_is_added(px, cfg, why):
     pos, br, m = held_on({**WIDE, **cfg})
@@ -270,6 +273,13 @@ def test_between_a_loss_and_add_from_bps_nothing_is_added(px, cfg, why):
     assert d.targets["BTC"] == pytest.approx(-U) and d.memory["calls"]["BTC"]["adds"] == 0
     assert f"our algorithm repeated call 7; the agent does not add ({why}" in d.reason
     assert d.memory["calls"]["BTC"]["seen"] == 2  # this repeat is spent: the next one decides again
+
+
+def test_the_standard_adds_at_a_loss_only():
+    cfg = {**WIDE, "add_from_bps": 1000.0}  # 0.15.0's standard
+    pos, br, m = held_on(cfg)
+    d = run(again(), pos=pos, brackets=br, memory=m, cfg=cfg, entries=AT)  # at a loss: one entry more
+    assert d.memory["calls"]["BTC"]["adds"] == 1 and "the agent adds one entry" in d.reason
 
 
 def test_adds_stop_at_max_adds():

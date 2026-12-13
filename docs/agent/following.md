@@ -57,7 +57,7 @@ For each coin:
 | The signal | You hold | Your agent |
 |---|---|---|
 | A call on a coin among your `coins` | Nothing | **Opens** one entry, sized from your risk per trade (section 4) |
-| The same call, made again (more repeats than before) | That call, at horizon 1 | **Adds** one entry, sized the same way, up to your adds per call, when your position is at a loss or at least 50 bps in profit from its own average entry (your add rule); in between it adds nothing |
+| The same call, made again (more repeats than before) | That call, at horizon 1 | **Adds** one entry, sized the same way, up to your adds per call, when your position is at a loss from its own average entry (your add rule; the standard never adds in profit) |
 | A new call on the other side | The old call, at horizon 1 | **Turns**: cancels the old take profit and stop loss, closes with a reduce-only order, then opens the new side with one entry |
 | A new call on the same side | The old call, at horizon 1 | Takes the new call as it opens: one entry at today's size, under its own take profit and stop loss |
 | No call | A call, at horizon 1 | **Closes** it: the call ended |
@@ -77,11 +77,11 @@ A call is **not opened**, and a repeat of it **adds nothing**, if:
 - the entry is smaller than the exchange's smallest order.
 
 A repeat also adds nothing when your position already has your adds per call, or when it is between a loss and your
-profit level (with the standard, between 0 and +50 bps from its own average entry).
+profit level (with the standard, whenever it is in profit: the standard never adds in profit).
 
 Each skip is said in plain words in `fuze status`, for example "The Bitcoin call 4411 is not opened: its stop loss is
 more than 1.5% from its price.", "Bitcoin: our algorithm repeated call 4411; the agent does not add (it is +20 bps
-from your average entry, and you add at a loss or from +50 bps)." or "The Bitcoin call opened at activity 12, under
+from your average entry, and you add only at a loss)." or "The Bitcoin call opened at activity 12, under
 your lowest of 30: not followed." The confidence and
 the activity score say nothing certain about whether a call wins; nothing we measured does.
 
@@ -199,10 +199,10 @@ for the confidence: a $1,500 Bitcoin short. It fills at 60,000, so its stop loss
 at the call's distance below 60,000. If the stop loss fills it loses $15.
 
 The price falls to 59,640, 60 bps in profit: the moving stop sets the stop loss at 59,850, keeping 25 bps. Our
-algorithm makes the call again: the position is more than 50 bps in profit, so your agent adds one entry of $1,500 and
-places the pair again for the whole $3,000 position, its stop loss at the new average entry. That is also your
-exposure cap, 3 times the balance, so a third entry would add nothing. Had the price been at 59,880 (+20 bps), the
-repeat would have added nothing. Our algorithm then turns: the signal shows call 4420, a Bitcoin long. Your agent
+algorithm makes the call again: the position is in profit, so with the standard add rule your agent adds nothing (set
+to add from 50 bps, it would add one entry of $1,500 and place the pair again for the whole $3,000 position, its stop
+loss at the new average entry). Had the price been at 60,300, 50 bps against it, the repeat would have added one
+entry and moved the pair out with the new average. Our algorithm then turns: the signal shows call 4420, a Bitcoin long. Your agent
 cancels the pair, closes the short with a reduce-only order and opens one long entry, sized the same way.
 
 At horizon 10 instead: the first entry is $752 with its stop loss 10% above the call's price and its take profit ten

@@ -10,6 +10,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 REPO = "https://github.com/robert-schmidt/fuze"  # the only place FUZE is installed from
+ADD_NEVER = 1000.0  # add_from_bps at its most: the agent never adds to a position in profit
 DEFAULTS = {
     "server": "https://fuze.trade",
     "mode": "simulation",  # "simulation" (no money), "testnet" (Lighter, test money), "mainnet" (Lighter, real money)
@@ -23,7 +24,8 @@ DEFAULTS = {
     # profit from its own average entry; in between it adds nothing (follow.add_problem). Our account's rules.
     "max_adds": 3,   # owner 2026-12-11 ("same rules as ours"): 3 adds, so at most 4 entries, as our account
     "add_at_loss": True,
-    "add_from_bps": 50.0,
+    "add_from_bps": 1000.0,  # ADD_NEVER: never in profit (owner 2026-12-13, after a 4-year replay of 50,198 calls: adds
+    # in profit lost, adds at a loss were about even; "loss adds only" passed its pre-registered test; 50 before 0.15.0)
     # The moving stop (follow.own_levels): once a position held at horizon 1 is 50 bps in profit from its own average
     # entry its stop loss keeps 25 bps of profit, at 80 it keeps 50, then 30 more every 30 bps; it never moves back.
     "trail": True,

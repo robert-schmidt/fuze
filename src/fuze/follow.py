@@ -41,7 +41,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import datetime, timezone
 
-from fuze.config import LIMITS
+from fuze.config import ADD_NEVER, LIMITS
 from fuze.protocol import COINS, NAMES, VERSION, call_of
 from fuze.sizing import at_stop, counted, entry_usd, fit
 
@@ -199,8 +199,9 @@ def add_problem(cfg, cur: dict, call: dict, entry: float, price: float) -> str:
     if cur["adds"] >= n:
         return f"it has your {n} add{'s' if n > 1 else ''} already"
     g = (1 if call["side"] == "long" else -1) * (price / entry - 1) * 1e4
-    if not (g >= lo or g < 0 and cfg["add_at_loss"]):
-        rule = f"at a loss or from {lo:+g} bps" if cfg["add_at_loss"] else f"from {lo:+g} bps, never at a loss"
+    if not ((lo < ADD_NEVER and g >= lo) or (g < 0 and cfg["add_at_loss"])):
+        rule = (("only at a loss" if lo >= ADD_NEVER else f"at a loss or from {lo:+g} bps") if cfg["add_at_loss"]
+                else "neither at a loss nor in profit" if lo >= ADD_NEVER else f"from {lo:+g} bps, never at a loss")
         return f"it is {round(g):+d} bps from your average entry, and you add {rule}"
     return call_problem(call, price)
 

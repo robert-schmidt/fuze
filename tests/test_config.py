@@ -121,15 +121,17 @@ def test_risk_per_trade_and_max_adds():
 def test_the_add_rule_and_the_moving_stop_default_to_our_accounts_rules():
     from fuze.sizing import raised
     cfg = config.validate({})
-    assert (cfg["add_at_loss"], cfg["add_from_bps"], cfg["trail"], cfg["max_adds"]) == (True, 50.0, True, 3)
+    assert (cfg["add_at_loss"], cfg["add_from_bps"], cfg["trail"], cfg["max_adds"]) == (True, 1000.0, True, 3)  # 0.15.0: never in profit
     assert config.validate({"add_from_bps": 0})["add_from_bps"] == 0.0
     for bad in ({"add_from_bps": -1}, {"add_from_bps": 1001}, {"add_at_loss": "yes"}, {"trail": 1}):
         with pytest.raises(ValueError):
             config.validate(bad)
     assert {"add_at_loss", "add_from_bps", "trail"} <= set(config.LIMITS)
     assert config.validate({"max_adds": 4})["max_adds"] == 4  # a config saved with the old standard keeps 4
-    safer = {**cfg, "add_at_loss": False, "add_from_bps": 80.0}
-    assert raised(cfg, safer, 1000.0) == [] and raised(safer, cfg, 1000.0) == ["add_at_loss", "add_from_bps"]
+    safer = {**cfg, "add_at_loss": False}
+    assert raised(cfg, safer, 1000.0) == [] and raised(safer, cfg, 1000.0) == ["add_at_loss"]
+    assert raised(cfg, {**cfg, "add_from_bps": 80.0}, 1000.0) == ["add_from_bps"]  # adds in profit: a raise
+    assert config.validate({"add_from_bps": 50.0})["add_from_bps"] == 50.0  # a config saved with the old standard keeps it
     assert raised(cfg, {**cfg, "trail": False}, 1000.0) == ["trail"] and raised({**cfg, "trail": False}, cfg, 1000.0) == []
 
 

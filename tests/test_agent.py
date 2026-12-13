@@ -163,7 +163,7 @@ def test_the_moving_stop_and_an_add_in_profit_are_followed(fuze_home, signer):
     once 50 bps in profit; a repeat in profit adds one entry and the stop goes to the new average entry; the price
     coming back through it closes the position, and the call is not opened again."""
     from conftest import call, payload
-    config.save({**config.DEFAULTS, "max_x": 25.0})
+    config.save({**config.DEFAULTS, "max_x": 25.0, "add_from_bps": 50.0})  # adds in profit from +50 (0.14.x's standard)
     now = [1010.0]
     agent = Agent(home=config.ensure_home(), keys=signer.keys, clock=lambda: now[0])
 

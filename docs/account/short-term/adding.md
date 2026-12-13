@@ -14,8 +14,8 @@ call with its new count and a new revision.
 Each agent decides from its own add rule whether to add one entry to its own position on the call. The standard rule,
 which our own account runs:
 
-- add when the position is **at a loss**, or at least **50 bps in profit**, from its own average entry; between break
-  even and +50 bps, add nothing;
+- add only when the position is **at a loss** from its own average entry; **never in profit** (since agent 0.15.0,
+  13 December 2026; before, also from 50 bps in profit);
 - at most **3 adds**, so 4 entries on one call;
 - the new entry is sized like the first, from the risk per trade at that moment;
 - the take profit and stop loss are set again for the whole position at the call's distances from the new average
@@ -34,10 +34,11 @@ stop loss 60,600:
 | The call opens | 60,000 | 1 | $1,500 short | 60,000 | 60,600 (1% above) | 59,100 (1.5% below) |
 | Made again, 30 bps in profit | 59,820 | 1 | $1,500 short | 60,000 | 60,600 | 59,100 |
 | 50 bps in profit: the moving stop | 59,700 | 1 | $1,500 short | 60,000 | 59,850 (25 bps in profit) | 59,100 |
-| Made again | 59,700 | 2 | $3,000 short | 59,850 | 59,850 (kept) | about 58,952 |
+| Made again | 59,700 | 1 | $1,500 short | 60,000 | 59,850 (kept) | 59,100 |
 
-The second entry doubled the position. Its stop loss is at the new average entry, so a bounce closes the whole position
-at about break even. The call itself still has its take profit at 59,100 and its stop loss at 60,600, and ends there.
+In profit, the standard agent adds nothing. An agent set to add in profit (`--add-from-bps 50`) would double the
+position here with its stop loss at the new average entry, so a bounce would close the whole position at about break
+even. The call itself still has its take profit at 59,100 and its stop loss at 60,600, and ends there.
 
 The same call, when the price goes against it:
 
@@ -56,8 +57,10 @@ a slower horizon never adds and holds the size it opened with (see [Limits: Hori
 ## What the tests found
 
 Over 2023 to 2026, an added entry earned the same per dollar as a first entry. Adding makes the position bigger; it
-does not make the entries better. Entries added at any small profit made the worst month about a third deeper than
-entries added from 50 bps. Adding at a loss was not part of those tests. See
+does not make the entries better. A replay of the agent on 50,198 calls of our algorithm over 2023 to 2026
+(13 December 2026) found that adds in profit cost money in every period, and adds at a loss about broke even. Adding
+only at a loss did better than the old standard in all three periods and on all 8 coins tested, which is why it is the
+standard now. Not adding at all did slightly better again, but not by a clear margin. See
 [What the tests found](../../research/findings.md).
 
 ## Opposite side: no reversal

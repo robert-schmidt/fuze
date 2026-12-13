@@ -286,7 +286,7 @@ where a key is stored. Links lead to [fuze.trade](https://fuze.trade) (our publi
    - **open** a call it does not hold, with one entry;
    - **add** one entry when our algorithm makes the call again (its `repeats` rises), up to your `max_adds` (standard 3, so at most 4 entries,
      horizon 1 only), when your position is at a loss (`add_at_loss`, standard on) or at least `add_from_bps` in
-     profit from its own average entry (standard 50); in between it adds nothing;
+     profit from its own average entry (standard 1,000: never in profit); in between it adds nothing;
    - **turn** when a new call is on the other side (horizon 1): cancel the take profit and stop loss, close with a
      reduce-only order, then open the new side;
    - **close** when the call ends (horizon 1).
@@ -340,7 +340,7 @@ at 0.60 and above. The horizon factor is 1 at horizon 1, half at 10.
 |---|---|---|---|
 | Risk per trade | `--risk-per-trade 1` (0.1 to 10 percent, standard 1) | what one entry loses at its stop loss, at confidence 0.50 | $1,500 of Bitcoin; a full stop loss loses $15. At 0.5%: $750 |
 | Adds per call | `--max-adds 3` (0 to 10, standard 3) | one entry more when our algorithm makes the call again, by your add rule, up to this many; 0 never adds | up to four entries |
-| Add rule | `--add-at-loss on`, `--add-from-bps 50` (0 to 1,000) | add at a loss, or once at least this many bps in profit from your own average entry; nothing in between | |
+| Add rule | `--add-at-loss on`, `--add-from-bps 1000` (0 to 1,000) | add at a loss, or once at least this many bps in profit from your own average entry (1,000: never in profit); nothing in between | |
 | Moving stop | `--trail on` (or `off`) | once 50 bps in profit the stop loss keeps 25, at 80 keeps 50, then 30 more every 30 bps | |
 | Cap per position (optional) | `--max-position-usd 300` (10 to 1,000,000, or `off`) | no coin above $300 | $300 instead of $1,500 |
 | Exposure cap | `--max-x 3` (0.1 to 25) | everything together at most 3 times your **real** balance | at most $3,000 across coins |
@@ -360,7 +360,7 @@ stop loss are sized to what is held. More in [docs/agent/sizing.md](docs/agent/s
 | `risk_per_trade` | 0.1 – 10 percent | 1 | what one entry loses if its stop loss fills, at confidence 0.50 (twice that at 0.60 and above) |
 | `max_adds` | 0 – 10 | 3 | entries added when our algorithm makes a call again, horizon 1 only; 0 never adds |
 | `add_at_loss` | true or false | true | an add may go into a position below its own average entry |
-| `add_from_bps` | 0 – 1,000 | 50 | an add goes into a position in profit only from this many bps from its own average entry |
+| `add_from_bps` | 0 – 1,000 | 1,000 | an add goes into a position in profit only from this many bps from its own average entry; 1,000 never adds in profit |
 | `trail` | true or false | true | the moving stop: 50 bps in profit keeps 25, 80 keeps 50, then 30 more every 30 bps; never back |
 | `max_position_usd` | off, or 10 – 1,000,000 | off | largest position on one coin, in dollars |
 | `max_x` | 0.1 – 25 | 3 | most you hold across coins, as a multiple of your balance |

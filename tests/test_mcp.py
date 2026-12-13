@@ -86,7 +86,7 @@ def test_lower_limits_lowers_risk_per_trade_adds_and_caps_only(fuze_home):
 
 
 def test_lower_limits_makes_the_add_rule_stricter_only(fuze_home):
-    config.save(dict(config.DEFAULTS))
+    config.save({**config.DEFAULTS, "add_from_bps": 50.0})  # saved with 0.14.x's standard
     assert call("lower_limits", add_at_loss=False, add_from_bps=80.0)["add_at_loss"] is False
     for raise_ in ({"add_at_loss": True}, {"add_from_bps": 60.0}, {"trail": False}):
         with pytest.raises(ToolError, match="--add-at-loss on|--add-from-bps 60|--trail off"):

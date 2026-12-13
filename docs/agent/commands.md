@@ -41,7 +41,7 @@ fuze init [--risk-per-trade RISK_PER_TRADE] [--max-adds MAX_ADDS]
 | `--risk-per-trade` | 0.1 to 10 percent, standard 1: what one entry loses if its stop loss fills, at confidence 0.50 (twice that at 0.60 or more); the agent sizes each entry from it (see [Sizing](sizing.md)) |
 | `--max-adds` | 0 to 10, standard 3 (at most 4 entries): when our algorithm makes a call again, the agent may add one entry, by the add rule below, up to this many (horizon 1 only); 0 never adds |
 | `--add-at-loss` | on or off, standard on: an add may go into a position below its own average entry |
-| `--add-from-bps` | 0 to 1,000, standard 50: an add goes into a position in profit only from this many bps from its own average entry; nothing in between |
+| `--add-from-bps` | 0 to 1,000, standard 1,000 (never in profit): an add goes into a position in profit only from this many bps from its own average entry; nothing in between |
 | `--trail` | on or off, standard on: the moving stop. Once 50 bps in profit from its own average entry the stop loss keeps 25 bps, at 80 keeps 50, then 30 more every 30 bps; never back |
 | `--max-position-usd` | Largest position on one coin in dollars, or `off` |
 | `--max-x` | Most you hold across coins, times your balance |

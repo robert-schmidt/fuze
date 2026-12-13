@@ -32,7 +32,7 @@ record and the real-money lock count these results from 12 December 2026 (see [T
 
 ## Our account, the public example
 
-Our own account runs the standard FUZE agent, version 0.14.3, with exactly the standard settings, on practice money:
+Our own account runs the standard FUZE agent, version 0.15.0, with exactly the standard settings, on practice money:
 $1,000 simulated from 12 December 2026, at the signal's prices. It reads the signal from fuze.trade like anyone else,
 and its trades are reported and time-stamped like any agent's (see [What your agent reports](../agent/sharing.md) and
 [Proof of results](../record/proofs.md#an-agents-simulation-trades)).
@@ -41,7 +41,7 @@ and its trades are reported and time-stamped like any agent's (see [What your ag
 |---|---|
 | Risk per trade | 1% of the balance |
 | Adds per call | up to 3, so at most 4 entries |
-| Add rule | at a loss, or from +50 bps in profit from its own average entry |
+| Add rule | only at a loss from its own average entry, never in profit |
 | Moving stop | on |
 | Exposure cap | 3 times the balance |
 | Daily loss stop | 10% of the balance in a UTC day |
@@ -58,7 +58,7 @@ adds by its add rule, moves its own stop, and closes when a call ends.
 Our algorithm calls a short on Bitcoin at 60,000, confidence 0.55: take profit 59,100, stop loss 60,600. Our account,
 with $1,000 and the standard settings, opens one entry of $1,500 short (1% of $1,000 over the 1% stop distance, times
 1.5 for confidence 0.55): a full stop loss would cost it $15. If our algorithm makes the call again while that short is
-at a loss or at least 50 bps in profit, it adds one more entry; its own take profit and stop loss are then measured
+at a loss, it adds one more entry (never in profit); its own take profit and stop loss are then measured
 from its new average entry, while the call's stay where they are. When the call ends, it closes what it still holds. The signal carries
 the call, never the $1,500. A follower at another balance, risk or horizon holds the same call at its own size.
 

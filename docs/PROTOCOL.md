@@ -158,9 +158,9 @@ opens is the user's choice.
 
 ## How an agent uses it
 
-This is how agent 0.14.3 uses it. Everything about the follower's money is decided in the agent, from its own settings:
+This is how agent 0.15.0 uses it. Everything about the follower's money is decided in the agent, from its own settings:
 `risk_per_trade` (0.1 to 10, in percent of its balance, standard 1), `max_adds` (0 to 10, standard 3, so at most 4 entries), the add rule
-(`add_at_loss`, standard on, and `add_from_bps`, 0 to 1,000, standard 50), the moving stop (`trail`, standard on),
+(`add_at_loss`, standard on, and `add_from_bps`, 0 to 1,000, standard 1,000: never in profit), the moving stop (`trail`, standard on),
 `horizon` (1, the scalper, to 10, slow; standard 1), `coins` (among BTC, ETH, HYPE, LIT, SOL, standard all five), the
 activity allowed (`activity_min` and `activity_max`, 0 to 100, standard 0 and 100) and its caps. The standard settings
 are the rules our own account runs.

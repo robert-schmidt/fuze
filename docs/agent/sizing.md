@@ -34,7 +34,7 @@ entry value = risk_per_trade% × your balance ÷ distance to the stop loss × co
 | Risk per trade | `--risk-per-trade` | 0.1 to 10 (percent of your balance) | 1 |
 | Adds per call | `--max-adds` | 0 to 10, whole numbers | 3 |
 | Add at a loss | `--add-at-loss` | on or off | on |
-| Add from this profit | `--add-from-bps` | 0 to 1,000 bps from its own average entry | 50 |
+| Add from this profit | `--add-from-bps` | 0 to 1,000 bps from its own average entry | 1,000 (never in profit) |
 | Moving stop | `--trail` | on or off | on |
 
 ## Worked examples on a $1,000 balance
@@ -58,10 +58,11 @@ When our algorithm makes a call again while your agent holds it (its repeats go 
 may add one entry, sized the same way at that moment, up to your adds per call. Your add rule decides when:
 
 - **at a loss** (`--add-at-loss on`, the standard): the position is below its own average entry, or
-- **from your profit level** (`--add-from-bps 50`, the standard): the position is at least 50 bps (0.5%) in profit from
-  its own average entry.
+- **from your profit level** (`--add-from-bps`): the position is at least this many bps in profit from its own average
+  entry. The standard, 1,000, never adds in profit: a replay of 50,198 calls over 2023 to 2026 found adds in profit cost
+  money, and adds at a loss about broke even (13 December 2026; before agent 0.15.0 the standard was 50).
 
-In between, from break even to +50 bps, nothing is added. These standards are the rules our own account runs. With the
+In between nothing is added. These standards are the rules our own account runs. With the
 standard 3 adds, a call can hold four entries. With 0 the agent never adds. Adds happen at horizon 1 only: above it a
 position is held under its own take profit and stop loss and never added to. An agent that first sees a call made
 several times opens one entry, not one for each repeat. After an add in profit the stop loss is at least the new average

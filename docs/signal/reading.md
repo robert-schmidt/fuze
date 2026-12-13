@@ -65,8 +65,8 @@ The message says nothing about size; your agent decides. With the standard setti
 - Bitcoin: the stop loss is 0.49% above the call's price, counted as 0.5%; one entry is 1% of $1,000 over 0.5%, times
   1.5 for confidence 0.55: a $3,000 short, its own stop loss 0.49% above its own entry. If it fills it loses about
   $15. An agent that sees this call for the first time opens one entry, not two. One that held it adds a second when
-  the call was made again only if its position was then at a loss, or at least 50 bps in profit from its own average
-  entry (the standard add rule).
+  the call was made again only if its position was then at a loss from its own average entry (the standard add rule
+  never adds in profit).
 - LIT: the stop loss is 1% below the price; one entry is $1,000 times 2 for confidence 0.60: about a $1,990 long, which
   LIT's cap of 5 times the balance allows.
 - Together $5,000, above the standard exposure cap of 3 times the balance: both are scaled down, to about $1,800 and $1,200.

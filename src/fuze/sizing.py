@@ -19,6 +19,8 @@ not opened while the activity it opened at is outside `activity_min` to `activit
 
 from __future__ import annotations
 
+from fuze.config import ADD_NEVER
+
 STOP_FLOOR = 0.005  # ponytail: an entry is sized as if its stop were at least 0.5% away, so a stop moved close to the
 #                     price (our stop ladder) never makes a huge entry; the caps bound the rest
 CONF_FULL = 0.60  # the confidence at which the size doubles (our account: leverage from 20x at 0.50 to 40x at 0.60)
@@ -120,7 +122,7 @@ def fmt(name: str, value) -> str:
     if name == "add_at_loss":
         return "yes" if value else "no, never to a losing position"
     if name == "add_from_bps":
-        return f"{value:+g} bps from the average entry"
+        return "never in profit" if value >= ADD_NEVER else f"{value:+g} bps from the average entry"
     if name == "trail":
         return "on: the stop loss climbs once in profit and never moves back" if value else "off"
     if name == "max_position_usd":
@@ -161,7 +163,10 @@ def add_words(cfg) -> str:
     if not cfg["max_adds"]:
         return "The agent never adds to a position."
     lo = cfg["add_from_bps"]
-    when = (f"when its position is at a loss, or at least {lo:g} bps in profit from its own average entry"
+    if lo >= ADD_NEVER and not cfg["add_at_loss"]:
+        return "The agent never adds to a position: neither at a loss nor in profit."
+    when = ("only when its position is at a loss from its own average entry, never in profit" if lo >= ADD_NEVER
+            else f"when its position is at a loss, or at least {lo:g} bps in profit from its own average entry"
             if cfg["add_at_loss"] else f"only when its position is at least {lo:g} bps in profit from its own "
                                        "average entry, never at a loss")
     return (f"When our algorithm makes a call again, the agent adds one entry, sized the same way, {when}; in "

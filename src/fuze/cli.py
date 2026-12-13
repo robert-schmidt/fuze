@@ -1099,8 +1099,9 @@ def _sizing_args(p) -> None:
     p.add_argument("--add-at-loss", dest="add_at_loss", metavar="on|off",
                    help="on (standard) or off: an add may go into a position at a loss")
     p.add_argument("--add-from-bps", dest="add_from_bps", type=float,
-                   help="0 to 1000 (standard 50): an add goes into a position in profit only once it is this many "
-                        "bps (hundredths of a percent) from its own average entry; nothing is added in between")
+                   help="0 to 1000 (standard 1000: never in profit): an add goes into a position in profit only once "
+                        "it is this many bps (hundredths of a percent) from its own average entry; nothing is added in "
+                        "between; 1000 never adds in profit")
     p.add_argument("--trail", metavar="on|off",
                    help="on (standard) or off: the moving stop. Once a position is 50 bps in profit from its own "
                         "average entry its stop loss keeps 25 bps, at 80 it keeps 50, then 30 more every 30 bps")
