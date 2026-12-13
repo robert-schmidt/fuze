@@ -589,6 +589,9 @@ class Agent:
                 fill = (b1["entry"] * after - e0 * before) / got
                 if abs(fill / ref - 1) < 0.1:
                     px, filled = fill, True
+            done = self._fill_px(c, "market")  # the real fill, when the venue knows it: the result is what the account got
+            if done and why in ("reduce", "close", "flatten"):
+                px = done
             bal = ctx.get("balance") or (self.acct or {}).get("balance")
             if not px or not bal or bal <= 0:
                 return
@@ -601,6 +604,15 @@ class Agent:
                          risk=ctx.get("risk"), result=result, snap=self._snap())
         except Exception as e:
             log.debug("Report not queued: %s", type(e).__name__)
+
+    def _fill_px(self, coin: str, kind: str) -> float | None:
+        """The venue's own price for its last fill of this kind on the coin (the simulator knows it; a stop fills past
+        its trigger), else None: the result is then measured at the order's price or the pair's level."""
+        try:
+            px = self.ex.fill(coin, kind)
+            return px if isinstance(px, (int, float)) and px > 0 else None
+        except Exception:
+            return None
 
     def _found_fills(self, prev) -> None:
         """A take profit, stop loss or emergency stop that filled on the exchange since the last step: the order was
@@ -624,10 +636,11 @@ class Agent:
                     long = u > 0
                     why = "close" if not now else ("tp" if (now >= pr["tp"] if long else now <= pr["tp"]) else
                                                    "sl" if (now <= pr["sl"] if long else now >= pr["sl"]) else "close")
-                    found.append((c, u, {"tp": pr["tp"], "sl": pr["sl"]}.get(why, now), why, "scalp", pr.get("risk")))
+                    at = self._fill_px(c, {"tp": "take_profit", "sl": "stop_loss"}.get(why, "stop_loss"))
+                    found.append((c, u, at or {"tp": pr["tp"], "sl": pr["sl"]}.get(why, now), why, "scalp", pr.get("risk")))
             for c, g in (m.get("guards") or {}).items():
                 if c in (prev.get("guards") or {}) and c not in (acct.get("guards") or {}):
-                    found.append((c, g["units"], g["stop"], "stop", None, None))
+                    found.append((c, g["units"], self._fill_px(c, "emergency_stop") or g["stop"], "stop", None, None))
             for c, u, at, why, part, risk in found:
                 moved = (h0.get(c, 0.0) - h1.get(c, 0.0)) * (1 if u > 0 else -1)  # how much the position shrank
                 if at and bal and bal > 0 and moved >= 0.5 * abs(u):

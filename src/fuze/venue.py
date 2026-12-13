@@ -25,6 +25,8 @@ Every venue has:
   flatten()               cancel everything and close every position, reduce-only
   mark(prices)            prices seen in the signal (the simulator uses them; a real exchange ignores them)
   link()                  the account's page on the exchange's public explorer, or None
+  fill(coin, kind)        the price of the last fill of that kind on the coin ("market", "stop_loss", "take_profit",
+                          "emergency_stop") since the last ask, when the venue knows it (the simulator), else None
   book()                  {coin: {"entry", "mark"}} for held coins, from the last account read (no extra request);
                           the entry is the average entry the agent's own take profit and stop loss are measured from
                           at horizon 1 (follow.own_levels); the mark is for display only (`fuze ui`)
@@ -75,6 +77,9 @@ class Venue:
 
     def book(self) -> dict:
         return {}
+
+    def fill(self, coin: str, kind: str) -> float | None:
+        return None
 
     def flatten(self) -> list:
         """Cancel every take profit / stop loss and emergency stop, then one reduce-only market order per open

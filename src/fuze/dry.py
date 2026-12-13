@@ -21,6 +21,7 @@ class DryExchange(Venue):
     def __init__(self, home: Path, start_balance: float, clock=time.time):
         self.path, self.log, self.clock = Path(home) / "dry.json", Path(home) / "trades.jsonl", clock
         self.s = read_json(self.path) or {"cash": start_balance, "pos": {}, "marks": {}, "brackets": {}}
+        self.fills = {}  # (coin, kind) -> the price of its last fill, for the trade report (agent: fill)
 
     def _save(self) -> None:
         write_json(self.path, self.s)
@@ -42,6 +43,7 @@ class DryExchange(Venue):
             self.s["brackets"].pop(coin, None)
             self.s.get("guards", {}).pop(coin, None)
         self.s["pos"][coin] = {"units": u, "entry": entry}
+        self.fills[(coin, kind)] = px
         self.s["marks"].setdefault(coin, px)
         with open(self.log, "a", encoding="utf-8") as f:
             f.write(json.dumps({"t": self.clock(), "coin": coin, "units": orig,
@@ -53,6 +55,9 @@ class DryExchange(Venue):
                 "positions": {c: p["units"] for c, p in self.s["pos"].items() if p["units"]},
                 "brackets": {c: b["id"] for c, b in self.s["brackets"].items()},
                 "guards": {c: dict(g) for c, g in (self.s.get("guards") or {}).items()}}
+
+    def fill(self, coin: str, kind: str) -> float | None:
+        return self.fills.pop((coin, kind), None)
 
     def book(self) -> dict:
         return {c: {"entry": p["entry"], "mark": self.s["marks"].get(c)} for c, p in self.s["pos"].items() if p["units"]}

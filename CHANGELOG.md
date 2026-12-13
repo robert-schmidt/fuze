@@ -3,6 +3,16 @@
 What changed in each version of the FUZE agent. Every new version asks for a new testnet rehearsal (`fuze rehearse`)
 before mainnet unlocks on a computer again; the entries say whether it changes how orders are sent.
 
+## 0.14.3 (13 December 2026)
+
+This version changes only what the agent reports; the orders sent are the same as 0.14.2's.
+
+- **A closing trade's result is what the account got.** In simulation the agent now reports each close at the price
+  it filled at: a market order with its slippage, and a stop loss at the first price seen past it. Before, it used the
+  order's price and the stop loss's own level, so every close looked slightly better than it was. On our own account's
+  first day the reported results added up to 0.7% of the balance more than the balance moved. On Lighter the result
+  is measured as before.
+
 ## 0.14.2 (12 December 2026)
 
 This version changes only what the log says; the orders sent are the same as 0.14.1's.

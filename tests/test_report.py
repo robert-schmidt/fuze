@@ -328,8 +328,9 @@ def test_a_full_run_reports_hello_trades_a_beat_and_bye(fuze_home):
     assert btc[3] == pytest.approx(ONE * btc[4] / 1000, rel=1e-3)
     assert kw["ref"] == 60000.0 and kw["rev"] == 1 and kw["late"] == 0.0 and kw["result"] is None
     assert (kw["part"], kw["risk"]) == ("scalp", 1.5)  # the call explains the opening; 1.5% of the balance at its stop
-    # a close's fill price is not known: the result is worked out at the reference price, from the entry
-    assert kw3["rev"] == 2 and kw3["result"] == pytest.approx(-ONE * (60000 - 59994) / 1000 * 100, rel=1e-2)
+    # the simulator knows the close's fill (the price plus its slippage): the result is what the account got (0.14.3)
+    assert close[4] == pytest.approx(60000 * 1.0001)
+    assert kw3["rev"] == 2 and kw3["result"] == pytest.approx(-ONE * (60006 - 59994) / 1000 * 100, rel=1e-2)
     assert (kw3["part"], kw3["risk"]) == ("scalp", 1.5)
     balance, units, prices = kw3["snap"]
     assert not any(units.values()) and prices["BTC"] == 60000.0
@@ -338,8 +339,9 @@ def test_a_full_run_reports_hello_trades_a_beat_and_bye(fuze_home):
 
 
 def test_a_stop_loss_found_filled_is_reported(fuze_home, signer):
-    """The call's stop loss fills on the (simulated) exchange between two steps: a trade with why sl, measured from the
-    entry kept at the end of the last step."""
+    """The call's stop loss fills on the (simulated) exchange between two steps: a trade with why sl at the price it
+    filled at (past the stop, at the first price seen beyond it), measured from the entry kept at the end of the last
+    step."""
     config.save(dict(config.DEFAULTS))
     rec, now = Recorder(), [1010.0]
     a = Agent(home=config.ensure_home(), keys=signer.keys, clock=lambda: now[0], reporter=rec)
@@ -357,10 +359,11 @@ def test_a_stop_loss_found_filled_is_reported(fuze_home, signer):
     found = [(args, kw) for args, kw in rec.of("trade") if args[2] == "sl"]
     assert len(found) == 1
     args, kw = found[0]
-    assert args[:2] == ("BTC", "buy") and args[4] == pytest.approx(sl) and (kw["part"], kw["risk"]) == ("scalp", 1.5)
-    assert args[3] == pytest.approx(ONE * sl / 1000, rel=1e-2)
+    fill = 60500.0 * 1.0001  # the price that crossed it, plus the slippage: not the stop loss's own level (0.14.3)
+    assert args[:2] == ("BTC", "buy") and args[4] == pytest.approx(fill) and (kw["part"], kw["risk"]) == ("scalp", 1.5)
+    assert args[3] == pytest.approx(ONE * fill / 1000, rel=1e-2) and fill > sl
     # measured on the balance before the fill ($1,000 less the opening's cost)
-    assert kw["result"] == pytest.approx(-ONE * (sl - entry) / 1000 * 100, rel=1e-3) and kw["result"] < -0.7
+    assert kw["result"] == pytest.approx(-ONE * (fill - entry) / 1000 * 100, rel=1e-3) and kw["result"] < -0.7
 
 
 def test_a_stop_loss_that_filled_while_the_agent_was_off_is_reported_at_the_first_step(fuze_home, signer):
