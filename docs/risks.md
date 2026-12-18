@@ -13,14 +13,19 @@ install anything.
 - **The short-term trades have no proven edge.** About 10,000 rule variants and a machine-learning study found nothing
   short-term that beats trading costs. On three years of history the short-term trades lost a little after costs.
   See [What the tests found](research/findings.md).
-- **Only the slow trend made money in our tests, and no call is slow.** In history it went through drops
-  of up to about 60% at the size it last had (one times the balance a coin) and long stretches below its previous high, and most of its positions lost; a few large ones carried the
-  result. Since 6 December 2026 the calls are short-term only. History is not a forecast.
-- **A slower horizon is not a slow trend.** It holds the same short-term trades longer, at a smaller size, with a stop
-  loss further away: a trade can lose more of your balance before it closes (5 times as much at horizon 10). On
-  2023-2026 history of our algorithm's trades, every horizon came out about the same as horizon 1 on Bitcoin and Ether,
-  a small loss after costs; on HYPE, LIT and Monero a higher horizon lost less, mostly by trading far less. No horizon
-  made money beyond chance. At horizon 10 a position was held a median of 16 days.
+- **Only the slow trend made money in our tests, on the history its settings were chosen on.** In history it went
+  through drops of up to about 60% at the size it last had (one times the balance a coin) and long stretches below its
+  previous high, and most of its positions lost; a few large ones carried the result. On 2023 to 13 December 2026, at
+  three quarters of the balance a coin, 2025 was about flat, almost all of the result came from longs, a third of its
+  positions won and the worst month lost about 47 percentage points of the balance. The future will be worse than such
+  a test. History is not a forecast.
+- **Horizon 10 follows our slow calls.** Since 18 December 2026 the signal carries the slow trend's side on each coin as
+  our slow calls, and an agent at horizon 10 follows them instead of the short-term calls. A slow position is held for
+  days to weeks, so funding counts, and it has no take profit or stop loss of its own: the agent closes it when its
+  call ends, and on the exchange only the emergency stop, 20% from the price, rests for it. Our own account stays at
+  horizon 1. Before 0.16.0 the horizons above 1
+  held our short-term trades longer under wider levels; replayed on four years of our calls, that lost at every
+  horizon tried.
 - **The calls carry no money, and our own account trades practice money.** Their results cost nothing. If you follow
   with real money, yours do. The agent tells you when this is the case.
 

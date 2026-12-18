@@ -23,13 +23,25 @@ here, from the user's settings alone (followed(), decide()); the standard settin
 - turn: a new call on the other side of a coin held at horizon 1 closes what is held and opens the new side; the agent
   cancels the old take profit and stop loss, closes with a reduce-only order, then opens (agent.trade).
 - close: at horizon 1, when the call leaves the signal, or when its own pair fills first.
-Sizes are fixed when an entry is taken: the price moving does not resize a position. The caps (sizing.fit) apply at
-every step. One position per coin, as the exchange holds it.
+Sizes are fixed when an entry is taken: the price moving does not resize a position. One position per coin, as the
+exchange holds it.
 
-The horizon (widen()): from 1 (scalper) to 10 (slow). At 1 the agent holds the call under its own pair as above.
-Above 1 it opens the call the same way, at a smaller size, with its own take profit and stop loss further from the
-call's price (wider()); from then on that pair alone closes it: the call's repeats, its end and our next call on that
-coin no longer change it. A position keeps the horizon it opened at when the user changes the setting.
+The caps (sizing.fit) bound what the agent opens and adds, never what it holds (0.16.0, after a replay of 50,198 calls
+on one account: cutting what is held to make room for the next call cost a tenth more trading and gained nothing). A
+new call or an add takes the room left beside what is held; when less than ROOM_MIN of what the caps allow it with
+nothing held fits there, it is not taken at all (a sliver of a position is not worth its fills), and a short-term call
+passed over for room is not opened later.
+Only the user lowering a cap cuts what is held, every coin in proportion.
+
+The horizon: 1 follows our short-term calls as above. Above 1 the agent follows our slow calls instead (the signal's
+`slow`: the side our slow trend rule holds on a coin, for days to weeks): it opens one entry at the market when the
+call is live, sized from `risk_per_trade` on the call's `stop` (how far its trailing stop follows the price), holds
+it under no take profit or stop loss of its own, and closes it when the call leaves the signal. Meanwhile the
+emergency stop (guard_plan) rests on the exchange for it. A slow position that was held and is gone from the account
+(that stop filled, or it was closed on the exchange) is not opened again on the same call. No adds, no moving stop,
+no activity range, no wait. A message without `slow` says nothing of them: what is held stays, nothing opens.
+A position opened by an agent before 0.16.0 at a horizon above 1 keeps the take profit and stop loss it rests under
+until one of them fills.
 
 When the agent opens (outside()): the user's `activity_min` to `activity_max` is the range of a coin's activity score
 in which a call may be opened. A call carries the activity its coin had when it opened, fixed for its id, so it is
@@ -54,14 +66,12 @@ SCALP_SL_MAX = 0.015  # a call whose stop loss is further than 1.5% from its pri
 # bps of profit the stop loss then keeps); past the last rung, every LADDER_STEP bps further it keeps LADDER_STEP more
 LADDER = ((50.0, 25.0), (80.0, 50.0))
 LADDER_STEP = 30.0
-WIDEST = 10.0  # horizon 10: take profit and stop loss ten times as far from the call's price as the call's (1% -> 10%)
-SIZE_POW = 0.3  # ... at that factor ** -0.3 of the size: half at horizon 10, so leverage falls, but far less than the
-#                 stop widens: a full stop loss costs factor ** 0.7 times as much (5 times at 10)
-FAR = 0.5  # no widened level further than half the price away (a short's take profit stays above 0)
+ROOM_MIN = 0.5  # a new call or an add is taken only when at least this share of what the caps allow it (with nothing
+#                 held) fits beside what is held
 # The emergency stop: a stop order that rests on the exchange for any part of a position with no take profit / stop
-# loss of its own (a slow part an older agent opened, a piece added by hand). It is not a trading rule: while the agent
-# follows a live signal it is kept GUARD_FRAC from the price, on both sides of a move, and it fills only when nobody is
-# moving it (the agent is off, or the signal is gone or paused).
+# loss of its own (a position on one of our slow calls, a slow part an older agent opened, a piece added by hand). It
+# is not a trading rule: while the agent follows a live signal it is kept GUARD_FRAC from the price, on both sides of a
+# move, and it fills only when nobody is moving it (the agent is off, or the signal is gone or paused).
 GUARD_FRAC = 0.20  # how far from the price the stop is set
 GUARD_STEP = 0.05  # it is set again once the price is this far from where it was set
 GUARD_AGE_S = 14 * 86400.0  # ... or once it is this old: placed for 28 days (the SDK's default; Lighter allows 5 min
@@ -76,7 +86,7 @@ class Decision:
     px: dict  # coin -> the signal price to trade at (missing = use the exchange's own price)
     reason: str
     memory: dict
-    parts: dict = None  # coin -> ("scalp", risk) for each coin this decision trades, for the trade report
+    parts: dict = None  # coin -> ("scalp" or "trend" for a slow call, risk) for each coin it trades, for the report
 
 
 def migrate(memory) -> dict:
@@ -128,34 +138,18 @@ def outside(cfg, activity) -> str:
     return ""
 
 
-def widen(h: int) -> tuple:
-    """(how many times as far from the call's price the take profit and stop loss rest, the size factor) at horizon h:
-    (1, 1) at 1, (10, 0.5) at 10, evenly on a log scale between."""
-    m = WIDEST ** ((h - 1) / 9)
-    return m, m ** -SIZE_POW
+def for_horizon(signal, cfg) -> dict:
+    """The signal as this agent reads it: at a horizon above 1 its calls are our slow calls (None when the message
+    carries none: nothing is known of them)."""
+    return signal if cfg.get("horizon", 1) == 1 else {**signal, "calls": signal.get("slow")}
 
 
-def wider(call: dict, m: float) -> tuple:
-    """(tp, sl) of a call at m times their distances from the call's price, no further than FAR of it. From the call's
-    price, not from the price the agent opens at (owner 2026-12-06): a position opened after a wait (scalp_wait) or
-    late keeps its full width; a price between the call's take profit and stop loss is always inside the wider pair."""
-    e, s = call["px"], (1 if call["side"] == "long" else -1)
-
-    def far(level):
-        return min(FAR, m * abs(level - e) / e)
-
-    return e * (1 + s * far(call["tp"])), e * (1 - s * far(call["sl"]))
-
-
-def entry_units(call: dict, px: float, cfg, bal: float, h: int) -> float:
-    """One entry of a call in coin units, signed, bought or sold at `px`. At horizon 1 it is sized on the call's stop
-    distance (its stop loss from its price), the distance the agent's own stop rests from its own entry; above 1 on
-    the distance from `px` to the wider stop loss, over its widening m, so an entry loses risk_per_trade x m x the size
-    factor at its own stop wherever it opens. Times the horizon's size factor (sizing.entry_usd)."""
-    m, f = widen(h)
-    stop = abs(call["sl"] / call["px"] - 1) if h == 1 else abs(px - wider(call, m)[1]) / px / m
-    usd = entry_usd(cfg, bal, call["confidence"], stop, f)
-    return (1 if call["side"] == "long" else -1) * usd / px
+def entry_units(call: dict, px: float, cfg, bal: float) -> float:
+    """One entry of a call in coin units, signed, bought or sold at `px`, sized on the call's stop distance
+    (sizing.entry_usd): a short-term call's stop loss from its price, the distance the agent's own stop rests from
+    its own entry; a slow call's `stop`, how far its trailing stop follows the price."""
+    stop = call["stop"] if "stop" in call else abs(call["sl"] / call["px"] - 1)
+    return (1 if call["side"] == "long" else -1) * entry_usd(cfg, bal, call["confidence"], stop) / px
 
 
 def lock_bps(g: float) -> float | None:
@@ -228,7 +222,7 @@ def followed(signal, cfg, absent=(), held=None, opened=None) -> tuple:
             if k:
                 notes.append(f"The exchange lists no {c} market here: {name} is not traded.")
             continue
-        quiet = outside(cfg, k.get("activity")) if k and (opened or {}).get(c) != k["id"] else ""
+        quiet = outside(cfg, k.get("activity")) if k and "stop" not in k and (opened or {}).get(c) != k["id"] else ""
         if k and quiet:
             notes.append(f"The {name} call opened at {quiet}: not followed.")
         elif k:
@@ -243,7 +237,7 @@ def wait_check(signal, cfg, m, opened, px) -> tuple:
 
     The price is checked at each step, so a wick between two steps is not seen (ponytail: a resting limit order on the
     exchange would catch it; add one if the steps prove too coarse). A call held already is never held back."""
-    w = cfg.get("scalp_wait") or 0.0
+    w = (cfg.get("scalp_wait") or 0.0) if cfg.get("horizon", 1) == 1 else 0.0  # a slow call is never waited on
     live = {k["coin"]: k for k in signal["calls"]}
     seen = {c: v for c, v in (m.get("seen") or {}).items() if c in live and live[c]["id"] == v[0]}
     armed = {c: i for c, i in (m.get("armed") or {}).items() if c in live and live[c]["id"] == i}
@@ -274,9 +268,11 @@ def asked_usd(signal, cfg, bal: float) -> dict:
     `fuze limits`: is anything opened at this size at all)."""
     if not signal or signal.get("state") != "live" or signal.get("v") != VERSION:  # a status.json of an older version
         return {}
+    signal = for_horizon(signal, cfg)
+    if signal["calls"] is None:
+        return {}
     calls, _ = followed(signal, cfg)
-    usd = {c: entry_units(k, signal["prices"][c], cfg, bal, cfg.get("horizon", 1)) * signal["prices"][c]
-           for c, k in calls.items()}
+    usd = {c: entry_units(k, signal["prices"][c], cfg, bal) * signal["prices"][c] for c, k in calls.items()}
     f, _ = fit(usd, cfg, bal)
     return {c: v * f[c] for c, v in usd.items()}
 
@@ -338,7 +334,10 @@ def utc_day(now: float) -> str:
 
 def call_problem(call: dict, px: float) -> str:
     """Empty if the call may be opened or added to at the price `px`: the price still between the call's stop loss and
-    take profit, and its stop loss no further than SCALP_SL_MAX from its price."""
+    take profit, and its stop loss no further than SCALP_SL_MAX from its price. A slow call has neither level: it
+    may be opened at any price while it is live."""
+    if "stop" in call:
+        return ""
     s = 1 if call["side"] == "long" else -1
     if (px - call["sl"]) * s <= 0:
         return "the price is past its stop loss"
@@ -371,6 +370,9 @@ def guard_plan(held: float, covered: float, px: float, resting, now: float, foll
 def decide(signal, received_at, now, account, cfg, flags, memory) -> Decision:
     m = migrate(memory)
     real, held = account["balance"], account["positions"]
+    for c, cur in (m.get("calls") or {}).items():  # a slow position seen on the account, at any step: `on`
+        if cur.get("slow") and held.get(c, 0.0) * cur["units"] > 0:
+            cur["on"] = True
     shown = account.get("brackets") or {}  # coin -> the id of the pair the exchange shows resting
     bal = counted(cfg, real)  # what sizes are worked out on: never more than the user's balance ceiling
     today = utc_day(now)
@@ -387,10 +389,10 @@ def decide(signal, received_at, now, account, cfg, flags, memory) -> Decision:
     m["prots"], m["done"] = prots, done
 
     def close(reason):
-        risk = {c: (m.get("calls") or {}).get(c, {}).get("risk", 0.0) for c in COINS}
+        was = m.get("calls") or {}  # a slow call's position is reported as part "trend"
+        part = {c: ("trend" if was.get(c, {}).get("slow") else "scalp", was.get(c, {}).get("risk", 0.0)) for c in COINS}
         m.update(rev=None, set={c: 0.0 for c in COINS}, wanted={c: 0.0 for c in COINS}, calls={}, waiting={})
-        return Decision(True, {c: 0.0 for c in COINS}, {}, {}, reason, m,
-                        {c: ("scalp", risk[c]) for c in COINS if held.get(c)})
+        return Decision(True, {c: 0.0 for c in COINS}, {}, {}, reason, m, {c: part[c] for c in COINS if held.get(c)})
 
     def hold(reason):
         return Decision(False, {}, {}, {}, reason, m, {})
@@ -418,6 +420,10 @@ def decide(signal, received_at, now, account, cfg, flags, memory) -> Decision:
         return hold(f"{what}: holding what we have and opening nothing new.")
     if signal["state"] == "flat":
         return close("The signal is flat: everything is closed and we stay out.")
+    signal = for_horizon(signal, cfg)
+    if signal["calls"] is None:
+        return hold("This message carries no slow calls, the ones your horizon follows: holding what we have and "
+                    "opening nothing new.")
 
     rev = signal["rev"]
     tol = min_change(bal)
@@ -452,10 +458,15 @@ def decide(signal, received_at, now, account, cfg, flags, memory) -> Decision:
     notes += skipped
     before = dict(m.get("calls") or {})
     mine, units, wait, avg = dict(before), {}, {}, {}  # avg: the average entry expected after this step's order
-    added = {}  # coin -> the units this step's add puts on, before the caps
+    added, undo, said = {}, {}, {}  # coin -> the units this step's add puts on, before the caps; the call before it
+    passed = {c: i for c, i in (m.get("passed") or {}).items() if (calls.get(c) or {}).get("id") == i}
     stops = {c: cur.get("stop") for c, cur in before.items()}  # the moving stops before this step
     for c in COINS:
         k, cur = calls.get(c), mine.get(c)
+        if cur and cur.get("on") and not held.get(c, 0.0) * cur["units"] > 0:  # a slow position rests under no
+            done[c] = cur["id"]  # pair: once seen on the account and then gone, that call is over here
+            notes.append(f"{NAMES[c]}: the position on slow call {cur['id']} is no longer on the exchange (its "
+                         "emergency stop filled, or it was closed there): that call is not opened again.")
         if cur and done.get(c) == cur["id"]:  # its own take profit or stop loss filled: that call is over here
             mine.pop(c)
             cur = None
@@ -479,14 +490,17 @@ def decide(signal, received_at, now, account, cfg, flags, memory) -> Decision:
                        f"(your wait of {cfg['scalp_wait']:g}%).")
             continue
         if not cur:
-            problem = ("it already closed at its stop loss or take profit" if k["id"] == done.get(c)
-                       else call_problem(k, px[c]))
+            problem = (("its position already left the exchange" if "stop" in k else
+                        "it already closed at its stop loss or take profit") if k["id"] == done.get(c)
+                       else "less than half of its entry fit under your caps when it was called"
+                       if k["id"] == passed.get(c) else call_problem(k, px[c]))
             if problem:
                 notes.append(f"The {NAMES[c]} call {k['id']} is not opened: {problem}.")
                 continue
             h = cfg["horizon"]
             cur = mine[c] = {"id": k["id"], "side": k["side"], "h": h, "seen": k["repeats"], "adds": 0,
-                             "units": entry_units(k, px[c], cfg, bal, h), "be": False, "stop": None}
+                             "units": entry_units(k, px[c], cfg, bal), "be": False, "stop": None,
+                             **({"slow": True} if "stop" in k else {})}
             avg[c] = px[c]  # opened at about the price now; agent.apply sets its pair from the entry it got
         elif cur["seen"] is None:  # migrated from an older agent: what it holds already follows these repeats
             cur["seen"] = k["repeats"]
@@ -498,32 +512,63 @@ def decide(signal, received_at, now, account, cfg, flags, memory) -> Decision:
             if why:
                 notes.append(f"{NAMES[c]}: our algorithm repeated call {k['id']}; the agent does not add ({why}).")
             else:
-                more = entry_units(k, px[c], cfg, bal, 1)
+                more, undo[c] = entry_units(k, px[c], cfg, bal), dict(cur)
                 was = held.get(c, 0.0) if held.get(c, 0.0) * more > 0 else cur["units"]
                 avg[c] = (abs(was) * e + abs(more) * px[c]) / (abs(was) + abs(more))  # about where the average goes
                 cur["be"] = cur.get("be") or (px[c] - e) * (1 if k["side"] == "long" else -1) > 0  # an add in profit
                 cur["units"] += more
                 added[c] = more
                 cur["adds"] += 1
-                notes.append(f"{NAMES[c]}: our algorithm repeated call {k['id']}; the agent adds one entry "
-                             f"({cur['adds']} of your {cfg['max_adds']}).")
+                said[c] = (f"{NAMES[c]}: our algorithm repeated call {k['id']}; the agent adds one entry "
+                           f"({cur['adds']} of your {cfg['max_adds']}).")
             cur["seen"] = k["repeats"]
         units[c] = cur["units"]
     notes += wait.values()
     m["waiting"] = {c + " call": w for c, w in wait.items()}
 
     wide = {c for c, cur in mine.items() if cur["h"] > 1 and opened.get(c) == cur["id"] and c in units}
-    taken = {c: units[c] * px[c] for c in wide}  # what the held wide ones take of max_x and of the margin
-    f, cut = fit({c: u * px[c] for c, u in units.items() if c not in wide}, cfg, bal, taken,
-                 account.get("leverage"))  # the caps; each market's leverage as the exchange gives it
-    notes += cut
-    wanted = {c: units[c] * (1.0 if c in wide else f[c]) if c in units else 0.0 for c in COINS}
-    for c, cur in mine.items():  # a held position never grows by the caps (another call ending frees room): only an
-        # add under your add rules makes it bigger. The caps may still cut it to make room for a new call (0.14.1)
-        if c in units and c not in wide and (before.get(c) or {}).get("id") == cur["id"] and last.get(c):
-            top = abs(last[c]) + abs(added.get(c, 0.0) * f[c])
-            if abs(wanted[c]) > top:
-                wanted[c] = top if wanted[c] > 0 else -top
+    # held on its call since the last step: never cut to make room for a new call or an add, never grown by the caps
+    kept = {c for c in units if c not in wide and (before.get(c) or {}).get("id") == mine[c]["id"] and last.get(c)}
+    # ... at what was last set for it, never more than the call's own entries before this step's add (a 0.10 agent's
+    # `set` counted a slow part beside the call: that part is closed)
+    keep = {c: min(abs(last[c]), abs(units[c] - added.get(c, 0.0))) for c in kept}
+    lev = account.get("leverage")  # each market's leverage as the exchange gives it
+    taken = {c: abs(units[c]) * px[c] for c in wide}  # what is held takes its part of max_x and of the margin first
+    if changed:  # you lowered a cap: what is held is cut to it, every coin in proportion
+        g, cut = fit({c: u * px[c] for c, u in keep.items()}, cfg, bal, taken, lev)
+        notes += cut
+        keep = {c: u * g[c] for c, u in keep.items()}
+    taken.update({c: u * px[c] for c, u in keep.items()})
+    new = {c: abs(added[c] if c in kept else units[c]) for c in units if c not in wide and (c not in kept or c in added)}
+    ask = {c: u * px[c] for c, u in new.items()}
+    f, cut = fit(ask, cfg, bal, taken, lev)  # the room left, shared in proportion
+    alone = fit(ask, cfg, bal, None, lev)[0]  # what the caps allow of them with nothing held (a cap per position, say)
+    short = [c for c in new if f[c] < ROOM_MIN * alone[c]]  # less than half of that fits beside what is held
+    notes += cut if len(short) < len(new) else []
+    for c in short:  # ponytail: one pass; the room a passed one leaves is not shared again
+        new.pop(c)
+        if c in kept:  # the add is not made and not counted; the repeat counts as seen
+            mine[c] = {**undo[c], "seen": mine[c]["seen"]}
+            units[c] = mine[c]["units"]
+            avg.pop(c, None)
+            said[c] = (f"{NAMES[c]}: our algorithm repeated call {mine[c]['id']}; the agent does not add (less than "
+                       "half of the entry fits under your caps beside what you hold).")
+            continue
+        cur = mine.pop(c)
+        units.pop(c)
+        avg.pop(c, None)
+        if cur.get("slow"):  # a slow call lasts days: it is opened once the room is there
+            notes.append(f"The {NAMES[c]} slow call {cur['id']} is not opened yet: less than half of its entry fits "
+                         "under your caps beside what you hold.")
+        else:
+            passed[c] = cur["id"]
+            notes.append(f"The {NAMES[c]} call {cur['id']} is not opened: less than half of its entry fits under "
+                         "your caps beside what you hold.")
+    notes += said.values()
+    m["passed"] = passed
+    side = {c: 1 if units[c] > 0 else -1 for c in units}
+    wanted = {c: units[c] if c in wide else side[c] * (keep.get(c, 0.0) + new.get(c, 0.0) * f.get(c, 0.0))
+              if c in units else 0.0 for c in COINS}
     targets = {}
     for c in COINS:
         want, h = wanted[c], held.get(c, 0.0)
@@ -539,21 +584,21 @@ def decide(signal, received_at, now, account, cfg, flags, memory) -> Decision:
             brackets[c] = dict(prots[c])
             continue
         k = calls[c]
-        if cur["h"] == 1:  # its own levels from its own average entry; the ladder's stop is remembered
-            tp, sl, cur["stop"] = own(c, k, cur, avg.get(c))
-            if cur["stop"] is not None and cur["stop"] != stops.get(c):
-                notes.append(f"{NAMES[c]}: the moving stop sets the stop loss at {cur['stop']:,.6g}.")
-        else:
-            tp, sl = (prots[c]["tp"], prots[c]["sl"]) if (prots.get(c) or {}).get("id") == k["id"] else \
-                wider(k, widen(cur["h"])[0])
+        if cur.get("slow"):  # no pair of its own: the emergency stop rests for it (guard_plan); what it loses if the
+            cur["risk"] = at_stop(targets[c] * px[c], k["stop"], bal)  # call ends its trailing stop's distance away
+            continue
+        # its own levels from its own average entry; the ladder's stop is remembered
+        tp, sl, cur["stop"] = own(c, k, cur, avg.get(c))
+        if cur["stop"] is not None and cur["stop"] != stops.get(c):
+            notes.append(f"{NAMES[c]}: the moving stop sets the stop loss at {cur['stop']:,.6g}.")
         cur["risk"] = at_stop(targets[c] * px[c], abs(px[c] - sl) / px[c], bal)
         # the pair covers what is held for the call, a step under the smallest change included, so its stop loss or
         # take profit closes all of it (agent.protect: never more than is held)
-        brackets[c] = {"coin": c, "units": targets[c], "tp": tp, "sl": sl, "id": k["id"], "risk": cur["risk"],
-                       **({"h": cur["h"]} if cur["h"] > 1 else {})}
+        brackets[c] = {"coin": c, "units": targets[c], "tp": tp, "sl": sl, "id": k["id"], "risk": cur["risk"]}
     for c in COINS:
         if abs(targets[c] - held.get(c, 0.0)) > 1e-12:  # what this decision trades on the coin, for the report
-            parts[c] = ("scalp", (mine.get(c) or before.get(c) or {}).get("risk", 0.0))
+            cur = mine.get(c) or before.get(c) or {}
+            parts[c] = ("trend" if cur.get("slow") else "scalp", cur.get("risk", 0.0))
     m.update(rev=rev, set=targets, limits=limits, calls=mine)
 
     def words(c, v):
@@ -561,7 +606,8 @@ def decide(signal, received_at, now, account, cfg, flags, memory) -> Decision:
             return f"{c} none"
         cur = mine.get(c) or {}
         return (f"{c} {'short' if v < 0 else 'long'} ${abs(v):,.0f}"
-                + (f" (call {cur['id']}, {cur['risk']:g}% of the balance at its stop loss)" if "risk" in cur else ""))
+                + (f" ({'slow call' if cur.get('slow') else 'call'} {cur['id']}, {cur['risk']:g}% of the balance at "
+                   f"its {'trailing stop' if cur.get('slow') else 'stop loss'})" if "risk" in cur else ""))
 
     head = f"Following revision {rev}: the agent aims for " + ", ".join(words(c, targets[c] * px[c])
                                                                         for c in COINS if c in px) + "."

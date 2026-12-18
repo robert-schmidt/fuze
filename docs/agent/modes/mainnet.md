@@ -48,8 +48,8 @@ fuze run
 ## While it runs
 
 - `fuze status` shows a REAL MONEY warning, the account's explorer link, what it holds and why.
-- Each trade rests under its take profit and stop loss on Lighter, so it stays protected while the agent is down; at a
-  horizon above 1 they are its own, further out. Anything no pair covers rests under its
+- At horizon 1 each trade rests under its take profit and stop loss on Lighter, so it stays protected while the agent
+  is down. A position on one of our slow calls (horizon 10) has no pair of its own. Anything no pair covers rests under its
   [emergency stop](../following.md#6-the-emergency-stop), about 20% from the price the agent last saw. The agent places
   it for 28 days (Lighter allows 5 minutes to 30 days) and again after 14, so an agent that is off for more than 28
   days leaves that part without it.

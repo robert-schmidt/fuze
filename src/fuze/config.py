@@ -15,9 +15,10 @@ DEFAULTS = {
     "server": "https://fuze.trade",
     "mode": "simulation",  # "simulation" (no money), "testnet" (Lighter, test money), "mainnet" (Lighter, real money)
     "dry_balance": 1000.0,
-    # How big a trade is (sizing.entry_units, owner 2026-12-06): the share of the counted balance, in percent, that one
-    # entry loses if its stop loss fills, at confidence 0.50 and horizon 1. The signal carries no size: each agent
-    # sizes its own trades from this. Confidence 0.60 or more doubles it; a higher horizon is wider and smaller.
+    # How big a trade is (follow.entry_units, owner 2026-12-06): the share of the counted balance, in percent, that one
+    # entry loses if its stop loss fills (on a slow call: if the call ends its trailing stop's distance away), at
+    # confidence 0.50. The signal carries no size: each agent sizes its own trades from this. Confidence 0.60 or more
+    # doubles it.
     "risk_per_trade": 1.0,
     # When our algorithm makes a call again (its repeats rise), the agent adds one entry to the position it holds on it,
     # up to this many adds (horizon 1 only): when that position is at a loss (add_at_loss) or at least add_from_bps in
@@ -43,10 +44,11 @@ DEFAULTS = {
     # A short-term trade is opened only once the price has moved this many percent against it from the signal's entry
     # (a short waits for a bounce up, a long for a dip): a better price, fewer trades (follow.wait_check). 0: at once.
     "scalp_wait": 0.0,
-    # Scalper or slow, from 1 to 10 (follow.widen): a position opened at horizon h rests its take profit and stop loss
-    # 10^((h-1)/9) times as far from the call's price as the call's (10: ten times), at a smaller size (10: half), and
-    # is held until one of them fills. 1 holds the call at its distances from the agent's own average entry, adds by
-    # the add rule and closes when the call ends.
+    # Scalper or slow (follow.decide): 1 follows our short-term calls, each held at its distances from the agent's own
+    # average entry, added to by the add rule and closed when the call ends. 10 follows our slow calls instead (the
+    # side our slow trend rule holds on a coin, for days to weeks): one entry sized on the call's trailing stop
+    # distance, under the emergency stop alone, closed when the call ends. 2 to 9, the in-between of agents before
+    # 0.16.0, count as 10 (horizon()).
     "horizon": 1,
     "testnet_account": None,  # Lighter account index (public: it is in the explorer's address); set with `fuze keys`
     "testnet_key_index": 4,  # the API key's index on that account; Lighter keeps 0 to 3 for its own apps
@@ -64,8 +66,8 @@ RETIRED = ("size_mode", "percent", "fixed_usd", "risk_allowed")  # agent 0.10.x 
 # Every setting that sizes or bounds what the agent holds. A change to one reaches the running agent at its next step
 # (follow.decide): a cap applies at once, risk_per_trade and the add rule to the next entry, the moving stop to the next
 # step. Raising one needs RAISE typed at a terminal (sizing.raised). Coins and the activity range are here too: one more
-# coin or a wider range of activity lets the agent hold more. The horizon is not, since it never resizes what is held,
-# but raising it is a raise too.
+# coin or a wider range of activity lets the agent hold more. The horizon is not one (it says which of our calls are
+# followed, the short-term or the slow ones, from the signal's next revision on), but raising it is a raise too.
 LIMITS = ("risk_per_trade", "max_adds", "max_position_usd", "max_x", "max_balance_usd", "daily_loss_frac",
           "stale_flat_min", "coins", "activity_min", "activity_max", "add_at_loss", "add_from_bps", "trail")
 LOCAL_HOSTS = ("localhost", "127.0.0.1")
@@ -203,12 +205,13 @@ def score(name: str, v) -> int:
 
 
 def horizon(v) -> int:
-    """A whole number from 1 (scalper) to 10 (slow)."""
+    """1 (scalper: our short-term calls) or 10 (slow: our slow calls). 2 to 9, the in-between of agents before
+    0.16.0, count as 10."""
     if isinstance(v, float) and v.is_integer():
         v = int(v)
     if not _whole(v) or not 1 <= v <= 10:
-        raise ValueError("horizon must be a whole number from 1 (scalper) to 10 (slow)")
-    return v
+        raise ValueError("horizon must be 1 (scalper: our short-term calls) or 10 (slow: our slow calls)")
+    return 1 if v == 1 else 10
 
 
 def max_adds(v) -> int:

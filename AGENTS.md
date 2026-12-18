@@ -126,21 +126,25 @@ mainnet comes from the running agent or from `fuze rehearse` that the user start
   coin, or widening the activity allowed (a lower `activity_min` or a higher `activity_max`) is a raise (rule 2). When the user asks to stay out of quiet hours, that is `fuze limits --activity-min 30` (or
   `lower_limits` with `activity_min`); to open only in quiet hours, `fuze limits --activity-max 40`. Anything that raises risk is the user's decision: run it only
   when they asked for it (rule 2).
-- Scalper or slow is the user's `horizon`, 1 to 10 (standard 1). At 1 the agent holds each call under its own take
-  profit and stop loss at the call's distances from the user's own average entry, adds by the add rule when the call
-  is made again, moves its stop by the moving stop (`trail`), turns when the call turns and closes when it ends.
-  Higher, it opens on the call at a smaller size (half at 10) under its own take profit and stop loss further out (ten
-  times the call's at 10), never adds, and holds it until one of them fills. A higher horizon loses more at a full stop loss (5 times at 10), so raising it is a raise
-  (rule 2): `fuze limits --horizon N --confirm RAISE` only when the user asked; lowering it needs nothing, and
-  `lower_limits` cannot set it. It applies to the next calls; a position keeps the horizon it opened at. Do not present
-  a horizon as better: nothing FUZE measured says one does better.
+- Scalper or slow is the user's `horizon`, 1 or 10 (standard 1; a 2 to 9 saved by an agent before 0.16.0 counts as
+  10). At 1 the agent follows FUZE's short-term calls: it holds each call under its own take profit and stop loss at
+  the call's distances from the user's own average entry, adds by the add rule when the call is made again, moves its
+  stop by the moving stop (`trail`), turns when the call turns and closes when it ends. At 10 it follows FUZE's slow
+  calls instead (the side FUZE's slow trend rule holds on a coin, for days to weeks): one entry each, sized from the
+  risk per trade on the call's 15% trailing stop, under no take profit or stop loss of its own (the emergency stop, 20%
+  from the price, rests for it), never added to, closed when the call ends. A slow position is held for days and has
+  no stop loss of its own, so raising the horizon is a raise (rule 2): `fuze limits --horizon 10 --confirm RAISE` only
+  when the user asked; `fuze limits --horizon 1` needs nothing, and `lower_limits` cannot set it. From the signal's
+  next revision, what is held on the calls the agent no longer follows is closed; a position an agent before 0.16.0
+  opened at a horizon above 1 keeps its own take profit and stop loss until one fills. Do not present a horizon as
+  better or as likely to make money: FUZE's own account stays at horizon 1, and a test on history is not a promise.
 - A very small size can mean nothing is held (each change under the larger of $10 and 2% of the balance is skipped).
   `status` shows per coin what the agent aims for and what is held, in dollars: report both, not the sizing example.
   It also lists FUZE's calls (`calls`: coin, side, confidence, price, take profit, stop loss, repeats) and each one
   skipped (a call opened at an activity outside the activity allowed, a stop loss too far from its price, an add past
   `max_adds` or between a loss and `add_from_bps`,
-  a coin not in `coins`, a coin the exchange does not list, a coin held at a horizon above 1 until its own take profit
-  or stop loss) and, in `waiting`, each call waiting for its price (`scalp_wait`): repeat those notes as they are. A
+  a coin not in `coins`, a coin the exchange does not list, a call with too little room left under the caps beside
+  what is held, a coin held by an agent before 0.16.0 at a horizon above 1 until its own take profit or stop loss) and, in `waiting`, each call waiting for its price (`scalp_wait`): repeat those notes as they are. A
   call's confidence is FUZE's own measure, never a probability of winning; do not present a high confidence as a sure
   trade. The activity score says how busy a market is, never how likely a trade is to win; do not present busy or
   quiet hours as better.

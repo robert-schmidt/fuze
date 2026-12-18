@@ -100,18 +100,18 @@ def test_bad_limit_value(fuze_home):
 # --- setting it up --------------------------------------------------------------------------------------------------
 
 def test_init_with_flags_no_terminal(fuze_home, capsys):
-    assert cli.main(["init", "--risk-per-trade", "0.5", "--max-adds", "2", "--max-position-usd", "500",
+    assert cli.main(["init", "--risk-per-trade", "0.5", "--max-adds", "2", "--max-position-usd", "400",
                      "--max-x", "2", "--daily-loss", "5"]) == 0
     cfg = config.load()
     assert (cfg["mode"], cfg["risk_per_trade"], cfg["max_adds"], cfg["max_position_usd"], cfg["max_x"],
-            cfg["daily_loss_frac"]) == ("simulation", 0.5, 2, 500.0, 2.0, 0.05)
-    assert "$500 of Bitcoin ($750 before your caps)" in capsys.readouterr().out
+            cfg["daily_loss_frac"]) == ("simulation", 0.5, 2, 400.0, 2.0, 0.05)
+    assert "$400 of Bitcoin ($500 before your caps)" in capsys.readouterr().out
 
 
 def test_init_without_flags_or_terminal_writes_safe_defaults(fuze_home, capsys):
     assert cli.main(["init"]) == 0
     assert config.load() == config.validate({})
-    assert "opens $1,500 of Bitcoin" in capsys.readouterr().out
+    assert "opens $1,000 of Bitcoin" in capsys.readouterr().out
 
 
 def test_init_never_overwrites_without_force(fuze_home, monkeypatch):
@@ -149,7 +149,7 @@ def test_init_asks_on_a_terminal(fuze_home, monkeypatch, capsys):
         == (0.5, 2, None, 3.0, 0.05)
     assert cfg["coins"] == ["BTC", "ETH", "HYPE", "LIT", "SOL"]
     out = capsys.readouterr().out
-    assert "$750 of Bitcoin" in out and "Risk per trade: 0.5%." in out and "Coins: BTC, ETH, HYPE, LIT, SOL." in out
+    assert "$500 of Bitcoin" in out and "Risk per trade: 0.5%." in out and "Coins: BTC, ETH, HYPE, LIT, SOL." in out
 
 
 def test_init_asks_risk_per_trade_adds_and_coins_in_one_plain_sentence_each(fuze_home, monkeypatch, capsys):
@@ -302,6 +302,22 @@ def test_status_is_plain_words_not_python_dicts(fuze_home, capsys):
     assert "Our calls: BTC short (call 3, confidence 0.55, made 2 times)" in out and "signal asks" not in out
     assert "Flatten: ON (undo with `fuze unflatten`)" in out and "Pause: off" in out
     assert "practice money (paper)" in out
+
+
+def test_status_above_horizon_1_lists_our_slow_calls(fuze_home, capsys):
+    config.save({**config.DEFAULTS, "horizon": 10})
+    st = {"t": 0, "mode": "simulation", "reason": "x", "signal": SIGNAL,
+          "account": {"balance": 1000.0, "positions": {}, "brackets": {}}}
+    config.write_json(fuze_home / "status.json", st)
+    assert cli.main(["status"]) == 0
+    assert "Our slow calls, the ones your horizon follows: this message carries none" in capsys.readouterr().out
+    slow = {"coin": "BTC", "id": 1700000000, "side": "long", "confidence": 0.5, "px": 61000.0, "stop": 0.15,
+            "repeats": 1, "opened": 0.5}
+    config.write_json(fuze_home / "status.json", {**st, "signal": {**SIGNAL, "slow": [slow]}})
+    assert cli.main(["status"]) == 0
+    out = capsys.readouterr().out
+    assert ("Our slow calls, the ones your horizon follows: BTC long (slow call 1700000000, opened at 61,000, its "
+            "trailing stop 15% behind its best price)") in out and "Our calls:" not in out
 
 
 def test_limits_warns_when_the_amount_can_never_open_anything(fuze_home, capsys):

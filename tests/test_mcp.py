@@ -58,7 +58,7 @@ def test_status_shows_sizing_in_plain_words(fuze_home):
     config.save(dict(config.DEFAULTS))
     st = call("status")
     text = " ".join(st["sizing"])
-    assert "Risk per trade: 1%." in text and "opens $1,500 of Bitcoin" in text
+    assert "Risk per trade: 1%." in text and "opens $1,000 of Bitcoin" in text
     assert (st["risk_per_trade"], st["max_adds"], st["horizon"]) == (1.0, 3, 1)
 
 
@@ -168,7 +168,17 @@ def test_status_shows_our_calls_what_the_agent_aims_for_and_what_is_held_in_doll
     assert btc_row["asked_usd"] == -17.0 and btc_row["held_usd"] == 0.0 and btc_row["under_min_change"]
     words = " ".join(st["positions_in_words"])
     assert "the agent aims for short $17, you hold none" in words and "under $20" in words and "stays unfollowed" in words
-    assert st["calls"] == [btc] and st["activity"] == {"BTC": 40}
+    assert st["calls"] == [btc] and st["activity"] == {"BTC": 40} and st["calls_followed"] == "our short-term calls"
+    config.save({**config.DEFAULTS, "horizon": 10})  # slow: the agent follows our slow calls instead
+    st = call("status")
+    assert st["calls"] == [] and "this message carries none" in st["calls_followed"]
+    slow = {"coin": "BTC", "id": 1700000000, "side": "long", "confidence": 0.5, "px": 61000.0, "stop": 0.15,
+            "repeats": 1, "opened": 0.5}
+    status = config.read_json(fuze_home / "status.json")
+    status["signal"]["slow"] = [slow]
+    config.write_json(fuze_home / "status.json", status)
+    st = call("status")
+    assert st["calls"] == [slow] and st["calls_followed"] == "our slow calls"
 
 
 def test_a_refused_raise_names_the_command_to_type(fuze_home):

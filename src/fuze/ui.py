@@ -128,12 +128,13 @@ def _tail(path, n: int = 20) -> list:
     return out
 
 
-def _signal(sig) -> dict | None:
-    """The fields of a verified, cleaned signal that the page shows."""
+def _signal(sig, slow: bool = False) -> dict | None:
+    """The fields of a verified, cleaned signal that the page shows. slow: the user's horizon is above 1, so the calls
+    shown are the ones the agent follows there, our slow calls (`no_slow`: the message carries none)."""
     if not isinstance(sig, dict):
         return None
-    calls = [k for k in sig.get("calls") or [] if isinstance(k, dict) and k.get("coin") in COINS] \
-        if isinstance(sig.get("calls"), list) else []
+    got = sig.get("slow" if slow else "calls")
+    calls = [k for k in got if isinstance(k, dict) and k.get("coin") in COINS] if isinstance(got, list) else []
     prices = sig.get("prices") if isinstance(sig.get("prices"), dict) else {}
     act = sig.get("activity") if isinstance(sig.get("activity"), dict) else {}
 
@@ -148,15 +149,16 @@ def _signal(sig) -> dict | None:
             "why": _text(sig.get("why"), 600),
             "prices": [{"coin": c, "name": NAMES[c], "px": _num(v), "activity": score(act.get(c))}
                        for c, v in prices.items() if c in COINS],
+            "follows": "slow" if slow else "short-term", "no_slow": slow and not isinstance(got, list),
             "calls": [{"coin": k["coin"], "name": NAMES[k["coin"]], "side": k.get("side") if k.get("side") in
                        ("long", "short") else None, "confidence": _num(k.get("confidence")),
                        "repeats": score(k.get("repeats")), "open_px": _num(k.get("px")), "tp": _num(k.get("tp")),
                        "sl": _num(k.get("sl")), "id": score(k.get("id")), "activity": score(k.get("activity")),
-                       "opened": _num(k.get("opened"))}
+                       "opened": _num(k.get("opened")), **({"stop": _num(k.get("stop"))} if slow else {})}
                       for k in calls]}
 
 
-def _int(v, lo: int = 0, hi: int = 10 ** 9):
+def _int(v, lo: int = 0, hi: int = 2 ** 53):  # a call's id as the protocol allows it (a slow call's is over 10^9)
     return v if isinstance(v, int) and not isinstance(v, bool) and lo <= v <= hi else None
 
 
@@ -168,12 +170,15 @@ def leverage(coin: str, read: dict | None = None) -> float | None:
 
 
 def _verdict(k: dict, cfg: dict, state: str, fresh: bool, held: dict, mine: dict, done: dict, waiting: dict,
-             rows: list, tol, absent, px: dict) -> dict:
+             rows: list, tol, absent, px: dict, passed: dict) -> dict:
     """What the agent does with one of our calls, checked in the order follow.decide checks it, in its words:
     {"do": "held" | "skipped" | "closed" | "off" | "waiting" | "", "why": plain words}."""
     from fuze.follow import call_problem, outside
     c, name, cid = k["coin"], k["name"], k["id"]
-    cur = mine.get(c) or {}
+    cur, slow = mine.get(c) or {}, "stop" in k  # slow: one of our slow calls (a horizon above 1)
+    if held.get(c) and cur.get("id") == cid and slow:
+        return {"do": "held", "why": "holds it with no take profit or stop loss of its own: the emergency stop rests "
+                                     "for it, and it closes when the call ends."}
     if held.get(c) and cur.get("id") == cid:
         h = cur.get("h") or 1
         return {"do": "held", "why": "holds it" + (f" at horizon {h}, under its own take profit and stop loss."
@@ -185,13 +190,17 @@ def _verdict(k: dict, cfg: dict, state: str, fresh: bool, held: dict, mine: dict
         return {"do": "skipped", "why": f"does not follow it: {name} is not among your coins."}
     if c in absent:
         return {"do": "skipped", "why": f"does not follow it: the exchange lists no {c} market here."}
-    if held.get(c) and (cur.get("h") or 1) > 1 and cur.get("id") is not None:
+    if held.get(c) and (cur.get("h") or 1) > 1 and not cur.get("slow") and cur.get("id") is not None:
         return {"do": "skipped", "why": f"does not follow it: your position from call {cur['id']} is held at "
                                         f"horizon {cur['h']} until its own take profit or stop loss fills."}
     if done.get(c) == cid:
-        return {"do": "closed", "why": "closed it at its take profit or stop loss; the same call is not opened "
-                                       "again."}
-    quiet = outside(cfg, k["activity"])
+        return {"do": "closed", "why": "no longer holds it: its position left the exchange (its emergency stop "
+                                       "filled, or it was closed there), and the same call is not opened again."
+                if slow else "closed it at its take profit or stop loss; the same call is not opened again."}
+    if passed.get(c) == cid:
+        return {"do": "skipped", "why": "does not open it: less than half of its entry fit under your caps beside "
+                                        "what you held when it was called."}
+    quiet = "" if slow else outside(cfg, k["activity"])  # a slow call has no activity range
     if quiet:
         return {"do": "skipped", "why": f"does not open it: it opened at {quiet}."}
     off = {"never": "it is not running", "stopped": "it is not running", "paused": "PAUSE is on",
@@ -200,7 +209,7 @@ def _verdict(k: dict, cfg: dict, state: str, fresh: bool, held: dict, mine: dict
         return {"do": "off", "why": f"does not open it while {off}."}
     if not fresh:
         return {"do": "off", "why": "does not open it while the signal is not fresh."}
-    w = cfg.get("scalp_wait") or 0.0
+    w = 0.0 if slow else cfg.get("scalp_wait") or 0.0
     if waiting.get(c) and w and k["open_px"] and k["side"]:
         point = k["open_px"] * (1 - (1 if k["side"] == "long" else -1) * w / 100)
         return {"do": "waiting", "why": f"waits to open it until the price reaches {point:,.6g}, your wait of {w:g}% "
@@ -305,19 +314,22 @@ def snapshot(now: float | None = None, peeker: Peeker | None = None) -> dict:
     prots = {c: p for c, p in prots.items() if c in COINS and isinstance(p, dict)}
     mem = _read(h / "state.json")
     ours = mem.get("mode") == s.get("mode") and bool(s)
-    mine, done = {}, {}
+    mine, done, passed = {}, {}, {}
     for c, k in (mem.get("calls") if ours and isinstance(mem.get("calls"), dict) else {}).items():
         if c in COINS and isinstance(k, dict) and _int(k.get("id")) is not None:
             mine[c] = {"id": k["id"], "h": _int(k.get("h"), 1, 10) or 1, "adds": _int(k.get("adds")),
-                       "risk": _num(k.get("risk")), "moved": _num(k.get("stop")) is not None or k.get("be") is True}
-    for c, i in (mem.get("done") if ours and isinstance(mem.get("done"), dict) else {}).items():
-        if c in COINS and _int(i) is not None:
-            done[c] = i
+                       "risk": _num(k.get("risk")), "moved": _num(k.get("stop")) is not None or k.get("be") is True,
+                       "slow": k.get("slow") is True}
+    for key, into in (("done", done), ("passed", passed)):  # closed by its own pair; passed over for room
+        for c, i in (mem.get(key) if ours and isinstance(mem.get(key), dict) else {}).items():
+            if c in COINS and _int(i) is not None:
+                into[c] = i
     for c, p in prots.items():  # no memory of it (an agent before 0.11.0): the pair says which call it holds
         if c not in mine and _int(p.get("id")) is not None:
             mine[c] = {"id": p["id"], "h": _int(p.get("h"), 1, 10) or 1, "adds": None, "risk": _num(p.get("risk")),
                        "moved": False}
-    sig = _signal(s.get("signal"))
+    slow = cfg["horizon"] > 1  # the agent follows our slow calls (follow.for_horizon)
+    sig = _signal(s.get("signal"), slow)
     received = _num(s.get("received_at"))
     sig_px = {x["coin"]: x["px"] for x in (sig or {}).get("prices", [])}
     sig_calls = {k["coin"]: k for k in (sig or {}).get("calls", [])}
@@ -353,10 +365,11 @@ def snapshot(now: float | None = None, peeker: Peeker | None = None) -> dict:
                           "adds": cur.get("adds"), "max_adds": cfg_adds if h_ == 1 else 0,
                           "entries": cur["adds"] + 1 if cur.get("adds") is not None else None,
                           "moved": bool(cur.get("moved")) and h_ == 1,  # its stop moved by the ladder or an add in profit
-                          "repeats": k["repeats"] if k and call is not None and k["id"] == call else None})
+                          "slow": bool(cur.get("slow")),  # on one of our slow calls: no pair, never repeated
+                          "repeats": k["repeats"] if k and call is not None and k["id"] == call and not slow else None})
     exposure = sum(p["usd"] or 0 for p in positions)
     margin = sum(p["margin"] or 0 for p in positions)
-    from fuze.follow import describe_compare, from_status, widen
+    from fuze.follow import describe_compare, from_status
     rows, tol = from_status(s) if running else ([], None)
     late = s.get("waiting") if running and isinstance(s.get("waiting"), dict) else {}  # calls held back by the wait
     waiting = {c.split(" ")[0]: _text(x, 400) for c, x in late.items()
@@ -378,7 +391,7 @@ def snapshot(now: float | None = None, peeker: Peeker | None = None) -> dict:
     if not running and peeker:
         msg, at = peeker.get(cfg["server"], now)
         if msg and (not sig or (msg.get("ts") or 0) > (sig["ts"] or 0)):
-            sig, received, origin = _signal(msg), at, "page"
+            sig, received, origin = _signal(msg, slow), at, "page"
     if sig:
         sig.update(origin=origin, received_at=received, age=now - sig["ts"] if sig["ts"] else None,
                    fresh=bool(sig["expires"] and now < sig["expires"] and received and now - received <= 60),
@@ -388,12 +401,11 @@ def snapshot(now: float | None = None, peeker: Peeker | None = None) -> dict:
         for k in sig["calls"]:  # what the agent does with each of our calls, and why
             k["px"] = px.get(k["coin"])
             k["agent"] = _verdict(k, cfg, state, sig["fresh"] or origin == "page", held, mine, done, waiting, rows,
-                                  tol, absent, px)
+                                  tol, absent, px, passed)
 
     nets = {net: {"key": keys.state(net), "account": cfg[f"{net}_account"],
                   "link": _link(account_link(net, cfg[f"{net}_account"]))} for net in config.NETS}
     sizing_bal = bal if bal and bal > 0 else cfg["dry_balance"]
-    far, size = widen(cfg["horizon"])
     try:
         checks = [{"ok": bool(r["ok"]), "check": _text(r["check"], 120), "detail": _text(r["detail"], 300)}
                   for r in setup_report()]
@@ -419,7 +431,7 @@ def snapshot(now: float | None = None, peeker: Peeker | None = None) -> dict:
         "limits": {"balance": sizing_bal, "counted": counted(cfg, sizing_bal), "risk_per_trade": cfg["risk_per_trade"],
                    "max_adds": cfg["max_adds"], "add_at_loss": cfg["add_at_loss"], "add_from_bps": cfg["add_from_bps"],
                    "trail": cfg["trail"], "coins": list(cfg["coins"]), "activity_min": cfg["activity_min"],
-                   "activity_max": cfg["activity_max"], "horizon": cfg["horizon"], "far": far, "size": size,
+                   "activity_max": cfg["activity_max"], "horizon": cfg["horizon"],
                    "max_x": cfg["max_x"], "exposure_usd": cfg["max_x"] * counted(cfg, sizing_bal),
                    "max_position_usd": cfg["max_position_usd"], "max_balance_usd": cfg["max_balance_usd"],
                    "stale_flat_min": cfg["stale_flat_min"], "scalp_wait": cfg["scalp_wait"],

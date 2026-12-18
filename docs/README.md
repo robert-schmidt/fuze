@@ -2,8 +2,9 @@
 
 FUZE publishes signed trading calls on Bitcoin, Ether, HYPE, LIT and Solana (SOL) perpetual futures. Each call is one
 coin, long or short, with a confidence from 0.50 to 1, the price it opened at, the take profit and stop loss it set
-then, and how many times our algorithm has made it; never an amount, and nothing of any account. This page says what FUZE is, who it is for, what can go wrong, and how the rest of these docs
-are laid out.
+then, and how many times our algorithm has made it; never an amount, and nothing of any account. Since 18 December
+2026 it also publishes our slow calls: per coin, the side our slow trend rule holds, for days to weeks. This page says
+what FUZE is, who it is for, what can go wrong, and how the rest of these docs are laid out.
 
 Our algorithm makes the calls, and each call's own result, time-stamped in a Bitcoin block, is the public record. Our
 own account is a public example: it runs this same agent with the standard settings and follows the calls like any
@@ -26,7 +27,7 @@ own terminal, or asked of your AI tool.
 |---|---|---|
 | The signal | Our calls (side, confidence, the price it opened at, take profit, stop loss, how many times it was made; never a size), published every few seconds with a digital signature, free and public | [The signal](signal/README.md) |
 | The track record | Where the calls come from and how their results are kept: our algorithm makes them on Bitcoin, Ether, HYPE, LIT and Solana (SOL) perpetual futures, each with a take profit and stop loss fixed when it opens, and each call's opening and end are time-stamped. Our own account, a public example, runs this same agent with the standard settings on practice money | [The calls and our account](account/README.md), [The public record](record/README.md) |
-| The agent | A small program on your computer that checks the signature and decides on each call on your own account: it opens, adds, turns and closes, sizing each entry from your own risk per trade, inside the limits you set, as a scalper or slower (its horizon). An MCP server lets your AI coding tool watch it and make it safer; raising risk is your call, typed yourself or asked of your AI tool | [Part 2](agent/README.md) |
+| The agent | A small program on your computer that checks the signature and decides on each call on your own account: it opens, adds, turns and closes, sizing each entry from your own risk per trade, inside the limits you set, as a scalper on our short-term calls or slow on our slow calls (its horizon). An MCP server lets your AI coding tool watch it and make it safer; raising risk is your call, typed yourself or asked of your AI tool | [Part 2](agent/README.md) |
 
 ## What it costs
 
@@ -47,8 +48,9 @@ situation.
 - **The calls can lose, and so can you.** Your agent decides on our calls by your own settings, so your result is your
   own. When the calls lose, the ones your agent followed lose too.
 - **Our own tests say the short-term trades lose a little after costs.** On three years of history no short-term rule
-  we tried beat trading costs. Only the slow trend position made money in those tests, and no call is slow since
-  6 December 2026. Past results promise nothing.
+  we tried beat trading costs. Only the slow trend made money in those tests, on the history its settings were chosen
+  on; the signal carries it as our slow calls since 18 December 2026, and our own account does not follow them. Past
+  results promise nothing.
 - **Futures use leverage.** You can lose everything you put in, and faster than you expect.
 - **Start small, in order.** Simulation first, then Lighter testnet with small sizes; mainnet stays locked on each
   machine until that machine has passed the testnet rehearsal, and until more than half of FUZE's proven calls have

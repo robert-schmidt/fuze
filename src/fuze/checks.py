@@ -37,7 +37,8 @@ def setup_report(read_account: bool = False) -> list:
         if cfg is None:
             raise ValueError("there is none yet: run `fuze init`")
         add(True, "config.json is valid", f"mode {cfg['mode']}, risk per trade {cfg['risk_per_trade']:g}%, "
-                                          f"{fmt('max_adds', cfg['max_adds'])}, horizon {cfg['horizon']}, "
+                                          f"{fmt('max_adds', cfg['max_adds'])}, "
+                                          f"horizon {fmt('horizon', cfg['horizon'])}, "
                                           f"cap per position {fmt('max_position_usd', cfg['max_position_usd'])}, "
                                           f"cap {cfg['max_x']:g}x, balance ceiling {fmt('max_balance_usd', cfg['max_balance_usd'])}, "
                                           f"daily loss stop {cfg['daily_loss_frac']:.0%}, "

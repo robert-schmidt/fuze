@@ -7,18 +7,19 @@ One code path for every mode. The order step follows these rules on every venue:
   - an order in flight is written to pending.json before it is sent, so a restart reads the account first and never
     sends it again;
   - reductions are reduce-only and every market order has a worst price (venue.SLIP_ADD / SLIP_REDUCE);
-  - each call the agent holds rests under its own take profit and stop loss on the venue (one pair per coin), sized to
-    the position, never larger than it nor on the other side of it; at horizon 1 they are set from the average entry
+  - each short-term call the agent holds (horizon 1) rests under its own take profit and stop loss on the venue (one
+    pair per coin), sized to the position, never larger than it nor on the other side of it, set from the average entry
     the venue shows after the order (follow.own_levels); re-placed when its size or levels change or it is
     PAIR_AGE_S old (Lighter lets an order rest 28 days) and cancelled before any order that closes or turns it; if the
     venue does not show them after placing, it is closed;
   - an order that opens or adds on Lighter first sets its market to the highest leverage Lighter allows, cross margin
     (lighter_venue); if Lighter refuses that, no order is sent and only that coin waits MISS_WAIT_S;
-  - a position opened at a horizon above 1 rests under its own, wider pair (follow.wider) and is held until one end
-    fills;
-  - anything held that no pair covers (a slow part an older agent opened) rests under an emergency stop on the venue,
-    far from the price (follow.guard_plan): it is moved with the price while a live signal is followed and stays where
-    it is when the agent is off or the signal is gone, so a position nobody is watching has an order behind it.
+  - a position on one of our slow calls (horizon 10) has no pair of its own; a position an agent before 0.16.0
+    opened at a horizon above 1 keeps the wider pair it rests under and is held until one end fills;
+  - anything held that no pair covers (a position on a slow call, a slow part an older agent opened, a piece added by
+    hand) rests under an emergency stop on the venue, far from the price (follow.guard_plan): it is moved with the
+    price while a live signal is followed and stays where it is when the agent is off or the signal is gone, so a
+    position nobody is watching has an order behind it.
 """
 
 from __future__ import annotations
@@ -510,7 +511,7 @@ class Agent:
         if placed is not None:
             placed.setdefault("t", self.clock())  # an earlier agent kept no time: its age counts from now
         # Lighter lets a resting order live 28 days (the SDK's default): the pair is placed again after PAIR_AGE_S,
-        # or a slow position would lose it and be taken for one that closed at its take profit or stop loss
+        # or a position held that long would lose it and be taken for one that closed at its take profit or stop loss
         aged = placed is not None and self.clock() - placed["t"] >= PAIR_AGE_S
         if placed and not aged and _same(want, placed) and (self.acct.get("brackets") or {}).get(c) == placed["id"]:
             return

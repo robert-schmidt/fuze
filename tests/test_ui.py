@@ -75,8 +75,9 @@ def test_mainnet_running_snapshot(fuze_home):
     assert not {"targets", "scalps"} & set(d["signal"]) and "shorts" not in d
     assert (d["limits"]["risk_per_trade"], d["limits"]["max_adds"], d["limits"]["horizon"]) == (0.5, 3, 1)
     assert d["limits"]["values"]["coins"] == "BTC, ETH, HYPE, LIT, SOL"
-    assert d["limits"]["exposure_usd"] == pytest.approx(3 * 2431.8) and (d["limits"]["far"], d["limits"]["size"]) == (1, 1)
-    assert d["limits"]["example"].startswith("With $2,432, a call at confidence 0.55 with its stop loss 1% away opens")
+    assert d["limits"]["exposure_usd"] == pytest.approx(3 * 2431.8)
+    assert d["limits"]["example"].startswith("With $2,432, a call at confidence 0.50 with its stop loss 1% away opens")
+    assert (d["signal"]["follows"], d["signal"]["no_slow"]) == ("short-term", False)  # horizon 1: our short-term calls
     assert "REAL money" in d["signal"]["note"] and d["signal"]["fresh"] and d["signal"]["origin"] == "agent"
     assert d["keys"]["mainnet"]["key"] == "set" and d["rehearsal"] == "passed"
     assert d["limits"]["daily"]["used"] == pytest.approx(28.2 / 123)
@@ -139,6 +140,39 @@ def test_what_the_agent_does_with_each_call(fuze_home):
     config.write_json(fuze_home / "status.json", st)
     assert verdicts()["ETH"]["why"] == ("does not follow it: your position from call 795 is held at horizon 5 until "
                                         "its own take profit or stop loss fills.")
+
+
+def test_above_1_the_page_shows_our_slow_calls_and_what_the_agent_does_with_each(fuze_home):
+    mainnet_home()
+    config.save({**config.load(), "horizon": 10})
+    sig = ui.snapshot()["signal"]
+    assert (sig["follows"], sig["no_slow"], sig["calls"]) == ("slow", True, [])  # this message carries no `slow`
+    st, mem = config.read_json(fuze_home / "status.json"), config.read_json(fuze_home / "state.json")
+    slow = {"coin": "BTC", "id": 1700000000, "side": "short", "confidence": 0.5, "px": 61000.0, "stop": 0.15,
+            "repeats": 1, "opened": time.time() - 86400}
+    st["signal"]["slow"] = [slow]
+    config.write_json(fuze_home / "status.json", st)
+    k, = ui.snapshot()["signal"]["calls"]  # the slow call instead of the three short-term ones
+    assert k == {**k, "coin": "BTC", "side": "short", "id": 1700000000, "open_px": 61000.0, "stop": 0.15, "tp": None,
+                 "sl": None, "activity": None, "px": 58520.0}
+    assert k["agent"]["why"] == "does not hold it right now; its last step, at the top of this page, says why."
+    st["protected"].pop("BTC")  # the agent opened it: one entry, no pair of its own
+    st["account"]["brackets"].pop("BTC")
+    config.write_json(fuze_home / "status.json", st)
+    mem["calls"]["BTC"] = {"id": 1700000000, "side": "short", "h": 10, "seen": 1, "adds": 0, "units": -0.0743,
+                           "risk": 1.0, "slow": True, "on": True}
+    config.write_json(fuze_home / "state.json", mem)
+    d = ui.snapshot()
+    assert d["signal"]["calls"][0]["agent"] == {"do": "held", "why": "holds it with no take profit or stop loss of "
+                                                "its own: the emergency stop rests for it, and it closes when the "
+                                                "call ends."}
+    btc = d["positions"][0]
+    assert btc == {**btc, "call": 1700000000, "horizon": 10, "slow": True, "tp": None, "repeats": None, "risk": 1.0}
+    st["account"]["positions"].pop("BTC")  # its emergency stop filled: that call is over here
+    config.write_json(fuze_home / "status.json", st)
+    mem["done"] = {"BTC": 1700000000}
+    config.write_json(fuze_home / "state.json", mem)
+    assert ui.snapshot()["signal"]["calls"][0]["agent"]["do"] == "closed"
 
 
 def test_positions_without_the_agents_memory(fuze_home):

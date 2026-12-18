@@ -7,10 +7,10 @@ account, which runs the standard agent with the standard settings.
 
 | Term | Meaning | Example |
 |---|---|---|
-| Size (position value) | What a position is worth at today's price | $1,500 of Bitcoin |
-| Margin | The part of the balance a position sets aside | $30 |
-| Leverage (of a position) | Size divided by its margin | $1,500 / $30 = 50x |
-| Account leverage | Everything the account holds, added up, divided by its balance | $2,500 of positions on $1,000 is 2.5x |
+| Size (position value) | What a position is worth at today's price | $1,000 of Bitcoin |
+| Margin | The part of the balance a position sets aside | $20 |
+| Leverage (of a position) | Size divided by its margin | $1,000 / $20 = 50x |
+| Account leverage | Everything the account holds, added up, divided by its balance | $2,000 of positions on $1,000 is 2x |
 
 ## Two different leverages
 
@@ -24,12 +24,13 @@ Two calls on a $1,000 balance, standard settings, each with its stop loss 1% fro
 
 | | x | Size | Note |
 |---|---|---|---|
-| Bitcoin short, confidence 0.55 | -1.50 | $1,500 short | 50x on Lighter, so $30 of margin |
+| Bitcoin short, confidence 0.50 | -1.00 | $1,000 short | 50x on Lighter, so $20 of margin |
 | Ether long, confidence 0.50 | 1.00 | $1,000 long | 50x, so $20 of margin |
-| **Account leverage** | | **$2,500 / $1,000 = 2.5x** | within the standard exposure cap of 3x |
+| **Account leverage** | | **$2,000 / $1,000 = 2x** | within the standard exposure cap of 3x |
 
-What a move does: if Bitcoin rose 1%, the Bitcoin short would lose about $15 (1.5% of the balance); its stop loss is
-there, so it would close, losing about $15 plus costs.
+What a move does: if Bitcoin rose 1%, the Bitcoin short would lose about $10 (1% of the balance); its stop loss is
+there, so it would close, losing about $10 plus costs. A third call of the same size arriving now would just fit in
+the $1,000 left under the exposure cap; a fourth would not be opened, and nothing held would be cut for it.
 
 ## Where to see them
 

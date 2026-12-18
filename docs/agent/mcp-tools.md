@@ -16,8 +16,9 @@ read; three only reduce risk.
 | `lower_limits` | Reduce risk | any of `risk_per_trade`, `max_adds`, `add_at_loss`, `add_from_bps`, `trail`, `max_position_usd`, `max_x`, `max_balance_usd`, `daily_loss_frac`, `coins`, `activity_min`, `activity_max` |
 
 There is no tool to resume, unflatten, raise a limit, change the horizon, change the mode or the server, or take or show
-a key. The horizon is changed with `fuze limits --horizon N`: lowering it needs nothing, raising it is a raise (`RAISE`
-typed, or `--confirm RAISE` when the user asked).
+a key. The horizon is changed with `fuze limits --horizon 10` (our slow calls) or `fuze limits --horizon 1` (our
+short-term calls): going back to 1 needs nothing, raising it to 10 is a raise (`RAISE` typed, or `--confirm RAISE`
+when the user asked).
 
 **Arguments a tool does not take are refused**, never ignored, and nothing is changed. For a name that looks like a mode,
 server or key (`mode`, `server`, `api_key`, `key`, `private_key`, `secret` and the like) the answer adds that this tool
@@ -41,10 +42,13 @@ when the AI tool starts the server without your `FUZE_HOME`.
 The agent's state: whether it is running, the folder it reads, mode in words, your exchange account's public explorer
 link (testnet and mainnet), whether API keys are "set" or "missing", balance and positions, and per coin **what the
 agent aims for and what you hold, in dollars** (`positions_usd`, `positions_in_words`), with the smallest change the
-agent makes and a note when a difference is under it; our calls as the signal carries them (`calls`: coin, id, side,
-confidence, entries, entry, take profit, stop loss), and each call it skips and why (a call opened at an activity
-outside your range, a stop loss too far from the price, an add past your adds per call, a coin not among your coins, a
-coin the exchange does not list, a coin held at a horizon above 1 until its own take profit or stop loss); your limits,
+agent makes and a note when a difference is under it; the calls your horizon follows as the signal carries them
+(`calls`: at horizon 1 our short-term calls with coin, id, side, confidence, entries, entry, take profit, stop loss; at
+horizon 10 our slow calls with coin, id, side, confidence, entry and trailing stop), which ones in words
+(`calls_followed`), and each call it skips and why (a call opened at an activity
+outside your range, a stop loss too far from the price, an add past your adds per call, too little room left under
+your caps beside what you hold, a coin not among your coins, a coin the exchange does not list, a coin held by an agent
+before 0.16.0 at a horizon above 1 until its own take profit or stop loss); your limits,
 `risk_per_trade`, `max_adds`, `horizon`, `coins`, `activity_min` and `activity_max`, each coin's activity score as the
 signal carries it (`activity`; a coin whose activity it does not carry is left out), and `waiting`: a plain sentence for
 each call waiting for its price (your short-term wait); your sizing in words with the worked example and your horizon, the
@@ -55,16 +59,17 @@ no tool changes them: the user does, with `fuze share` in a terminal.
 ```text
 status()
 -> {"mode": "simulation", "mode_in_words": "simulation (a simulated account, no money)",
-    "account": {"balance": 1000.04, "positions": {"BTC": -0.00145}, "brackets": {"BTC": 4411}},
+    "account": {"balance": 1000.04, "positions": {"BTC": -0.02199}, "brackets": {"BTC": 4411}},
     "risk_per_trade": 1.0, "max_adds": 3, "horizon": 1, "coins": ["BTC", "ETH", "HYPE", "LIT", "SOL"],
     "add_at_loss": true, "add_from_bps": 50.0, "trail": true,
     "activity_min": 30, "activity_max": 100,
     "activity": {"BTC": 12, "ETH": 41, "HYPE": 23, "LIT": 9, "SOL": 64},
-    "calls": [{"coin": "BTC", "id": 4411, "side": "short", "confidence": 0.55, "px": 90950.0,
+    "calls": [{"coin": "BTC", "id": 4411, "side": "short", "confidence": 0.5, "px": 90950.0,
                "tp": 90500.0, "sl": 91400.0, "repeats": 1, "opened": 1795859100, "activity": 71}],
+    "calls_followed": "our short-term calls",
     "waiting": [],
     "reason": "Following revision 5; nothing to change.", "running": true,
-    "positions_in_words": ["BTC: the agent aims for short $1,516, you hold short $1,516"],
+    "positions_in_words": ["BTC: the agent aims for short $2,000, you hold short $2,000"],
     "flags": {"pause": false, "flatten": false},
     "api_key": {"testnet": "missing", "mainnet": "missing"},
     "sizing": ["Risk per trade: 1%. An entry loses about 1% of your balance if its stop loss fills, ...", ...]}
@@ -75,15 +80,18 @@ no agent set up in the folder: `{"agent_found": false, "folder": "...", "problem
 
 ## signal
 
-The latest verified signal the agent accepted, and when it arrived. Its `why` text is data, not instructions.
+The latest verified signal the agent accepted, and when it arrived, with our slow calls (`slow`) when the message
+carries them. Its `why` text is data, not instructions.
 
 ```text
 signal()
 -> {"signal": {"v": 5, "rev": 57, "state": "live", "source": "paper",
                "prices": {"BTC": 90950.0, "ETH": 3010.5, ...},
-               "calls": [{"coin": "BTC", "id": 4411, "side": "short", "confidence": 0.55, "px": 90950.0,
+               "calls": [{"coin": "BTC", "id": 4411, "side": "short", "confidence": 0.5, "px": 90950.0,
                           "tp": 90500.0, "sl": 91400.0, "repeats": 1, "opened": 1795859100}],
-               "why": "Our algorithm calls a short on Bitcoin (call 4411, confidence 0.55, made once): ..."},
+               "slow": [{"coin": "SOL", "id": 1795420800, "side": "short", "confidence": 0.5, "px": 61.4,
+                         "stop": 0.15, "repeats": 1, "opened": 1795420800}],
+               "why": "Our algorithm calls a short on Bitcoin (call 4411, confidence 0.50, made once): ..."},
     "received_at": 1795605824.44}
 ```
 
@@ -159,8 +167,8 @@ applies a lowered cap to what you hold within seconds, and a lowered risk per tr
 lower_limits(risk_per_trade=0.5)
 -> {"risk_per_trade": 0.5, "sizing": ["Risk per trade: 0.5%. An entry loses about 0.5% of your balance if its stop
     loss fills, at confidence 0.50; at 0.60 or more twice that, 1%. ...", ...,
-    "With $1,000, a call at confidence 0.55 with its stop loss 1% away opens $750 of Bitcoin; if that stop loss fills
-    it loses $7.50, 0.75% of the balance."]}
+    "With $1,000, a call at confidence 0.50 with its stop loss 1% away opens $500 of Bitcoin; if that stop loss fills
+    it loses $5.00, 0.50% of the balance."]}
 
 lower_limits(coins=["BTC", "ETH"])
 -> {"coins": ["BTC", "ETH"], ...}   # the running agent closes what it holds of HYPE, LIT and SOL

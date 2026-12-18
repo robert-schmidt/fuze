@@ -1,12 +1,12 @@
 """How big the agent's positions are. Pure functions, no I/O; used by follow, the CLI and the MCP server.
 
 The signal carries no size (protocol v5, owner 2026-12-06 and 2026-12-11): a call says which coin, which side, how sure
-our algorithm is, the price it opened at and its take profit and stop loss. The agent sizes each entry itself
-(follow.entry_units):
-  risk_per_trade% of the counted balance is what one entry loses over the call's stop distance (its stop loss from its
-  price, the distance the agent's own stop rests from its own entry),
-  times the confidence factor (1 at confidence 0.50, rising to 2 at 0.60 and above, as our own leverage does),
-  times the horizon's size factor (follow.widen: 1 at horizon 1, half at 10, where the stop rests ten times as far).
+our algorithm is, the price it opened at and its take profit and stop loss (a slow call: how far its trailing stop
+follows instead). The agent sizes each entry itself (follow.entry_units):
+  risk_per_trade% of the counted balance is what one entry loses over the call's stop distance (a short-term call's
+  stop loss from its price, the distance the agent's own stop rests from its own entry; a slow call's `stop`, how far
+  its trailing stop follows the price),
+  times the confidence factor (1 at confidence 0.50, rising to 2 at 0.60 and above, as our own leverage does).
 Then the caps (fit): `max_position_usd` on any one coin, the highest leverage Lighter allows on that coin's market ×
 the counted balance, `max_x` × the counted balance across coins, and the margin: Lighter's cross margin holds each
 position's value over its market's leverage, and all of it together must stay within MARGIN_USE of the counted balance.
@@ -24,7 +24,8 @@ from fuze.config import ADD_NEVER
 STOP_FLOOR = 0.005  # ponytail: an entry is sized as if its stop were at least 0.5% away, so a stop moved close to the
 #                     price (our stop ladder) never makes a huge entry; the caps bound the rest
 CONF_FULL = 0.60  # the confidence at which the size doubles (our account: leverage from 20x at 0.50 to 40x at 0.60)
-EXAMPLE = {"confidence": 0.55, "stop": 0.01}  # the worked example: a call at confidence 0.55 with its stop 1% away
+EXAMPLE = {"confidence": 0.50, "stop": 0.01}  # the worked example: a call at confidence 0.50 with its stop 1% away
+EXAMPLE_SLOW = 0.15  # ... and at a horizon above 1 a slow call whose trailing stop follows 15% behind the price
 # The highest leverage Lighter allows on each market, 10,000 over its min_initial_margin_fraction, as Lighter's mainnet
 # market list (orderBookDetails) showed it on 6 December 2026: 200, 200, 500, 2000 and 400 ten-thousandths. Exchange
 # data, not a rule. On Lighter the agent reads these from the market list itself and sets each market to them before it
@@ -53,11 +54,11 @@ def conf_factor(confidence: float) -> float:
     return 1.0 + min(1.0, max(0.0, (confidence - 0.5) / (CONF_FULL - 0.5)))
 
 
-def entry_usd(cfg, bal: float, confidence: float, stop: float, size: float = 1.0) -> float:
+def entry_usd(cfg, bal: float, confidence: float, stop: float) -> float:
     """One entry's value in dollars, before the caps: risk_per_trade% of the counted balance lost over `stop` (the
-    fraction from the price to the call's stop loss, never under STOP_FLOOR), times the confidence factor, times `size`
-    (the horizon's size factor)."""
-    return cfg["risk_per_trade"] / 100 * counted(cfg, bal) / max(stop, STOP_FLOOR) * conf_factor(confidence) * size
+    fraction from the price to the call's stop loss, or a slow call's trailing stop distance, never under
+    STOP_FLOOR), times the confidence factor."""
+    return cfg["risk_per_trade"] / 100 * counted(cfg, bal) / max(stop, STOP_FLOOR) * conf_factor(confidence)
 
 
 def at_stop(usd: float, stop: float, bal: float) -> float:
@@ -68,8 +69,8 @@ def at_stop(usd: float, stop: float, bal: float) -> float:
 def fit(usd: dict, cfg, bal: float, taken: dict | None = None, lev: dict | None = None) -> tuple:
     """Per-coin factors (at most 1) that bring position values inside the cap per position, the highest leverage of
     each coin's market, max_x, then the margin of all positions together (MARGIN_USE of the counted balance).
-    taken: {coin: dollars} held outside `usd` (positions held under their own pair at a horizon above 1): counted
-    against max_x and the margin first, and never cut here.
+    taken: {coin: dollars} held outside `usd` (what the agent already holds: `usd` is then what a new call or an add
+    would put on, follow.decide): counted against every cap first, and never cut here.
     lev: {coin: the highest leverage the exchange allows on its market} as the venue read it (account "leverage");
     MAX_LEVERAGE for any coin it does not give.
 
@@ -77,14 +78,15 @@ def fit(usd: dict, cfg, bal: float, taken: dict | None = None, lev: dict | None 
     """
     cap, bal, taken = cfg.get("max_position_usd"), counted(cfg, bal), taken or {}
     lev = {**MAX_LEVERAGE, **{c: x for c, x in (lev or {}).items() if x and x > 0}}
-    f = {c: cap / abs(v) if cap and abs(v) > cap else 1.0 for c, v in usd.items()}
+    own = {c: abs(taken.get(c, 0.0)) for c in usd}  # what is held of the same coin counts in that coin's own caps
+    f = {c: max(0.0, cap - own[c]) / abs(v) if cap and abs(v) + own[c] > cap else 1.0 for c, v in usd.items()}
     notes = [f"Cut to your cap of ${cap:,.0f} per position."] if any(k < 1 for k in f.values()) else []
-    for c in [c for c, v in usd.items() if abs(v) * f[c] > lev[c] * bal]:
-        f[c] = lev[c] * bal / abs(usd[c])
+    for c in [c for c, v in usd.items() if abs(v) * f[c] + own[c] > lev[c] * bal]:
+        f[c] = max(0.0, lev[c] * bal - own[c]) / abs(usd[c])
         notes.append(f"Cut {c} to {lev[c]:g} times your balance, the highest leverage Lighter allows on it.")
     held = sum(abs(v) for v in taken.values())
     total = sum(abs(v) * f[c] for c, v in usd.items())
-    if total and total > cfg["max_x"] * bal - held:  # nothing new to cut: what is held wide stays as it is
+    if total and total > cfg["max_x"] * bal - held:  # only what is new is cut: what is held stays as it is
         k = max(0.0, cfg["max_x"] * bal - held) / total
         f = {c: x * k for c, x in f.items()}
         notes.append(f"Scaled down to your exposure cap of {cfg['max_x']:g} times the balance.")
@@ -101,16 +103,16 @@ def fit(usd: dict, cfg, bal: float, taken: dict | None = None, lev: dict | None 
 
 def example(cfg, bal: float) -> str:
     """The worked example: one Bitcoin entry at this balance, caps included."""
-    from fuze.follow import widen
-    m, f = widen(cfg.get("horizon", 1))
-    raw = entry_usd(cfg, bal, EXAMPLE["confidence"], EXAMPLE["stop"], f)
+    slow, conf = cfg.get("horizon", 1) > 1, EXAMPLE["confidence"]
+    stop = EXAMPLE_SLOW if slow else EXAMPLE["stop"]
+    raw = entry_usd(cfg, bal, conf, stop)
     got = raw * fit({"BTC": raw}, cfg, bal)[0]["BTC"]
-    stop = EXAMPLE["stop"] * m
-    return (f"With ${bal:,.0f}, a call at confidence {EXAMPLE['confidence']:.2f} with its stop loss "
-            f"{EXAMPLE['stop']:.0%} away opens ${got:,.0f} of Bitcoin"
+    what = (f"a slow call at confidence {conf:.2f} whose trailing stop follows {stop:.0%} behind the price" if slow
+            else f"a call at confidence {conf:.2f} with its stop loss {stop:.0%} away")
+    return (f"With ${bal:,.0f}, {what} opens ${got:,.0f} of Bitcoin"
             + (f" (${raw:,.0f} before your caps)" if got < raw - 0.005 else "")
-            + (f", under your own stop loss {stop:.1%} away" if m > 1 else "")
-            + f"; if that stop loss fills it loses ${got * stop:,.2f}, {got * stop / counted(cfg, bal):.2%} of the balance.")
+            + ("; if the call ends that far from your entry it loses" if slow else "; if that stop loss fills it loses")
+            + f" ${got * stop:,.2f}, {got * stop / counted(cfg, bal):.2%} of the balance.")
 
 
 def fmt(name: str, value) -> str:
@@ -138,24 +140,25 @@ def fmt(name: str, value) -> str:
     if name == "coins":
         return ", ".join(value)
     if name == "horizon":
-        return f"{value} ({'scalper' if value == 1 else 'slow' if value == 10 else 'between scalper and slow'})"
+        return f"{value} ({'scalper: our short-term calls' if value == 1 else 'slow: our slow calls'})"
     return str(value)
 
 
 def horizon_words(cfg) -> str:
-    """The horizon in plain words: how far the take profit and stop loss rest, how big the position is."""
-    from fuze.follow import widen
+    """The horizon in plain words: which of our calls the agent follows, and how it holds them."""
+    from fuze.follow import GUARD_FRAC
     h = cfg.get("horizon", 1)
     if h == 1:
-        return ("Horizon: 1, scalper. Each call is held under its take profit and stop loss, at the call's distances "
-                "from your own average entry: the agent adds by your add rule when our algorithm repeats the call, "
-                "moves its stop by your moving stop, turns when the call turns, and closes when the call ends.")
-    m, f = widen(h)
-    return (f"Horizon: {h} of 10, {'slow' if h == 10 else 'between scalper and slow'}. A trade opens on our signal at "
-            f"{f:.0%} of the size, with its take profit and stop loss {m:.1f} times as far from the call's price as "
-            f"the call's (a 1% stop becomes {m:g}%), and is held until one of them fills, whatever the call does: it "
-            f"does not add, and an opposite call does not turn it. A full stop loss costs {m * f:.1f} times what it does at "
-            f"horizon 1.").replace(f"{m:g}%", f"{m:.1f}%")
+        return ("Horizon: 1, scalper. The agent follows our short-term calls. Each is held under its take profit and "
+                "stop loss, at the call's distances from your own average entry: the agent adds by your add rule "
+                "when our algorithm repeats the call, moves its stop by your moving stop, turns when the call turns, "
+                "and closes when the call ends.")
+    return (f"Horizon: {h}, slow. The agent follows our slow calls, not the short-term ones: the side our slow trend "
+            "rule holds on a coin, for days to weeks. It opens one entry when a slow call is live, sized so that it "
+            "loses about your risk per trade if the call ends its trailing stop's distance from your entry, and "
+            "closes it when the call ends. The position rests under no take profit or stop loss of its own: the "
+            f"emergency stop, {GUARD_FRAC:.0%} from the price, rests on the exchange for it. It does not add, and "
+            "it has no moving stop, activity range or wait.")
 
 
 def add_words(cfg) -> str:
@@ -195,15 +198,18 @@ def activity_words(cfg) -> str:
     return (f"Activity allowed: {lo} to {hi}. A coin's activity score says how busy its market is now against its own "
             "last six days: 0 is its quietest hour, 100 its busiest. The agent opens or enlarges a position only "
             "while the coin's score is in that range. Outside it, it keeps what it holds and still closes with the "
-            "signal. The score says nothing about how likely a trade is to win.")
+            "signal. The score says nothing about how likely a trade is to win."
+            + (" Horizon 1 only: our slow calls are opened at any activity." if cfg.get("horizon", 1) > 1 else ""))
 
 
 def describe(cfg, bal: float) -> list:
     """The sizing and its limits in plain words, with the worked example at this balance."""
     r, cap, top = cfg["risk_per_trade"], cfg.get("max_position_usd"), cfg.get("max_balance_usd")
-    return [f"Risk per trade: {r:g}%. An entry loses about {r:g}% of your balance if its stop loss fills, at "
-            f"confidence 0.50; at 0.60 or more twice that, {2 * r:g}%. The signal carries no size: the agent sizes "
-            "each entry from this, the call's stop loss and your balance.",
+    slow = cfg.get("horizon", 1) > 1  # our slow calls: no stop loss, a trailing stop distance instead
+    return [f"Risk per trade: {r:g}%. An entry loses about {r:g}% of your balance "
+            + ("if the call ends its trailing stop's distance from your entry" if slow else "if its stop loss fills")
+            + f", at confidence 0.50; at 0.60 or more twice that, {2 * r:g}%. The signal carries no size: the agent "
+            f"sizes each entry from this, the call's {'trailing stop' if slow else 'stop loss'} and your balance.",
             f"Adds per call: {fmt('max_adds', cfg['max_adds'])}. {add_words(cfg)}",
             trail_words(cfg),
             f"Largest position on one coin: {fmt('max_position_usd', cap)}.",
@@ -216,7 +222,7 @@ def describe(cfg, bal: float) -> list:
             activity_words(cfg),
             *([f"Short-term wait: {cfg['scalp_wait']:g}%. A call is opened only once the price has moved "
                f"{cfg['scalp_wait']:g}% against it from the call's price (a short after a bounce up, a long after a "
-               "dip). A call that reaches its take profit or stop loss first is never opened."]
+               "dip). A call that reaches its take profit or stop loss first is never opened. Horizon 1 only."]
               if cfg.get("scalp_wait") else []),
             example(cfg, bal)]
 
@@ -240,6 +246,6 @@ def raised(cur, new, bal: float) -> list:
         up.append("activity_min")
     if new["activity_max"] > cur["activity_max"]:  # ... and in busier ones
         up.append("activity_max")
-    if new.get("horizon", 1) > cur.get("horizon", 1):  # a wider stop at a size that shrinks less: more lost at a stop
+    if new.get("horizon", 1) > cur.get("horizon", 1):  # slow calls: held for days, under the emergency stop alone
         up.append("horizon")
     return up

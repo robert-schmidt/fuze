@@ -156,7 +156,9 @@ def cmd_limits(args) -> int:
     _show(new, bal)
     _warn_too_small(new, bal)
     if _agent_running():
-        print("The running agent applies the caps within seconds, the rest from its next entry.")
+        print("The running agent applies the caps within seconds, the rest from its next entry."
+              + (" The new horizon from the signal's next revision: what is held on the calls it no longer follows is "
+                 "closed then." if new["horizon"] != cfg["horizon"] else ""))
     return 0
 
 
@@ -305,7 +307,8 @@ def cmd_status(args) -> int:
     if pairs:
         print("Take profit and stop loss (each call held): "
               + ", ".join(f"{c} {p['units']:+g}, take profit {p['tp']:,.2f}, stop loss {p['sl']:,.2f}"
-                          + (f" (horizon {p['h']}: held until one of them fills)" if p.get("h", 1) > 1 else "")
+                          + (f" (opened at horizon {p['h']} by an agent before 0.16.0: held until one of them fills)"
+                             if p.get("h", 1) > 1 else "")
                           for c, p in pairs.items()))
     if stops:
         print("Emergency stops (for what has no take profit or stop loss of its own): "
@@ -314,11 +317,20 @@ def cmd_status(args) -> int:
         src = modes.SOURCE_NAMES.get(sig.get("source"), sig.get("source"))
         print(f"Signal: revision {sig['rev']}, {sig['state']}; our own account trades {src}. Why (data from the server): "
               f"{sig['why']}")
-        calls = [f"{k['coin']} {k['side']} (call {k['id']}, confidence {k['confidence']:.2f}, made "
-                 f"{'once' if k['repeats'] == 1 else str(k['repeats']) + ' times'})" for k in sig.get("calls") or []
-                 if isinstance(k, dict) and all(k.get(f) is not None for f in ("coin", "side", "id", "confidence",
-                                                                               "repeats"))]
-        print("Our calls: " + (", ".join(calls) or "none"))
+        if cfg["horizon"] > 1:  # the agent follows our slow calls instead of the short-term ones (follow.for_horizon)
+            slow = [f"{k['coin']} {k['side']} (slow call {k['id']}, opened at {k['px']:,.6g}, its trailing stop "
+                    f"{k['stop'] * 100:g}% behind its best price)" for k in sig.get("slow") or []
+                    if isinstance(k, dict) and all(isinstance(k.get(f), num) for f in ("id", "px", "stop"))
+                    and k.get("coin") and k.get("side")]
+            print("Our slow calls, the ones your horizon follows: " + ((", ".join(slow) or "none") if isinstance(
+                sig.get("slow"), list) else "this message carries none, so the agent holds what it has and opens "
+                                            "nothing new."))
+        else:
+            calls = [f"{k['coin']} {k['side']} (call {k['id']}, confidence {k['confidence']:.2f}, made "
+                     f"{'once' if k['repeats'] == 1 else str(k['repeats']) + ' times'})" for k in sig.get("calls") or []
+                     if isinstance(k, dict) and all(k.get(f) is not None for f in ("coin", "side", "id", "confidence",
+                                                                                   "repeats"))]
+            print("Our calls: " + (", ".join(calls) or "none"))
         busy = [f"{c} {v}" for c, v in (sig.get("activity") or {}).items() if isinstance(v, int)]
         if busy:
             print("Activity now (0 is a coin's quietest hour of its last six days, 100 its busiest): "
@@ -893,19 +905,19 @@ def _interview(cfg) -> dict:
             except ValueError as e:
                 print(f"  {e}")
 
-    ask("Scalper or slow? Horizon 1 to 10. 1, the scalper: each call is held under its take profit and stop loss from "
-        "your own average entry; the agent adds by your add rule when the call is made again, turns when the call "
-        "turns and closes when it ends. 10, slow: the take profit and stop loss rest ten times as far from the call's "
-        "price (a 1% stop becomes 10%), at "
-        "half the size, and the position is held until one of them fills. Between: in between.", f"{cfg['horizon']}",
+    ask("Scalper or slow? Horizon 1 or 10. 1, the scalper: the agent follows our short-term calls, each held under its "
+        "take profit and stop loss from your own average entry; it adds by your add rule when the call is made again, "
+        "turns when the call turns and closes when it ends. 10, slow: the agent follows our slow calls instead, the "
+        "side our slow trend rule holds on a coin for days to weeks: one entry each, sized on the call's trailing "
+        "stop, under the emergency stop alone, closed when the call ends.", f"{cfg['horizon']}",
         lambda t: {"horizon": _whole(t, "horizon")})
     ask("Risk per trade: how much of your balance may one entry lose if its stop loss fills, in percent (0.1 to 10, "
         "standard 1)? The signal carries no size: the agent sizes each entry from this and the call's stop loss. A "
         "call at confidence 0.60 or more takes twice this.", f"{cfg['risk_per_trade']:g}",
         lambda t: {"risk_per_trade": _num(t)})
     ask("Adds per call: when our algorithm makes a call again, the agent adds one entry to its position, up to this "
-        "many (0 to 10, standard 3, so at most 4 entries; 0 never adds; horizon 1 only), at a loss or from +50 bps in profit from its own "
-        "average entry (change with --add-at-loss and --add-from-bps)", f"{cfg['max_adds']}",
+        "many (0 to 10, standard 3, so at most 4 entries; 0 never adds; horizon 1 only), by your add rule: standard "
+        "only at a loss from its own average entry (change with --add-at-loss and --add-from-bps)", f"{cfg['max_adds']}",
         lambda t: {"max_adds": _whole(t, "max_adds")})
     cap = cfg["max_position_usd"]
     ask("Largest position on one coin, in dollars, or none", "none" if cap is None else f"{cap:g}",
@@ -1115,17 +1127,19 @@ def _sizing_args(p) -> None:
     p.add_argument("--activity-min", dest="activity_min", type=int,
                    help="0 to 100 (standard 0): the agent opens a call only when its coin's activity score was at "
                         "or above this when we opened it; 0 is the coin's quietest hour of its last six days, 100 its "
-                        "busiest")
+                        "busiest (horizon 1 only)")
     p.add_argument("--activity-max", dest="activity_max", type=int,
                    help="0 to 100 (standard 100): ... and at or under this")
     p.add_argument("--horizon", type=int,
-                   help="1 to 10 (standard 1): 1 is the scalper (each call held under its own take profit and stop "
-                        "loss from your average entry, added to by your add rule, turned and closed with the call); "
-                        "higher rests the take profit and stop loss further from the call's price, up to 10 times the "
-                        "call's at 10, at a smaller size (half at 10), and holds the position until one of them fills")
+                   help="1 or 10 (standard 1): 1 is the scalper, following our short-term calls (each held under its "
+                        "own take profit and stop loss from your average entry, added to by your add rule, turned and "
+                        "closed with the call); 10 is slow, following our slow calls instead (one entry each, sized on "
+                        "the call's trailing stop, under the emergency stop alone, closed when the call ends). From "
+                        "the signal's next revision, what is held on the calls it no longer follows is closed")
     p.add_argument("--scalp-wait", dest="scalp_wait", type=float,
                    help="0 to 10 (standard 0), in percent: open a call only once the price has moved this far "
-                        "against it from the call's price (a short after a bounce up); 0 opens at once")
+                        "against it from the call's price (a short after a bounce up); 0 opens at once (horizon 1 "
+                        "only)")
 
 
 def main(argv=None) -> int:

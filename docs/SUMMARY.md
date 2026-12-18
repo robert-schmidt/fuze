@@ -22,7 +22,7 @@
   * [Size and leverage](account/short-term/leverage-size.md)
   * [Repeats and adding](account/short-term/adding.md)
 * [Our previous account (until 12 December 2026)](account/netting.md)
-* [The slow trend position (until 6 December 2026)](account/trend.md)
+* [The slow trend and our slow calls](account/trend.md)
 * [Data sources](data/README.md)
   * [Exchange feeds](data/exchanges.md)
   * [Market context](data/context.md)

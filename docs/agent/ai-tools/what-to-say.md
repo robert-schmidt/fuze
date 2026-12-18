@@ -10,7 +10,7 @@ the tools; the AI picks them.
 | "Install the FUZE agent from github.com/robert-schmidt/fuze and set it up in simulation, risking 0.5% of my balance per trade, with a $300 cap per position and a 5% daily loss stop." | It installs it with `uv tool install` (or `pipx install`) from that address, runs `fuze init --yes --risk-per-trade 0.5 --max-position-usd 300 --daily-loss 5`, then shows you the worked example |
 | "Connect FUZE to this tool." | It adds the server, using what `fuze mcp-config` prints when `fuze` is not on its PATH or you use another folder, as on [the setup that works](README.md#the-setup-that-works) |
 | "Start following in simulation." | It may run `fuze run` for you in simulation |
-| "Make my agent slow." / "Make it a scalper again." | When it has a shell, it runs `fuze limits --horizon 10 --confirm RAISE` (a higher horizon loses more at a full stop loss, so it is a raise, made because you asked) / `fuze limits --horizon 1`, which needs nothing. It applies to the next calls (see [Limits: Horizon](../limits.md#horizon)) |
+| "Make my agent slow." / "Make it a scalper again." | When it has a shell, it runs `fuze limits --horizon 10 --confirm RAISE` (the agent then follows our slow calls, held for days under the emergency stop alone, so it is a raise, made because you asked) / `fuze limits --horizon 1`, which needs nothing and goes back to our short-term calls. From the signal's next revision, what is held on the calls the agent no longer follows is closed (see [Limits: Horizon](../limits.md#horizon)) |
 
 ## Watching
 

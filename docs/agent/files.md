@@ -9,7 +9,7 @@ folder is private to your user. No file in it is sent anywhere; the reports the 
 | `config.json` | Your mode, sizing, limits, Lighter account and key indexes, and public or private with your handle. No secret | All |
 | `status.json` | What the agent last did: balance, positions, what it aims for per coin, the latest signal, its reason, flags | All |
 | `trades.jsonl` | One line per order or fill, with explorer links on Lighter | All |
-| `state.json` | The agent's memory between steps: the revision it follows, the call it holds on each coin (its horizon, adds and loss at the stop, which the local page shows), what it last set, the day's starting balance | All |
+| `state.json` | The agent's memory between steps: the revision it follows, the call it holds on each coin (its horizon, adds and loss at the stop, which the local page shows; whether it is a slow call), the calls passed over for lack of room under your caps, what it last set, the day's starting balance | All |
 | `guard.json` | The timestamp of the newest signal accepted (the replay guard) | All |
 | `agent.lock` | Held while `fuze run` runs, so a second agent refuses to start | All |
 | `agent.key` | The agent's own signing key for its reports, made on first use. Readable by you only, never printed. Moving it away gives the agent a new id | All |

@@ -60,29 +60,37 @@ DOCS = {
                  "standard on): once 50 bps in profit its stop keeps 25, at 80 keeps 50, then 30 more every 30 bps, "
                  "never back. It closes when the call ends. A call on the other side of a coin it "
                  "holds turns the position: the take profit and stop loss are cancelled, the position closed with a "
-                 "reduce-only order, then the new side opened. The user's horizon, 1 (scalper) to 10 (slow), set with "
-                 "`fuze limits --horizon N`: at 1 as above; above 1 it opens on our call at a smaller size (half at "
-                 "10) with its own take profit and stop loss further from the call's price (10 times the call's at "
-                 "10) and holds the position until one of them fills: it does not add, turn or close with the call, "
-                 "and does not follow our next call on that coin meanwhile. Only the coins the user chose (standard "
+                 "reduce-only order, then the new side opened. The user's horizon, 1 (scalper) or 10 (slow), set with "
+                 "`fuze limits --horizon 1` or `10`: at 1 the agent follows our short-term calls as above. At 10 it "
+                 "follows our slow calls instead (the signal's `slow` list: per coin the side our slow trend rule "
+                 "holds, for days to weeks, the price it opened at, and `stop`, how far behind its best price its "
+                 "trailing stop follows): one entry at the market, sized on that stop distance, with no take profit or "
+                 "stop loss of its own (the emergency stop, 20% from the price, rests for it), no adds, no moving "
+                 "stop, no activity range and no wait; it closes when the call leaves the signal, and a call whose "
+                 "position left the exchange is not opened again. A message without slow calls changes nothing then. "
+                 "From the signal's next revision after a change of horizon, what is held on the calls the agent no "
+                 "longer follows is closed; a position an agent before 0.16.0 opened at a horizon above 1 keeps its "
+                 "own take profit and stop loss until one of them fills. Only the coins the user chose (standard "
                  "all five). A call whose stop loss is more than 1.5% from its price, or whose take profit or stop "
-                 "loss the price has already passed, is not opened. Sizes are fixed when an entry is taken; the "
+                 "loss the price has already passed, is not opened (a slow call has neither level). Sizes are fixed "
+                 "when an entry is taken; the "
                  "price moving does not resize a position, and changes smaller than the larger of $10 and 2% of the "
                  "balance are skipped, so a small size can mean nothing is held: the status tool shows, per coin, "
                  "what the agent aims for and what is held, in dollars.",
     "sizing": "risk_per_trade (0.1 to 10, standard 1), in percent of the balance: what one entry loses if its stop "
               "loss fills. Entry value = risk_per_trade/100 times the balance divided by the call's stop distance "
               "(its stop loss from its price; never counted under 0.5%), times the confidence factor (1 at confidence "
-              "0.50, rising to 2 at 0.60 and above), times the horizon's size factor (1 at horizon 1, half at 10). "
-              "Example: with $1,000, risk per trade 1% and a call at confidence 0.55 with its stop loss 1% away, an "
-              "entry is $1,500 of Bitcoin, and a full stop loss loses $15, 1.5% of the balance. At horizon 10 the "
-              "stop rests ten times as far at half the size, so a full stop loss costs five times as much. "
+              "0.50, rising to 2 at 0.60 and above). A slow call (horizon 10) is sized the same way on its trailing "
+              "stop distance (`stop`). Example: with $1,000, risk per trade 1% and a call at confidence 0.50 with its "
+              "stop loss 1% away, an entry is $1,000 of Bitcoin, and a full stop loss loses $10, 1% of the balance. "
+              "At horizon 10, a slow call at confidence 0.50 whose trailing stop follows 15% behind its best price "
+              "opens $67 of Bitcoin, which loses $10 if the call ends 15% from the entry. "
               "max_adds (0 to 10, standard 3): how many entries the agent adds to a call when our algorithm makes "
               "it again, at horizon 1 only; 0 never adds. add_at_loss (true or false, standard true) and "
               "add_from_bps (0 to 1,000, standard 1,000: never in profit): an add goes in at a loss, or once the position is "
               "that far in profit from its own average entry; nothing in between. trail (true or false, standard true): the "
               "moving stop. These standards are our own account's rules. The caps (see the limits topic) then bound "
-              "what is held.",
+              "what is opened and added.",
     "limits": "max_position_usd (none, or 10 to 1,000,000): the largest position on one coin, in dollars. max_x (0.1 "
               "to 25): the most you hold across coins, as a multiple of your real balance, in both modes. "
               "max_balance_usd (none, or 10 and up): the balance ceiling. The agent counts no more than this as the "
@@ -90,8 +98,12 @@ DOCS = {
               "still stands behind the positions, so the safest setup is an account that holds only the money to "
               "trade. "
               "daily_loss_frac (0.01 to 0.5): if the balance falls this much in a UTC day, everything closes until "
-              "the next day. stale_flat_min: close everything after this many minutes without a live signal. When "
-              "a cap cuts a position, its take profit and stop loss cover what is held. From Lighter, not settings: no "
+              "the next day. stale_flat_min: close everything after this many minutes without a live signal. The "
+              "caps bound what the agent opens and adds, never what it holds: a new call or an add takes the room "
+              "left beside what is held, and is not taken when that is less than half of what the caps would allow "
+              "it with nothing held; only lowering a cap "
+              "cuts what is held, every coin in proportion. When a cap cuts a position, its take profit and stop "
+              "loss cover what is held. From Lighter, not settings: no "
               "coin is larger than the highest leverage Lighter allows on its market times the balance (from its "
               "market list; on 6 December 2026 BTC and ETH 50, HYPE 20, LIT 5, SOL 25), and the margin of all "
               "positions together (each one's value over that leverage) stays within 90% of the balance, all scaled "
@@ -108,8 +120,9 @@ DOCS = {
               "turned off, add_from_bps only raised, and trail only turned on.",
     "page": "`fuze ui` serves a read-only page on this computer only, http://127.0.0.1:3893 by default (`--port` to "
             "change it, `--open` to open the browser): running or not and since when, the mode, balance and today's "
-            "result, each position with its entry, price and result, each call between its take profit and "
-            "stop loss, the signal, the limits in plain words, recent orders, setup checks and whether keys are set. "
+            "result, each position with its entry, price and result between its take profit and stop loss, the "
+            "calls the agent follows at the user's horizon and what it does with each, the signal, the limits in "
+            "plain words, recent orders, setup checks and whether keys are set. "
             "It never trades or changes a setting; next to each thing it shows the command to type.",
     "safety": "PAUSE holds positions and places no new orders. FLATTEN closes everything and stays out. Both can be "
               "set here. Only the user can undo them, in a terminal, typing the word: `fuze resume`, `fuze "
@@ -145,9 +158,9 @@ DOCS = {
              "not traded there. Any mode follows the same calls, whichever mode our own account (the public "
              "example) runs in (paper, testnet or mainnet), since the signal carries no size; status says when the "
              "user's mode is more real than ours. The same "
-             "limits apply in every mode. Each call the agent holds rests under its own take profit and stop loss "
-             "on the exchange, and anything else held "
-             "of each position under an emergency stop about 20% from the price: the agent moves it with the price "
+             "limits apply in every mode. Each short-term call the agent holds rests under its own take profit and "
+             "stop loss on the exchange; a position on a slow call, and anything else held "
+             "of each position, under an emergency stop about 20% from the price: the agent moves it with the price "
              "while it follows a live signal, and it fills only when the agent is off, paused or without a signal.",
     "status": "The status tool says whether the agent is running, its mode, the balance, each position next to what "
               "the agent aims for at the user's settings, the signal's revision and why, whether pause or flatten is "
@@ -243,6 +256,12 @@ def build() -> MCPServer:
                 out["warning"] = "REAL MONEY: the agent trades a real Lighter account."
             out["sizing"] = describe(cfg, config.current_balance(cfg))
             out["risk_per_trade"], out["max_adds"], out["horizon"] = cfg["risk_per_trade"], cfg["max_adds"], cfg["horizon"]
+            if s:  # the calls the agent follows: at a horizon above 1 our slow calls (follow.for_horizon)
+                slow = cfg["horizon"] > 1
+                out["calls"] = list((sig.get("slow") if slow else sig.get("calls")) or [])
+                out["calls_followed"] = (("our slow calls" if isinstance(sig.get("slow"), list) else
+                                          "our slow calls; this message carries none, so the agent holds what it has "
+                                          "and opens nothing new") if slow else "our short-term calls")
             out["add_at_loss"], out["add_from_bps"], out["trail"] = cfg["add_at_loss"], cfg["add_from_bps"], cfg["trail"]
             out["coins"] = cfg["coins"]
             out["activity_min"], out["activity_max"] = cfg["activity_min"], cfg["activity_max"]

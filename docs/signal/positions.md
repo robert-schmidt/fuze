@@ -11,12 +11,13 @@ up.
 
 ## A call is self-correcting
 
-We publish the **state** of each call: "our algorithm calls a short on Bitcoin, call 4411, confidence 0.55, at 90,950,
+We publish the **state** of each call: "our algorithm calls a short on Bitcoin, call 4411, confidence 0.50, at 90,950,
 take profit 90,500, stop loss 91,400, made twice". A follower compares that with what it holds and acts on the
 difference: a call it does not hold is opened, a higher `repeats` may be an add (by its own add rule), a new call on
 the other side is a turn, a call that is gone is closed.
 If it starts late, reconnects or misses messages, the next message brings it to the same calls. A repeated message
-changes nothing.
+changes nothing. Our slow calls work the same way: "the slow call on Solana is short, opened at 61.40, its trailing
+stop 15%".
 
 ## No size at all
 
@@ -27,9 +28,9 @@ fills.
 
 | The call | Follower | One entry |
 |---|---|---|
-| Bitcoin short, confidence 0.55, stop loss 1% away | $1,000 balance, risk per trade 1% | short $1,500 of Bitcoin; a full stop loss loses $15 |
-| The same | $5,000 balance, risk per trade 1% | short $7,500; a full stop loss loses $75 |
-| The same | $5,000 balance, risk per trade 0.5% | short $3,750; a full stop loss loses $37.50 |
+| Bitcoin short, confidence 0.50, stop loss 1% away | $1,000 balance, risk per trade 1% | short $1,000 of Bitcoin; a full stop loss loses $10 |
+| The same | $5,000 balance, risk per trade 1% | short $5,000; a full stop loss loses $50 |
+| The same | $5,000 balance, risk per trade 0.5% | short $2,500; a full stop loss loses $25 |
 
 So any balance follows the same calls, whichever mode our own account runs in (practice, test or real), and no
 account's dollar amounts are ever needed. See [Sizing](../agent/sizing.md).
@@ -38,18 +39,21 @@ account's dollar amounts are ever needed. See [Sizing](../agent/sizing.md).
 
 Each coin can have one call, with its price and the take profit and stop loss it set then, in Lighter's prices. So a
 follower can place its own take profit and stop loss on its own exchange, at the call's distances from its own entry,
-sized to what it holds, one pair per coin, and stay protected even if its agent or our signal goes down. A follower at a slower [horizon](../agent/limits.md#horizon) places its pair
-further out, at a smaller size, and holds the position until one of them fills.
+sized to what it holds, one pair per coin, and stay protected even if its agent or our signal goes down. A follower at
+[horizon](../agent/limits.md#horizon) 10 follows our slow calls instead, which have no bracket: it places no pair, and
+its emergency stop, 20% from the price, rests on the exchange.
 
 ## Calls are followed whole
 
 Each call is opened whole or not at all: the agent opens it when its coin is among the user's coins, its activity is in
 the user's range, and its stop loss and take profit pass the agent's checks. A repeat adds one entry by the user's add
-rule, up to the user's adds per call. The agent never takes half a call. The confidence says how sure our algorithm
-was, not how likely the call is to win.
+rule, up to the user's adds per call. The user's caps can make an entry smaller, and an entry with too little room
+left beside what the agent holds is not taken at all. The confidence says how sure our algorithm was, not how likely
+the call is to win.
 
 ## Why a follower closes when the call ends
 
-When a call ends, it leaves the signal. An agent at horizon 1 closes what it holds of it, at whatever size it holds; an
-agent at a slower horizon holds its own pair until one end fills. Since the size is the agent's own, and fixed when
+When a call ends, it leaves the signal, and the agent closes what it holds of it, at whatever size it holds; at
+horizon 10 the same goes for a slow call. A position an agent before 0.16.0 opened at a horizon above 1 holds its own
+pair until one end fills. Since the size is the agent's own, and fixed when
 each entry is taken, closing never depends on any other account's position.

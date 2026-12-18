@@ -23,15 +23,19 @@ starts the page first if it is not running.
   up; and how much of today's loss stop is used.
 - **Each position**, with the call it is held under: its size in coins and dollars, its margin (its value at the entry
   over its market's leverage, "at 50× leverage" under the amount), its entry, the price now, its result so far, the
-  take profit and stop loss it has placed (our call's at horizon 1, its own wider pair above 1) with how far each is
-  from the price, its entries and adds, and what it loses at its stop in percent of your balance. A line between the
-  take profit and the stop loss shows where the price is, and an emergency stop is shown when one rests.
-- **Our calls**: per coin, the side, call number, confidence, repeats, the call's price, take profit, stop loss and
-  the activity it opened at, and what your agent does with it at your settings: holds it, does not open it (and why:
-  your activity allowed, your coins, its stop loss too far, under the smallest change), waits for its price, or closed
-  it. The signal carries no size: your agent decides from your own settings.
-- The signal itself: state, each coin's activity now, revision, age, whether the signature checked out, and the mode
-  our own account runs in (`source`).
+  take profit and stop loss it has placed (at the call's distances at horizon 1; the wider pair an agent before 0.16.0
+  placed at a horizon above 1) with how far each is from the price, its entries and adds, and what it loses at its stop
+  in percent of your balance. A line between the take profit and the stop loss shows where the price is, and an
+  emergency stop is shown when one rests. A position on one of our slow calls has no take profit or stop loss of its
+  own: the page says the emergency stop covers it and that it closes when the call ends.
+- **Our calls**, the ones your horizon follows: at horizon 1, per coin, the side, call number, confidence, repeats,
+  the call's price, take profit, stop loss and the activity it opened at; at horizon 10 our slow calls, with the side,
+  call number, confidence, the price it opened at and its trailing stop. For each, what your agent does with it at
+  your settings: holds it, does not open it (and why: your activity allowed, your coins, its stop loss too far, too
+  little room under your caps, under the smallest change), waits for its price, or closed it. The signal carries no
+  size: your agent decides from your own settings.
+- The signal itself: state, which calls your horizon follows, each coin's activity now, revision, age, whether the
+  signature checked out, and the mode our own account runs in (`source`).
 - **Your settings**, one per line: risk per trade, adds per call, horizon, coins, activity allowed, cap per position,
   exposure cap, balance counted, daily loss stop, close after no signal, short-term wait, and what one Bitcoin entry
   would be at your balance.

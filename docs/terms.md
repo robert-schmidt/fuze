@@ -11,8 +11,8 @@ This page defines the terms used in these docs, in alphabetical order.
 | bps (basis points) | Hundredths of a percent. 100 bps = 1% |
 | Bracket | The take profit and stop loss set around a trade |
 | Burst | A call against the slow trend, made when the last 24 hours, the last hour and the last 15 minutes all moved its way. Its stop loss is at 0.8 of the usual distance, and it ends 60 minutes after it opened if it is losing then |
-| Call | What the signal publishes per coin: the side our algorithm calls (long or short), its confidence, the price it opened at, the take profit and stop loss it set then, and how many times it has been made (`repeats`). Never a size, nothing of any account |
-| Confidence | A call's own measure of how sure it was, from 0.50 to 1. An agent's entry at 0.60 and above is twice its size at 0.50. Not a probability of winning |
+| Call | What the signal publishes per coin: the side our algorithm calls (long or short), its confidence, the price it opened at, the take profit and stop loss it set then, and how many times it has been made (`repeats`). Never a size, nothing of any account. See also Slow call |
+| Confidence | A call's own measure of how sure it was, from 0.50 to 1. An agent's entry at 0.60 and above is twice its size at 0.50. Every call carries 0.50 since 18 December 2026 (0.55 before). Not a probability of winning |
 | Candle | A summary of the price over a fixed period: open, high, low, close and volume |
 | Cross margin | All positions share one margin pool, the whole balance |
 | Drawdown | A fall from a previous high in the balance |
@@ -23,7 +23,7 @@ This page defines the terms used in these docs, in alphabetical order.
 | Exposure cap (`max_x`) | The most the agent may hold across coins, as a multiple of your balance |
 | Fear & Greed index | A daily 0 to 100 reading of crypto market mood |
 | Flatten | Close everything and stay out |
-| Horizon | Your agent's setting from 1 (scalper) to 10 (slow): how far each position's take profit and stop loss rest from the price (up to 10 times the call's), at what size (down to half), and whether the position adds, turns and closes with the call (1) or is held until its own take profit or stop loss fills (above 1) |
+| Horizon | Your agent's setting, 1 (scalper) or 10 (slow): which of our calls it follows. At 1 our short-term calls, each under its own take profit and stop loss, added to, turned and closed with the call; at 10 our slow calls, one entry each under the emergency stop alone, closed when the call ends. Before 0.16.0 it went from 1 to 10, and above 1 held our short-term calls under wider levels; a saved 2 to 9 now counts as 10 |
 | Funding | A payment between longs and shorts every hour that keeps a perpetual's price near the spot price. On Lighter it is "fully peer-to-peer with no fees taken by the exchange" and capped at 4% per 8 hours (0.5% an hour) (https://docs.lighter.xyz/trading/funding.md) |
 | Leverage | How many times bigger a position is than the margin set aside for it |
 | Lighter | A decentralized exchange for perpetual futures, built as a zero-knowledge rollup on Ethereum. A standard account pays no trading fee on regular orders; TWAP, advanced orders and RFQ cost 1 bp, and funding and the spread are paid as anywhere (https://docs.lighter.xyz/trading/trading-fees.md). The calls are priced at its mid price, and the agent trades there in its testnet and mainnet modes |
@@ -48,11 +48,13 @@ This page defines the terms used in these docs, in alphabetical order.
 | Shadow | Running alongside, logged and graded, without trading |
 | Simulation | The agent's default mode: a simulated $1,000 account on your computer, no money |
 | Slippage | The difference between the expected price and the price an order actually gets |
-| Slow trend (trend book) | A rule that follows the direction of the last weeks to months. Until 6 December 2026 the account held a slow position by it; since then it is only an input the AI and our algorithm read |
+| Slow call | What the signal publishes per coin since 18 December 2026 for agents at horizon 10: the side our slow trend rule holds, its confidence (0.50), the price it opened at and how far its trailing stop follows (`stop`, 15%). It lasts days to weeks and has no take profit, stop loss price or repeats |
+| Slow trend (trend book) | A rule that follows the direction of the last weeks to months. Until 6 December 2026 the account held a slow position by it; since then our account holds none. It is an input our algorithm reads, and since 18 December 2026 the signal publishes its side on each coin as our slow calls |
 | Stop loss | An order that closes a trade when the price moves a set distance against it |
 | Take profit | An order that closes a trade when the price reaches a target in its favour |
 | Testnet | An exchange's test version, with test money |
-| Turn | Closing a position and opening the other side on the same coin: at horizon 1 the agent cancels the take profit and stop loss, closes with a reduce-only order, then opens |
+| Trailing stop | A stop that follows the best price since a position opened at a set distance and never moves back. Our slow calls end when the price is 15% worse than the best since the call opened, checked every hour |
+| Turn | Closing a position and opening the other side on the same coin: at horizon 1 the agent cancels the take profit and stop loss, closes with a reduce-only order, then opens; at horizon 10 it closes and opens when a slow call on the other side replaces the one it holds |
 | Trigger | A 5-minute candle that closes on unusually high volume, which makes our algorithm take a look |
 | VWAP | The day's average price weighted by volume |
 | x | A position's value divided by the balance. Negative is short. The agents' reports use it; the signal carries no size |

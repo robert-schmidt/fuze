@@ -3,6 +3,66 @@
 What changed in each version of the FUZE agent. Every new version asks for a new testnet rehearsal (`fuze rehearse`)
 before mainnet unlocks on a computer again; the entries say whether it changes how orders are sent.
 
+## 0.16.0 (18 December 2026)
+
+This version changes which orders are sent, so it asks for a new testnet rehearsal before mainnet. Agents before
+0.16.0 keep working unchanged on the same signal: they do not read the slow calls.
+
+- **The horizon has two settings: 1 (scalper) follows our short-term calls; 10 (slow) follows our slow calls.** Before,
+  a horizon above 1 opened our short-term call at a smaller size under a take profit and stop loss up to ten times as
+  far, and held it until one of them filled. Replayed on four years of our calls (50,198 calls, 2023 to 13 December
+  2026), that lost at every horizon tried: summed over the four years, about 625 percentage points of the balance at
+  horizon 5, 317 at 7 and 190 at 10. A short-term call says nothing about the next days; what does carry over days is
+  the trend itself, so the slow setting now follows the trend's own calls.
+  - A slow call is the side our slow trend rule holds on a coin: its price against its price 14, 30 and 60 days before,
+    on hourly prices, decided every 4 hours, the side most of the three agree on. One per coin, for days to weeks. It
+    ends when the trend turns or goes flat, when the coin's trend is judged too choppy to trust, or when the price is
+    15% worse than the best price since it opened (its trailing stop, checked every hour). The signal carries them
+    since 18 December 2026 in an optional field, `slow`; the protocol stays version 5 (see
+    [the protocol](docs/PROTOCOL.md#slow-calls)).
+  - At horizon 10, when a slow call is live on one of your coins and the agent holds nothing there, it opens one entry
+    at the market, also in the middle of a call, sized from your risk per trade on the call's 15% trailing stop: with
+    $1,000 at 1%, $66.67 per coin, which loses $10 if the call ends 15% from your entry. The position rests under no
+    take profit or stop loss of its own; the emergency stop, 20% from the price, rests on the exchange for it. The agent
+    closes it when the call ends and turns it when a slow call on the other side replaces it. It never adds and has no
+    moving stop; the activity allowed and the short-term wait do not apply. A position gone from the account (the
+    emergency stop filled, or you closed it on the exchange) is not opened again on the same call. A message without
+    slow calls says nothing about them: the agent holds what it has and opens nothing.
+  - On the same four years of hourly prices, the slow rule, held at three quarters of the balance per coin on our five
+    coins with a 15% trailing stop and 1 bp a fill, made about 134 percentage points of the balance a year before
+    funding; 2025 was about flat, almost all of it came from longs, a third of its positions won, and the worst month
+    lost about 47 points. That is a test on the history the rule's settings were chosen on, so the future will be
+    worse than that. Our own account stays at horizon 1 and follows the short-term calls.
+  - Changing the horizon closes, at the signal's next revision, what the agent opened on the other kind of call.
+- **The caps bound what the agent opens and adds, never what it holds.** Before, when a new call or an add did not fit
+  under `max_x` or the margin cap, every position was scaled down together, so held positions were cut to make room.
+  Now a new call or an add takes the room left beside what is held; if that room is less than half of what the caps
+  would allow it with nothing held, it is not taken at all (a sliver of a position is not worth its fills). A short-term call passed over for room is not opened
+  later, even if room frees up; a slow call is opened once the room is there; an add that does not fit is not made and
+  not counted. Two calls arriving in the same step share the room in proportion. Only when you lower a cap is what you
+  hold cut to it, every coin in proportion. A held position never grows by the caps. Replayed on the same 50,198 calls
+  with every coin on one account (the rule written down before the run), not cutting traded about 10% less (63,262
+  against 70,483 times the balance over the four years on the five coins) and lost no more: 35 percentage points of
+  the balance better with fills at each minute's close, 130 better with fills at the minute's worst price, the same
+  worst day. On our own account's first week, cuts were 132 of its 506 trades.
+- **Every call our algorithm publishes carries confidence 0.50 since 18 December 2026** (it was 0.55). Nothing in our
+  tests ranks one call above another, and at 0.55 every agent sized an entry at 1.5 times its stated risk; at 0.50 an
+  entry risks exactly your risk per trade. The confidence factor is unchanged: 1 at 0.50, rising to 2 at 0.60 and
+  above. With $1,000, the standard 1% and a call with its stop loss 1% away, an entry is $1,000 and loses $10 if that
+  stop loss fills; it was $1,500 and $15. This is a change of the signal, not of the agent.
+
+What you will notice after updating:
+
+- Entries a third smaller than before 18 December: that is the confidence of 0.50, and an agent of any version sees
+  it.
+- At horizon 1, fewer trades: what you hold is no longer cut to make room, and a call with too little room beside it is
+  not opened. A cap per position alone still cuts an entry to it, as before.
+- A saved horizon of 2 to 9 reads as 10: the agent follows our slow calls. A position an older agent opened at a
+  horizon above 1 keeps the take profit and stop loss it rests under until one of them fills; only then does the agent
+  follow the slow call on that coin. `fuze limits --horizon 1` goes back to the short-term calls (lowering, no
+  `RAISE`).
+- `fuze limits` says the horizon in the new words, and at horizon 10 its worked example is a slow call.
+
 ## 0.15.1 (13 December 2026)
 
 This version changes only words; the orders sent are the same as 0.15.0's.

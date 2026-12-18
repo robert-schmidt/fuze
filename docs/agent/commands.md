@@ -7,7 +7,7 @@ This page lists every `fuze` command with its options, as printed by `fuze --hel
 |---|---|---|
 | `fuze init` | Create the FUZE folder and set how big your positions are | Asks questions at a terminal; `--yes` takes flags and safe defaults |
 | `fuze run` | Run the agent in the mode set with `fuze mode` | |
-| `fuze status` | What the agent holds and why: per coin, what the agent aims for and what you hold, in dollars; our calls (side, call number, confidence, entries); each coin's activity score; each call it skips or waits for and why; a line for each take profit and stop loss pair, with its horizon when above 1 | |
+| `fuze status` | What the agent holds and why: per coin, what the agent aims for and what you hold, in dollars; the calls your horizon follows (at 1 our calls: side, call number, confidence, repeats; at 10 our slow calls: side, call number, the price it opened at, its trailing stop); each coin's activity score; each call it skips or waits for and why; a line for each take profit and stop loss pair (marked when an agent before 0.16.0 opened it at a horizon above 1) and each emergency stop | |
 | `fuze check` | Check the local setup; in testnet or mainnet also reads your account (no order) | |
 | `fuze limits` | Show or change your sizing and limits | Raising asks you to type `RAISE`, or takes `--confirm RAISE` |
 | `fuze pause` / `fuze resume` | Hold with no new orders / undo | Undoing: yes, type `RESUME` |
@@ -51,13 +51,13 @@ fuze init [--risk-per-trade RISK_PER_TRADE] [--max-adds MAX_ADDS]
 | `--activity-min` | 0 to 100, standard 0: the agent opens a call only when its coin's activity score was at or above this when we opened it (see [Limits](limits.md#activity-allowed)) |
 | `--activity-max` | 0 to 100, standard 100: ... and at or under this; not under `--activity-min` |
 | `--scalp-wait` | 0 to 10 percent, standard 0: open a call only once the price has moved this far against it from the call's price (see [Limits](limits.md#the-short-term-wait)) |
-| `--horizon` | 1 to 10, standard 1: 1 is the scalper (each call held at its distances from your own average entry, added to by your add rule, turned and closed with the call); higher rests the take profit and stop loss further from the call's price, up to 10 times the call's at 10, at a smaller size (half at 10), and holds the position until one of them fills (see [Limits](limits.md#horizon)) |
+| `--horizon` | 1 or 10, standard 1: 1 is the scalper, following our short-term calls (each held at its distances from your own average entry, added to by your add rule, turned and closed with the call); 10 is slow, following our slow calls instead (one entry each, sized on the call's trailing stop, under the emergency stop alone, closed when the call ends). 2 to 9 count as 10 (see [Limits](limits.md#horizon)) |
 | `--yes` | Ask no questions; use the flags and the safe defaults |
 | `--confirm RAISE` | Confirms a raise without typing it, when you asked your AI tool to make it |
 | `--force` | Replace an existing config (raising anything asks you to type `RAISE`, or takes `--confirm RAISE`) |
 | `--mode` | Where to trade (default simulation); testnet and mainnet ask you to confirm at a terminal |
 
-At a terminal it first asks "Scalper or slow? Horizon 1 to 10." with what 1 and 10 mean (Enter keeps 1), then "Risk
+At a terminal it first asks "Scalper or slow? Horizon 1 or 10." with what 1 and 10 mean (Enter keeps 1), then "Risk
 per trade: how much of your balance may one entry lose if its stop loss fills, in percent (0.1 to 10, standard 1)?",
 the adds per call, the cap per position, the exposure cap, the daily loss stop, "Which coins? BTC, ETH, HYPE, LIT,
 SOL, standard all five", and two questions for the activity allowed: "Lowest activity at which the agent opens" and
@@ -96,10 +96,12 @@ With no options it shows your sizing with the worked example at your current bal
 or `off`. Raising `--risk-per-trade`, `--max-adds` or `--horizon`, adding a coin to `--coins`, lowering
 `--activity-min` or raising `--activity-max` counts as raising. Narrowing the activity allowed applies at once:
 `fuze limits --activity-min 30` keeps the agent out of quiet hours, `fuze limits --activity-max 40` opens only in quiet
-hours. `fuze limits --horizon 10` makes the agent slow from its next call on (it asks you to type `RAISE`; going back
-to 1 does not). A running agent applies a changed cap to what you hold within seconds (a position held at a horizon
-above 1 stays as it was opened), and a changed risk per trade or adds per call to its next entry; raising asks you to
-type `RAISE` first. It warns when the sizing you chose can never open anything on the calls in the signal now (every
+hours. `fuze limits --horizon 10` makes the agent follow our slow calls instead of the short-term ones (it asks you to
+type `RAISE`; `fuze limits --horizon 1` goes back and does not): from the signal's next revision, what it holds on the
+calls it no longer follows is closed. A running agent cuts what you hold to a lowered cap within seconds (a position
+an agent before 0.16.0 opened at a horizon above 1 stays as it was opened); a raised cap only leaves more room for the
+next entries; a changed risk per trade or adds per call applies to its next entry; raising asks you to type `RAISE`
+first. It warns when the sizing you chose can never open anything on the calls in the signal now (every
 change under the larger of $10 and 2% of your balance).
 
 ## fuze mode

@@ -43,8 +43,8 @@ def mainnet_home(now: float | None = None, pid: int | None = None, key_file: boo
     day = time.strftime("%Y-%m-%d", time.gmtime(now))
     # Bitcoin: two entries at risk per trade 0.5% and confidence 0.58 (the second when our algorithm made the call again),
     # at horizon 1 under the call's take profit and stop loss distances from its own average entry. Ether: one entry
-    # opened at horizon 5 before the setting went back to 1, held under its own pair, 2.78 times as far as the call's,
-    # at 74% of the size (follow.widen, follow.wider).
+    # an agent before 0.16.0 opened at horizon 5, before the setting went back to 1, held under its own pair, 2.78 times
+    # as far as the call's, at 74% of the size; it is held under that pair until one of them fills.
     prots = {"BTC": {"coin": "BTC", "units": -0.0743, "tp": 58029.0, "sl": 59180.0, "id": 796, "risk": 2.02},
              "ETH": {"coin": "ETH", "units": 0.652, "tp": 1713.3, "sl": 1588.08, "id": 795, "risk": 1.46, "h": 5}}
     config.write_json(h / "state.json", {

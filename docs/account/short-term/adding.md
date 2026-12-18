@@ -26,15 +26,15 @@ four entries, about four times what one entry loses at its stop.
 
 ## Worked example
 
-Our account with the standard settings on $1,000. A short call opens at 60,000, confidence 0.55, take profit 59,100,
+Our account with the standard settings on $1,000. A short call opens at 60,000, confidence 0.50, take profit 59,100,
 stop loss 60,600:
 
 | Step | Price | Entries | Position | Average entry | Its stop loss | Its take profit |
 |---|---|---|---|---|---|---|
-| The call opens | 60,000 | 1 | $1,500 short | 60,000 | 60,600 (1% above) | 59,100 (1.5% below) |
-| Made again, 30 bps in profit | 59,820 | 1 | $1,500 short | 60,000 | 60,600 | 59,100 |
-| 50 bps in profit: the moving stop | 59,700 | 1 | $1,500 short | 60,000 | 59,850 (25 bps in profit) | 59,100 |
-| Made again | 59,700 | 1 | $1,500 short | 60,000 | 59,850 (kept) | 59,100 |
+| The call opens | 60,000 | 1 | $1,000 short | 60,000 | 60,600 (1% above) | 59,100 (1.5% below) |
+| Made again, 30 bps in profit | 59,820 | 1 | $1,000 short | 60,000 | 60,600 | 59,100 |
+| 50 bps in profit: the moving stop | 59,700 | 1 | $1,000 short | 60,000 | 59,850 (25 bps in profit) | 59,100 |
+| Made again | 59,700 | 1 | $1,000 short | 60,000 | 59,850 (kept) | 59,100 |
 
 In profit, the standard agent adds nothing. An agent set to add in profit (`--add-from-bps 50`) would double the
 position here with its stop loss at the new average entry, so a bounce would close the whole position at about break
@@ -44,15 +44,18 @@ The same call, when the price goes against it:
 
 | Step | Price | Entries | Position | Average entry | Its stop loss | Its take profit |
 |---|---|---|---|---|---|---|
-| The call opens | 60,000 | 1 | $1,500 short | 60,000 | 60,600 (1% above) | 59,100 (1.5% below) |
-| Made again, 50 bps against it | 60,300 | 2 | $3,000 short | 60,150 | about 60,751 (1% above the average) | about 59,247 |
+| The call opens | 60,000 | 1 | $1,000 short | 60,000 | 60,600 (1% above) | 59,100 (1.5% below) |
+| Made again, 50 bps against it | 60,300 | 2 | $2,000 short | 60,150 | about 60,751 (1% above the average) | about 59,247 |
 
 The agent's stop loss and take profit moved out with its average entry. The call's did not: if the price reaches
-60,600, the call ends at its stop loss and the agent closes what it holds: about $22 lost on $3,000, where the first
-entry alone would have lost $15.
+60,600, the call ends at its stop loss and the agent closes what it holds: about $15 lost on $2,000, where the first
+entry alone would have lost $10.
 
-You can change each part of the rule with `fuze limits` (see [Sizing: Adds](../../agent/sizing.md#adds)). A follower at
-a slower horizon never adds and holds the size it opened with (see [Limits: Horizon](../../agent/limits.md#horizon)).
+You can change each part of the rule with `fuze limits` (see [Sizing: Adds](../../agent/sizing.md#adds)). An add takes
+only the room left under the follower's caps beside what it holds, and is not made when that room is less than half
+of what the caps would allow it with nothing held. A
+follower at horizon 10 follows our slow calls, which are never repeated, so it never adds (see
+[Limits: Horizon](../../agent/limits.md#horizon)).
 
 ## What the tests found
 

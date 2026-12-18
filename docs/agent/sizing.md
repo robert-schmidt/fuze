@@ -6,28 +6,30 @@ with `fuze limits`.
 ## The idea
 
 The signal carries no size. It gives, per coin, our algorithm's call if there is one: long or short, how sure it is
-(its confidence, from 0.50 to 1), the price it opened at and where its take profit and stop loss are from that price.
-Your agent decides how much to put on it from your own settings, so an agent on $200 and an agent on $200,000 follow
-the same calls, each at its own size. Our own account is a public example: it runs this same agent with the standard
-settings.
+(its confidence, from 0.50 to 1; every call carries 0.50 since 18 December 2026), the price it opened at and where its
+take profit and stop loss are from that price. A slow call, which your agent follows at horizon 10, gives instead how
+far its trailing stop follows the price. Your agent decides how much to put on it from your own settings, so an agent
+on $200 and an agent on $200,000 follow the same calls, each at its own size. Our own account is a public example: it
+runs this same agent with the standard settings.
 
 The setting is your **risk per trade**: how much of your balance one entry loses over the call's stop distance.
 
 ## How one entry is sized
 
 ```
-entry value = risk_per_trade% × your balance ÷ distance to the stop loss × confidence factor × horizon factor
+entry value = risk_per_trade% × your balance ÷ distance to the stop loss × confidence factor
 ```
 
 - **Distance to the stop loss:** the call's, from its price to its stop loss, as a share of its price. Your agent's own
   stop loss rests at that distance from its own entry, so one entry risks your risk per trade at its stop. A stop 1%
   away gives an entry worth 100 times your risk. It is never counted as less than 0.5%, so a stop that rests very close
   never makes a huge entry; the caps below bound the rest.
-- **Confidence factor:** 1 at confidence 0.50, rising in a straight line to 2 at 0.60 and above (1.5 at 0.55).
-- **Horizon factor:** 1 at horizon 1, smaller above it (half at 10). See [Limits: Horizon](limits.md#horizon).
-- **Distance to the stop loss** at a horizon above 1: the agent's own stop loss rests m times as far from the call's
-  price as the call's (m = 10 at horizon 10); the distance counted is the one from the price to that stop loss, divided by m. An entry
-  opened after a wait or a bounce therefore keeps the full width and risks the same share of your balance at its stop.
+- **Confidence factor:** 1 at confidence 0.50, rising in a straight line to 2 at 0.60 and above. Every call our
+  algorithm publishes carries 0.50 since 18 December 2026 (it was 0.55, which sized every entry at 1.5 times your risk
+  per trade): nothing in our tests ranks one call above another, so an entry now risks exactly your risk per trade.
+- **At horizon 10, a slow call:** the distance counted is the call's `stop`, how far its trailing stop follows the
+  price (15%). The position rests under no stop loss of its own; it loses about your risk per trade if the call ends
+  15% from your entry. See [Limits: Horizon](limits.md#horizon).
 
 | Setting | Flag | Range | Default |
 |---|---|---|---|
@@ -39,16 +41,18 @@ entry value = risk_per_trade% × your balance ÷ distance to the stop loss × co
 
 ## Worked examples on a $1,000 balance
 
-Risk per trade 1%, horizon 1, the standard caps (exposure cap 3 times the balance, no cap per position).
+Risk per trade 1%, horizon 1 unless said, the standard caps (exposure cap 3 times the balance, no cap per position).
 
 | Call | Entry | If its stop loss fills |
 |---|---|---|
 | Bitcoin short, confidence 0.50, stop loss 1% away | $1,000 of Bitcoin | loses $10, 1% of the balance |
-| Bitcoin short, confidence 0.55, stop loss 1% away | $1,500 | loses $15, 1.5% |
+| Bitcoin short, confidence 0.50, stop loss 0.8% away (a burst) | $1,250 | loses $10, 1% |
+| Bitcoin short, confidence 0.50, stop loss 0.5% away | $2,000 | loses $10, 1% |
 | Bitcoin short, confidence 0.60 or more, stop loss 1% away | $2,000 | loses $20, 2% |
-| Bitcoin short, confidence 0.55, stop loss 0.5% away | $3,000 | loses $15, 1.5% |
-| Bitcoin short, confidence 0.55, stop loss 1% away, at horizon 10 | $752, its stop loss 10% away | loses $75, 7.5% |
-| Bitcoin short at confidence 0.55 (stop 1%) and Ether long at 0.60 (stop 0.8%) | $1,500 and $2,500 ask $4,000; the exposure cap of $3,000 scales both by 0.75: $1,125 and $1,875 | each loses three quarters of what it would unscaled |
+| A slow Bitcoin short at horizon 10, confidence 0.50, its trailing stop 15% | $66.67, under no stop loss of its own | loses $10, 1%, if the call ends 15% from your entry |
+| Bitcoin and Ether held at $1,000 each; a LIT long, stop loss 0.8% away, asks $1,250 | $1,000, the room left under the exposure cap of $3,000; what is held is not cut | loses $8, 0.8% |
+| Then a Solana call asks $1,000 | nothing: no room is left, under half of what it would get with nothing held, and it is not opened later | |
+| A Bitcoin and an Ether call, confidence 0.50, stop loss 0.5% away, arrive in the same step with nothing held | $2,000 each asks $4,000; they share the $3,000 in proportion: $1,500 each | each loses $7.50, three quarters of what it would uncut |
 
 At 0.5% risk per trade every entry is half these sizes; at 2%, twice.
 
@@ -63,8 +67,9 @@ may add one entry, sized the same way at that moment, up to your adds per call. 
   money, and adds at a loss about broke even (13 December 2026; before agent 0.15.0 the standard was 50).
 
 In between nothing is added. These standards are the rules our own account runs. With the
-standard 3 adds, a call can hold four entries. With 0 the agent never adds. Adds happen at horizon 1 only: above it a
-position is held under its own take profit and stop loss and never added to. An agent that first sees a call made
+standard 3 adds, a call can hold four entries. With 0 the agent never adds. Adds happen at horizon 1 only: a position
+on a slow call is never added to. An add takes only the room left under your caps beside what you hold; if less than
+half of it fits, it is not made and not counted among your adds per call. An agent that first sees a call made
 several times opens one entry, not one for each repeat. After an add at a loss the take profit and stop loss move out
 with the new average entry; after an add in profit (only if you set `--add-from-bps` under 1,000) the stop loss is at
 least the new average entry (see
@@ -78,16 +83,21 @@ once.
 
 ## Then your caps
 
-After the entries are added up, every step:
+Your caps bound what the agent opens and adds, never what it holds. A new entry (a call opened, or an add) takes the
+room left beside what you hold:
 
-1. a coin is cut to your cap per position, if you set one;
-2. a coin is cut to the highest leverage Lighter allows on its market times your counted balance;
-3. if the coins together exceed your exposure cap (`max_x` times your balance), all are scaled down; positions held at
-   a horizon above 1 count first;
-4. if the margin of all positions together is more than **90% of your counted balance**, all are scaled down by the
-   same factor until it is 90%; positions held at a horizon above 1 count first.
+1. on its coin, under your cap per position, if you set one, counting what you already hold of that coin;
+2. on its coin, under the highest leverage Lighter allows on its market times your counted balance;
+3. under your exposure cap (`max_x` times your balance), counting everything you hold;
+4. under the margin of all positions together, at most **90% of your counted balance**.
 
-When a cap cuts a coin, its take profit and stop loss are sized to what is held. See [Limits and safety switches](limits.md).
+If that room is less than half of what your caps would allow the entry with nothing held, it is not taken at all: a
+sliver of a position is not worth its fills. A cap per position alone never stops an entry: with nothing else in the
+way, an entry of $1,000 under a cap of $300 opens at $300. A short-term call passed over for room is not opened later,
+even if room frees up; a slow call is opened once the room is there. Calls arriving in the same step share the room in proportion. What you hold is never cut to make room, and
+never grows when room frees up. Only when you lower a cap is what you hold cut to it, every coin in proportion. When a
+cap cuts an entry or a position, its take profit and stop loss are sized to what is held. Why: see
+[How following works](following.md#4-size-each-entry). More in [Limits and safety switches](limits.md).
 
 ### Leverage and margin on Lighter
 
@@ -114,16 +124,18 @@ maintenance margin, below which it starts closing positions.
 
 At the standard exposure cap of 3 the margin cap never binds: even $3,000 all on LIT holds $600 of margin on $1,000. It
 matters above an exposure cap of 4.5. Example on $1,000 with an exposure cap of 25: LIT long $4,000 ($800 of margin) and
-Bitcoin short $10,000 ($200) ask $1,000 of margin, over $900, so both are scaled by 0.9: LIT $3,600 and Bitcoin $9,000,
-$900 of margin. `fuze status` then says "Scaled down so the margin Lighter holds for all positions together stays within
+Bitcoin short $10,000 ($200), arriving in the same step with nothing held, ask $1,000 of margin, over $900, so both
+are scaled by 0.9: LIT $3,600 and Bitcoin $9,000, $900 of margin. `fuze status` then says "Scaled down so the margin Lighter holds for all positions together stays within
 90% of your balance".
 
 ## Small sizes
 
 A change smaller than **$10 or 2% of your balance** (whichever is larger) is skipped, unless it closes the coin. Since
 no call is opened with its stop loss more than 1.5% away, an entry at the standard 1% and horizon 1 is at least two thirds of your
-balance, far above that step. At 0.1% on a balance of a few hundred dollars, or under a tight cap per position, an entry
-can fall under it and is then not taken; the exchange's own smallest order also applies. `fuze status` shows, per coin,
+balance, far above that step. At 0.1% on a balance of a few hundred dollars an entry
+can fall under it and is then not taken; the exchange's own smallest order also applies. At horizon 10 an entry at the
+standard 1% is a fifteenth of your balance (1% over the slow call's 15%), so on a balance under $150 it is under the
+$10 step and nothing is opened. `fuze status` shows, per coin,
 what the agent aims for and what you hold, and says when a difference is under the step. `fuze limits` warns when the
 sizing you choose would open nothing on the calls in the signal now.
 
@@ -146,5 +158,6 @@ had a risk allowed. It loads unchanged and is read this way: a share of the bala
 of it (10% becomes 1%, 100% becomes 10%, kept between 0.1 and 10), since our entries risked about a tenth of the share
 that followed them at our stop; a fixed amount takes the standard 1%. The risk allowed is dropped: the agent now works
 out each entry's risk itself. A file from agent 0.13.x or earlier has no add rule or moving stop: they take the
-standard values (add at a loss or from +50 bps, moving stop on). `fuze limits` shows the result; check it once after
-updating.
+standard values (add at a loss or from +50 bps, moving stop on). A horizon of 2 to 9, saved by an agent before
+0.16.0, is read as 10: the agent then follows our slow calls (see [Limits: Horizon](limits.md#horizon)). `fuze limits`
+shows the result; check it once after updating.

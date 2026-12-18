@@ -22,10 +22,10 @@ Three things make that worth doing even without an edge:
 > **Warning:** if you follow the calls, you follow short-term trades, and our tests say they lose a little after
 > costs. Your limits size them; they do not remove that.
 
-Since 6 December 2026 the calls are short-term only; the slow trend is no longer held (see
-[The slow trend position](../account/trend.md)). A higher horizon in your agent holds the same trades longer, with a
-wider take profit and stop loss; it is not the slow trend. If you follow, do it in simulation or with test money, and
-read [Risks, plainly](../risks.md).
+Since 6 December 2026 our account holds no slow trend position. Since 18 December 2026 the signal carries the slow
+trend's side on each coin as our slow calls, and an agent at horizon 10 follows those instead of the short-term calls
+(see [The slow trend and our slow calls](../account/trend.md)); our own account stays on the short-term calls. If you
+follow, do it in simulation or with test money, and read [Risks, plainly](../risks.md).
 
 ## When it would change
 

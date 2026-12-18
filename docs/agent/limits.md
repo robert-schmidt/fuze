@@ -2,7 +2,8 @@
 
 This page lists every limit the agent enforces, what it does, and the two emergency switches. Lowering a limit is free:
 a running agent applies a lowered cap to what you hold within seconds, and a lowered risk per trade or adds per call to
-its next entry (a position held at a horizon above 1 stays as it was opened). Raising one is confirmed with `RAISE`:
+its next entry (a position an agent before 0.16.0 opened at a horizon above 1 stays as it was opened). Raising one is
+confirmed with `RAISE`:
 typed at a terminal, or `--confirm RAISE` when you ask your AI tool to do it.
 
 ## Your limits
@@ -14,7 +15,7 @@ typed at a terminal, or `--confirm RAISE` when you ask your AI tool to do it.
 | Add at a loss | `--add-at-loss` | on or off | on | An add may go into a position below its own average entry |
 | Adds in profit | `--add-from-bps` | 0 to 1,000 (bps) | 1,000 (never in profit) | An add goes into a position in profit only once it is this far from its own average entry; nothing is added in between (see [Sizing: Adds](sizing.md#adds)) |
 | Moving stop | `--trail` | on or off | on | Once 50 bps in profit from its own average entry the stop loss keeps 25 bps, at 80 keeps 50, then 30 more every 30 bps; never back (horizon 1 only) |
-| Horizon | `--horizon` | 1 to 10, whole numbers | 1 | Scalper or slow: how far each position's take profit and stop loss rest, how big it is, and how long it is held (below) |
+| Horizon | `--horizon` | 1 or 10 | 1 | Scalper or slow: 1 follows our short-term calls, 10 our slow calls (below) |
 | Cap per position | `--max-position-usd` | off, or 10 to 1,000,000 | off | No coin larger than this, in dollars |
 | Exposure cap | `--max-x` | 0.1 to 25 | 3 | Everything together at most this many times your real balance |
 | Balance ceiling | `--max-balance-usd` | off, or 10 and up | off | The agent counts no more than this as your balance, whatever the account holds (below) |
@@ -24,9 +25,12 @@ typed at a terminal, or `--confirm RAISE` when you ask your AI tool to do it.
 | Short-term wait | `--scalp-wait` | 0 to 10 (percent) | 0 | A call is opened only once the price has moved this far against it from the call's price (below) |
 | Coins | `--coins` | among BTC, ETH, HYPE, LIT, SOL, or `all` | all five | The coins the agent follows; any other is closed and never opened (below) |
 
-When a cap cuts a coin's position, its take profit and stop loss are sized to what is held. The signal can never loosen
-any of these: it carries no size at all, only our algorithm's calls. The standard values are the rules our own account,
-the public example, runs.
+The caps bound what the agent opens and adds, never what it holds: a new call or an add takes the room left beside what
+you hold, and is not taken at all when that room is less than half of what the caps would allow it with nothing held (see
+[Sizing: Then your caps](sizing.md#then-your-caps)). Only when you lower a cap is what you hold cut to it, every coin
+in proportion. When a cap cuts an entry or a position, its take profit and stop loss are sized to what is held. The
+signal can never loosen any of these: it carries no size at all, only our algorithm's calls. The standard values are
+the rules our own account, the public example, runs.
 
 More limits come from Lighter and are not settings:
 
@@ -35,9 +39,9 @@ More limits come from Lighter and are not settings:
   Solana (SOL) 25; on Lighter the agent reads them from that list, so they follow Lighter's changes. When this cuts a
   coin, `fuze status` says "Cut LIT to 5 times your balance, the highest leverage Lighter allows on it."
 - **The margin of everything together.** A position's margin is its value divided by its coin's highest leverage
-  ($1,000 of LIT holds $200, $1,000 of Bitcoin $20). All of them together are kept within 90% of your counted balance;
-  over it, every coin is scaled down by the same factor, and `fuze status` says "Scaled down so the margin Lighter
-  holds for all positions together stays within 90% of your balance". At an exposure cap of 4.5 or less it never binds.
+  ($1,000 of LIT holds $200, $1,000 of Bitcoin $20). All of them together are kept within 90% of your counted balance:
+  a new entry takes only the margin left, and `fuze status` says "Scaled down so the margin Lighter holds for all
+  positions together stays within 90% of your balance". At an exposure cap of 4.5 or less it never binds.
 
 For this the agent sets each market on your Lighter account to its highest leverage, in cross margin, before its first
 order that opens or adds there (a market nobody set runs at Lighter's lower default: Bitcoin and Ether 20 times, HYPE
@@ -46,36 +50,39 @@ see [Sizing: Leverage and margin on Lighter](sizing.md#leverage-and-margin-on-li
 
 ## Horizon
 
-`horizon`, from 1 to 10, says whether your agent is a scalper or slow. It is asked at `fuze init` and changed with
-`fuze limits --horizon 5`.
+`horizon` says whether your agent is a scalper or slow: which of our calls it follows. It is 1 or 10, asked
+at `fuze init` and changed with `fuze limits --horizon 10` or `fuze limits --horizon 1`. A value from 2 to 9, typed or
+saved by an agent before 0.16.0, counts as 10.
 
-- **1, the scalper (standard):** each call is held under its take profit and stop loss at the call's distances from
-  your own average entry, moved by your add rule and the moving stop: the agent adds by your add rule when the call is
-  made again (up to your adds per call), turns when the call turns, and closes when it ends.
-- **2 to 10, slower:** a call opens at a smaller size, with its own take profit and stop loss m = 10^((h-1)/9) times
-  as far from the call's price as the call's, and is held until one of them fills, whatever the call does: it does not
-  add, and an opposite call does not turn it. Our next call on that coin is not followed while it is open.
+- **1, the scalper (standard):** the agent follows our short-term calls. Each call is held under its take profit and
+  stop loss at the call's distances from your own average entry, moved by your add rule and the moving stop: the agent
+  adds by your add rule when the call is made again (up to your adds per call), turns when the call turns, and closes
+  when it ends.
+- **10, slow:** the agent follows our slow calls instead: the side our slow trend rule holds on a coin, for days to
+  weeks (see [The slow trend and our slow calls](../account/trend.md)). When a slow call is live on one of your coins
+  and the agent holds nothing there, it opens one entry at the market, sized from your risk per trade on the call's
+  15% trailing stop: with $1,000 and the standard 1%, $66.67 per coin, which loses $10 if the call ends 15% from your
+  entry. The position rests under no take profit or stop loss of its own; the emergency stop, 20% from the price,
+  rests on the exchange for it. The agent closes it when the call ends and turns it when a slow call on the other side
+  replaces it. It never adds and has no moving stop; your activity allowed and short-term wait do not apply.
 
-| Horizon | Take profit and stop loss, times the call's | Size | Loss at a full stop loss, times horizon 1 |
-|---|---|---|---|
-| 1 (scalper) | 1 | 100% | 1 |
-| 2 | 1.29 | 93% | 1.2 |
-| 3 | 1.67 | 86% | 1.43 |
-| 5 | 2.78 | 74% | 2.05 |
-| 7 | 4.64 | 63% | 2.93 |
-| 10 (slow) | 10 | 50% | 5.01 |
-
-With the call's stop loss 1% from its price and its take profit 1.5%, horizon 10 opens at half the size with a stop loss 10%
-away and a take profit 15% away. The size shrinks less than the stop widens, so a full stop loss costs more at a higher
-horizon: at risk per trade 1%, an entry at confidence 0.50 loses 1% of the balance at its stop at horizon 1 and 5% at
-horizon 10. Raising the horizon therefore asks you to type `RAISE`; lowering it does not. A new horizon applies to the
-next calls: a position keeps the horizon it opened at. How it works step by step:
+Changing the horizon closes, at the signal's next revision, what the agent opened on the other kind of call. A position an
+agent before 0.16.0 opened at a horizon above 1 keeps the take profit and stop loss it rests under until one of them
+fills. Raising the horizon asks you to type `RAISE`; lowering it does not. How it works step by step:
 [How following works](following.md#5-take-profit-stop-loss-and-your-horizon).
 
-Nothing we measured says a wider or a narrower horizon does better. On 2023-2026 history of our algorithm's trades,
-every horizon came out about the same as horizon 1 on Bitcoin and Ether, a small loss after costs; on HYPE, LIT and
-Monero a higher horizon lost less, mostly by trading far less, and none made money beyond chance. At horizon 10 a
-Bitcoin position was held a median of 16 days (one in ten over 56), so funding becomes a cost.
+Before 0.16.0 the horizon went from 1 to 10, and above 1 the agent opened our short-term call at a smaller size under
+a take profit and stop loss up to ten times as far. Replayed on four years of our calls (50,198 calls, 2023 to
+13 December 2026), that lost at every horizon tried: summed over the four years, about 625 percentage points of the
+balance at horizon 5, 317 at 7 and 190 at 10. A short-term call says nothing about the next days; what does carry over
+days is the trend itself, so the slow setting now follows the trend's own calls.
+
+On the same four years of hourly prices, the slow rule, held at three quarters of the balance per coin on our five
+coins with a 15% trailing stop and 1 bp a fill, made about 134 percentage points of the balance a year before funding;
+2025 was about flat, almost all of it came from longs, a third of its positions won, and the worst month lost about 47
+points. That is a test on the history the rule's settings were chosen on, so the future will be worse than that, and
+at the standard 1% an agent holds under a tenth of that size. A slow position is held for days to weeks, so funding
+is a cost. Our own account stays at horizon 1. Nothing here is a promise of profit.
 
 ## Activity allowed
 
@@ -86,7 +93,8 @@ every one. Each coin is ranked against its own hours only, so a quiet coin and a
 Each call also carries the activity its coin had when we opened it, fixed for that call.
 
 The activity allowed is two settings: `activity_min` (standard 0) and `activity_max` (standard 100), whole numbers from
-0 to 100, the lowest not above the highest. It says **when the agent opens calls**.
+0 to 100, the lowest not above the highest. It says **when the agent opens calls**: our short-term calls, at horizon
+1. A slow call carries no activity and is opened at any.
 
 | Activity allowed | What the agent does |
 |---|---|
@@ -157,7 +165,7 @@ it any time with `fuze limits --max-balance-usd 1000`; raising or removing it as
 | Turn the moving stop on | `fuze limits --trail on`, or `lower_limits` |
 | Lower a cap, add a cap per position | `fuze limits --max-x 2` or `--max-position-usd 500`, or `lower_limits`. The running agent cuts what you hold within seconds, on the same signal revision |
 | Remove a coin, narrow the activity allowed | `fuze limits --coins BTC,ETH` or `--activity-min 30`, or `lower_limits` |
-| Lower the horizon | `fuze limits --horizon 1`, no `RAISE`. It applies to the next calls |
+| Lower the horizon | `fuze limits --horizon 1`, no `RAISE`. The next time it acts, the agent closes what it holds on slow calls and follows the short-term calls |
 | Raise the risk per trade, adds per call, horizon, `max_x`, daily loss stop or `stale_flat_min`; add at a loss again or from a lower profit; turn the moving stop off; add a coin; widen the activity allowed; raise or remove the cap per position or the balance ceiling | `fuze limits ...` in a terminal, then type `RAISE`; or ask your AI tool, which runs `fuze limits ... --confirm RAISE` |
 | Replace the whole config | `fuze init --force`; if it raises anything, you type `RAISE` (or add `--confirm RAISE`) |
 
@@ -203,8 +211,8 @@ is opened only once the price has bounced up that far from the call's price, a l
 - The point is measured from the call's `px` in the signal: the price when the call opened.
 - A call that reaches its take profit, or ends, before the price comes back is never opened. A wait
   as far as the call's stop loss or beyond never opens it.
-- Once the point is reached the agent follows the call as usual, at your horizon. A call already held is never held
-  back.
+- Once the point is reached the agent follows the call as usual. A call already held is never held back.
+- It applies at horizon 1 only: a slow call is opened at once.
 - The agent checks the price at each step, every few seconds: a wick between two steps is not seen.
 
 A wait trades less and at a better price, but the calls that come back to your point are more often the ones that go

@@ -13,7 +13,9 @@ proven calls have won (`fuze mode` and the homepage show the count). See [The th
 
 **Will I make money?**
 Nobody can say, and we make no claim. Our own tests say the short-term trades lose a little after costs; only the slow
-trend made money in history, and no call is slow since 6 December 2026: the calls are short-term only. See [What the tests found](../research/findings.md).
+trend made money in history, in tests on the same history its settings were chosen on, so the future will be worse.
+Since 18 December 2026 the signal carries it as our slow calls, which an agent follows at horizon 10; our own account
+stays on the short-term calls. See [What the tests found](../research/findings.md).
 
 **Does FUZE see my account, balance or keys?**
 Not your balance and not your keys. Your key stays on your machine and orders are signed there. The signal knows
@@ -35,30 +37,33 @@ in its log, so a coin added later never stops the agent; a newer agent trades it
 **How big are my trades?**
 You choose your risk per trade: how much of your balance one entry loses if its stop loss fills (standard 1%, from 0.1
 to 10). The agent sizes each entry from it and the call's stop loss: with $1,000 at 1% and a stop loss 1% away, an
-entry is $1,000 of the coin at confidence 0.50, twice that at 0.60 or more. When our algorithm makes a call again, your
+entry is $1,000 of the coin at confidence 0.50, the confidence every call carries since 18 December 2026 (twice that
+at 0.60 or more). When our algorithm makes a call again, your
 agent adds one entry if its position is at a loss from its own average entry (never in profit, the standard), up to your
 adds per call (standard 3, so at most 4 entries). See [Sizing](sizing.md).
 
 **What is the confidence?**
 Each call carries one, from 0.50 to 1: how sure our algorithm was when it last made the call. Your agent sizes a
-surer call larger: an entry at 0.60 or more is twice an entry at 0.50. It is our call's own measure, not a probability of
-winning; nothing we measured says how likely a trade is to win.
+surer call larger: an entry at 0.60 or more is twice an entry at 0.50. Since 18 December 2026 every call carries 0.50
+(it was 0.55): nothing in our tests ranks one call above another, so an entry risks exactly your risk per trade. It is
+our call's own measure, not a probability of winning; nothing we measured says how likely a trade is to win.
 
 **What happens when the calls turn from short to long?**
 A call is never reversed: while a short call is open, a long answer on that coin is ignored. Once it has ended, the next
 call may be a long. At horizon 1 your agent closes when the call ends; if it sees the new long call before it has
 closed, it turns: it cancels the take profit and stop loss, closes the short with a reduce-only order, then opens one
-long entry. At a horizon above 1 it keeps its short under its own take profit and stop loss until one of them fills,
-and does not open the long. See [How following works](following.md#3-choose-what-to-do-on-each-coin).
+long entry. At horizon 10 your agent follows our slow calls instead, which turn only when the trend turns: it closes
+the slow short and opens one long entry. See [How following works](following.md#3-choose-what-to-do-on-each-coin).
 
 **Scalper or slow?**
-That is your horizon, from 1 to 10, asked at `fuze init` and changed with `fuze limits --horizon N`. At 1, the scalper
-and the standard, your agent holds each call under its own take profit and stop loss at the call's distances from your
-own average entry, adds by your add rule, turns when the call turns and closes when it ends. Higher, it opens on our
-call at a smaller size, with its own take profit and stop loss further out (ten times the call's and half the size at
-10), and holds it until one of them fills; a full stop loss then costs more (5 times at 10), so raising the horizon
-asks you to type `RAISE`. A new horizon applies to the next calls. Nothing we measured says one horizon does better. See
-[Limits: Horizon](limits.md#horizon).
+That is your horizon, 1 or 10, asked at `fuze init` and changed with `fuze limits --horizon 10` or
+`fuze limits --horizon 1`. At 1, the scalper and the standard, your agent follows our short-term calls: it holds each
+call under its own take profit and stop loss at the call's distances from your own average entry, adds by your add
+rule, turns when the call turns and closes when it ends. At 10, slow, it follows our slow calls: the side our slow
+trend rule holds on a coin, for days to weeks, one entry each, sized on the call's 15% trailing stop, under the
+emergency stop alone, closed when the call ends. Raising the horizon asks you to type `RAISE`. Before 0.16.0 the
+horizon also had the values in between, which held our short-term calls longer under wider levels; replayed on four
+years of our calls, they lost at every horizon tried. See [Limits: Horizon](limits.md#horizon).
 
 **Can I keep the agent out of quiet hours?**
 Yes. Each coin in the signal carries an activity score from 0 to 100: how busy its market is now against its own last
@@ -85,16 +90,20 @@ your balance are skipped. `fuze status` shows per coin what the agent aims for a
 **I lowered a limit. When does my position shrink?**
 A lowered cap (cap per position, exposure cap, balance ceiling) applies within seconds, if the agent is running: it
 notices the changed settings on its next step and cuts what you hold, on the same signal revision. A lowered risk per
-trade or adds per call applies to the next entry; what is held keeps its size. A raise you confirmed with `RAISE` applies the same way, without a restart. A position held at a
-horizon above 1 is the exception: it stays as it was opened until its own take profit or stop loss fills.
+trade or adds per call applies to the next entry; what is held keeps its size. A raise you confirmed with `RAISE`
+applies without a restart, and a raised cap never grows what you hold: it leaves more room for the next entries. A
+position an agent before 0.16.0 opened at a horizon above 1 is the exception: it stays as it was opened until its own
+take profit or stop loss fills.
 
 **Can I follow only the slow trend?**
-No. Since 6 December 2026 no call is slow, and the signal carries no slow position. To hold trades longer,
-choose a higher horizon.
+Yes, since 18 December 2026: at horizon 10 (`fuze limits --horizon 10`) your agent follows our slow calls, the side our
+slow trend rule holds on each coin, and not the short-term calls. Our own account holds no slow position. A slow
+position is held for days to weeks under the emergency stop alone, and the rule went through deep drops in history. See
+[The slow trend and our slow calls](../account/trend.md).
 
 **What happens if my computer sleeps or the agent stops?**
 Positions stay as they are. On Lighter each position keeps its take profit and stop loss on the exchange, and anything no
-pair covers keeps its [emergency stop](following.md#6-the-emergency-stop), about 20% from the price the agent last
+pair covers, a slow position included, keeps its [emergency stop](following.md#6-the-emergency-stop), about 20% from the price the agent last
 saw. When the agent starts again it reads the account, reports a take profit or stop loss that filled meanwhile,
 and catches up with the latest signal.
 

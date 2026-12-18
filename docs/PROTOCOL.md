@@ -5,8 +5,10 @@ This page is the authoritative specification of the signal. For the same thing i
 
 FUZE publishes **signed trading calls** made by our algorithm: per coin, long or short, how sure it is (the
 confidence), the price the call opened at, the take profit and stop loss it set then, how many times our algorithm has
-made the call, and each coin's price. The signal carries **nothing of any account**: no size, no amount, no multiple
-of a balance, no leverage, no entry of ours. Each agent decides everything else from its own settings: whether to
+made the call, and each coin's price. Since 18 December 2026 it also carries our **slow calls**: per coin, the side our
+slow trend rule holds, for days to weeks (see [Slow calls](#slow-calls)). The signal carries **nothing of any
+account**: no size, no amount, no multiple of a balance, no leverage, no entry of ours. Each agent decides everything
+else from its own settings: whether to
 open, how much to put on, when to add, where its own take profit and stop loss rest, when to turn and close. Our own
 account is a public example: it runs this same agent with the standard settings and follows the calls like any other
 agent. The signal does not publish orders
@@ -52,39 +54,50 @@ The first message of the test vectors (`tests/vectors.json`):
  "why": "Our algorithm calls a short on Bitcoin (call 7, confidence 0.55, made once): take profit 59,400, stop loss 60,420."}
 ```
 
-A live message carries a price on every coin the server has one for, and may carry the activity score:
+A live message carries a price on every coin the server has one for, and may carry the activity score and the slow
+calls:
 
 ```json
 {"v": 5, "seq": 812, "rev": 57, "ts": 1795860000.123, "expires": 1795860060.123, "source": "paper", "state": "live",
  "prices": {"BTC": 90850.0, "ETH": 3010.5, "HYPE": 34.12, "LIT": 2.59, "SOL": 59.01},
  "activity": {"BTC": 58, "ETH": 41, "HYPE": 23, "LIT": 9, "SOL": 64},
- "calls": [{"coin": "BTC", "id": 4411, "side": "short", "confidence": 0.55, "px": 90950.0,
+ "calls": [{"coin": "BTC", "id": 4411, "side": "short", "confidence": 0.5, "px": 90950.0,
             "tp": 90500.0, "sl": 91400.0, "repeats": 2, "opened": 1795859100, "activity": 71},
-           {"coin": "LIT", "id": 4412, "side": "long", "confidence": 0.6, "px": 2.59,
+           {"coin": "LIT", "id": 4412, "side": "long", "confidence": 0.5, "px": 2.59,
             "tp": 2.64, "sl": 2.564, "repeats": 1, "opened": 1795859700, "activity": 9}],
- "why": "Our algorithm calls a short on Bitcoin (call 4411, confidence 0.55, made twice): take profit 90,500, stop loss 91,400; a long on LIT (call 4412, confidence 0.60, made once): take profit 2.64, stop loss 2.564."}
+ "slow": [{"coin": "SOL", "id": 1795420800, "side": "short", "confidence": 0.5, "px": 61.4, "stop": 0.15,
+           "opened": 1795420800}],
+ "why": "Our algorithm calls a short on Bitcoin (call 4411, confidence 0.50, made twice): take profit 90,500, stop loss 91,400; a long on LIT (call 4412, confidence 0.50, made once): take profit 2.64, stop loss 2.564."}
 ```
 
 | Field | Meaning |
 |---|---|
 | `v` | protocol version: `5`. Ignore a message whose `v` you do not know |
 | `seq` | rises by one with every signed message, heartbeats included. For spotting gaps; it may restart if the signer is rebuilt, so it is not the replay guard |
-| `rev` | rises only when a call opens, is made again (its `repeats` rises), or ends, or when `state` or `source` changes. **Act on a new `rev`**, not on every message. `prices` and `activity` change without a new `rev` |
+| `rev` | rises only when a call opens, is made again (its `repeats` rises), or ends, when a slow call opens or ends, or when `state` or `source` changes. **Act on a new `rev`**, not on every message. `prices` and `activity` change without a new `rev` |
 | `ts`, `expires` | unix seconds. `ts` rises with every message and **is the replay guard**. A message is valid until `expires` (60 s after `ts`); a heartbeat comes every 5 s |
 | `source` | the mode our own account, the public example, runs in: `paper` (practice money), `testnet`, `mainnet`. The calls are the same in every mode, and since the signal carries no size, a follower in any mode (simulation, testnet, mainnet) can follow them; an agent should say so when its mode risks more real money than the source |
-| `state` | `live`: follow `calls`. `flat`: we stopped the calls by hand and are staying out (an emergency stop); close and stay out. `offline`: the server has no fresh calls or prices; hold what you have, open nothing new |
+| `state` | `live`: follow `calls` (an agent at horizon 10: `slow`). `flat`: we stopped the calls by hand and are staying out (an emergency stop); close and stay out. `offline`: the server has no fresh calls or prices; hold what you have, open nothing new |
 | `prices` | one price per coin, keyed by its symbol (BTC, ETH, HYPE, LIT, SOL), in Lighter's prices, the prices the calls' levels are set in. A coin is present when the server has its price; an `offline` message may carry none |
 | `activity` | optional: per coin, a whole number from 0 to 100, how busy the coin's market is now against its own last six days (see [What the activity score means](#what-the-activity-score-means)). It moves with the hour and makes no new `rev`. A coin is left out when the server does not know it |
 | `calls` | the calls open now: a list, possibly empty, at most one per coin |
 | `calls[i].coin` | the coin's symbol, one that has a price in `prices` |
 | `calls[i].id` | a whole number, new for every call. The same `id` with a higher `repeats` is the same call made again |
 | `calls[i].side` | `long` or `short` |
-| `calls[i].confidence` | from 0.5 to 1: how sure our algorithm was when it last made the call. It is not a probability of winning |
+| `calls[i].confidence` | from 0.5 to 1: how sure our algorithm was when it last made the call. Since 18 December 2026 every call carries 0.5. It is not a probability of winning |
 | `calls[i].px` | the price when the call opened. Fixed for its `id` |
 | `calls[i].tp`, `calls[i].sl` | the take profit and stop loss the call set when it opened, as prices measured from `px`. Fixed for its `id`: they never move. An agent rests its own at the same distances from its own average entry |
 | `calls[i].repeats` | how many times our algorithm has made the call: 1 when it opens, one more each time it makes the same call again while it is open |
 | `calls[i].opened` | unix seconds, when the call opened |
 | `calls[i].activity` | optional: the activity its coin had when the call opened, fixed for its `id`. Left out when the server does not know it |
+| `slow` | optional, since 18 December 2026: our slow calls open now, a list, possibly empty, at most one per coin (see [Slow calls](#slow-calls)). Only in a `live` message. An agent before 0.16.0 does not read it |
+| `slow[i].coin` | the coin's symbol, one that has a price in `prices` |
+| `slow[i].id` | a whole number, new for every slow call of a coin |
+| `slow[i].side` | `long` or `short` |
+| `slow[i].confidence` | from 0.5 to 1; every slow call carries 0.5. It is not a probability of winning |
+| `slow[i].px` | the price when the slow call opened. Fixed for its `id` |
+| `slow[i].stop` | from 0.01 to 0.5: how far its trailing stop follows behind the best price since it opened, as a share of that price (0.15 is 15%). An agent sizes its entry on it |
+| `slow[i].opened` | unix seconds, when the slow call opened |
 | `why` | the same thing in plain words |
 
 A call opens when our algorithm calls a side on a coin that has no open call, at Lighter's mid price then (`px`). Its
@@ -101,6 +114,23 @@ the other side is ignored: a call is never reversed. A call ends at the first of
 When it ends, it leaves `calls` with a new `rev`. No account's position opens or ends a call. Each call's opening and
 end are time-stamped with OpenTimestamps, and its own result, in percent from `px` to where it ended, is what the
 public record and the real-money lock count (see [Proof of results](record/proofs.md)).
+
+## Slow calls
+
+Since 18 December 2026 a live message may also carry `slow`: per coin, the side our slow trend rule holds. The rule
+looks at the coin's price against its price 14, 30 and 60 days before, on hourly prices, decides every 4 hours, and
+calls the side most of the three agree on; it is the same rule for every coin. A slow call opens at the price then
+(`px`) and lasts days to weeks. It ends at the first of:
+
+- the trend turning, or going flat;
+- the coin's trend being judged too choppy to trust;
+- the price being `stop` (15%) worse than the best price since the call opened, checked every hour: its trailing stop.
+  After that end there is no new slow call on that side of the coin until the trend has turned.
+
+A slow call has no take profit, no stop loss price and no repeats, and its confidence is 0.5. When one opens or ends,
+`rev` rises. The calls and the slow calls are independent of each other: a coin can have both, on the same side or
+not. A live message without the `slow` key says nothing about the slow calls; `"slow": []` says none is open. See
+[The slow trend and our slow calls](account/trend.md).
 
 ## Rules
 
@@ -119,17 +149,20 @@ An agent refuses a message that breaks any of these, as it refuses a message wit
   and, when present, a whole number from 0 to 100.
 - A call's take profit is on its winning side of `px` and its stop loss on its losing side: on a long `sl < px < tp`,
   on a short `tp < px < sl`.
-- `state: "flat"` and `state: "offline"` carry no call.
+- `slow`: optional; a list of at most 32, **at most one per coin**, each coin present in `prices`. Each slow call has
+  `id` (a whole number), `side` (`long` or `short`), `confidence` (from 0.5 to 1), `px` (a price, by the same rule as
+  `prices`), `stop` (a number from 0.01 to 0.5) and `opened` (a finite number from 0).
+- `state: "flat"` and `state: "offline"` carry no call and no slow call.
 
 These rules hold for every coin in the message, known to the agent or not: a message with one malformed coin is
-refused whole.
+refused whole, and so is a message with a malformed `slow`, as with a malformed call.
 
 ## Coins an agent does not know
 
 A coin in `prices` that is not among the coins the agent trades is not a reason to refuse the message. The agent checks
-it with every rule above (its name, its price, its activity, its call), so a malformed message is still refused whole.
-Then it ignores that coin: it is left out of what the agent follows, the agent wants 0 of it and never opens it, and its
-call is ignored with it. The agent says so once per coin while it runs, for example: "The signal names DOGE, which this
+it with every rule above (its name, its price, its activity, its call, its slow call), so a malformed message is still
+refused whole. Then it ignores that coin: it is left out of what the agent follows, the agent wants 0 of it and never
+opens it, and its call and slow call are ignored with it. The agent says so once per coin while it runs, for example: "The signal names DOGE, which this
 agent does not know; it is ignored. A newer agent may trade it." A live message whose coins are all unknown to the agent
 is valid: that agent then wants 0 of every coin it knows. So a new coin needs a new agent to be traded, never a new
 version of the protocol.
@@ -158,14 +191,15 @@ opens is the user's choice.
 
 ## How an agent uses it
 
-This is how agent 0.15.1 uses it. Everything about the follower's money is decided in the agent, from its own settings:
+This is how agent 0.16.0 uses it. Everything about the follower's money is decided in the agent, from its own settings:
 `risk_per_trade` (0.1 to 10, in percent of its balance, standard 1), `max_adds` (0 to 10, standard 3, so at most 4 entries), the add rule
 (`add_at_loss`, standard on, and `add_from_bps`, 0 to 1,000, standard 1,000: never in profit), the moving stop (`trail`, standard on),
-`horizon` (1, the scalper, to 10, slow; standard 1), `coins` (among BTC, ETH, HYPE, LIT, SOL, standard all five), the
+`horizon` (1, the scalper, follows `calls`; 10, slow, follows `slow`; standard 1; a 2 to 9 saved by an earlier agent
+counts as 10), `coins` (among BTC, ETH, HYPE, LIT, SOL, standard all five), the
 activity allowed (`activity_min` and `activity_max`, 0 to 100, standard 0 and 100) and its caps. The standard settings
 are the rules our own account runs.
 
-For each coin:
+At horizon 1, for each coin:
 
 - **not known to the agent:** ignored, as above; the agent wants 0 of it and never opens it.
 - **not in `coins`:** the agent wants 0 of it: it never opens it, closes what it holds of it, and ignores its call.
@@ -173,24 +207,29 @@ For each coin:
   standard range, always), the price is still between its `tp` and `sl`, and its `sl` is at most 1.5% from its `px`.
   A call that already closed at the agent's own take profit or stop loss is never opened again. An agent that first
   sees a call made several times opens one entry.
-- **the call it holds, with a higher `repeats`:** our algorithm made it again. At horizon 1 the agent adds one entry
+- **the call it holds, with a higher `repeats`:** our algorithm made it again. The agent adds one entry
   when it has fewer than `max_adds` adds on the call, the price is still between the call's `tp` and `sl`, and its own
   position is at a loss (with `add_at_loss` on) or at least `add_from_bps` in profit from its own average entry. In
   between it adds nothing. Several repeats between two of its steps count as one.
-- **a call with a new `id`:** the old call ended. At horizon 1 the agent takes the new call as it opens: on the other
+- **a call with a new `id`:** the old call ended. The agent takes the new call as it opens: on the other
   side that is a turn (cancel the take profit and stop loss, close with a reduce-only order, then open one entry of the
   new side).
-- **no call:** at horizon 1 the agent closes what it held of the coin's call.
+- **no call:** the agent closes what it held of the coin's call.
 
-One entry is sized `risk_per_trade/100 × balance ÷ max(0.005, stop distance) × confidence factor × size factor`, where
-the stop distance at horizon 1 is the call's own, `|sl / px − 1|`, the confidence factor rises in a straight line from
-1 at confidence 0.50 to 2 at 0.60 and above, and the size factor is `f` below. So a full stop loss on one entry costs
-`risk_per_trade` percent of the balance at confidence 0.50 and horizon 1. A position is the sum of its entries, each
-fixed when taken. Then the agent's caps apply: cap per position, the highest leverage Lighter allows on each coin's
-market (from Lighter's market list; on 6 December 2026 BTC and ETH 50, HYPE 20, LIT 5, SOL 25), the exposure cap
-`max_x` across coins, the margin of all positions together (each one's value over that leverage) within 90% of the
-balance, the balance ceiling, the daily loss stop and the smallest order. On Lighter the agent sets each market to
-that leverage, cross margin, before it opens there.
+One entry is sized `risk_per_trade/100 × balance ÷ max(0.005, stop distance) × confidence factor`, where the stop
+distance is the call's own, `|sl / px − 1|` (for a slow call, its `stop`), and the confidence factor rises in a
+straight line from 1 at confidence 0.50 to 2 at 0.60 and above. So a full stop loss on one entry costs
+`risk_per_trade` percent of the balance at confidence 0.50, the confidence every call carries since 18 December 2026.
+A position is the sum of its entries, each fixed when taken. Then the agent's caps: cap per position, the highest
+leverage Lighter allows on each coin's market (from Lighter's market list; on 6 December 2026 BTC and ETH 50, HYPE 20,
+LIT 5, SOL 25), the exposure cap `max_x` across coins, the margin of all positions together (each one's value over
+that leverage) within 90% of the balance, the balance ceiling, the daily loss stop and the smallest order. The caps
+bound what the agent opens and adds, never what it holds: a new call or an add takes the room left beside what is
+held, and is not taken at all when less than half of what the caps would allow it with nothing held fits there (a
+short-term call passed over is not opened
+later; a slow call is opened once the room is there; an add that does not fit is not made and not counted). Calls
+arriving in the same step share the room in proportion. Only a cap the user lowers cuts what is held, every coin in
+proportion. On Lighter the agent sets each market to that leverage, cross margin, before it opens there.
 
 At horizon 1 the agent rests its own take profit and stop loss for the whole position at the call's distances from its
 own average entry, as the exchange shows it: `entry × tp / px` and `entry × sl / px`. After an add at a loss both move
@@ -200,13 +239,20 @@ moving stop: once the position is 50 bps in profit from its own average entry it
 at 80 bps it keeps 50, then every 30 bps further it keeps 30 more, and it never moves back. The agent places the pair
 again only when its levels change.
 
-From the horizon `h` it takes a bracket factor `m = 10^((h-1)/9)` and a size factor `f = m^-0.3`: 1 and 1 at horizon
-1, 10 and 0.5 at horizon 10. Above horizon 1 the agent opens at `f` of the size and rests its own `tp` and `sl`, each
-`m` times as far from the call's `px` as the call's (and at most half the price away); the stop distance it sizes on is
-then the one from the price to its own `sl`, divided by `m`. It holds that position until one of them fills, and never
-adds: later revisions of the call (repeats, its end) and the next call on that coin do not change it. A position
-keeps the horizon it opened at. A `flat` state, removing the coin from `coins`, and the agent's own daily loss stop,
-`stale_flat_min` and flatten close it. Anything a pair does not cover carries the agent's emergency stop, 20% from the
+At horizon 10 the agent reads `slow` in place of `calls`, by the same rules for coins it does not know or does not
+follow. A slow call on one of its coins that it does not hold is opened with one entry at the market, at any price
+while the call is live, so an agent that starts in the middle of a slow call joins it. The entry is sized on the
+call's `stop`: with $1,000 and the standard 1%, $1,000 × 1% ÷ 0.15 = $66.67, which loses $10 if the call ends 15%
+from the agent's entry. It rests under no take profit or stop loss of its own; the agent's emergency stop, 20% from
+the price, rests on the exchange for it. The agent closes the position when the slow call leaves `slow`, and turns it
+when a slow call on the other side replaces it. A slow position the agent held that is gone from the account (the
+emergency stop filled, or it was closed on the exchange) is not opened again on the same call. It never adds and has
+no moving stop; the activity allowed and the short-term wait do not apply. A live message without `slow` says nothing
+about the slow calls: the agent holds what it has and opens nothing. Changing the horizon closes, at the signal's next
+revision, what the agent holds on the other kind of call. A position an agent before 0.16.0 opened at a horizon above 1
+keeps the take profit and stop loss it rests under until one of them fills; only then does the agent follow the call
+on that coin. A `flat` state, removing the coin from `coins`, and the agent's own daily loss stop, `stale_flat_min`
+and flatten close any position. Anything a pair does not cover carries the agent's emergency stop, 20% from the
 price.
 
 ## What an agent must check, in this order
@@ -230,6 +276,9 @@ Anything that fails is dropped without acting. With no valid message for 60 s th
 | 3 | `/v3/signal`, `/v3/stream` (no longer served) | our position on five coins as a multiple of our balance, its short-term trades with risk scores | agents 0.7.0 to 0.10.x |
 | 2 | `/v2/signal`, `/v2/stream` (no longer served) | version 3 without Monero | agents 0.6.x |
 | 1 | `/v1/signal`, `/v1/stream` (no longer served) | Bitcoin and Ether only, one short-term trade | agents 0.4.x and 0.5.0 |
+
+Agents 0.14.0 to 0.15.1 read version 5 too. They do not read `slow`, and follow the calls as before at every
+horizon, so they keep working unchanged on the same signal.
 
 Agent 0.14.0 refuses a message of versions 1 to 4 and says why: "a version 4 message: this agent reads version 5 of
 the signal (/v5/signal)". An agent before 0.14.0 gets no message of its version (the old paths answer 404): it holds

@@ -1,7 +1,7 @@
 import pytest
 
 from conftest import call, payload
-from fuze.follow import GUARD_AGE_S, compare, decide, guard_plan, lock_bps, migrate, own_levels, widen
+from fuze.follow import GUARD_AGE_S, compare, decide, guard_plan, lock_bps, migrate, own_levels
 from fuze.protocol import clean
 
 CFG = {"risk_per_trade": 1.0, "max_adds": 4, "max_position_usd": None, "max_x": 3.0, "max_balance_usd": None,
@@ -19,11 +19,11 @@ def sig(**kw):
     return p
 
 
-def entry(conf=0.55, sl=60420.0, px=60000.0, bal=1000.0, risk=1.0, h=1, at=60000.0):
+def entry(conf=0.55, sl=60420.0, px=60000.0, bal=1000.0, risk=1.0, at=60000.0):
     """One entry in coin units (unsigned) bought at px: risk% of the balance lost over the call's stop distance (its
     stop loss from its price `at`), times the confidence factor."""
     stop = max(abs(sl / at - 1), 0.005)
-    return risk / 100 * bal / stop * (1 + min(1.0, max(0.0, (conf - 0.5) / 0.1))) * widen(h)[1] / px
+    return risk / 100 * bal / stop * (1 + min(1.0, max(0.0, (conf - 0.5) / 0.1))) / px
 
 
 U = entry()  # the usual call: $2,142.86 of Bitcoin short, 1.5% of the balance at its stop loss 0.7% away
@@ -122,9 +122,10 @@ def test_exposure_cap_scales_all_down():
     assert d.brackets["BTC"]["units"] == pytest.approx(d.targets["BTC"])  # the pair rests for what is held
 
 
-def test_a_held_position_is_cut_for_a_new_call_but_never_grows_back():
-    """Under the exposure cap: a new call cuts what is held to make room; when a call ends, what is left stays the
-    size it was (0.14.0 grew it back, an add outside the add rules)."""
+def test_a_held_position_is_not_cut_for_a_new_call_and_never_grows_back():
+    """Under the exposure cap: a new call takes only the room left beside what is held (0.16.0: what is held is not
+    cut for it; with no room it is not opened); when a call ends, what is left stays the size it was (0.14.0 grew it
+    back, an add outside the add rules)."""
     btc, eth = call(confidence=0.6, sl=60300.0), call(coin="ETH", id=2, side="long", confidence=0.6, px=2000.0,
                                                       tp=2020.0, sl=1990.0)
     hype = call(coin="HYPE", id=3, side="long", confidence=0.6, px=50.0, tp=50.5, sl=49.75)
@@ -132,10 +133,11 @@ def test_a_held_position_is_cut_for_a_new_call_but_never_grows_back():
     d = run(sig(calls=[btc, eth], prices=px))  # $4,000 of each before the cap: $1,500 each
     d2 = run(sig(seq=2, rev=2, calls=[btc, eth, hype], prices=px), pos=dict(d.targets),
              brackets={"BTC": 7, "ETH": 2}, memory=placed(d))
-    assert [d2.targets[c] * px[c] for c in ("BTC", "ETH", "HYPE")] == pytest.approx([-1000.0, 1000.0, 1000.0])
-    d3 = run(sig(seq=3, rev=3, calls=[btc], prices=px), pos=dict(d2.targets), brackets={"BTC": 7, "ETH": 2, "HYPE": 3},
-             memory=placed(d2))  # Ether and HYPE ended: Bitcoin would fit $3,000 now, and stays at $1,000
-    assert d3.targets["BTC"] * 60000 == pytest.approx(-1000.0) and d3.targets["ETH"] == d3.targets["HYPE"] == 0.0
+    assert [d2.targets[c] * px[c] for c in ("BTC", "ETH", "HYPE")] == pytest.approx([-1500.0, 1500.0, 0.0])
+    assert "The HYPE call 3 is not opened: less than half of its entry fits under your caps" in d2.reason
+    d3 = run(sig(seq=3, rev=3, calls=[btc], prices=px), pos=dict(d2.targets), brackets={"BTC": 7, "ETH": 2},
+             memory=placed(d2))  # Ether and HYPE ended: Bitcoin would fit $3,000 now, and stays at $1,500
+    assert d3.targets["BTC"] * 60000 == pytest.approx(-1500.0) and d3.targets["ETH"] == d3.targets["HYPE"] == 0.0
     assert d3.brackets["BTC"]["units"] == pytest.approx(d2.targets["BTC"])
 
 

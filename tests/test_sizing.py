@@ -16,12 +16,11 @@ def test_the_confidence_factor_runs_from_1_at_050_to_2_at_060_and_above():
 
 
 def test_an_entry_loses_the_risk_per_trade_at_its_stop():
-    """size = risk% x balance / stop distance x confidence factor x horizon size factor."""
+    """size = risk% x balance / stop distance x confidence factor."""
     assert entry_usd(BASE, 1000.0, 0.5, 0.01) == pytest.approx(1000.0)  # 1% of $1,000 lost over a 1% stop
     assert entry_usd(BASE, 1000.0, 0.6, 0.01) == pytest.approx(2000.0)
     assert entry_usd(BASE, 1000.0, 0.55, 0.02) == pytest.approx(750.0)
     assert entry_usd(cfg(risk_per_trade=0.5), 2000.0, 0.5, 0.01) == pytest.approx(1000.0)
-    assert entry_usd(BASE, 1000.0, 0.5, 0.01, 0.5) == pytest.approx(500.0)  # the horizon's size factor
     for usd, stop in ((1000.0, 0.01), (750.0, 0.02)):
         assert at_stop(usd, stop, 1000.0) in (1.0, 1.5)
 
@@ -41,12 +40,14 @@ def test_at_stop():
 
 
 def test_worked_example():
-    assert example(BASE, 1000.0) == ("With $1,000, a call at confidence 0.55 with its stop loss 1% away opens $1,500 of "
-                                      "Bitcoin; if that stop loss fills it loses $15.00, 1.50% of the balance.")
-    capped = example(cfg(max_position_usd=1000), 1000)
-    assert "opens $1,000 of Bitcoin ($1,500 before your caps)" in capped and "loses $10.00, 1.00%" in capped
-    wide = example(cfg(horizon=10), 1000)
-    assert "opens $752 of Bitcoin, under your own stop loss 10.0% away" in wide and "7.52% of the balance" in wide
+    assert example(BASE, 1000.0) == ("With $1,000, a call at confidence 0.50 with its stop loss 1% away opens $1,000 of "
+                                      "Bitcoin; if that stop loss fills it loses $10.00, 1.00% of the balance.")
+    capped = example(cfg(max_position_usd=500), 1000)
+    assert "opens $500 of Bitcoin ($1,000 before your caps)" in capped and "loses $5.00, 0.50%" in capped
+    slow = example(cfg(horizon=10), 1000)  # our slow calls: sized on the trailing stop's distance, 15% here
+    assert slow == ("With $1,000, a slow call at confidence 0.50 whose trailing stop follows 15% behind the price "
+                    "opens $67 of Bitcoin; if the call ends that far from your entry it loses $10.00, 1.00% of the "
+                    "balance.")
 
 
 def test_describe_in_plain_words():
@@ -72,7 +73,7 @@ def test_describe_in_plain_words():
     ({"stale_flat_min": 30}, []),
     ({"coins": ["BTC", "ETH"]}, []),  # fewer coins
     ({"activity_min": 30, "activity_max": 80}, []),  # a narrower range of activity: the agent opens less often
-    ({"horizon": 5}, ["horizon"]),  # a wider stop at a size that shrinks less: more lost at a full stop
+    ({"horizon": 10}, ["horizon"]),  # our slow calls: held for days, under the emergency stop alone
 ])
 def test_what_raises_risk(change, up):
     assert raised(BASE, cfg(**change), 1000.0) == up
@@ -152,10 +153,10 @@ def test_the_margin_of_all_positions_together_stays_within_90_percent_of_the_bal
     assert f["LIT"] * 4500 == pytest.approx(2250)
 
 
-def test_positions_held_wide_count_in_the_margin_first():
+def test_positions_held_count_in_the_margin_first():
     f, notes = fit({"BTC": 10000.0}, cfg(max_x=25), 1000.0, taken={"LIT": 4000.0})  # $800 held, $100 left
     assert f["BTC"] == pytest.approx(0.5) and notes == [MARGIN_NOTE]
-    f, _ = fit({"BTC": 10000.0}, cfg(max_x=25), 1000.0, taken={"LIT": 4500.0})  # the wide one takes it all
+    f, _ = fit({"BTC": 10000.0}, cfg(max_x=25), 1000.0, taken={"LIT": 4500.0})  # what is held takes it all
     assert f["BTC"] == 0.0
 
 
@@ -169,13 +170,13 @@ def test_the_leverage_the_exchange_gives_wins_over_the_table():
     assert f["LIT"] == pytest.approx(900 / 1100)
 
 
-def test_the_cap_per_position_and_the_exposure_cap_with_what_is_held_wide():
+def test_the_cap_per_position_and_the_exposure_cap_with_what_is_held():
     f, notes = fit({"BTC": 2000.0, "ETH": 500.0}, cfg(max_position_usd=1000), 1000.0)
     assert f == {"BTC": 0.5, "ETH": 1.0} and notes == ["Cut to your cap of $1,000 per position."]
     f, notes = fit({"BTC": 2000.0, "ETH": 2000.0}, BASE, 1000.0, taken={"HYPE": 1000.0})  # $2,000 left of 3 x $1,000
     assert f["BTC"] == pytest.approx(0.5) and f["ETH"] == pytest.approx(0.5)
     assert notes == ["Scaled down to your exposure cap of 3 times the balance."]
-    f, _ = fit({"BTC": 1000.0}, BASE, 1000.0, taken={"HYPE": 5000.0})  # the wide ones take it all
+    f, _ = fit({"BTC": 1000.0}, BASE, 1000.0, taken={"HYPE": 5000.0})  # what is held takes it all
     assert f["BTC"] == 0.0
 
 

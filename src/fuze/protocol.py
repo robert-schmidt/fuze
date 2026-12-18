@@ -7,6 +7,10 @@ size, its adds, its own take profit and stop loss, its moving stop) is decided h
 (follow.decide). Versions 1 to 4 described our account's position; this agent refuses them in plain words. A coin this
 agent does not know is not a reason to refuse the message: it must still be well formed, and is then left out of what
 clean() returns and named in its `ignored` list, so a newer coin needs no new version.
+
+Since 18 December 2026 a message may also carry our slow calls (`slow`): per coin the side our slow trend rule holds,
+the price it opened at and how far its trailing stop follows (`stop`). An agent at a horizon above 1 follows those
+and not the short-term calls (follow.decide); an agent before 0.16.0 does not read the field.
 """
 
 from __future__ import annotations
@@ -37,6 +41,7 @@ STATES = ("live", "flat", "offline")
 SOURCES = ("paper", "testnet", "mainnet")
 MAX_PAYLOAD = 16_384  # bytes; a real payload is well under 1 KB
 SIDES = ("long", "short")
+SLOW_STOP_MIN, SLOW_STOP_MAX = 0.01, 0.5  # a slow call's `stop`: from 1% to half the price
 MAX_REPEATS = 1000  # how many times our algorithm made a call: 1 at its open, 1 more each time it makes it again
 MAX_FUTURE_S = 30.0
 MAX_SCORE = 100  # the activity score: how busy a coin's market is against its own last six days, 0 to 100
@@ -94,7 +99,12 @@ def clean(msg: dict) -> dict | None:
     A call: one per coin, for a coin that has a price; its side; confidence from 0.5 to 1; the price it opened at,
     its take profit and stop loss as prices, the take profit on the winning side of that price and the stop loss on
     the losing side; repeats, a whole number from 1 to MAX_REPEATS; when it opened; optionally the activity its coin
-    had then."""
+    had then.
+
+    A slow call (`slow`, an optional list; None here when the message has none): one per coin, for a coin that has a
+    price; its id, side and confidence; the price it opened at; `stop`, how far behind its best price since then it
+    ends, as a fraction of the price from SLOW_STOP_MIN to SLOW_STOP_MAX; when it opened. It has no take profit or
+    stop loss and is never repeated (repeats 1 here)."""
     if not (_int(msg.get("seq")) and _int(msg.get("rev"))):
         return None
     ts, exp = msg.get("ts"), msg.get("expires")
@@ -132,7 +142,22 @@ def clean(msg: dict) -> dict | None:
         out.append({"coin": k["coin"], "id": k["id"], "side": k["side"], "confidence": float(k["confidence"]),
                     "px": float(k["px"]), "tp": float(k["tp"]), "sl": float(k["sl"]), "repeats": k["repeats"],
                     "opened": float(k["opened"]), **({"activity": k["activity"]} if "activity" in k else {})})
-    if msg["state"] != "live" and out:  # flat and offline carry no call
+    slow = msg.get("slow")  # optional (agent 0.16.0): our slow calls; without the key they are not known
+    if slow is not None:
+        if not isinstance(slow, list) or len(slow) > MAX_COINS:
+            return None
+        for k in slow:
+            if not isinstance(k, dict) or not isinstance(k.get("coin"), str) or k["coin"] not in prices \
+                    or sum(o.get("coin") == k["coin"] for o in slow if isinstance(o, dict)) != 1:
+                return None  # at most one per coin, each coin priced
+            if not (_int(k.get("id")) and k.get("side") in SIDES and _num(k.get("confidence"), 0.5, 1.0)
+                    and _price(k.get("px")) and _num(k.get("stop"), SLOW_STOP_MIN, SLOW_STOP_MAX)
+                    and _num(k.get("opened"), 0)):
+                return None
+        slow = [{"coin": k["coin"], "id": k["id"], "side": k["side"], "confidence": float(k["confidence"]),
+                 "px": float(k["px"]), "stop": float(k["stop"]), "repeats": 1, "opened": float(k["opened"])}
+                for k in slow if k["coin"] in COINS]
+    if msg["state"] != "live" and (out or slow):  # flat and offline carry no call
         return None
     why = "".join(ch for ch in why if ch.isprintable())
     ignored = [c for c in prices if c not in COINS]  # well formed, but not a coin this agent trades
@@ -140,7 +165,7 @@ def clean(msg: dict) -> dict | None:
             "source": msg["source"], "state": msg["state"],
             "prices": {c: float(v) for c, v in prices.items() if c in COINS},
             "activity": {c: v for c, v in act.items() if c in COINS},
-            "calls": [k for k in out if k["coin"] in COINS], "why": why, "ignored": ignored}
+            "calls": [k for k in out if k["coin"] in COINS], "slow": slow, "why": why, "ignored": ignored}
 
 
 def call_of(signal, coin: str) -> dict | None:

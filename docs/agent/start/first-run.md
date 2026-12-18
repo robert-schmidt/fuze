@@ -9,8 +9,8 @@ exchange, no key, no money.
 fuze init
 ```
 
-It asks where to trade (press Enter to keep `simulation`), whether your agent is a scalper or slow (its horizon, 1 to
-10; see [Limits](../limits.md#horizon)), your risk per trade (how much of your balance one entry may lose at its stop
+It asks where to trade (press Enter to keep `simulation`), whether your agent is a scalper or slow (its horizon: 1
+follows our short-term calls, 10 our slow calls; see [Limits](../limits.md#horizon)), your risk per trade (how much of your balance one entry may lose at its stop
 loss; see [Sizing](../sizing.md)), your adds per call, three limits, your coins, and the lowest and highest activity at
 which the agent opens (see [Limits](../limits.md#activity-allowed)); Enter keeps each default (horizon 1,
 the scalper). Or give the answers as flags:
@@ -29,10 +29,10 @@ Your sizing, shown on a $1,000 balance:
   Largest position on one coin: $300.
   Most you hold across coins: 2 times your balance.
   Daily loss stop: 5% of the balance in a UTC day closes everything.
-  Horizon: 1, scalper. Each call is held under its take profit and stop loss, at the call's distances from your own average entry: the agent adds by your add rule when our algorithm repeats the call, moves its stop by your moving stop, turns when the call turns, and closes when the call ends.
+  Horizon: 1, scalper. The agent follows our short-term calls. Each is held under its take profit and stop loss, at the call's distances from your own average entry: the agent adds by your add rule when our algorithm repeats the call, moves its stop by your moving stop, turns when the call turns, and closes when the call ends.
   Coins: BTC, ETH, HYPE, LIT, SOL. Any other coin is not opened, and what is held of it is closed.
   Activity allowed: any (0 to 100). The agent opens at any hour, busy or quiet.
-  With $1,000, a call at confidence 0.55 with its stop loss 1% away opens $300 of Bitcoin ($750 before your caps); if that stop loss fills it loses $3.00, 0.30% of the balance.
+  With $1,000, a call at confidence 0.50 with its stop loss 1% away opens $300 of Bitcoin ($500 before your caps); if that stop loss fills it loses $3.00, 0.30% of the balance.
 ```
 
 What the choices mean: [Sizing](../sizing.md) and [Limits and safety switches](../limits.md).
@@ -81,8 +81,8 @@ Positions (what the agent aims for at your settings, and what you hold):
   BTC: the agent aims for short $300, you hold short $300
   LIT: the agent aims for long $300, you hold long $300
 Take profit and stop loss (each call held): BTC -0.00329852, take profit 90,500.00, stop loss 91,400.00, LIT +115.83, take profit 2.64, stop loss 2.56
-Signal: revision 57, live; our own account trades practice money (paper). Why (data from the server): Our algorithm calls a short on Bitcoin (call 4411, confidence 0.55, made twice): ...
-Our calls: BTC short (call 4411, confidence 0.55, made 2 times), LIT long (call 4412, confidence 0.60, made once)
+Signal: revision 57, live; our own account trades practice money (paper). Why (data from the server): Our algorithm calls a short on Bitcoin (call 4411, confidence 0.50, made twice): ...
+Our calls: BTC short (call 4411, confidence 0.50, made 2 times), LIT long (call 4412, confidence 0.50, made once)
 Activity now (0 is a coin's quietest hour of its last six days, 100 its busiest): BTC 58, ETH 41, HYPE 23, LIT 9, SOL 64. You allow 0 to 100.
 Last step: Following revision 57; nothing to change.
 Pause: off. Flatten: off.
@@ -93,7 +93,8 @@ Sizing:
 Per coin it shows what the agent aims for at your settings and what you hold, in dollars; our calls as the signal
 carries them; and each call it skips or waits for, because of your coins, your activity allowed, a stop loss too far
 from its price or your add rule, and each coin the exchange does not list. Here both entries are cut to your cap of
-$300 per position (see [How following works](../following.md)).
+$300 per position: with nothing else held, a cap per position cuts an entry to it (see
+[How following works](../following.md#4-size-each-entry)).
 
 ## 5. Try the safety switches
 

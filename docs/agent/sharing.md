@@ -54,7 +54,7 @@ and the agent's public key with the signature.
 | `settings.daily_loss_frac` | Your daily loss stop (0.1 is 10%) |
 | `settings.coins` | The coins you follow, for example `["BTC", "ETH", "HYPE", "LIT", "SOL"]` |
 | `settings.activity_min`, `settings.activity_max` | Your activity allowed, each 0 to 100 (see [Limits](limits.md#activity-allowed)) |
-| `settings.horizon` | Your horizon, 1 (scalper) to 10 (slow), since agent 0.10.0 (see [Limits](limits.md#horizon)) |
+| `settings.horizon` | Your horizon, 1 (scalper: our short-term calls) or 10 (slow: our slow calls); agents 0.10.0 to 0.15.1 report 1 to 10 (see [Limits](limits.md#horizon)) |
 | `settings.ceiling` | Yes or no: whether a balance ceiling is set (never its amount) |
 | `settings.cap` | Yes or no: whether a cap per position is set (never its amount) |
 | `handle` | Your X or GitHub profile link. Only when public and set |
@@ -75,8 +75,8 @@ filled on the exchange.
 | `coin` | `BTC`, `ETH`, `HYPE`, `LIT` or `SOL` |
 | `side` | `buy` or `sell` |
 | `why` | `open`, `add`, `reduce`, `close`, `tp` (take profit), `sl` (stop loss), `stop` (emergency stop) or `flatten`. When the agent cannot tell a take profit from a stop loss it says `close` |
-| `part` | `scalp`: the order is on a call the agent follows (opening, adding to, turning or closing it). Left out for an emergency stop |
-| `risk` | What the call's position loses if its stop loss fills, in percent of your balance (0 to 100): the position held after an open or add, the one closed on a close |
+| `part` | `scalp`: the order is on one of our short-term calls the agent follows (opening, adding to, turning or closing it); `trend`: on one of our slow calls, at horizon 10. Left out for an emergency stop |
+| `risk` | What the call's position loses if its stop loss fills (on a slow call: if the call ends its trailing stop's distance away), in percent of your balance (0 to 100): the position held after an open or add, the one closed on a close |
 | `x` | The trade's size as a multiple of your balance |
 | `px` | The fill price; where the agent cannot know it, the price the order was sent at |
 | `ref`, `rev` | The signal's price and revision the order followed |

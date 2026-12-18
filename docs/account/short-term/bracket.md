@@ -43,7 +43,8 @@ Our algorithm names no levels, so its calls always use the default bracket.
 A call's levels are measured from its price; an agent holds its own entries. At horizon 1 an agent rests its own take
 profit and stop loss at the call's distances from its own average entry, and closes when the call ends. With the moving
 stop on (the standard), once its position is 50 bps in profit its stop loss keeps 25 bps, at 80 bps it keeps 50, then
-30 more every 30 bps, and it never moves back. At a slower horizon it rests a wider pair of its own and holds it. See
+30 more every 30 bps, and it never moves back. At horizon 10 an agent follows our slow calls instead, which have no
+bracket: their own 15% trailing stop ends them, and the agent's emergency stop rests on the exchange. See
 [How following works](../../agent/following.md#5-take-profit-stop-loss-and-your-horizon).
 
 What the moving stop costs: in our tests on 2023 to 2026 it did not add money. A trade earned 0.5 to 1.5 bps less on

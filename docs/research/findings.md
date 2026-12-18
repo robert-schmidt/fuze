@@ -22,6 +22,8 @@ the loss is the cost.
 | Moving the stop once a trade is in profit | Over 60 variants on 32,890 trades, 2023 to 2026 | None adds money (0 to 2 bps a trade less); trades closing in profit rise from 43% to between 50% and 76%. The agent's moving stop (`trail`, standard on) is one: see [The bracket](../account/short-term/bracket.md#each-agents-own-bracket) |
 | Adding entries to a position | 3 years of calls replayed on an account, 2023 to 2026; 138 added entries on the practice account | An added entry earns the same per dollar as a first entry: adding changes the size, not the quality. Adding at any small profit made the worst month about a third deeper than adding from 50 bps. A replay of the agent on 50,198 calls of our algorithm, 2023 to 2026 (13 December 2026): adds in profit cost money in every period, adds at a loss about broke even; adding only at a loss beat the old standard in all three periods and on 8 of 8 coins, and is the standard since agent 0.15.0 |
 | Reversing on an opposite signal | Graded by signal strength | Reversing lost about 13 bps more than holding |
+| Holding the short-term calls longer under wider levels | The agent replayed on 50,198 calls of our algorithm, 2023 to 13 December 2026, at horizons 5, 7 and 10 (take profit and stop loss up to ten times the call's, at a smaller size) | Lost at every horizon tried: summed over the four years, about 625 percentage points of the balance at horizon 5, 317 at 7 and 190 at 10. A short-term call says nothing about the next days. Since agent 0.16.0 the slow horizon follows our slow calls instead |
+| Cutting held positions to make room for a new call | The same 50,198 calls with every coin on one account, the rule written down before the run | Not cutting traded about 10% less (63,262 against 70,483 times the balance over four years on five coins) and lost no more: 35 percentage points of the balance better with fills at each minute's close, 130 with fills at the minute's worst price, the same worst day. Standard since agent 0.16.0 |
 | Market regime (bull, bear, volatility, mood) | 68,000 triggers by regime | Every regime loses on both sides |
 | Day-scale warnings and pauses after stops | 13 flags, several pause rules | None passes; a pause only loses less by trading less |
 | Machine learning | 42 walk-forward variants (LightGBM, gradient boosting, Ridge, online learning) on 96 inputs | 0 of 42 pass. Models trained on shuffled labels landed in the same place as the real ones |
@@ -52,7 +54,7 @@ win rate comes from the bracket, not from any skill.
 ## The slow trend: the one thing that made money
 
 Rule: every 4 hours, the average sign of the 14, 30 and 60-day returns, sized by volatility (see
-[The slow trend position](../account/trend.md)).
+[The slow trend and our slow calls](../account/trend.md)).
 
 - Confirmed by three independent re-implementations, no look-ahead, and it beat every placebo.
 - It made money in every year from 2020 to 2026 on Bitcoin and Ether in our tests, and on an untouched 2017 to 2020
@@ -62,9 +64,17 @@ Rule: every 4 hours, the average sign of the 14, 30 and 60-day returns, sized by
 - Weaknesses: its lookbacks sit on a peak of past results, Bitcoin and Ether were picked after another coin failed, and
   over the last three years the result is not statistically solid.
 
-Since 6 December 2026 it is no longer held: an exchange account holds one position per coin, and the slow
-position and the short-term trades kept netting against each other (see
-[The slow trend position](../account/trend.md#why-it-stopped)).
+- On hourly prices from 2023 to 13 December 2026, as the slow calls run it (three quarters of the balance per coin on
+  our five coins, a 15% trailing stop, 1 bp a fill), it made about 134 percentage points of the balance a year before
+  funding. 2025 was about flat, almost all of the result came from longs, a third of its positions won, and the worst
+  month lost about 47 points. This is a test on the history the rule's settings were chosen on, so the future will be
+  worse than that.
+
+Since 6 December 2026 our account holds no slow position: an exchange account holds one position per coin, and the
+slow position and the short-term trades kept netting against each other (see
+[The slow trend and our slow calls](../account/trend.md#why-it-stopped)). Since 18 December 2026 the signal carries its
+side on each coin as our slow calls, which an agent follows at horizon 10, on its own account and apart from the
+short-term calls.
 
 Past results promise nothing about the future.
 

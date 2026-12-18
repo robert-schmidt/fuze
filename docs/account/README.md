@@ -30,9 +30,13 @@ Each call's opening and end are time-stamped in a Bitcoin block with OpenTimesta
 from its price to where it ended: it won when it ended above its price for a long, below it for a short. The public
 record and the real-money lock count these results from 12 December 2026 (see [The public record](../record/README.md)).
 
+Since 18 December 2026 the signal also carries our **slow calls**: per coin, the side our slow trend rule holds, for
+days to weeks, ended by the trend turning or by a 15% trailing stop. An agent follows them at horizon 10, instead of
+the short-term calls. See [The slow trend and our slow calls](trend.md).
+
 ## Our account, the public example
 
-Our own account runs the standard FUZE agent, version 0.15.1, with exactly the standard settings, on practice money:
+Our own account runs the standard FUZE agent, version 0.16.0, with exactly the standard settings, on practice money:
 $1,000 simulated from 12 December 2026, at the signal's prices. It reads the signal from fuze.trade like anyone else,
 and its trades are reported and time-stamped like any agent's (see [What your agent reports](../agent/sharing.md) and
 [Proof of results](../record/proofs.md#an-agents-simulation-trades)).
@@ -45,7 +49,7 @@ and its trades are reported and time-stamped like any agent's (see [What your ag
 | Moving stop | on |
 | Exposure cap | 3 times the balance |
 | Daily loss stop | 10% of the balance in a UTC day |
-| Horizon | 1, the scalper |
+| Horizon | 1, the scalper: our short-term calls |
 | Coins | all five |
 
 How it sizes each entry, when it adds, where it rests its own take profit and stop loss and how its moving stop climbs
@@ -55,12 +59,12 @@ adds by its add rule, moves its own stop, and closes when a call ends.
 
 ## A picture with numbers
 
-Our algorithm calls a short on Bitcoin at 60,000, confidence 0.55: take profit 59,100, stop loss 60,600. Our account,
-with $1,000 and the standard settings, opens one entry of $1,500 short (1% of $1,000 over the 1% stop distance, times
-1.5 for confidence 0.55): a full stop loss would cost it $15. If our algorithm makes the call again while that short is
+Our algorithm calls a short on Bitcoin at 60,000, confidence 0.50: take profit 59,100, stop loss 60,600. Our account,
+with $1,000 and the standard settings, opens one entry of $1,000 short (1% of $1,000 over the 1% stop distance, times
+1 for confidence 0.50): a full stop loss would cost it $10. If our algorithm makes the call again while that short is
 at a loss, it adds one more entry (never in profit); its own take profit and stop loss are then measured
 from its new average entry, while the call's stay where they are. When the call ends, it closes what it still holds. The signal carries
-the call, never the $1,500. A follower at another balance, risk or horizon holds the same call at its own size.
+the call, never the $1,000. A follower at another balance or risk holds the same call at its own size.
 
 ## Our previous account (25 November to 12 December 2026)
 
@@ -68,12 +72,14 @@ Until 12 December 2026 our account was traded by a program of its own, which add
 together into one position per coin on one balance, and the signal described that account's positions. Its last test
 period started with $1,000 of practice money on 27 November 2026 and ended at $1,645.52 on 12 December. Its trades and
 their proofs stay in the record as history. How it traded: [Our previous account](netting.md). Until 6 December 2026 it
-also held a [slow trend position](trend.md); since then no call is slow, and each follower chooses how slow it wants to
-be with its [horizon](../agent/following.md#5-take-profit-stop-loss-and-your-horizon).
+also held a [slow trend position](trend.md); since then our account holds none. Since 18 December 2026 the signal
+carries the slow trend's side on each coin as our slow calls, which a follower takes at
+[horizon](../agent/following.md#5-take-profit-stop-loss-and-your-horizon) 10.
 
 ## What makes money, and what does not
 
 Be clear about this before reading further: in our tests over three years of history, the short-term trades lose a
-little after costs. The slow trend was the only part that made money, and no call is slow since 6 December 2026. The
-calls keep running for practice and learning. See [Testing ideas before they go live](../research/README.md) and
+little after costs. The slow trend was the only part that made money, in tests on the history its settings were
+chosen on; since 18 December 2026 the signal carries it as our slow calls, and our own account does not follow them.
+The short-term calls keep running for practice and learning. See [Testing ideas before they go live](../research/README.md) and
 [Why the short trades still run](../research/why-scalp.md).

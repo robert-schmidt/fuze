@@ -21,7 +21,7 @@ answer to the same snapshot every time, which makes it testable on years of hist
 | Halt | An economic release within 10 minutes, stale data, or $1 million or more of liquidations against the trade in the last minute | The AI's danger list, where it can be stated as a number |
 | Open call | The same side again: the call's `repeats` rises by one, its levels and end stay (each agent decides from its own add rule whether to add). The other side: ignored. Never reverse | Reversing measured about 13 bps worse than holding |
 | Stop and target | Names no levels, so the default bracket applies: stop 1%, target 1.5% from the call's price | Named levels pulled the stop toward the price and closed winners early |
-| Confidence | Always 0.55: an agent's entry is then 1.5 times its size at 0.50 | No input separated winners from losers, so there is nothing honest to scale it by |
+| Confidence | Always 0.50 since 18 December 2026 (0.55 before, which made every agent's entry 1.5 times its stated risk): an entry then risks exactly the agent's risk per trade | No input separated winners from losers, so there is nothing honest to rank one call above another by |
 
 It also writes a market read in plain words (trend, how many timeframes agree, the day's move, the share of buyers in
 the last candle), like the AI's mood summary.
@@ -29,7 +29,7 @@ the last candle), like the AI's mood summary.
 ## An example
 
 The slow trend reads -1 (down). A 5-minute candle closes down on 2.4 times the average volume and near its low. The
-algorithm answers: short, confidence 0.55, "Down candle on 2.4x volume with the slow trend, closed near its low: short.
+algorithm answers: short, confidence 0.50, "Down candle on 2.4x volume with the slow trend, closed near its low: short.
 Stop 100 bps, target 150 bps from the entry."
 
 If instead the candle had spiked up and held, it waits. If it had spiked up to a new 1-hour high and been pushed back

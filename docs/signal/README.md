@@ -12,8 +12,9 @@ add, turn or close, how big, and where its own take profit and stop loss rest.
 
 Every 5 seconds, and the moment anything changes, our signer publishes a small message: per coin (BTC, ETH, HYPE, LIT
 and SOL, that is Solana), our algorithm's call, if any: long or short, its confidence, the price it opened at, the
-take profit and stop loss it set then, and how many times our algorithm has made it; each coin's price; an activity score for each coin; and a
-sentence saying the same in plain words. Each message is signed with a private key that never leaves our trading side.
+take profit and stop loss it set then, and how many times our algorithm has made it; our slow call on the coin, if
+any: the side our slow trend rule holds, for days to weeks, with its 15% trailing stop; each coin's price; an activity
+score for each coin; and a sentence saying the same in plain words. Each message is signed with a private key that never leaves our trading side.
 Anyone can check the signature against the public key printed in these docs and built into the agent.
 
 The signal does not know who follows it. It carries no size at all: no dollar amount, no number of coins, no multiple
@@ -26,7 +27,9 @@ Separately, the agent reports its trades and results to our server, as multiples
 ## The confidence
 
 Each call carries a confidence from 0.50 to 1: how sure our algorithm was when it last made the call. Your agent sizes
-from it: an entry at 0.60 or more is twice an entry at 0.50, at the same risk per trade.
+from it: an entry at 0.60 or more is twice an entry at 0.50, at the same risk per trade. Since 18 December 2026 every
+call, slow calls included, carries 0.50: nothing in our tests ranks one call above another, so an entry risks exactly
+your risk per trade.
 
 The confidence is our call's own measure. It is not a probability of winning: nothing we measured says how likely a
 trade is to win.
