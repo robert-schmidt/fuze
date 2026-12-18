@@ -3,7 +3,8 @@
   simulation  a simulated account on this computer, no money (the default)
   testnet     Lighter's test exchange, test money
   mainnet     Lighter, real money: only after THIS machine passed the testnet rehearsal with THIS version of FUZE,
-              and only while more than half of FUZE's proven trades won (its public record, real_money())
+              and only once FUZE's proven calls have made money after costs by more than luck explains (its public
+              record, real_money())
 
 Changing the mode is a terminal action (`fuze mode`), never an MCP tool. See cli.cmd_mode for the gates.
 """
@@ -69,23 +70,41 @@ def rehearsal_problem() -> str:
 
 
 RECORD = "/v1/record"  # FUZE's public record, on the server the signal comes from
+LOCK_MIN_N = 500  # proven calls the lock asks for before it can open
+LOCK_T = 2.0  # their average result after costs must be above zero by MORE than this many standard errors
+LOCK_RULE = f"it opens when they have made money after costs by more than luck explains, over at least {LOCK_MIN_N} calls."
+
+
+def _number(v) -> bool:
+    return isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v)
 
 
 def proven(doc) -> tuple:
-    """(open, one sentence) from FUZE's public record: real money opens only when more than half of FUZE's proven
-    trades won (a proven trade has its opening and its closing record time-stamped in a Bitcoin block). Checked here,
-    not taken from the record's own `open` alone; anything unexpected is locked. Pure."""
+    """(open, one sentence) from FUZE's public record: real money opens only when FUZE's proven calls have made money
+    after costs by more than luck explains. A proven call has its opening and its end time-stamped in a Bitcoin block;
+    its result is the price's move from the call's price to its end, in the call's direction, in bps. The record's
+    `proven` gives `n` (how many), `avg` (their average result after 2 bps a call for costs) and `t` (avg over its
+    standard error). Open only with n >= LOCK_MIN_N, avg above 0, t above LOCK_T and the record's own `open` true: the
+    thresholds are this agent's, so a record cannot loosen them. With no real edge this opens by luck about 1 time in
+    40. `won` is not part of the rule. Checked here, not taken from the record's own `open` alone; anything unexpected
+    (an older record without avg and t included) is locked. Pure."""
     p = doc.get("proven") if isinstance(doc, dict) else None
-    won, n = (p.get("won"), p.get("n")) if isinstance(p, dict) else (None, None)
-    if not all(isinstance(v, int) and not isinstance(v, bool) for v in (won, n)) or not 0 <= won <= n or n == 0:
-        return False, ("Real money is locked: FUZE's public record gives no count of proven trades; it opens when "
-                       "more than half of them have won.")
-    count = f"{won} of FUZE's {n} proven trades won ({100 * won / n:.1f}%)"
-    if 2 * won > n and p.get("open") is True:
-        return True, f"Real money is open: {count}, more than half."
-    if 2 * won > n:
-        return False, f"Real money is locked: {count}, but the record does not say it is open."
-    return False, f"Real money is locked: {count}; it opens when more than half have won."
+    n, avg, t = (p.get("n"), p.get("avg"), p.get("t")) if isinstance(p, dict) else (None, None, None)
+    if not isinstance(n, int) or isinstance(n, bool) or n <= 0:
+        return False, f"Real money is locked: FUZE's public record gives no result of its proven calls; {LOCK_RULE}"
+    if n < LOCK_MIN_N:
+        return False, (f"Real money is locked: FUZE has {n} proven calls, fewer than the {LOCK_MIN_N} the lock asks for"
+                       + (f"; so far they average {avg:+.1f} bps a call after costs." if _number(avg) else "."))
+    if not (_number(avg) and _number(t)):
+        return False, (f"Real money is locked: FUZE's public record gives no average result of its {n} proven calls; "
+                       + LOCK_RULE)
+    said = f"FUZE's {n} proven calls averaged {avg:+.1f} bps a call after costs"
+    if not (avg > 0 and t > LOCK_T):
+        return False, (f"Real money is locked: {said}; it opens when that is above zero by more than luck explains "
+                       f"(more than {LOCK_T:g} standard errors).")
+    if p.get("open") is not True:
+        return False, f"Real money is locked: {said}, more than luck explains, but the record does not say it is open."
+    return True, f"Real money is open: {said}, more than luck explains."
 
 
 def fetch_record(server: str, timeout: float = 5.0):
@@ -115,7 +134,8 @@ def real_money(server: str) -> tuple:
     except Exception as e:
         from fuze.agent import _plain
         return False, (f"Real money is locked: FUZE's public record ({server}{RECORD}) could not be read "
-                       f"({_plain(e)}); it opens when more than half of FUZE's proven trades have won.")
+                       f"({_plain(e)}); it opens when FUZE's proven calls have made money after costs by more than "
+                       f"luck explains, over at least {LOCK_MIN_N} calls.")
 
 
 def confirm_on_testnet(cfg, client) -> str:

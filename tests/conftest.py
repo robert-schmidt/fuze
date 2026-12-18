@@ -17,7 +17,7 @@ def fuze_home(tmp_path, monkeypatch):
     return home
 
 
-OPEN_RECORD = {"proven": {"won": 3, "n": 5, "open": True}}
+OPEN_RECORD = {"proven": {"won": 260, "n": 600, "avg": 4.2, "t": 2.6, "open": True}}  # meets the lock's rule
 
 
 @pytest.fixture(autouse=True)

@@ -11,8 +11,12 @@ This page covers following with real money on Lighter. Read it to the end before
 - `fuze rehearse` passed on this machine with this version (`fuze mode` tells you), with the same testnet account and
   key index still set: `fuze mode mainnet` asks Lighter testnet to confirm the rehearsal's orders, and stays locked if
   testnet cannot confirm them (also when testnet is down).
-- More than half of FUZE's own proven calls have won. Every switch to mainnet checks FUZE's public record first and
-  refuses before it asks anything while they have not; `fuze mode` shows the live count. See
+- FUZE's own proven calls have made money after costs by more than luck explains: over at least 500 of them, their
+  average result, after 2 bps a call for costs, is above zero by more than two standard errors. With no real edge, a
+  rule like this opens by luck about 1 time in 40. Every switch to mainnet checks FUZE's public record first and
+  refuses before it asks anything while they have not; `fuze mode` shows the live figures. Until 18 December 2026
+  (agent 0.16.1) the lock opened when more than half of the proven calls had won: our calls set a take profit 1.5 times
+  as far as the stop loss, so they break even at 40% won, and that rule said nothing about whether they made money. See
   [The record's lock](rehearsal.md#the-records-lock).
 - You do not give an AI tool unattended shell access on this machine: the typed confirmations do not stop a program
   that runs as you, and it could read the key. See [Security model](../security.md).

@@ -31,7 +31,7 @@ agent is in the signal.
 | `/v5/signal` | the current envelope |
 | `/v5/stream` | Server-Sent Events: the current envelope at once, then each new one (`id:` is `seq`). A stream is closed after an hour; reconnect |
 | `/v1/key` | `{"kid", "public_key"}`, for information only. **Agents must not trust it**: the key is pinned in the agent's source |
-| `/v1/record` | unsigned public numbers for the website: our algorithm's latest calls with their results and proofs, the count behind the real-money lock, and the balance figures |
+| `/v1/record` | unsigned public numbers for the website: our algorithm's latest calls with their results and proofs, the figures behind the real-money lock, and the balance figures |
 
 ## Envelope
 
@@ -191,7 +191,7 @@ opens is the user's choice.
 
 ## How an agent uses it
 
-This is how agent 0.16.0 uses it. Everything about the follower's money is decided in the agent, from its own settings:
+This is how agent 0.16.1 uses it. Everything about the follower's money is decided in the agent, from its own settings:
 `risk_per_trade` (0.1 to 10, in percent of its balance, standard 1), `max_adds` (0 to 10, standard 3, so at most 4 entries), the add rule
 (`add_at_loss`, standard on, and `add_from_bps`, 0 to 1,000, standard 1,000: never in profit), the moving stop (`trail`, standard on),
 `horizon` (1, the scalper, follows `calls`; 10, slow, follows `slow`; standard 1; a 2 to 9 saved by an earlier agent

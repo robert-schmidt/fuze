@@ -36,7 +36,7 @@ the short-term calls. See [The slow trend and our slow calls](trend.md).
 
 ## Our account, the public example
 
-Our own account runs the standard FUZE agent, version 0.16.0, with exactly the standard settings, on practice money:
+Our own account runs the standard FUZE agent, version 0.16.1, with exactly the standard settings, on practice money:
 $1,000 simulated from 12 December 2026, at the signal's prices. It reads the signal from fuze.trade like anyone else,
 and its trades are reported and time-stamped like any agent's (see [What your agent reports](../agent/sharing.md) and
 [Proof of results](../record/proofs.md#an-agents-simulation-trades)).

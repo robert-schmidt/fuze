@@ -1,15 +1,15 @@
 # Balance and test periods
 
-This page explains the public record's fields, how our algorithm's calls and the real-money lock's count are kept, and
+This page explains the public record's fields, how our algorithm's calls and the real-money lock's figures are kept, and
 why the record is divided into test periods.
 
-## The calls and the lock's count
+## The calls and the lock's figures
 
 `https://fuze.trade/v1/record` lists our algorithm's latest calls, newest first, the open ones included. One that ended
 on 12 December 2026 (shortened):
 
 ```json
-{"proven": {"won": 0, "n": 0, "open": false}, "proven_trades": {"won": 238, "n": 480},
+{"proven": {"won": 0, "n": 0, "avg": null, "t": null, "open": false}, "proven_trades": {"won": 238, "n": 480},
  "calls": [{"coin": "HYPE", "id": 29, "side": "short", "confidence": 0.55, "px": 59.8203, "tp": 58.9227, "sl": 60.2985,
             "repeats": 2, "opened": 1797064503, "closed": 1797068103, "how": "burst", "exit": 60.0692, "bps": -41.61,
             "burst": true,
@@ -24,7 +24,7 @@ A burst short on HYPE, its stop loss 0.8% above its price, still losing an hour 
 |---|---|
 | `calls` | Our algorithm's latest calls. `id`, `side`, `confidence`, `px`, `tp`, `sl`, `repeats`, `opened` as in the signal; `burst`: a call against the slow trend; `closed`, `how`, `exit`: when it ended, what ended it (`tp`, `sl`, `time` after 8 hours, `burst` after an hour at a loss, `manual`) and at what price; `bps`: its result from `px` to `exit`, in bps (empty while it is open) |
 | `proof`, `mined` | For a call's `open` and `end`: the record's SHA-256, stamped with OpenTimestamps. `https://fuze.trade/proof/<proof>.json` is the stamped record and `.json.ots` its stamp; `mined` is true once the stamp names a Bitcoin block. See [proofs](proofs.md) |
-| `proven` | Since 12 December 2026, over every coin: `n` proven calls (opening and end both time-stamped in a Bitcoin block), `won` of them won (`bps` above 0), and `open`: true when more than half have won. The agent keeps real money locked until then ([The record's lock](../agent/modes/rehearsal.md#the-records-lock)) |
+| `proven` | Since 12 December 2026, over every coin: `n` proven calls (opening and end both time-stamped in a Bitcoin block), `won` of them won (`bps` above 0), `avg` their average `bps` after 2 bps a call for costs (null when `n` is 0), `t` that average divided by its standard error (null with fewer than 2 calls or no spread), and `open`: true when, over at least 500 proven calls, `avg` is above zero by more than two standard errors (`t` above 2). The agent keeps real money locked until then and checks the figures itself ([The record's lock](../agent/modes/rehearsal.md#the-records-lock)). Until 18 December 2026 `open` was true when more than half had won, and the record gave no `avg` or `t` |
 | `proven_trades` | History: the same count over our previous account's trades, 25 November to 12 December 2026 |
 
 ## The balance figures

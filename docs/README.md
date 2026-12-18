@@ -53,8 +53,8 @@ situation.
   results promise nothing.
 - **Futures use leverage.** You can lose everything you put in, and faster than you expect.
 - **Start small, in order.** Simulation first, then Lighter testnet with small sizes; mainnet stays locked on each
-  machine until that machine has passed the testnet rehearsal, and until more than half of FUZE's proven calls have
-  won.
+  machine until that machine has passed the testnet rehearsal, and until FUZE's proven calls have made money after
+  costs by more than luck explains.
 
 The full list is on [Risks, plainly](risks.md). Read it before anything else.
 

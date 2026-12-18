@@ -3,6 +3,39 @@
 What changed in each version of the FUZE agent. Every new version asks for a new testnet rehearsal (`fuze rehearse`)
 before mainnet unlocks on a computer again; the entries say whether it changes how orders are sent.
 
+## 0.16.1 (18 December 2026)
+
+This version changes only the real-money lock; the orders sent are the same as 0.16.0's. Like every version it asks
+for a new testnet rehearsal (`fuze rehearse`) on each computer before mainnet: the rehearsal record carries the version,
+and mainnet unlocks only with a rehearsal of the version that will trade. Agents before 0.16.1 keep the old check, more
+than half of the proven calls won beside the record's `open`; with calls that win 37% to 41% of the time they stay
+locked.
+
+- **Real money opens when FUZE's proven calls have made money after costs by more than luck explains.** Over at least
+  500 proven calls, their average result, after 2 bps a call for costs, must be above zero by more than two standard
+  errors. A proven call is unchanged: one whose opening and end are both time-stamped in a Bitcoin block. Its result is
+  the price's move from the call's price to its end, in the call's direction, in bps. 2 bps a call is the simulated
+  account's cost: 1 bp on each of two fills. With no real edge, a rule like this opens by luck about 1 time in 40. On
+  18 December 2026 the lock is closed: the live record's average is below zero.
+- **Why it changed.** The old rule opened when more than half of the proven calls had won. Our calls set a take profit
+  1.5 times as far as the stop loss (150 against 100 bps), so they break even at 40% won; over four years of history
+  and in the live record they win 37% to 41% of the time. More than half won could not open even if the calls made
+  money, and it said nothing about whether they do.
+- **The record gives two more figures, and the agent checks them itself.** `proven` in `/v1/record` now carries `avg`,
+  the proven calls' average result in bps after 2 bps a call for costs, and `t`, that average divided by its standard
+  error (the results' sample standard deviation over the square root of their number). `won` stays for the homepage
+  and is no longer part of the rule. Real money opens only when `n` is a whole number of at least 500, `avg` and `t` are
+  numbers, `avg` is above 0, `t` is more than 2 (exactly 2 stays locked) and the record says `open` is true. The 500
+  and the 2 are written in the agent, so a record cannot loosen them. A record without `avg` and `t`, an unreachable
+  server or a malformed field keeps it locked. As before, the lock only blocks a switch to mainnet: an agent already in
+  mainnet keeps running, and leaving mainnet always works.
+- **The messages give the new figures**, for example "Real money is locked: FUZE's 520 proven calls averaged -3.5 bps
+  a call after costs; it opens when that is above zero by more than luck explains (more than 2 standard errors)." With
+  fewer than 500 proven calls: "Real money is locked: FUZE has 120 proven calls, fewer than the 500 the lock asks for",
+  with their average so far when the record gives it. `fuze mode`, `fuze go-live`, `fuze init`, the MCP server's modes
+  topic and the local page (`fuze ui`) describe the new rule. See
+  [The record's lock](docs/agent/modes/rehearsal.md#the-records-lock).
+
 ## 0.16.0 (18 December 2026)
 
 This version changes which orders are sent, so it asks for a new testnet rehearsal before mainnet. Agents before

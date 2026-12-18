@@ -732,8 +732,9 @@ def cmd_mode(args) -> int:
                                        "asks Lighter testnet to confirm it)" if not why else why))
         print(modes.real_money(cfg["server"])[1])
     print("Change with `fuze mode simulation|testnet|mainnet` in a terminal. Moving toward real money asks you to "
-          f"type RAISE (and {modes.PHRASE} for mainnet); mainnet needs the testnet rehearsal first, and more than "
-          "half of FUZE's proven trades won. `fuze go-live` walks you through all of it, one step at a time.")
+          f"type RAISE (and {modes.PHRASE} for mainnet); mainnet needs the testnet rehearsal first, and FUZE's proven "
+          "calls to have made money after costs by more than luck explains. `fuze go-live` walks you through all of "
+          "it, one step at a time.")
     return 0
 
 
@@ -857,7 +858,8 @@ def cmd_go_live(args) -> int:
         else:
             print("\n" + why)
             code = 2
-        print("`fuze mode` shows the live count, and `fuze go-live` carries on with real money once it opens.")
+        print("`fuze mode` shows the record's live figures, and `fuze go-live` carries on with real money once it "
+              "opens.")
         return code
     if cfg["mode"] == "simulation":
         print("\nYou can follow on the test exchange for a while first and watch every order there (recommended), "

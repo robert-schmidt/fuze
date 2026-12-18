@@ -9,7 +9,7 @@ import types
 
 import pytest
 
-from conftest import payload
+from conftest import OPEN_RECORD, payload
 from fake_lighter import FakeLighter
 from fuze import cli, config, keys, lighter_venue, modes
 from fuze.agent import Agent
@@ -216,32 +216,79 @@ def test_a_new_version_needs_a_new_rehearsal_and_says_why(exchanges):
     assert "0.2.0" in why and "changes code that sends orders" in why
 
 
-# --- the record's lock: more than half of FUZE's proven trades won ------------------------------------------------
+# --- the record's lock: FUZE's proven calls made money after costs by more than luck explains ---------------------
+
+OPEN = OPEN_RECORD["proven"]  # 600 calls, +4.2 bps a call after costs, 2.6 standard errors above zero, open
+LOCKED = {"proven": {"won": 230, "n": 600, "avg": -3.1, "t": -1.9, "open": False}}
+OLD = {k: v for k, v in OPEN.items() if k not in ("avg", "t")}  # the record before 0.16.1: won, n and open only
+NO_RESULT = "Real money is locked: FUZE's public record gives no result of its proven calls; it opens when they have " \
+            "made money after costs by more than luck explains, over at least 500 calls."
+NOT_MET = "; it opens when that is above zero by more than luck explains (more than 2 standard errors)."
+
+
+def rec(**kw):
+    return {"proven": {**OPEN, **kw}}
+
 
 @pytest.mark.parametrize("doc,opens,said", [
-    ({"proven": {"won": 101, "n": 192, "open": True}}, True, "Real money is open: 101 of FUZE's 192 proven trades won "
-                                                            "(52.6%)"),
-    ({"proven": {"won": 78, "n": 192, "open": False}}, False, "Real money is locked: 78 of FUZE's 192 proven trades "
-                                                              "won (40.6%); it opens when more than half have won."),
-    ({"proven": {"won": 96, "n": 192, "open": True}}, False, "96 of FUZE's 192"),  # exactly half is not more than half
-    ({"proven": {"won": 101, "n": 192, "open": False}}, False, "does not say it is open"),  # both must agree
-    ({"proven": {"won": 101, "n": 192, "open": "true"}}, False, "does not say it is open"),
-    ({"proven": {"won": 101, "n": 192}}, False, "does not say it is open"),
-    ({"proven": {"won": 0, "n": 0, "open": True}}, False, "no count"),
-    ({"proven": {"won": True, "n": 1, "open": True}}, False, "no count"),  # a bool is not a count
-    ({"proven": {"won": 1, "n": True, "open": True}}, False, "no count"),
-    ({"proven": {"won": 3.0, "n": 5, "open": True}}, False, "no count"),
-    ({"proven": {"won": 6, "n": 5, "open": True}}, False, "no count"),
-    ({"proven": {"won": -1, "n": 5, "open": True}}, False, "no count"),
-    ({"proven": {"won": "3", "n": "5", "open": True}}, False, "no count"),
-    ({"proven": None}, False, "no count"),
-    ({"balance": 99.0}, False, "no count"),
-    ([1, 2], False, "no count"),
-    (None, False, "no count"),
+    (OPEN_RECORD, True, "Real money is open: FUZE's 600 proven calls averaged +4.2 bps a call after costs, more than "
+                        "luck explains."),
+    (LOCKED, False, "Real money is locked: FUZE's 600 proven calls averaged -3.1 bps a call after costs" + NOT_MET),
+    (rec(n=500), True, "Real money is open: FUZE's 500 proven calls"),  # 500 is enough
+    (rec(n=499), False, "Real money is locked: FUZE has 499 proven calls, fewer than the 500 the lock asks for; so far "
+                        "they average +4.2 bps a call after costs."),
+    (rec(n=120, avg=None, t=None), False, "Real money is locked: FUZE has 120 proven calls, fewer than the 500 the lock "
+                                          "asks for."),
+    (rec(n=120, avg=float("nan")), False, "fewer than the 500 the lock asks for."),
+    (rec(avg=0.0), False, "averaged +0.0 bps a call after costs" + NOT_MET),  # zero is not above zero
+    (rec(avg=0), False, NOT_MET),
+    (rec(avg=-1.5), False, "averaged -1.5 bps a call after costs" + NOT_MET),  # a loss, whatever t and open say
+    (rec(t=2.0), False, "averaged +4.2 bps a call after costs" + NOT_MET),  # exactly 2 is not more than 2
+    (rec(t=2), False, NOT_MET),
+    (rec(t=1.99), False, NOT_MET),
+    (rec(t=-2.6), False, NOT_MET),
+    (rec(t=2.01), True, "Real money is open: FUZE's 600 proven calls averaged +4.2 bps"),
+    (rec(open=False), False, "Real money is locked: FUZE's 600 proven calls averaged +4.2 bps a call after costs, "
+                             "more than luck explains, but the record does not say it is open."),  # both must agree
+    (rec(open="true"), False, "does not say it is open"),
+    (rec(open=1), False, "does not say it is open"),
+    ({"proven": {k: v for k, v in OPEN.items() if k != "open"}}, False, "does not say it is open"),
+    ({"proven": {"won": 3, "n": 5, "open": True}}, False, "FUZE has 5 proven calls, fewer than the 500"),  # old shape
+    ({"proven": {**OLD, "won": 400}}, False, "Real money is locked: FUZE's public record gives no average result of "
+                                             "its 600 proven calls; it opens when they have made money after costs by "
+                                             "more than luck explains, over at least 500 calls."),  # 2 of 3 won: old rule
+    (rec(avg=None, t=None), False, "gives no average result"),
+    (rec(t=None), False, "gives no average result"),
+    (rec(avg=True), False, "gives no average result"),  # a bool is not a number
+    (rec(t=True), False, "gives no average result"),
+    (rec(avg=float("nan")), False, "gives no average result"),
+    (rec(t=float("nan")), False, "gives no average result"),
+    (rec(avg=float("inf"), t=float("inf")), False, "gives no average result"),
+    (rec(t=float("inf")), False, "gives no average result"),
+    (rec(avg="4.2"), False, "gives no average result"),
+    (rec(t="2.6"), False, "gives no average result"),
+    (rec(n=600.0), False, NO_RESULT),  # a count is a whole number
+    (rec(n=True), False, NO_RESULT),
+    (rec(n="600"), False, NO_RESULT),
+    (rec(n=None), False, NO_RESULT),
+    (rec(n=0, avg=None, t=None), False, NO_RESULT),
+    (rec(n=-600), False, NO_RESULT),
+    ({"proven": None}, False, NO_RESULT),
+    ({"proven": "?"}, False, NO_RESULT),
+    ({"balance": 99.0}, False, NO_RESULT),
+    ([1, 2], False, NO_RESULT),
+    (None, False, NO_RESULT),
 ])
-def test_real_money_opens_only_when_more_than_half_of_the_proven_trades_won(doc, opens, said):
+def test_real_money_opens_only_when_the_proven_calls_made_money_beyond_luck(doc, opens, said):
     ok, why = modes.proven(doc)
     assert ok is opens and said in why and why.startswith("Real money is ")
+
+
+def test_a_record_cannot_loosen_the_lock():
+    """The thresholds are the agent's own: a record that says open, with its own looser numbers, stays locked."""
+    assert (modes.LOCK_MIN_N, modes.LOCK_T) == (500, 2.0)
+    for doc in (rec(n=499, min_n=100), rec(t=1.5, min_t=1.0), {**rec(avg=-0.5), "open": True}):
+        assert modes.proven(doc)[0] is False
 
 
 class FakeOpener:
@@ -259,19 +306,26 @@ class FakeOpener:
 
 def test_the_record_is_read_from_the_signal_server_and_fails_closed(monkeypatch, fuze_record):
     monkeypatch.setattr(modes, "fetch_record", fuze_record["real"])  # the real one, with a fake opener: no network
-    fake = FakeOpener(json.dumps({"proven": {"won": 3, "n": 5, "open": True}}).encode())
+    fake = FakeOpener(json.dumps(OPEN_RECORD).encode())
     monkeypatch.setattr("fuze.agent.opener", lambda: fake)
-    assert modes.real_money("https://fuze.trade") == (True, "Real money is open: 3 of FUZE's 5 proven trades won "
-                                                            "(60.0%), more than half.")
+    assert modes.real_money("https://fuze.trade") == (True, "Real money is open: FUZE's 600 proven calls averaged "
+                                                            "+4.2 bps a call after costs, more than luck explains.")
     url, agent, timeout = fake.seen[0]
     assert url == "https://fuze.trade/v1/record" and agent == f"fuze-agent/{cli.__version__}" and timeout <= 5
     for bad, why in [(FakeOpener(error=TimeoutError("timed out")), "timed out"),
                      (FakeOpener(error=OSError("no route to host")), "no route to host"),
-                     (FakeOpener(b'{"proven": {"won": 3, "n": 5, "open": true}}', status=203), "answer 203"),
+                     (FakeOpener(json.dumps(OPEN_RECORD).encode(), status=203), "answer 203"),
                      (FakeOpener(b"<html>maintenance</html>"), "not JSON")]:
         monkeypatch.setattr("fuze.agent.opener", lambda: bad)
         ok, said = modes.real_money("https://fuze.trade")
         assert not ok and "could not be read" in said and why in said and "https://fuze.trade/v1/record" in said
+        assert said.endswith("it opens when FUZE's proven calls have made money after costs by more than luck "
+                             "explains, over at least 500 calls.")
+    for body in (b'{"proven": {"won": 260, "n": 600, "avg": NaN, "t": Infinity, "open": true}}',  # JSON as Python reads it
+                 b'{"proven": {"won": 400, "n": 600, "open": true}}'):  # an older record: no average, locked
+        monkeypatch.setattr("fuze.agent.opener", lambda: FakeOpener(body))
+        ok, said = modes.real_money("https://fuze.trade")
+        assert not ok and "gives no average result of its 600 proven calls" in said
 
 
 def never_asked(monkeypatch):
@@ -285,25 +339,25 @@ def test_mode_mainnet_refuses_before_any_question_while_the_record_is_locked(exc
     rehearsed(exchanges)
     connects = []
     monkeypatch.setattr(lighter_venue, "connect", lambda cfg, net: connects.append(net) or exchanges[net])
-    for doc in ({"proven": {"won": 78, "n": 192, "open": False}}, OSError("no route to host"), {"proven": "?"}):
+    for doc in (LOCKED, OSError("no route to host"), {"proven": "?"}):
         fuze_record["doc"] = doc
         never_asked(monkeypatch)
         assert cli.main(["mode", "mainnet"]) == 2 and config.load()["mode"] == "simulation"
         out = capsys.readouterr().out
         assert out.startswith("Real money is locked: ") and "Nothing was changed." in out
     assert connects == [] and fuze_record["asked"] == ["https://fuze.trade"] * 3  # not even testnet was asked
-    fuze_record["doc"] = {"proven": {"won": 101, "n": 192, "open": True}}  # open: on to the rehearsal check
+    fuze_record["doc"] = OPEN_RECORD  # open: on to the rehearsal check
     answers(monkeypatch, "all", "RAISE", "REAL MONEY")
     assert cli.main(["mode", "mainnet"]) == 0 and config.load()["mode"] == "mainnet"
     out = capsys.readouterr().out
-    assert "Real money is open: 101 of FUZE's 192" in out and "Confirmed by Lighter testnet" in out
+    assert "Real money is open: FUZE's 600 proven calls" in out and "Confirmed by Lighter testnet" in out
 
 
 def test_the_record_never_stops_an_agent_already_in_mainnet_or_leaving_it(exchanges, monkeypatch, capsys,
                                                                           fuze_record):
     rehearsed(exchanges)
     config.save({**config.load(), "mode": "mainnet"})
-    fuze_record["doc"] = {"proven": {"won": 1, "n": 192, "open": False}}
+    fuze_record["doc"] = LOCKED
     assert modes.blockers(config.load()) == [] and fuze_record["asked"] == []  # `fuze run` does not read it
     answers(monkeypatch)
     assert cli.main(["mode", "simulation"]) == 0 and config.load()["mode"] == "simulation"
@@ -311,9 +365,10 @@ def test_the_record_never_stops_an_agent_already_in_mainnet_or_leaving_it(exchan
 
 
 def test_mode_shows_the_lock_and_does_not_fail_when_the_record_cannot_be_read(exchanges, capsys, fuze_record):
-    fuze_record["doc"] = {"proven": {"won": 78, "n": 192, "open": False}}
+    fuze_record["doc"] = LOCKED
     assert cli.main(["mode"]) == 0
-    assert "Real money is locked: 78 of FUZE's 192 proven trades won (40.6%)" in capsys.readouterr().out
+    assert "Real money is locked: FUZE's 600 proven calls averaged -3.1 bps a call after costs" in \
+        capsys.readouterr().out
     fuze_record["doc"] = TimeoutError("timed out")
     assert cli.main(["mode"]) == 0
     assert "Real money is locked: FUZE's public record" in capsys.readouterr().out
@@ -322,11 +377,11 @@ def test_mode_shows_the_lock_and_does_not_fail_when_the_record_cannot_be_read(ex
 def test_go_live_keeps_the_testnet_steps_and_asks_nothing_about_real_money_while_locked(exchanges, monkeypatch, capsys,
                                                                                        fuze_record):
     rehearsed(exchanges)
-    fuze_record["doc"] = {"proven": {"won": 78, "n": 192, "open": False}}
+    fuze_record["doc"] = LOCKED
     answers(monkeypatch, "RAISE")  # from simulation: the switch to testnet, nothing else
     assert cli.main(["go-live"]) == 0 and config.load()["mode"] == "testnet"
     out = capsys.readouterr().out
-    assert "Real money is locked: 78 of FUZE's 192" in out and "Step 3" not in out and "fuze mode` shows" in out
+    assert "Real money is locked: FUZE's 600 proven calls" in out and "Step 3" not in out and "fuze mode` shows" in out
     never_asked(monkeypatch)  # from testnet: it says why and stops
     assert cli.main(["go-live"]) == 2 and config.load()["mode"] == "testnet"
     assert "Step 3" not in capsys.readouterr().out
@@ -334,7 +389,7 @@ def test_go_live_keeps_the_testnet_steps_and_asks_nothing_about_real_money_while
 
 def test_init_with_mainnet_refuses_while_the_record_is_locked(exchanges, monkeypatch, capsys, fuze_record):
     (config.home() / "config.json").unlink()
-    fuze_record["doc"] = {"proven": {"won": 78, "n": 192, "open": False}}
+    fuze_record["doc"] = LOCKED
     never_asked(monkeypatch)
     assert cli.main(["init", "--mode", "mainnet"]) == 2 and not (config.home() / "config.json").exists()
     assert "Real money is locked" in capsys.readouterr().out

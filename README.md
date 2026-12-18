@@ -61,7 +61,7 @@ and your limits in plain words. The page only reads: every change is a command y
 |---|---|---|
 | `simulation` (default) | a simulated $1,000 account on your computer, no money | on from the start |
 | `testnet` | Lighter's test exchange, test money | your testnet API key (`fuze keys testnet`), then `fuze mode testnet` |
-| `mainnet` | Lighter, **real money** | locked on each machine until that machine passed `fuze rehearse` on testnet, for each new version, and while no more than half of FUZE's proven calls have won |
+| `mainnet` | Lighter, **real money** | locked on each machine until that machine passed `fuze rehearse` on testnet, for each new version, and until FUZE's proven calls have made money after costs by more than luck explains |
 
 Lighter describes itself as "a zero-knowledge rollup on top of Ethereum" that "generates ZK proofs of all operations
 including order matching and liquidations" (https://lighter.xyz). A standard account pays no trading fee on regular
@@ -81,7 +81,7 @@ practice money, `fuze status`, `fuze check` and the MCP `status` tool say so in 
 | | simulation | testnet | mainnet |
 |---|---|---|---|
 | Money | none | Lighter test money | **real** |
-| Needs | nothing | the `lighter` extra (below), a Lighter testnet account and API key | the same on mainnet, plus a passed testnet rehearsal on this machine, confirmed by Lighter testnet, and more than half of FUZE's proven calls won |
+| Needs | nothing | the `lighter` extra (below), a Lighter testnet account and API key | the same on mainnet, plus a passed testnet rehearsal on this machine, confirmed by Lighter testnet, and FUZE's proven calls in profit after costs by more than luck explains |
 | Switch to it | `fuze mode simulation` | `fuze mode testnet`, type `RAISE` | `fuze mode mainnet`, type `RAISE` and `REAL MONEY` |
 
 - **Choosing**: `fuze init` asks the mode (Enter keeps simulation). Later, `fuze mode` shows it and `fuze mode testnet`
@@ -104,12 +104,18 @@ practice money, `fuze status`, `fuze check` and the MCP `status` tool say so in 
   for a new rehearsal. `fuze mode mainnet` does not trust the record alone: it asks Lighter testnet whether those
   transactions exist, belong to your testnet account and key index, and are from the recorded time, and stays locked
   when testnet cannot confirm it (also when testnet is down).
-- **The record's lock**: mainnet also stays locked until more than half of FUZE's own proven calls have won. A proven
-  call is one of our algorithm's calls, counted from 12 December 2026, whose opening and end are both time-stamped in
-  a Bitcoin block; it won when it ended above its price for a long, below it for a short. Every switch to mainnet (`fuze mode
-  mainnet`, `fuze go-live`, `fuze init`) reads `proven` from https://fuze.trade/v1/record and checks the count itself
-  before it asks you anything; when the record cannot be read, mainnet stays locked. `fuze mode` and the homepage
-  show the live count. An agent already in mainnet keeps running, and leaving mainnet always works.
+- **The record's lock**: mainnet also stays locked until FUZE's own proven calls have made money after costs by more
+  than luck explains: over at least 500 of them, their average result, after 2 bps a call for costs, is above zero by
+  more than two standard errors. With no real edge, a rule like this opens by luck about 1 time in 40. A proven call is
+  one of our algorithm's calls, counted from 12 December 2026, whose opening and end are both time-stamped in a
+  Bitcoin block; its result is the price's move from the call's price to its end, in the call's direction. Every
+  switch to mainnet (`fuze mode mainnet`, `fuze go-live`, `fuze init`) reads `proven` from
+  https://fuze.trade/v1/record and checks the figures itself, against the 500 calls and two standard errors written in
+  the agent, before it asks you anything; when the record cannot be read, mainnet stays locked. `fuze mode` and the
+  homepage show the live figures. Until 18 December 2026 (agent 0.16.1) the lock opened when more than half of the
+  proven calls had won; our calls set a take profit 1.5 times as far as the stop loss, so they break even at 40% won,
+  and that rule said nothing about whether they made money. An agent already in mainnet keeps running, and leaving
+  mainnet always works.
 - **`fuze check`** in testnet or mainnet reads your key and account (balance, positions, protective orders) and sends
   no order.
 - **Same rules everywhere**: your sizing, cap per position, exposure cap, daily loss stop and stale-signal behaviour work

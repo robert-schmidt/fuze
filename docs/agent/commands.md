@@ -111,10 +111,13 @@ fuze mode [{simulation,testnet,mainnet}]
 ```
 
 With no argument: the mode, the account link and key state, whether a passed rehearsal is recorded, and whether
-FUZE's record opens real money, with the live count of proven calls. With one: switches, with the agent stopped and
-nothing open; toward real money it asks for `RAISE` (and `REAL MONEY` for mainnet). `fuze mode mainnet` first reads
-FUZE's public record and refuses, before it asks anything, unless more than half of FUZE's proven calls have won; then
-it asks Lighter testnet to confirm the rehearsal record (reads only).
+FUZE's record opens real money, with the live figures of its proven calls (how many, and their average result after
+costs). With one: switches, with the agent stopped and nothing open; toward real money it asks for `RAISE` (and
+`REAL MONEY` for mainnet). `fuze mode mainnet` first reads FUZE's public record and refuses, before it asks anything,
+unless FUZE's proven calls have made money after costs by more than luck explains (over at least 500 calls, their
+average result above zero by more than two standard errors; see
+[The record's lock](modes/rehearsal.md#the-records-lock)); then it asks Lighter testnet to confirm the rehearsal record
+(reads only).
 
 ## fuze keys
 
@@ -140,8 +143,8 @@ in order, and says at each one what to do on Lighter:
 
 1. An account on Lighter's test exchange and an API key for it (typed hidden), then it reads the account back.
 2. The rehearsal, if this computer has not passed it with this version.
-   While FUZE's record keeps real money locked (no more than half of its proven calls have won), it stops here: from
-   simulation it offers the switch to testnet, and it asks nothing about real money.
+   While FUZE's record keeps real money locked (its proven calls have not made money after costs by more than luck
+   explains), it stops here: from simulation it offers the switch to testnet, and it asks nothing about real money.
 3. A choice: follow on the test exchange first (recommended), or carry on. Run `fuze go-live` again later to carry on.
 4. Your Lighter account for real money and its API key, read back the same way.
 5. The switch, confirmed by typing `RAISE` and `REAL MONEY`.

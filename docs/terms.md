@@ -39,7 +39,7 @@ This page defines the terms used in these docs, in alphabetical order.
 | Paper (practice money) | Simulated trading at real prices, with no money at stake |
 | Perpetual future (perp) | A futures contract with no expiry that tracks the coin's price |
 | Placebo | A deliberately meaningless version of a signal, used to check that a test result is not noise |
-| Proven call | One of our algorithm's calls, counted from 12 December 2026, whose opening and end are both time-stamped in a Bitcoin block (OpenTimestamps); it won when it ended above its price for a long, below it for a short. Mainnet stays locked until more than half of FUZE's proven calls have won (the agent's messages say "proven trades"). Until 12 December 2026 the count was over our previous account's trades |
+| Proven call | One of our algorithm's calls, counted from 12 December 2026, whose opening and end are both time-stamped in a Bitcoin block (OpenTimestamps). Its result is the price's move from its price to its end, in its direction; it won when it ended above its price for a long, below it for a short. Mainnet stays locked until FUZE's proven calls have made money after costs by more than luck explains: over at least 500 of them, their average result after 2 bps a call for costs is above zero by more than two standard errors (until 18 December 2026 the lock asked for more than half won). Until 12 December 2026 the count was over our previous account's trades |
 | Rehearsal | The agent's testnet run that opens, protects and closes the smallest position, required before mainnet |
 | Reduce-only | An order that can only shrink a position, never open or grow one |
 | Revision (`rev`) | The signal's counter that rises only when a call opens, is made again, or ends, or the state changes |
@@ -50,6 +50,7 @@ This page defines the terms used in these docs, in alphabetical order.
 | Slippage | The difference between the expected price and the price an order actually gets |
 | Slow call | What the signal publishes per coin since 18 December 2026 for agents at horizon 10: the side our slow trend rule holds, its confidence (0.50), the price it opened at and how far its trailing stop follows (`stop`, 15%). It lasts days to weeks and has no take profit, stop loss price or repeats |
 | Slow trend (trend book) | A rule that follows the direction of the last weeks to months. Until 6 December 2026 the account held a slow position by it; since then our account holds none. It is an input our algorithm reads, and since 18 December 2026 the signal publishes its side on each coin as our slow calls |
+| Standard error | How far an average of many results lands from its true value by luck alone: the results' spread (their sample standard deviation) divided by the square root of how many there are. The real-money lock asks for the proven calls' average after costs to be above zero by more than two of them |
 | Stop loss | An order that closes a trade when the price moves a set distance against it |
 | Take profit | An order that closes a trade when the price reaches a target in its favour |
 | Testnet | An exchange's test version, with test money |
