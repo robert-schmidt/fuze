@@ -91,7 +91,7 @@ locked, and the message says why with the figures when they are known:
 Real money is locked: FUZE's 520 proven calls averaged -3.5 bps a call after costs; it opens when that is above zero by more than luck explains (more than 2 standard errors).
 ```
 
-The numbers above show the format only; `fuze mode` and the homepage show the live figures. Agents before 0.16.1 keep
+The numbers above show the format only; `fuze mode` and [fuze.trade/run](https://fuze.trade/run) show the live figures. Agents before 0.16.1 keep
 the older check, more than half won, beside the record's `open`: with calls that win 37% to 41% of the time they stay
 locked, so update to 0.16.1 for this rule. An agent already in mainnet keeps running when the figures fall back, so a
 position is never stranded, and leaving mainnet always works.

@@ -9,7 +9,7 @@ funding on your own trades are yours.
 **Is it real money today?**
 The calls carry no money, and our own account, the public example, trades practice money. The agent's default is a simulated account with no money. Mainnet (real money)
 stays locked on each machine until that machine has passed the testnet rehearsal, and until FUZE's proven calls have
-made money after costs by more than luck explains (`fuze mode` and the homepage show the figures). See
+made money after costs by more than luck explains (`fuze mode` and [fuze.trade/run](https://fuze.trade/run) show the figures). See
 [The three modes](modes/README.md).
 
 **Will I make money?**

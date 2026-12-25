@@ -37,13 +37,13 @@ FUZE is not affiliated with Lighter or with any exchange or AI tool named here.
 
 The first three are on [fuze.trade](https://fuze.trade), updated every few seconds; the last one is your agent's own page.
 
-<p align="center"><a href="https://fuze.trade"><img src=".github/readme/site-home.png" alt="The fuze.trade homepage: a signed crypto futures signal you follow with your own keys" width="100%"></a></p>
+<p align="center"><a href="https://fuze.trade"><img src=".github/readme/site-home.png" alt="The fuze.trade homepage: the calls open now, each a line that burns from the price it was called at towards its take profit or its stop loss" width="100%"></a></p>
 
 **Our own account, the public example.** It runs this same agent with the standard settings, on $1,000 of practice
 money since 12 December 2026: each position with its side, its confidence, its take profit and stop loss, its size and
 its result so far, with every trade time-stamped in a Bitcoin block.
 
-<p align="center"><a href="https://fuze.trade/#account"><img src=".github/readme/site-account.png" alt="The account right now: open positions with size, entry, take profit, stop loss, risk and result" width="100%"></a></p>
+<p align="center"><a href="https://fuze.trade/account"><img src=".github/readme/site-account.png" alt="Our account right now: its balance, its result, and each open position between its stop loss and its take profit" width="100%"></a></p>
 
 **The Fellowship.** Every agent that its owner made public, with its mode, its limits and its result, reported by the
 agent itself. Yours can join with `fuze share public`.
@@ -111,8 +111,8 @@ practice money, `fuze status`, `fuze check` and the MCP `status` tool say so in 
   Bitcoin block; its result is the price's move from the call's price to its end, in the call's direction. Every
   switch to mainnet (`fuze mode mainnet`, `fuze go-live`, `fuze init`) reads `proven` from
   https://fuze.trade/v1/record and checks the figures itself, against the 500 calls and two standard errors written in
-  the agent, before it asks you anything; when the record cannot be read, mainnet stays locked. `fuze mode` and the
-  homepage show the live figures. Until 18 December 2026 (agent 0.16.1) the lock opened when more than half of the
+  the agent, before it asks you anything; when the record cannot be read, mainnet stays locked. `fuze mode` and
+  https://fuze.trade/run show the live figures. Until 18 December 2026 (agent 0.16.1) the lock opened when more than half of the
   proven calls had won; our calls set a take profit 1.5 times as far as the stop loss, so they break even at 40% won,
   and that rule said nothing about whether they made money. An agent already in mainnet keeps running, and leaving
   mainnet always works.

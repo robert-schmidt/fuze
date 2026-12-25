@@ -152,7 +152,7 @@ DOCS = {
              "position on testnet, places the emergency stop and a take profit and stop loss, cancels them and "
              "closes it, each step confirmed by reading the account; and only once FUZE's proven calls have made "
              "money after costs by more than luck explains: over at least 500 calls, their average result after "
-             "costs above zero by more than two standard errors, which `fuze mode` and the homepage show). A mode "
+             "costs above zero by more than two standard errors, which `fuze mode` and fuze.trade/run show). A mode "
              "change is refused while anything is open in the current "
              "mode; close it first with flatten. The API key is typed by the user with `fuze keys testnet` (or "
              "mainnet), hidden, kept in the OS keyring or a private file; never ask for it, never accept it in a "
