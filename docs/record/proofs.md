@@ -18,14 +18,14 @@ The result:
 - a record cannot be removed or inserted without breaking the chain;
 - the stamp proves the record existed at that time.
 
-The Advanced view on fuze.trade says whether every record since the start is chained and stamped, and shows a warning if
-not.
+**All the data** on [fuze.trade/account](https://fuze.trade/account) says whether every record since the start is
+chained and stamped, and shows a warning if not.
 
 ## How to check a call or a trade
 
 1. Find its fingerprint: for a call, `proof.open.proof` or `proof.end.proof` in `https://fuze.trade/v1/record` (see
    [Balance and test periods](balance.md)); for a trade of our previous account, the **Proof** column of
-   **Closed trades** in the Advanced view on [fuze.trade](https://fuze.trade).
+   **Closed trades**, under **All the data** on [fuze.trade/account](https://fuze.trade/account#a-trades).
 2. Download the record, `https://fuze.trade/proof/<fingerprint>.json`, and its stamp, the same address ending in
    `.json.ots`.
 3. Drop both files on [opentimestamps.org](https://opentimestamps.org/). It shows the Bitcoin block that confirms the

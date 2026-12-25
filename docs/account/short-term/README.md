@@ -7,8 +7,8 @@ loss. The pages follow one call from start to finish.
 
 1. **A trigger.** A 5-minute candle closes on unusually high volume. See [What triggers a look](trigger.md).
 2. **A question.** A snapshot of the market goes to the decider: our own algorithm (the AI, Claude Opus, decided until
-   11 December 2026 and is paused). Both answer the same question in the same form: long, short or skip, and how sure.
-   See [What the AI is shown and asked](ai.md) and [Our own algorithm](algorithm.md).
+   11 December 2026 and is paused). Both answer the same question in the same form: long, short or skip, with a
+   confidence. See [What the AI is shown and asked](ai.md) and [Our own algorithm](algorithm.md).
 3. **One decides.** Which one makes the calls is a switch. See [Who decides](who-decides.md).
 4. **A call with a bracket.** When the answer is long or short and the coin has no open call, a call opens at Lighter's
    mid price, with a take profit and stop loss fixed from that price and an end in time. See [The bracket](bracket.md).

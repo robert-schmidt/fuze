@@ -42,7 +42,10 @@ The agent acts when:
   changed),
 - the moving stop of a position it holds at horizon 1 reaches its next step (section 5): it places that pair again,
 - it has just started (the first valid message),
-- your position no longer matches what it last set (something closed it, for example its stop loss), or
+- your position no longer matches what it last set (something closed it, for example its stop loss),
+- a short-term position has had no take profit and stop loss confirmed on the exchange for 5 seconds: it places them
+  again, or closes the position when its call is over, on the same revision, and tries again every 60 seconds until it
+  is done, or
 - your limits changed (`fuze limits`, or your AI tool's `lower_limits`): on its next step, within seconds, on the same
   revision, it cuts what you hold to a lowered cap, every coin in proportion, even by less than the smallest change
   below (the exchange's own smallest order still applies). A raised cap never grows what you hold: it leaves more
@@ -286,6 +289,9 @@ loses $10 if the call ends 15% from your entry, and it is closed when the slow c
   with a call on every coin. With several pairs resting, it reads each coin's orders less often (with six pairs, each
   every 30 seconds). A take profit or stop loss that fills is still seen within 5 seconds, because the position moves;
   what can go unseen for up to 30 seconds is an order that went without a fill (cancelled or expired on the exchange).
+  When the agent sees that a position's take profit and stop loss are gone, also because you cancelled them in Lighter's
+  app, it takes that call as over: it closes what is left of the position with a reduce-only market order and does not
+  open that call again.
   When a busy minute reaches 45 requests, reads wait; orders never do.
 - The take profit, the stop loss and the emergency stop trigger on Lighter's mark price, not on the last trade. Lighter
   calls the mark price "the fair price of a perpetual contract" and builds it from its own order book, an index of spot

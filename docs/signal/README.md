@@ -26,7 +26,7 @@ Separately, the agent reports its trades and results to our server, as multiples
 
 ## The confidence
 
-Each call carries a confidence from 0.50 to 1: how sure our algorithm was when it last made the call. Your agent sizes
+Each call carries a confidence from 0.50 to 1, a number that sets the size of an entry. Your agent sizes
 from it: an entry at 0.60 or more is twice an entry at 0.50, at the same risk per trade. Since 18 December 2026 every
 call, slow calls included, carries 0.50: nothing in our tests ranks one call above another, so an entry risks exactly
 your risk per trade.

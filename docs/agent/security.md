@@ -27,10 +27,10 @@ version of the repository's `SECURITY.md`.
 ## Where the protection ends
 
 **The typed confirmations and the rehearsal lock protect against the MCP tools, non-interactive callers and mistakes.**
-Raising a limit, resuming, unflattening, changing the mode, entering a key and the rehearsal all refuse when input is
-not a terminal and ask you to type a word (`RAISE`, `RESUME`, `UNFLATTEN`, `REAL MONEY`, `yes`), and the MCP server has
-no route to them at all. A hand-written rehearsal record does not unlock mainnet: Lighter testnet must confirm its
-orders.
+Resuming, unflattening, changing the mode, entering a key and the rehearsal all refuse when input is not a terminal and
+ask you to type a word (`RESUME`, `UNFLATTEN`, `RAISE`, `REAL MONEY`, `yes`). Raising a limit asks for `RAISE`, typed at
+a terminal or given as `--confirm RAISE` on the command line. The MCP server has no route to any of them. A hand-written
+rehearsal record does not unlock mainnet: Lighter testnet must confirm its orders.
 
 **They are not a barrier against a program that already runs as you.** Your AI coding tool, when you let it run
 commands, is such a program. It can do whatever you can: drive a pseudo-terminal that types `RAISE` for it (a one-line

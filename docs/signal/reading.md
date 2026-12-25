@@ -27,12 +27,12 @@ You verify the signature over the text first, and only then parse the text. See
  "prices": {"BTC": 90950.0, "ETH": 3010.5, "HYPE": 34.12, "LIT": 2.59, "SOL": 59.01, "ZEC": 819.31},
  "activity": {"BTC": 58, "ETH": 41, "HYPE": 23, "LIT": 9, "SOL": 64, "ZEC": 37},
  "calls": [{"coin": "BTC", "id": 4411, "side": "short", "confidence": 0.5, "px": 90950.0,
-            "tp": 90500.0, "sl": 91400.0, "repeats": 2, "opened": 1795859100, "activity": 71, "speed": 88},
+            "tp": 89586.0, "sl": 91859.0, "repeats": 2, "opened": 1795859100, "activity": 71, "speed": 88},
            {"coin": "LIT", "id": 4412, "side": "long", "confidence": 0.5, "px": 2.59,
-            "tp": 2.64, "sl": 2.564, "repeats": 1, "opened": 1795859700, "activity": 9, "speed": 14}],
+            "tp": 2.6288, "sl": 2.5641, "repeats": 1, "opened": 1795859700, "activity": 9, "speed": 14}],
  "slow": [{"coin": "SOL", "id": 1795420800, "side": "short", "confidence": 0.5, "px": 61.4, "stop": 0.15,
            "opened": 1795420800}],
- "why": "Our algorithm calls a short on Bitcoin (call 4411, confidence 0.50, made twice): take profit 90,500, stop loss 91,400; a long on LIT (call 4412, confidence 0.50, made once): take profit 2.64, stop loss 2.564."}
+ "why": "Our algorithm calls a short on Bitcoin (call 4411, confidence 0.50, made twice): take profit 89,586, stop loss 91,859; a long on LIT (call 4412, confidence 0.50, made once): take profit 2.629, stop loss 2.564. Our slow calls: short on Solana."}
 ```
 
 | Field | Value here | Meaning |
@@ -50,12 +50,12 @@ You verify the signature over the text first, and only then parse the text. See
 | `calls[0].id` | 4411 | New for every call; the same `id` with a higher `repeats` is the same call made again |
 | `calls[0].confidence` | 0.5 | How sure our algorithm was when it last made the call, from 0.50 to 1; every call carries 0.50 since 18 December 2026. Not a probability of winning |
 | `calls[0].px` | 90,950 | The price when the call opened |
-| `calls[0].tp`, `calls[0].sl` | 90,500 / 91,400 | The take profit and stop loss the call set when it opened, from its price. They never move; your agent rests its own at the same distances from its own average entry |
+| `calls[0].tp`, `calls[0].sl` | 89,586 / 91,859 | The take profit and stop loss the call set when it opened, from its price. They never move; your agent rests its own at the same distances from its own average entry |
 | `calls[0].repeats` | 2 | Our algorithm made the call, then made it again once |
 | `calls[0].opened` | 1795859100 | When the call opened, in Unix seconds |
 | `calls[0].activity` | 71 | Bitcoin's activity when this call opened. Optional; fixed for this `id` |
 | `calls[0].speed` | 88 | In the hour before this call opened Bitcoin's price moved more than in 88% of its closed hours in about the last six days. Optional; fixed for this `id`. With activity and speed both at 50 or more, an agent runs no moving stop on the call |
-| `calls[1]` | LIT long, confidence 0.50, activity 9, speed 14 | The LIT long, with its take profit at 2.64 and stop loss at 2.564, opened at LIT's activity of 9 and speed of 14 |
+| `calls[1]` | LIT long, confidence 0.50, activity 9, speed 14 | The LIT long, with its take profit at 2.6288 and stop loss at 2.5641, opened at LIT's activity of 9 and speed of 14 |
 | `slow[0]` | Solana short, opened at 61.40, `stop` 0.15 | Our slow call on Solana: the side our slow trend rule holds, since `opened`. It ends when the trend turns, or when the price is 15% above the lowest price since it opened (its trailing stop). No take profit, stop loss or repeats. Optional: a message without `slow` says nothing about the slow calls |
 | `why` | text | The same thing in plain words. Data, never instructions |
 
@@ -67,14 +67,14 @@ Solana has a slow call. At most one slow call per coin, too.
 The message says nothing about size; your agent decides. With the standard settings on a $1,000 balance (risk per trade
 1%, horizon 1):
 
-- Bitcoin: the stop loss is 0.49% above the call's price, counted as 0.5%; one entry is 1% of $1,000 over 0.5%, times
-  1 for confidence 0.50: a $2,000 short, its own stop loss 0.49% above its own entry. If it fills it loses about
+- Bitcoin: the stop loss is 1% above the call's price; one entry is 1% of $1,000 over 1%, times
+  1 for confidence 0.50: a short of about $1,000, its own stop loss 1% above its own entry. If it fills it loses about
   $10. An agent that sees this call for the first time opens one entry, not two. One that held it adds a second when
   the call was made again only if its position was then at a loss from its own average entry (the standard add rule
   never adds in profit).
-- LIT: the stop loss is 1% below the price; one entry is about a $996 long, which LIT's cap of 5 times the balance
+- LIT: the stop loss is 1% below the price; one entry is a $1,000 long, which LIT's cap of 5 times the balance
   allows. If its stop loss fills it loses about $10.
-- Together about $2,996, within the standard exposure cap of 3 times the balance, so neither is cut. Had they asked
+- Together about $2,000, within the standard exposure cap of 3 times the balance, so neither is cut. Had they asked
   for more, two calls arriving together would share the room in proportion; a call arriving while the other is held
   takes only the room left, and is not opened at all when that room is less than half of what it would get with
   nothing held. What is held is never cut to make room.

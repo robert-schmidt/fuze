@@ -62,12 +62,12 @@ calls:
  "prices": {"BTC": 90850.0, "ETH": 3010.5, "HYPE": 34.12, "LIT": 2.59, "SOL": 59.01, "ZEC": 819.31},
  "activity": {"BTC": 58, "ETH": 41, "HYPE": 23, "LIT": 9, "SOL": 64, "ZEC": 37},
  "calls": [{"coin": "BTC", "id": 4411, "side": "short", "confidence": 0.5, "px": 90950.0,
-            "tp": 90500.0, "sl": 91400.0, "repeats": 2, "opened": 1795859100, "activity": 71, "speed": 88},
+            "tp": 89586.0, "sl": 91859.0, "repeats": 2, "opened": 1795859100, "activity": 71, "speed": 88},
            {"coin": "LIT", "id": 4412, "side": "long", "confidence": 0.5, "px": 2.59,
-            "tp": 2.64, "sl": 2.564, "repeats": 1, "opened": 1795859700, "activity": 9, "speed": 14}],
+            "tp": 2.6288, "sl": 2.5641, "repeats": 1, "opened": 1795859700, "activity": 9, "speed": 14}],
  "slow": [{"coin": "SOL", "id": 1795420800, "side": "short", "confidence": 0.5, "px": 61.4, "stop": 0.15,
            "opened": 1795420800}],
- "why": "Our algorithm calls a short on Bitcoin (call 4411, confidence 0.50, made twice): take profit 90,500, stop loss 91,400; a long on LIT (call 4412, confidence 0.50, made once): take profit 2.64, stop loss 2.564."}
+ "why": "Our algorithm calls a short on Bitcoin (call 4411, confidence 0.50, made twice): take profit 89,586, stop loss 91,859; a long on LIT (call 4412, confidence 0.50, made once): take profit 2.629, stop loss 2.564. Our slow calls: short on Solana."}
 ```
 
 | Field | Meaning |
@@ -84,7 +84,7 @@ calls:
 | `calls[i].coin` | the coin's symbol, one that has a price in `prices` |
 | `calls[i].id` | a whole number, new for every call. The same `id` with a higher `repeats` is the same call made again |
 | `calls[i].side` | `long` or `short` |
-| `calls[i].confidence` | from 0.5 to 1: how sure our algorithm was when it last made the call. Since 18 December 2026 every call carries 0.5. It is not a probability of winning |
+| `calls[i].confidence` | from 0.5 to 1: a number that sets the size of an entry. Since 18 December 2026 every call carries 0.5. It is not a probability of winning |
 | `calls[i].px` | the price when the call opened. Fixed for its `id` |
 | `calls[i].tp`, `calls[i].sl` | the take profit and stop loss the call set when it opened, as prices measured from `px`. Fixed for its `id`: they never move. An agent rests its own at the same distances from its own average entry |
 | `calls[i].repeats` | how many times our algorithm has made the call: 1 when it opens, one more each time it makes the same call again while it is open |
@@ -101,7 +101,8 @@ calls:
 | `slow[i].opened` | unix seconds, when the slow call opened |
 | `why` | the same thing in plain words |
 
-A call opens when our algorithm calls a side on a coin that has no open call, at Lighter's mid price then (`px`). Its
+A call opens when our algorithm calls a side on a coin that has no open call, at Lighter's mid price then (`px`). It is
+not opened when another coin opened a call on the same side less than 15 minutes earlier: one bet per call. Its
 take profit and stop loss are set from `px` and fixed for its whole life: take profit 150 bps and stop loss 100 bps
 from `px`, the stop never more than 1% away; a burst (a call against the slow trend) has its stop loss at 0.8 of that
 distance. Each later call on the same side adds 1 to `repeats` and changes neither its levels nor its end. A call on
@@ -250,12 +251,13 @@ proportion. On Lighter the agent sets each market to that leverage, cross margin
 At horizon 1 the agent rests its own take profit and stop loss for the whole position at the call's distances from its
 own average entry, as the exchange shows it: `entry × tp / px` and `entry × sl / px`. After an add at a loss both move
 out with the average; after an add in profit (only with `add_from_bps` under 1,000) its stop loss is at least the new
-average entry. With `trail` on, the
-moving stop: once the position is 50 bps in profit from its own average entry its stop loss keeps 25 bps of profit,
-at 80 bps it keeps 50, then every 30 bps further it keeps 30 more, and it never moves back. A call whose
-`activity` and `speed` are both 50 or more has no moving stop: its take profit and stop loss stay at the call's
-distances. When the call does not carry one of the two, the moving stop runs. The agent places the pair again only when
-its levels change.
+average entry. With `trail` on, the moving stop: once the position is 50 bps in profit from its own average entry its
+stop loss keeps 25 bps of profit, at 80 bps it keeps 50, then every 30 bps further it keeps 30 more, and it never moves
+back. A call whose `activity` and `speed` are both 50 or more has no moving stop: its take profit and stop loss stay at
+the call's distances. When the call does not carry one of the two, the moving stop runs. A position held with no take
+profit and stop loss confirmed on the exchange is repaired without waiting for a new `rev`: once seen for 5 seconds, the
+pair is placed again, or the position is closed when its call is over there, and this is tried again every 60 seconds
+until it is done. Otherwise the agent places the pair again only after 14 days or when its levels change.
 
 At horizon 10 the agent reads `slow` in place of `calls`, by the same rules for coins it does not know or does not
 follow. A slow call on one of its coins that it does not hold is opened with one entry at the market, at any price
@@ -295,9 +297,10 @@ Anything that fails is dropped without acting. With no valid message for 60 s th
 | 2 | `/v2/signal`, `/v2/stream` (no longer served) | version 3 without Monero | agents 0.6.x |
 | 1 | `/v1/signal`, `/v1/stream` (no longer served) | Bitcoin and Ether only, one short-term trade | agents 0.4.x and 0.5.0 |
 
-Agents 0.14.0 to 0.15.1 read version 5 too. They do not read `slow`, and follow the calls as before at every
-horizon, so they keep working unchanged on the same signal. Agents 0.14.0 to 0.17.0 do not read a call's `speed`: with
-`trail` on they run the moving stop on every call. Agents before 0.19.0 do not know `ZEC` (Zcash, called since
+Agents 0.14.0 to 0.15.1 read version 5 too. They do not read `slow`, and follow the calls as before at every horizon, so
+they keep working unchanged on the same signal. Agents 0.14.0 to 0.17.0 do not read a call's `speed`: with `trail` on
+they run the moving stop on every call. An update to 0.19.0 keeps the coins a settings file already lists: Zcash is
+added with `fuze limits --coins all`, a raise you confirm. Agents before 0.19.0 do not know `ZEC` (Zcash, called since
 25 December 2026): they ignore it, say so once in the log and trade the other coins as before.
 
 Agent 0.14.0 refuses a message of versions 1 to 4 and says why: "a version 4 message: this agent reads version 5 of

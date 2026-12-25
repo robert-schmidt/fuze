@@ -10,13 +10,13 @@ A machine-learning model that learns from the account's own short-term triggers.
 
 - **The model**: LightGBM (gradient-boosted decision trees).
 - **When it learns**: it is retrained every night at 04:00 UTC.
-- **What it learns from**: the per-second recordings of the market around each trigger. About three weeks of them
-  exist so far.
+- **What it learns from**: the per-second recordings of the market around each trigger. They go back to
+  early November 2026.
 - **Where it runs**: in a container of its own, with no network access.
-- **When it starts answering**: not before it has 1,000 graded triggers to learn from. On 25 November 2026 it had 797,
-  so it makes no call yet.
-- **What it does then**: for each trigger, it logs its call next to the AI's and our algorithm's, and its calls are
-  graded the same way as theirs.
+- **When it starts answering**: once it has 1,000 graded triggers to learn from. On 25 December 2026 it had 2,059,
+  and it logs a call for each new Bitcoin trigger.
+- **What it does then**: for each trigger, it logs its call next to our algorithm's (and the AI's, until 11 December
+  2026), and its calls are graded the same way as theirs.
 - **What it cannot do**: trade. No code path lets it open, close or size a position, or change the signal.
 
 ### The promotion rule, and why it switches nothing on
@@ -56,7 +56,7 @@ keeps measuring the same question as live trades accumulate.
 
 | | Trades the account | Changes the signal | Is logged and graded |
 |---|---|---|---|
-| The decider (AI or algorithm) | Yes | Yes | Yes |
-| The other decider | A second practice wallet only | No | Yes |
-| The nightly model | No | No | Yes, once it has 1,000 graded triggers |
+| The decider (our algorithm) | No: its calls carry no money, and each agent, our account's included, trades them itself | Yes | Yes |
+| The other decider (the AI) | No: paused since 11 December 2026 | No | No |
+| The nightly model | No | No | Yes |
 | The stop observer | No | No | Yes |

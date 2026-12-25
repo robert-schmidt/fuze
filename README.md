@@ -286,7 +286,9 @@ where a key is stored. Links lead to [fuze.trade](https://fuze.trade) (our publi
    not more than 30 s in the future. Then every field is checked for type and range. Anything that fails is dropped.
    See [docs/PROTOCOL.md](docs/PROTOCOL.md).
 2. The agent acts when a call changes (a new revision: a call or a slow call opened, a call was made again, or one ended), when the moving stop
-   of a position reaches its next step, on the first message after it starts, when your position no longer matches what it last set, and when
+   of a position reaches its next step, on the first message after it starts, when your position no longer matches what it last set, when a
+   short-term position has had no take profit and stop loss confirmed on the exchange for 5 seconds (they are placed again, or the position is
+   closed if its call is over; tried again every 60 seconds), and when
    your limits change: `fuze limits` or the MCP tool `lower_limits` cut what you hold to a lowered cap within seconds,
    on the same revision, and a new risk per trade applies to the next entry. It never trades because the price moved:
    a size is fixed when each entry is taken.
@@ -451,7 +453,8 @@ virtualenv install, and when a one-line form does not find `fuze`. Ready-made fi
 ## What the confirmations protect against
 
 Typing `RAISE`, `REAL MONEY`, `RESUME` or `UNFLATTEN` at a terminal, the terminal check itself and the rehearsal lock
-stop three things: the MCP tools (which have no route to them at all), programs that run without a terminal, and
+stop three things: the MCP tools (which have no route to them at all), programs that run without a terminal (except a
+raise sent with `--confirm RAISE`), and
 mistakes. They are **not** a barrier against a program that already runs as you with shell access: such a program can
 fake a terminal and type the words, edit the files in `~/.fuze`, or change FUZE's own code, and it could equally read
 your API key. `AGENTS.md` tells coding agents not to, but that is a request, not a lock. The protection for money is

@@ -28,6 +28,7 @@ This page lists every `fuze` command with its options, as printed by `fuze --hel
 
 ```text
 fuze init [--risk-per-trade RISK_PER_TRADE] [--max-adds MAX_ADDS]
+          [--add-at-loss on|off] [--add-from-bps ADD_FROM_BPS] [--trail on|off]
           [--max-position-usd MAX_POSITION_USD] [--max-x MAX_X]
           [--max-balance-usd MAX_BALANCE_USD] [--daily-loss DAILY_LOSS]
           [--coins COINS] [--activity-min ACTIVITY_MIN]
@@ -84,6 +85,7 @@ that it reports its trades and results to the FUZE server, private or public (se
 
 ```text
 fuze limits [--risk-per-trade RISK_PER_TRADE] [--max-adds MAX_ADDS]
+            [--add-at-loss on|off] [--add-from-bps ADD_FROM_BPS] [--trail on|off]
             [--max-position-usd MAX_POSITION_USD] [--max-x MAX_X]
             [--max-balance-usd MAX_BALANCE_USD] [--daily-loss DAILY_LOSS]
             [--coins COINS] [--activity-min ACTIVITY_MIN]
@@ -133,7 +135,8 @@ there).
 
 ## fuze rehearse
 
-Opens the smallest Bitcoin position on Lighter testnet, places its take profit and stop loss, cancels them and closes
+Opens a small Bitcoin position on Lighter testnet (twice the smallest order), places the emergency stop for one half and
+a take profit and stop loss for the other, cancels them and closes
 it, confirming each step by reading the account, and records each order's transaction hash. Asks you to type `yes`
 first. See [The rehearsal and the mainnet lock](modes/rehearsal.md).
 

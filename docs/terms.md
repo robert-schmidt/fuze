@@ -12,7 +12,7 @@ This page defines the terms used in these docs, in alphabetical order.
 | Bracket | The take profit and stop loss set around a trade |
 | Burst | A call against the slow trend, made when the last 24 hours, the last hour and the last 15 minutes all moved its way. Its stop loss is at 0.8 of the usual distance, and it ends 60 minutes after it opened if it is losing then |
 | Call | What the signal publishes per coin: the side our algorithm calls (long or short), its confidence, the price it opened at, the take profit and stop loss it set then, and how many times it has been made (`repeats`). Never a size, nothing of any account. See also Slow call |
-| Confidence | A call's own measure of how sure it was, from 0.50 to 1. An agent's entry at 0.60 and above is twice its size at 0.50. Every call carries 0.50 since 18 December 2026 (0.55 before). Not a probability of winning |
+| Confidence | A number each call carries, from 0.50 to 1, that sets the size of an entry. An agent's entry at 0.60 and above is twice its size at 0.50. Every call carries 0.50 since 18 December 2026 (0.55 before). Not a probability of winning |
 | Candle | A summary of the price over a fixed period: open, high, low, close and volume |
 | Cross margin | All positions share one margin pool, the whole balance |
 | Drawdown | A fall from a previous high in the balance |
@@ -40,9 +40,9 @@ This page defines the terms used in these docs, in alphabetical order.
 | Perpetual future (perp) | A futures contract with no expiry that tracks the coin's price |
 | Placebo | A deliberately meaningless version of a signal, used to check that a test result is not noise |
 | Proven call | One of our algorithm's calls, counted from 12 December 2026, whose opening and end are both time-stamped in a Bitcoin block (OpenTimestamps). Its result is the price's move from its price to its end, in its direction; it won when it ended above its price for a long, below it for a short. Mainnet stays locked until FUZE's proven calls have made money after costs by more than luck explains: over at least 500 of them, their average result after 2 bps a call for costs is above zero by more than two standard errors (until 18 December 2026 the lock asked for more than half won). Until 12 December 2026 the count was over our previous account's trades |
-| Rehearsal | The agent's testnet run that opens, protects and closes the smallest position, required before mainnet |
+| Rehearsal | The agent's testnet run that opens, protects and closes a small position, required before mainnet |
 | Reduce-only | An order that can only shrink a position, never open or grow one |
-| Revision (`rev`) | The signal's counter that rises only when a call opens, is made again, or ends, or the state changes |
+| Revision (`rev`) | The signal's counter that rises only when a call opens, is made again, or ends, when a slow call opens or ends, or when the state or source changes |
 | Risk per trade | Your agent's setting: how much of your balance one entry loses if its stop loss fills, at confidence 0.50 (standard 1%). The agent sizes every entry from it |
 | Scalp | A short-term trade with a take profit and a stop loss, held minutes to hours |
 | Shadow | Running alongside, logged and graded, without trading |

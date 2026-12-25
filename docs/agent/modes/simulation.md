@@ -15,7 +15,8 @@ This page explains the default mode: a simulated account on your computer, with 
 ## How it differs from real trading
 
 It is kinder than an exchange: fills are at the signal's price (a real order may get a worse one), there is no smallest
-order, no fee, no funding, and a stop never jumps past its price by more than the slippage. Use it to learn what the
+order, no fee, no funding, and a stop fills at the first price the agent sees past it, 0.01% worse, with no order book
+behind it. Use it to learn what the
 agent does, not to estimate what you would earn.
 
 ## Starting over

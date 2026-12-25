@@ -5,8 +5,8 @@ with `fuze limits`.
 
 ## The idea
 
-The signal carries no size. It gives, per coin, our algorithm's call if there is one: long or short, how sure it is
-(its confidence, from 0.50 to 1; every call carries 0.50 since 18 December 2026), the price it opened at and where its
+The signal carries no size. It gives, per coin, our algorithm's call if there is one: long or short, its
+confidence (from 0.50 to 1; every call carries 0.50 since 18 December 2026), the price it opened at and where its
 take profit and stop loss are from that price. A slow call, which your agent follows at horizon 10, gives instead how
 far its trailing stop follows the price. Your agent decides how much to put on it from your own settings, so an agent
 on $200 and an agent on $200,000 follow the same calls, each at its own size. Our own account is a public example: it
@@ -159,6 +159,6 @@ had a risk allowed. It loads unchanged and is read this way: a share of the bala
 of it (10% becomes 1%, 100% becomes 10%, kept between 0.1 and 10), since our entries risked about a tenth of the share
 that followed them at our stop; a fixed amount takes the standard 1%. The risk allowed is dropped: the agent now works
 out each entry's risk itself. A file from agent 0.13.x or earlier has no add rule or moving stop: they take the
-standard values (add at a loss or from +50 bps, moving stop on). A horizon of 2 to 9, saved by an agent before
+standard values (add only at a loss, moving stop on). A horizon of 2 to 9, saved by an agent before
 0.16.0, is read as 10: the agent then follows our slow calls (see [Limits: Horizon](limits.md#horizon)). `fuze limits`
 shows the result; check it once after updating.

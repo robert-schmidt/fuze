@@ -57,9 +57,9 @@ With the settings above, while our algorithm calls a Bitcoin short and a LIT lon
 
 ```text
 FUZE agent (simulated account, no real money). Ctrl+C to stop.
-... Protected BTC -0.003299 (call 4411): take profit 90500, stop loss 91400.
-... Protected LIT +115.830116 (call 4412): take profit 2.64, stop loss 2.564.
-... Following revision 57: the agent aims for BTC short $300 (call 4411, 0.15% of the balance at its stop loss), ETH none, HYPE none, LIT long $300 (call 4412, 0.3% of the balance at its stop loss), SOL none, ZEC none. Cut to your cap of $300 per position.
+... Protected BTC -0.003299 (call 4411): take profit 89577, stop loss 91849.8.
+... Protected LIT +115.830116 (call 4412): take profit 2.62906, stop loss 2.56436.
+... Following revision 57: the agent aims for BTC short $300 (call 4411, 0.3% of the balance at its stop loss), ETH none, HYPE none, LIT long $300 (call 4412, 0.3% of the balance at its stop loss), SOL none, ZEC none. Cut to your cap of $300 per position.
 ... Following revision 57; nothing to change.
 ```
 
@@ -80,7 +80,7 @@ Balance: $999.87
 Positions (what the agent aims for at your settings, and what you hold):
   BTC: the agent aims for short $300, you hold short $300
   LIT: the agent aims for long $300, you hold long $300
-Take profit and stop loss (each call held): BTC -0.00329852, take profit 90,500.00, stop loss 91,400.00, LIT +115.83, take profit 2.64, stop loss 2.56
+Take profit and stop loss (each call held): BTC -0.00329852, take profit 89,577.04, stop loss 91,849.81, LIT +115.83, take profit 2.63, stop loss 2.56
 Signal: revision 57, live; our own account trades practice money (paper). Why (data from the server): Our algorithm calls a short on Bitcoin (call 4411, confidence 0.50, made twice): ...
 Our calls: BTC short (call 4411, confidence 0.50, made 2 times), LIT long (call 4412, confidence 0.50, made once)
 Activity now (0 is a coin's quietest hour of its last six days, 100 its busiest): BTC 58, ETH 41, HYPE 23, LIT 9, SOL 64, ZEC 37. You allow 0 to 100.

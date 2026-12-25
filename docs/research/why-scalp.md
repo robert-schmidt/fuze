@@ -12,8 +12,8 @@ happens, including the losses.
 Three things make that worth doing even without an edge:
 
 1. **Practice money costs nothing.** A losing call or a loss on the practice account loses no one any money.
-2. **Live data that history does not have.** Order books, liquidations, the AI's live reasoning and every fill are only
-   recorded while the calls run. The tape and the side-by-side test need them running.
+2. **Live data that history does not have.** Order books, liquidations and every fill are only
+   recorded while the calls run, and the tape needs them running.
 3. **A working pipeline.** The same loop is what a future rule would run in, with the same signing, publishing and
    following. A rule that someday passes the tests can be measured live at once.
 

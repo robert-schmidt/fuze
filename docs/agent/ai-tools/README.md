@@ -78,7 +78,7 @@ that your AI tool runs on your machine. Through it the tool can read the agent's
 | Give you the address of the [local page](../local-page.md): say "open the FUZE page" | Change anything through that page: it only reads |
 | Pause the agent | Resume it |
 | Flatten (close everything and stay out) | Unflatten |
-| Lower your share, fixed amount, cap per position, exposure cap and daily loss stop; add a cap per position | Raise any limit, remove a cap, or switch between a share and a fixed amount |
+| Lower your risk per trade, adds per call, cap per position, exposure cap, balance ceiling and daily loss stop; add a cap per position or a balance ceiling; drop coins; narrow the activity allowed; make the add rule stricter; turn the moving stop on | Raise any limit, remove a cap, add a coin, or change the horizon |
 | Tell you which command to type | Change the mode, enter or read a key, change the signal server, or touch files outside your FUZE folder |
 
 A tricked AI tool can at worst make you safer through the MCP server. It cannot be tricked into raising risk through it.

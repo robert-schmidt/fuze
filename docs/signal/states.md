@@ -30,7 +30,7 @@ everything after that many minutes without a live signal (see [Limits and safety
 | Number | Rises when | Use it for |
 |---|---|---|
 | `seq` | Every signed message | Spotting gaps. It may restart if the signer is rebuilt |
-| `rev` | A call opens, adds, moves its take profit or stop loss, or closes, or the state changes | Deciding when to act |
+| `rev` | A call opens, is made again or ends, a slow call opens or ends, or the state or `source` changes | Deciding when to act |
 | `ts` | Every message | The replay guard: accept only a message newer than the newest accepted |
 
 A replayed message is at most 60 seconds old and never newer than one already accepted, so it cannot move a follower

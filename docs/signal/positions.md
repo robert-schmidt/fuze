@@ -12,7 +12,7 @@ up.
 ## A call is self-correcting
 
 We publish the **state** of each call: "our algorithm calls a short on Bitcoin, call 4411, confidence 0.50, at 90,950,
-take profit 90,500, stop loss 91,400, made twice". A follower compares that with what it holds and acts on the
+take profit 89,586, stop loss 91,859, made twice". A follower compares that with what it holds and acts on the
 difference: a call it does not hold is opened, a higher `repeats` may be an add (by its own add rule), a new call on
 the other side is a turn, a call that is gone is closed.
 If it starts late, reconnects or misses messages, the next message brings it to the same calls. A repeated message

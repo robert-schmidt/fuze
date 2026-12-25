@@ -575,7 +575,7 @@ This version changes how orders are sent: mainnet asks for a new testnet rehears
   coin left out is wanted at 0: what is held of it is closed and it is never opened. Raising the risk allowed or adding
   a coin asks you to type `RAISE` at a terminal; the MCP `lower_limits` tool can only lower the one and drop coins.
   `fuze init` asks both. `fuze status`, the MCP `status` tool, `fuze check` and the local page show them, and say each
-  skipped part in plain words. See [Limits](docs/agent/limits.md#risk-allowed).
+  skipped part in plain words. See [Limits](docs/agent/limits.md).
 - **A take profit and stop loss per coin.** Up to four short-term trades, each with its own pair on the exchange. Coins
   are handled one at a time (cancel that coin's old pair, trade it, place its new pair); an order that does not fill in
   full stops the step and the coins not reached keep their pairs. A pair that cannot be seen after placing closes that

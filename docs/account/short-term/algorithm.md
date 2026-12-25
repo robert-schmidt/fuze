@@ -40,4 +40,6 @@ down, it shorts: a rejected spike with the trend.
 - Not a discovery. On three years of history it loses after costs at Hyperliquid's fees (about -9 bps per dollar
   traded) and is close to zero at Lighter's costs (no trading fee on a standard account, only the spread). See [What the tests found](../../research/findings.md).
 - Not tuned. Filters get added only when a history test or the live scorecard shows they win, and none has.
-- Not secret logic hidden behind the words above: this table is the whole rule set.
+- Not secret logic hidden behind the words above: this table is how it answers. After an answer the
+  server opens no call while another coin opened one on the same side less than 15 minutes earlier, and a coin pauses
+  for a short time after a stop loss or three losing calls in a row.

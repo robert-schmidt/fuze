@@ -14,12 +14,12 @@ calendar, market mood, and a few daily flow readings. Apart from the economic ca
 
 | Source | What it is | Status |
 |---|---|---|
-| VIX (Cboe, 15-minute delayed) | Expected volatility of the S&P 500 | Shown to the AI |
+| VIX (Cboe, 15-minute delayed) | Expected volatility of the S&P 500 | Off since 18 December 2026; shown to the AI before |
 | US stock-market session | Whether US stocks are open, closed, or only futures trade | Shown to the AI |
 | Coinbase premium | Bitcoin's price on Coinbase against Binance, over the US session | Part of a daily flow label |
 | Bitcoin ETF net flows (from a public tracker, published under a CC BY 4.0 licence) | Money in and out of US Bitcoin ETFs | Part of a daily flow label |
 | Large option trades on Deribit | Block trades in Bitcoin options | Part of a daily flow label |
-| Polymarket | Odds on whether Bitcoin is up or down at the end of each 5-minute window | Logged every second for research |
+| Polymarket | Odds on whether Bitcoin is up or down at the end of each 5-minute window | Off since 18 December 2026; logged for research before |
 
 ## Why the flow label changes no trade
 

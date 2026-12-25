@@ -38,5 +38,5 @@ the $1,000 left under the exposure cap; a fourth would not be opened, and nothin
   [Reading a message](../signal/reading.md)).
 - An agent reports each position as a multiple of its balance (x) and its results in percent; our own account reports
   the same way (see [What your agent reports](../agent/sharing.md)).
-- The Advanced view on fuze.trade keeps the size, margin and leverage of our previous account's trades, until
-  12 December 2026.
+- **All the data** on [fuze.trade/account](https://fuze.trade/account) keeps the size, margin and leverage of our
+  previous account's trades, until 12 December 2026.

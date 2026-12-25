@@ -181,7 +181,7 @@ check all three.
 ## 6. Rehearse, then follow on testnet
 
 ```sh
-fuze rehearse          # testnet: open the smallest Bitcoin position, place its take profit and stop loss,
+fuze rehearse          # testnet: open a small Bitcoin position, place the emergency stop, a take profit and a stop loss,
                        # cancel them, close it; every step confirmed by reading the account
 fuze mode testnet      # the agent must be stopped and nothing open in simulation; type RAISE
 fuze unflatten         # only if you flattened simulation before switching (type UNFLATTEN)

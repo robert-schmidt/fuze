@@ -14,7 +14,7 @@ Hyperliquid is a decentralised futures exchange. It is the account's main source
 | Trades and mark price | Every trade, and the price used for margin and stop losses | Prices, flow, stale-data checks |
 | Funding and premium | The hourly payment between longs and shorts, and the gap between the perpetual and its spot index | Context in the snapshot |
 | Open interest | The value of all open positions | Context in the snapshot |
-| Ether and Solana candles | Recent moves of other coins | Telling a market-wide move from Bitcoin's own |
+| Candles of two other coins (Ether and Solana for Bitcoin; Bitcoin and Ether or Solana for the others) | Recent moves of other coins | Telling a market-wide move from the coin's own |
 | S&P 500 and Nasdaq-100 perpetuals | Index perpetuals that trade around the clock | Macro context, and a check for sudden stock-market shocks |
 
 ## Lighter

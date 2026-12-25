@@ -116,10 +116,13 @@ limit how many new agents one address can add, and never writes it to disk.
 | Who sees the reports | FUZE only | Anyone, on the site |
 | Counts in the combined figures on the homepage | Yes, as one of many: counts and middle values only | Yes |
 | Listed in the FUZE Fellowship | No | Yes, at `https://fuze.trade/fellowship/<id>` |
-| Shown about this agent | Nothing | Your handle, the mode, the settings above, how long the agent has been running, its result in percent, its last trades (in simulation, each with its proof: below), and on Lighter its account number after `fuze share prove` |
+| Shown about this agent | Nothing | Your handle, the mode, the agent's version, the settings above, how long the agent has been running, what it is doing now (following, paused and so on), each position it holds as a multiple of your balance, its result in percent, its last trades (in simulation, each with its proof: below), and on Lighter its account number after `fuze share prove` |
 | Handle and account number kept by the server | No: going private removes them | Yes |
 
-A public agent's page shows what the reports say, nothing more. Others can see your handle next to your result, and,
+A public agent's page shows what the reports say, nothing more. The one exception is ten test agents of our own: we name
+them ("FUZE test 1: low risk" to "FUZE test 10: slow calls"), say that we run them and give them no profile link. They
+run the same public agent on practice money and count in the combined figures. In the public answers (`/v1/fellows`)
+`test` is such a name or null, and `tests` is how many there are. Others can see your handle next to your result, and,
 once you prove it, your Lighter account number, which opens that account's public page on Lighter's explorer.
 
 ## Simulation trades are time-stamped on Bitcoin

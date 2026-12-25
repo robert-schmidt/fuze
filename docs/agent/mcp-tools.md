@@ -43,33 +43,32 @@ The agent's state: whether it is running, the folder it reads, mode in words, yo
 link (testnet and mainnet), whether API keys are "set" or "missing", balance and positions, and per coin **what the
 agent aims for and what you hold, in dollars** (`positions_usd`, `positions_in_words`), with the smallest change the
 agent makes and a note when a difference is under it; the calls your horizon follows as the signal carries them
-(`calls`: at horizon 1 our short-term calls with coin, id, side, confidence, entries, entry, take profit, stop loss; at
-horizon 10 our slow calls with coin, id, side, confidence, entry and trailing stop), which ones in words
-(`calls_followed`), and each call it skips and why (a call opened at an activity
-outside your range, a stop loss too far from the price, an add past your adds per call, too little room left under
-your caps beside what you hold, a coin not among your coins, a coin the exchange does not list, a coin held by an agent
-before 0.16.0 at a horizon above 1 until its own take profit or stop loss); your limits,
-`risk_per_trade`, `max_adds`, `horizon`, `coins`, `activity_min` and `activity_max`, each coin's activity score as the
-signal carries it (`activity`; a coin whose activity it does not carry is left out), and `waiting`: a plain sentence for
-each call waiting for its price (your short-term wait); your sizing in words with the worked example and your horizon, the
-pause and flatten flags, and the agent's last reason. It adds a REAL MONEY warning in mainnet. `sharing` says
-`private` or `public` and `reporting` says in one line where the reports go ([What your agent reports](sharing.md));
-no tool changes them: the user does, with `fuze share` in a terminal.
+(`calls`: at horizon 1 our short-term calls with coin, id, side, confidence, price, take profit, stop loss and repeats;
+at horizon 10 our slow calls with coin, id, side, confidence, price and trailing stop), which ones in words
+(`calls_followed`), and each call it skips and why (a call opened at an activity outside your range, a stop loss too far
+from the price, an add past your adds per call, too little room left under your caps beside what you hold, a coin not
+among your coins, a coin the exchange does not list, a coin held by an agent before 0.16.0 at a horizon above 1 until
+its own take profit or stop loss); your limits, `risk_per_trade`, `max_adds`, `horizon`, `coins`, `activity_min` and
+`activity_max`, each coin's activity score as the signal carries it (`activity`; a coin whose activity it does not carry
+is left out), and `waiting`: a plain sentence for each call waiting for its price (your short-term wait); your sizing in
+words with the worked example and your horizon, the pause and flatten flags, and the agent's last reason. It adds a REAL
+MONEY warning in mainnet. `sharing` says `private` or `public` and `reporting` says in one line where the reports go
+([What your agent reports](sharing.md)); no tool changes them: the user does, with `fuze share` in a terminal.
 
 ```text
 status()
 -> {"mode": "simulation", "mode_in_words": "simulation (a simulated account, no money)",
-    "account": {"balance": 1000.04, "positions": {"BTC": -0.02199}, "brackets": {"BTC": 4411}},
+    "account": {"balance": 1000.04, "positions": {"BTC": -0.011001}, "brackets": {"BTC": 4411}},
     "risk_per_trade": 1.0, "max_adds": 3, "horizon": 1, "coins": ["BTC", "ETH", "HYPE", "LIT", "SOL", "ZEC"],
     "add_at_loss": true, "add_from_bps": 50.0, "trail": true,
     "activity_min": 30, "activity_max": 100,
     "activity": {"BTC": 12, "ETH": 41, "HYPE": 23, "LIT": 9, "SOL": 64, "ZEC": 37},
     "calls": [{"coin": "BTC", "id": 4411, "side": "short", "confidence": 0.5, "px": 90950.0,
-               "tp": 90500.0, "sl": 91400.0, "repeats": 1, "opened": 1795859100, "activity": 71}],
+               "tp": 89586.0, "sl": 91859.0, "repeats": 1, "opened": 1795859100, "activity": 71}],
     "calls_followed": "our short-term calls",
     "waiting": [],
     "reason": "Following revision 5; nothing to change.", "running": true,
-    "positions_in_words": ["BTC: the agent aims for short $2,000, you hold short $2,000"],
+    "positions_in_words": ["BTC: the agent aims for short $1,001, you hold short $1,001"],
     "flags": {"pause": false, "flatten": false},
     "api_key": {"testnet": "missing", "mainnet": "missing"},
     "sizing": ["Risk per trade: 1%. An entry loses about 1% of your balance if its stop loss fills, ...", ...]}
@@ -88,7 +87,7 @@ signal()
 -> {"signal": {"v": 5, "rev": 57, "state": "live", "source": "paper",
                "prices": {"BTC": 90950.0, "ETH": 3010.5, ...},
                "calls": [{"coin": "BTC", "id": 4411, "side": "short", "confidence": 0.5, "px": 90950.0,
-                          "tp": 90500.0, "sl": 91400.0, "repeats": 1, "opened": 1795859100}],
+                          "tp": 89586.0, "sl": 91859.0, "repeats": 1, "opened": 1795859100}],
                "slow": [{"coin": "SOL", "id": 1795420800, "side": "short", "confidence": 0.5, "px": 61.4,
                          "stop": 0.15, "repeats": 1, "opened": 1795420800}],
                "why": "Our algorithm calls a short on Bitcoin (call 4411, confidence 0.50, made once): ..."},

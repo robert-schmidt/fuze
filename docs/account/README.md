@@ -18,7 +18,8 @@ On each busy 5-minute candle our algorithm answers long, short or skip for that 
 [The short-term calls](short-term/README.md)). Since 12 December 2026 the server keeps its calls, with no money:
 
 - **Open.** A call opens when our algorithm calls a side on a coin that has no open call, at Lighter's mid price then
-  (the call's price, `px`). Its take profit and stop loss are set from that price and fixed for its whole life: take
+  (the call's price, `px`). It is not opened when another coin opened a call on the same side less than 15 minutes
+  earlier: one bet per call. Its take profit and stop loss are set from that price and fixed for its whole life: take
   profit 150 bps and stop loss 100 bps away, the stop never more than 1%. A burst, a call against the slow trend, has
   its stop loss at 0.8 of that distance. See [The bracket](short-term/bracket.md).
 - **Repeat.** Each later call on the same side adds 1 to the call's `repeats`, and changes neither its levels nor its

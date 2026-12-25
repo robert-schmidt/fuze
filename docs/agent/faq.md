@@ -44,11 +44,11 @@ at 0.60 or more). When our algorithm makes a call again, your
 agent adds one entry if its position is at a loss from its own average entry (never in profit, the standard), up to your
 adds per call (standard 3, so at most 4 entries). See [Sizing](sizing.md).
 
-**What is the confidence?**
-Each call carries one, from 0.50 to 1: how sure our algorithm was when it last made the call. Your agent sizes a
-surer call larger: an entry at 0.60 or more is twice an entry at 0.50. Since 18 December 2026 every call carries 0.50
-(it was 0.55): nothing in our tests ranks one call above another, so an entry risks exactly your risk per trade. It is
-our call's own measure, not a probability of winning; nothing we measured says how likely a trade is to win.
+**What is the confidence?** Each call carries one, a number from 0.50 to 1 that sets the size of an entry. Your agent
+sizes a call with a higher one larger: an entry at 0.60 or more is twice an entry at 0.50. Since 18 December 2026 every
+call carries 0.50 (it was 0.55): nothing in our tests ranks one call above another, so an entry risks exactly your risk
+per trade. It is our call's own measure, not a probability of winning; nothing we measured says how likely a trade is to
+win.
 
 **What happens when the calls turn from short to long?**
 A call is never reversed: while a short call is open, a long answer on that coin is ignored. Once it has ended, the next
