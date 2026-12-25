@@ -1127,7 +1127,8 @@ def _sizing_args(p) -> None:
                         "between; 1000 never adds in profit")
     p.add_argument("--trail", metavar="on|off",
                    help="on (standard) or off: the moving stop. Once a position is 50 bps in profit from its own "
-                        "average entry its stop loss keeps 25 bps, at 80 it keeps 50, then 30 more every 30 bps")
+                        "average entry its stop loss keeps 25 bps, at 80 it keeps 50, then 30 more every 30 bps; "
+                        "not on a call opened in a busy, fast market (its activity and speed both 50 or more)")
     p.add_argument("--max-position-usd", dest="max_position_usd",
                    help='largest position on one coin in dollars, or "off"')
     p.add_argument("--max-x", dest="max_x", type=float, help="most you hold across coins, times your balance")

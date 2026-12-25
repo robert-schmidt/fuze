@@ -29,6 +29,7 @@ DEFAULTS = {
     # in profit lost, adds at a loss were about even; "loss adds only" passed its pre-registered test; 50 before 0.15.0)
     # The moving stop (follow.own_levels): once a position held at horizon 1 is 50 bps in profit from its own average
     # entry its stop loss keeps 25 bps of profit, at 80 it keeps 50, then 30 more every 30 bps; it never moves back.
+    # Not on a call opened in a busy, fast market (follow.fast, 0.18.0).
     "trail": True,
     "max_position_usd": None,
     "max_x": 3.0,

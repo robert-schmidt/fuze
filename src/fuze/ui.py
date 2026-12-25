@@ -154,6 +154,7 @@ def _signal(sig, slow: bool = False) -> dict | None:
                        ("long", "short") else None, "confidence": _num(k.get("confidence")),
                        "repeats": score(k.get("repeats")), "open_px": _num(k.get("px")), "tp": _num(k.get("tp")),
                        "sl": _num(k.get("sl")), "id": score(k.get("id")), "activity": score(k.get("activity")),
+                       "speed": score(k.get("speed")),
                        "opened": _num(k.get("opened")), **({"stop": _num(k.get("stop"))} if slow else {})}
                       for k in calls]}
 
@@ -173,7 +174,7 @@ def _verdict(k: dict, cfg: dict, state: str, fresh: bool, held: dict, mine: dict
              rows: list, tol, absent, px: dict, passed: dict) -> dict:
     """What the agent does with one of our calls, checked in the order follow.decide checks it, in its words:
     {"do": "held" | "skipped" | "closed" | "off" | "waiting" | "", "why": plain words}."""
-    from fuze.follow import call_problem, outside
+    from fuze.follow import call_problem, fast, outside
     c, name, cid = k["coin"], k["name"], k["id"]
     cur, slow = mine.get(c) or {}, "stop" in k  # slow: one of our slow calls (a horizon above 1)
     if held.get(c) and cur.get("id") == cid and slow:
@@ -185,7 +186,10 @@ def _verdict(k: dict, cfg: dict, state: str, fresh: bool, held: dict, mine: dict
                                                     if h > 1 else " at horizon 1, under its own take profit and stop "
                                                                   "loss from its own average entry: it adds by your "
                                                                   "add rule when the call repeats, and closes when "
-                                                                  "the call ends.")}
+                                                                  "the call ends."
+                                                                  + (" No moving stop: the call opened in a busy, "
+                                                                     "fast market." if cfg["trail"] and fast(k)
+                                                                     else ""))}
     if c not in cfg["coins"]:
         return {"do": "skipped", "why": f"does not follow it: {name} is not among your coins."}
     if c in absent:

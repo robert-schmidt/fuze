@@ -27,7 +27,7 @@ four entries, about four times what one entry loses at its stop.
 ## Worked example
 
 Our account with the standard settings on $1,000. A short call opens at 60,000, confidence 0.50, take profit 59,100,
-stop loss 60,600:
+stop loss 60,600, in a calm market (in a busy, fast one the moving stop does not run):
 
 | Step | Price | Entries | Position | Average entry | Its stop loss | Its take profit |
 |---|---|---|---|---|---|---|

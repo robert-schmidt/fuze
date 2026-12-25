@@ -187,7 +187,8 @@ def trail_words(cfg) -> str:
                 + (" (at least that entry after an add in profit)." if cfg["add_from_bps"] < ADD_NEVER else "."))
     return ("Moving stop: on. Once a position is 50 bps in profit from its own average entry, its stop loss keeps "
             "25 bps of profit; at 80 bps it keeps 50; then every 30 bps further it keeps 30 more. It never moves "
-            "back. Horizon 1 only.")
+            "back. A call opened in a busy, fast market (its activity and speed both 50 or more) has none: it keeps its "
+            "take profit and stop loss. Horizon 1 only.")
 
 
 def activity_words(cfg) -> str:

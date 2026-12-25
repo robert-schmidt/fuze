@@ -44,6 +44,14 @@ are optional: the server leaves them out when it does not know the value.
 
 The activity score says how busy a market is. It does not say how likely a trade is to win; nothing we measured does.
 
+## The speed score
+
+Each call also carries a speed score from 0 to 100: how far its coin's price moved in the hour before the call opened,
+against its own last six days. 0 means that hour moved less than every one of those hours, 100 more than every one. An
+agent runs no moving stop on a call that opened with its activity and its speed both at 50 or more (see
+[How following works](../agent/following.md#5-take-profit-stop-loss-and-your-horizon)). The field is optional too, and
+like activity it does not say how likely a trade is to win.
+
 ## Where to read it
 
 | Address | Returns |

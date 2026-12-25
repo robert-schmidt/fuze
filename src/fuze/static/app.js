@@ -63,6 +63,7 @@ function out(href, text) { return h("a", {href, target: "_blank", rel: "noopener
 const TIPS = {
   conf: "How sure our algorithm is of this call, from 0.50 to 1. Your agent sizes each entry from it: at 0.50 an entry loses your risk per trade if its stop loss fills, at 0.60 or more twice that. It does not say a win is likely.",
   act: "How busy the coin's market is against its own last six days: 0 is its quietest hour, 100 its busiest. A call keeps the score its coin had when it opened, and your agent opens the call only when that score is inside your activity allowed. It says nothing about how likely a win is.",
+  speed: "How far the coin's price moved in the hour before the call, its high over its low, against its own last six days: 0 is its calmest hour, 100 its fastest. A call that opened with both its activity and its speed at 50 or more gets no moving stop: it keeps its take profit and stop loss. It says nothing about how likely a win is.",
   repeats: "How many times our algorithm has made this call: 1 when it opened, one more each time it made the same call again while it was open. When it rises, your agent adds one entry to its own position by your add rule: at a loss, or from your profit level, up to your adds per call, at horizon 1 only.",
   callpx: "The price at which our algorithm made this call. A short-term call's take profit and stop loss were set from it when it opened and never move; your agent rests its own at the same distances from its own average entry. A slow call has neither: it ends when the price comes back its trailing stop's distance from its best price.",
   entry: "The average price of all your agent's entries in this position, as the exchange shows it. At horizon 1 its take profit and stop loss are measured from it.",
@@ -80,7 +81,7 @@ const TIPS = {
   risk: "How much of your balance one entry loses over the call's stop distance: this much at confidence 0.50, twice at 0.60 or more. Your agent sizes every entry from it. A change applies to the next entry.",
   adds: "When our algorithm makes a call again while your agent holds it at horizon 1, your agent may add one entry, sized the same way, up to this many per call, by your add rule. 0: it never adds.",
   addrule: "When an add is allowed: at a loss (if adding at a loss is on), or once the position is at least this far in profit from its own average entry. In between, nothing is added. At 1,000 bps (the standard) nothing is added in profit. Our account's rule: only at a loss, never in profit.",
-  trail: "The moving stop. Once a position is 50 bps in profit from its own average entry, its stop loss keeps 25 bps of profit; at 80 bps it keeps 50; then every 30 bps further it keeps 30 more. It never moves back. Our account runs it.",
+  trail: "The moving stop. Once a position is 50 bps in profit from its own average entry, its stop loss keeps 25 bps of profit; at 80 bps it keeps 50; then every 30 bps further it keeps 30 more. It never moves back. A call opened in a busy, fast market (its activity and speed both 50 or more) has no moving stop: it keeps its take profit and stop loss, so it wins less often and its wins are larger. Our account runs it.",
   coins: "The coins your agent follows. A call on any other coin is not opened, and what is held of it is closed.",
   actrange: "The activity scores at which your agent opens a call. Outside them it opens nothing on that coin; what it holds is kept and still closes with the signal. 0 to 100: at any activity.",
   cap: "The largest position on any one coin, in dollars. A bigger one is cut to it at once.",
@@ -204,7 +205,7 @@ function position(d, p, box) {
   if (num(p.tp) && num(p.sl)) card.append(rail(d, p, box));
   const cap = h("p", {className: "cap"});
   if (num(p.tp) && num(p.sl)) cap.append(h("b", {text: !p.protected ? "Its take profit and stop loss are not shown on the exchange right now." : live ? "Its take profit and stop loss rest on the exchange." : d.agent.running ? "Its take profit and stop loss are set in the simulated account." : "Its take profit and stop loss are set in the simulated account, which checks them only while your agent runs."}),
-    H === 1 ? " Its own levels, at the call's distances from your average entry: your add rule and moving stop move them, and it closes when the call ends." : ` Its own levels, placed by an agent before 0.16.0 at horizon ${H}: held until one of them fills, whatever the call does.`);
+    H === 1 ? " Its own levels, at the call's distances from your average entry: your add rule moves them, and so does your moving stop unless the call opened in a busy, fast market; it closes when the call ends." : ` Its own levels, placed by an agent before 0.16.0 at horizon ${H}: held until one of them fills, whatever the call does.`);
   else cap.append(h("b", {text: "No take profit or stop loss of its own"}), num(p.stop) ? ": the emergency stop covers it." : ".", p.slow ? " It follows our slow call and closes when that call ends." : null);
   card.append(cap);
   return card;
@@ -260,7 +261,7 @@ function signal(d) {
   lastRev = s ? s.rev : null;
 }
 
-function call(d, k) {                   // a slow call (num(k.stop)) has no repeats, activity, take profit or stop loss
+function call(d, k) {                   // a slow call (num(k.stop)) has no repeats, activity, speed, take profit or stop loss
   const v = k.agent || {do: "", why: ""}, opened = num(k.opened) ? `opened ${ago(d.now - k.opened)}` : "", slow = num(k.stop);
   return h("div", {className: `call ${k.side || ""}`},
     h("h3", null, h("span", {className: k.side === "short" ? "s" : "l", text: k.side === "short" ? "Short" : "Long"}), ` ${k.name}`, h("small", {text: [`${slow ? "slow call" : "call"} ${k.id}`, opened].filter(Boolean).join(" · ")})),
@@ -268,6 +269,7 @@ function call(d, k) {                   // a slow call (num(k.stop)) has no repe
       cell("Confidence", "conf", num(k.confidence) ? k.confidence.toFixed(2) : "–"),
       slow ? null : cell("Repeats", "repeats", num(k.repeats) ? String(k.repeats) : "–"),
       slow ? null : cell("Activity", "act", num(k.activity) ? String(k.activity) : "not known", "when it opened"),
+      slow ? null : cell("Speed", "speed", num(k.speed) ? String(k.speed) : "not known", "when it opened"),
       cell("Call price", "callpx", px(k.open_px), num(k.px) ? `price now ${px(k.px)}` : ""),
       slow ? cell("Trailing stop", "trailstop", `${+(k.stop * 100).toFixed(1)}%`, "behind its best price") : cell("Take profit", "calltpsl", px(k.tp), away(k.tp, k.px)),
       slow ? null : cell("Stop loss", "calltpsl", px(k.sl), away(k.sl, k.px))),
@@ -281,7 +283,7 @@ function settings(d) {
     ["Risk per trade", "risk", `${L.risk_per_trade}% of the balance at the stop loss`, `${+(2 * L.risk_per_trade).toFixed(2)}% at confidence 0.60 or more`],
     ["Adds per call", "adds", L.max_adds ? `up to ${L.max_adds}` : "none: never adds", L.horizon > 1 ? "followed at horizon 1 only" : ""],
     ["Add when", "addrule", L.add_from_bps >= 1000 ? (L.add_at_loss ? "only at a loss, never in profit" : "never") : L.add_at_loss ? `at a loss, or from +${L.add_from_bps} bps` : `from +${L.add_from_bps} bps, never at a loss`, L.add_from_bps >= 1000 ? "from your own average entry" : "from your own average entry; nothing in between"],
-    ["Moving stop", "trail", L.trail ? "on" : "off", L.trail ? "50 bps in profit keeps 25, 80 keeps 50, then 30 more every 30" : "the stop loss stays where it was set"],
+    ["Moving stop", "trail", L.trail ? "on" : "off", L.trail ? "50 bps in profit keeps 25, 80 keeps 50, then 30 more every 30; not on calls opened in a busy, fast market" : "the stop loss stays where it was set"],
     ["Horizon", "horizon", V.horizon, L.horizon > 1 ? "one entry on each, under the emergency stop, closed when the call ends" : "each under the call's take profit and stop loss, from your own average entry"],
     ["Coins", "coins", V.coins, ""],
     ["Activity allowed", "actrange", any ? "any (0 to 100)" : `${L.activity_min} to ${L.activity_max}`, L.horizon > 1 ? "followed at horizon 1 only" : ""],

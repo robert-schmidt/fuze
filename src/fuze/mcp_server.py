@@ -58,7 +58,8 @@ DOCS = {
                  "own average entry; in between it adds nothing. After an add in profit (only if add_from_bps is set under 1,000) "
                  "the stop loss is at least the new average entry; after an add at a loss both move out with the average. The moving stop (trail, "
                  "standard on): once 50 bps in profit its stop keeps 25, at 80 keeps 50, then 30 more every 30 bps, "
-                 "never back. It closes when the call ends. A call on the other side of a coin it "
+                 "never back; a call opened in a busy, fast market (its activity and speed both 50 or more) has no "
+                 "moving stop and keeps its take profit and stop loss. It closes when the call ends. A call on the other side of a coin it "
                  "holds turns the position: the take profit and stop loss are cancelled, the position closed with a "
                  "reduce-only order, then the new side opened. The user's horizon, 1 (scalper) or 10 (slow), set with "
                  "`fuze limits --horizon 1` or `10`: at 1 the agent follows our short-term calls as above. At 10 it "
@@ -89,7 +90,7 @@ DOCS = {
               "it again, at horizon 1 only; 0 never adds. add_at_loss (true or false, standard true) and "
               "add_from_bps (0 to 1,000, standard 1,000: never in profit): an add goes in at a loss, or once the position is "
               "that far in profit from its own average entry; nothing in between. trail (true or false, standard true): the "
-              "moving stop. These standards are our own account's rules. The caps (see the limits topic) then bound "
+              "moving stop, on every call except one opened in a busy, fast market. These standards are our own account's rules. The caps (see the limits topic) then bound "
               "what is opened and added.",
     "limits": "max_position_usd (none, or 10 to 1,000,000): the largest position on one coin, in dollars. max_x (0.1 "
               "to 25): the most you hold across coins, as a multiple of your real balance, in both modes. "

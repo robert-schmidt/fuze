@@ -98,8 +98,8 @@ def clean(msg: dict) -> dict | None:
 
     A call: one per coin, for a coin that has a price; its side; confidence from 0.5 to 1; the price it opened at,
     its take profit and stop loss as prices, the take profit on the winning side of that price and the stop loss on
-    the losing side; repeats, a whole number from 1 to MAX_REPEATS; when it opened; optionally the activity its coin
-    had then.
+    the losing side; repeats, a whole number from 1 to MAX_REPEATS; when it opened; optionally the activity and
+    the speed its coin had then.
 
     A slow call (`slow`, an optional list; None here when the message has none): one per coin, for a coin that has a
     price; its id, side and confidence; the price it opened at; `stop`, how far behind its best price since then it
@@ -137,11 +137,11 @@ def clean(msg: dict) -> dict | None:
         s = 1 if k["side"] == "long" else -1
         if (k["tp"] - k["px"]) * s <= 0 or (k["px"] - k["sl"]) * s <= 0:  # take profit and stop loss on their sides
             return None
-        if "activity" in k and not _score(k["activity"]):  # optional: its coin's activity when the call opened
+        if not all(_score(k[f]) for f in ("activity", "speed") if f in k):  # optional: its coin's when the call opened
             return None
         out.append({"coin": k["coin"], "id": k["id"], "side": k["side"], "confidence": float(k["confidence"]),
                     "px": float(k["px"]), "tp": float(k["tp"]), "sl": float(k["sl"]), "repeats": k["repeats"],
-                    "opened": float(k["opened"]), **({"activity": k["activity"]} if "activity" in k else {})})
+                    "opened": float(k["opened"]), **{f: k[f] for f in ("activity", "speed") if f in k}})
     slow = msg.get("slow")  # optional (agent 0.16.0): our slow calls; without the key they are not known
     if slow is not None:
         if not isinstance(slow, list) or len(slow) > MAX_COINS:

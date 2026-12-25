@@ -354,6 +354,55 @@ def test_the_moving_stop_climbs_with_the_price_on_the_same_revision_and_never_ba
     assert off.brackets["BTC"]["sl"] == 60420.0
 
 
+UP = {"BTC": 59500.0, "ETH": 2000.0}  # 83 bps in profit for the usual short: the ladder keeps 50
+
+
+@pytest.mark.parametrize("scores,moved", [
+    ({"activity": 50, "speed": 50}, False), ({"activity": 100, "speed": 88}, False),
+    ({"activity": 49, "speed": 100}, True), ({"activity": 100, "speed": 49}, True),
+    ({"activity": 90}, True), ({"speed": 90}, True), ({}, True), ({"activity": 0, "speed": 0}, True)])
+def test_a_call_opened_in_a_busy_fast_market_has_no_moving_stop(scores, moved):
+    k = call(**scores)
+    d = run(sig(call=k))
+    assert d.brackets["BTC"]["sl"] == 60420.0 and d.brackets["BTC"]["tp"] == 59400.0  # the same pair either way
+    assert ("No moving stop on the Bitcoin call 7: it opened in a busy, fast market" in d.reason) is not moved
+    pos, m = {"BTC": d.targets["BTC"]}, placed(d)
+    d = run(sig(seq=2, prices=UP, call=k), pos=pos, brackets={"BTC": 7}, memory=m, entries=AT)
+    assert d.act is moved
+    if moved:
+        assert d.brackets["BTC"]["sl"] == pytest.approx(59700.0)
+    d = run(sig(call=k), cfg={"trail": False})
+    d = run(sig(seq=2, rev=2, prices=UP, call=k), pos=pos, brackets={"BTC": 7}, memory=placed(d), entries=AT,
+            cfg={"trail": False})
+    assert d.brackets["BTC"]["sl"] == 60420.0 and "moving stop" not in d.reason.lower()  # off: nothing to explain
+
+
+def test_a_fast_call_adds_at_a_loss_like_any_other():
+    up, res = {"BTC": 60200.0, "ETH": 2000.0}, []
+    for k in (call(activity=71, speed=88), call(activity=71, speed=12)):
+        d = run(sig(call=k), cfg=WIDE)
+        res.append(run(sig(seq=2, rev=2, prices=up, call={**k, "repeats": 2}), pos={"BTC": d.targets["BTC"]},
+                       brackets={"BTC": 7}, memory=placed(d), entries=AT, cfg=WIDE))
+    assert res[0].memory["calls"]["BTC"]["adds"] == 1 and res[0].targets == res[1].targets
+    assert res[0].brackets == res[1].brackets
+
+
+def test_a_stop_already_moved_stays_when_the_agent_learns_the_call_is_fast():
+    """An agent updated while it holds a call: before 0.18.0 it did not read the speed and ran the ladder."""
+    pos, br, m = held_on()
+    d = run(sig(seq=2, prices=UP), pos=pos, brackets=br, memory=m, entries=AT)
+    assert d.memory["calls"]["BTC"]["stop"] == pytest.approx(59700.0)
+    k, m = call(activity=71, speed=88), placed(d)
+    for i, btc in enumerate((59500.0, 59650.0, 59410.0)):  # at 98 bps in profit too, past nothing: it stays
+        d = run(sig(seq=3 + i, prices={"BTC": btc, "ETH": 2000.0}, call=k), pos=pos, brackets=br, memory=m, entries=AT)
+        assert not d.act
+        m = {**m, **d.memory}
+    d = run(sig(seq=9, rev=2, prices={"BTC": 59410.0, "ETH": 2000.0}, call={**k, "repeats": 2}), pos=pos, brackets=br,
+            memory=m, entries=AT, cfg={"add_from_bps": 1000.0})
+    assert d.act and d.brackets["BTC"]["sl"] == pytest.approx(59700.0)  # never back, no further
+    assert "No moving stop on the Bitcoin call 7" in d.reason and "its stop loss now in profit" in d.reason
+
+
 def test_a_held_call_is_not_closed_by_the_price_passing_the_calls_own_stop():
     """Its own pair rests where the agent placed it; the call's end closes it at horizon 1."""
     pos, br, m = held_on()

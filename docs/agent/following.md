@@ -25,8 +25,8 @@ Every message is checked in this order; anything that fails is dropped without a
 5. Every field has the right type and a sane range: coin names of 1 to 20 letters and digits (at most 32 coins), each
    price above 0, known states, at most one call per coin and only on a coin that has a price, a side of long or short,
    a confidence from 0.50 to 1, made from 1 to 1,000 times, the take profit on the winning side of the call's price and
-   the stop loss on its losing side, and no call at all when the state is flat or offline. An activity score, on a coin or on a call, is optional; when it is there it
-   must be a whole number from 0 to 100. The slow calls are optional too; when they are there, at most one per coin,
+   the stop loss on its losing side, and no call at all when the state is flat or offline. An activity
+   score, on a coin or on a call, and a call's speed score are optional; when one is there it must be a whole number from 0 to 100. The slow calls are optional too; when they are there, at most one per coin,
    each with a side, a confidence from 0.50 to 1, the price it opened at and a trailing stop from 1% to 50%. One
    malformed coin or slow call drops the whole message. The full list is in
    [the protocol](../PROTOCOL.md#rules).
@@ -166,6 +166,12 @@ follows our short-term calls, 10 (slow) follows our slow calls. It is set at `fu
   - **The moving stop** (`--trail`, standard on): once your position is 50 bps in profit from its own average entry,
     its stop loss keeps 25 bps of profit; at 80 bps it keeps 50; then every 30 bps further it keeps 30 more (110 keeps
     80, 140 keeps 110). It never moves back. "Bitcoin: the moving stop sets the stop loss at 59,700."
+  - **No moving stop in a busy, fast market.** A call that opened while its coin's activity and speed were both 50 or
+    more keeps its take profit and stop loss, and the moving stop does not run on it: "No moving stop on the Bitcoin
+    call 4411: it opened in a busy, fast market (activity 71, speed 88, both 50 or more)." Both scores are fixed when
+    the call opens, so this never changes while the call is open. If the signal does not carry one of them, the moving
+    stop runs. An agent updated while it holds such a call keeps a stop it had already moved. What this costs and gains
+    is in [The bracket](../account/short-term/bracket.md#each-agents-own-bracket).
 - **Horizon 10, slow.** The agent follows our slow calls, not the short-term ones: the side our slow trend rule holds
   on a coin, for days to weeks (see [The slow trend and our slow calls](../account/trend.md)). When a slow call is live
   on one of your coins and the agent holds nothing there, it opens one entry at the market, also in the middle of a
@@ -241,8 +247,8 @@ What it does not do:
 
 You follow with the standard settings on a $1,000 balance: risk per trade 1%, adds per call 3, adds only at a loss,
 moving stop on, horizon 1. The signal shows a Bitcoin short, call 4411, confidence 0.50, made once, at 60,000
-with its stop loss at 60,600, 1% above. Your agent opens one entry: 1% of $1,000 over a 1% stop is a $1,000 Bitcoin
-short. It fills at 60,000, so its stop loss rests at 60,600 and its take profit
+with its stop loss at 60,600, 1% above, opened in a calm hour (speed 31). Your agent opens one entry: 1% of $1,000
+over a 1% stop is a $1,000 Bitcoin short. It fills at 60,000, so its stop loss rests at 60,600 and its take profit
 at the call's distance below 60,000. If the stop loss fills it loses $10, 1% of the balance.
 
 The price falls to 59,640, 60 bps in profit: the moving stop sets the stop loss at 59,850, keeping 25 bps. Our

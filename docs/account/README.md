@@ -36,7 +36,7 @@ the short-term calls. See [The slow trend and our slow calls](trend.md).
 
 ## Our account, the public example
 
-Our own account runs the standard FUZE agent, version 0.17.0, with exactly the standard settings, on practice money:
+Our own account runs the standard FUZE agent, version 0.18.0, with exactly the standard settings, on practice money:
 $1,000 simulated from 12 December 2026, at the signal's prices. It reads the signal from fuze.trade like anyone else,
 and its trades are reported and time-stamped like any agent's (see [What your agent reports](../agent/sharing.md) and
 [Proof of results](../record/proofs.md#an-agents-simulation-trades)).
@@ -46,7 +46,7 @@ and its trades are reported and time-stamped like any agent's (see [What your ag
 | Risk per trade | 1% of the balance |
 | Adds per call | up to 3, so at most 4 entries |
 | Add rule | only at a loss from its own average entry, never in profit |
-| Moving stop | on |
+| Moving stop | on, except on a call opened in a busy, fast market |
 | Exposure cap | 3 times the balance |
 | Daily loss stop | 10% of the balance in a UTC day |
 | Horizon | 1, the scalper: our short-term calls |

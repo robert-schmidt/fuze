@@ -62,9 +62,9 @@ calls:
  "prices": {"BTC": 90850.0, "ETH": 3010.5, "HYPE": 34.12, "LIT": 2.59, "SOL": 59.01},
  "activity": {"BTC": 58, "ETH": 41, "HYPE": 23, "LIT": 9, "SOL": 64},
  "calls": [{"coin": "BTC", "id": 4411, "side": "short", "confidence": 0.5, "px": 90950.0,
-            "tp": 90500.0, "sl": 91400.0, "repeats": 2, "opened": 1795859100, "activity": 71},
+            "tp": 90500.0, "sl": 91400.0, "repeats": 2, "opened": 1795859100, "activity": 71, "speed": 88},
            {"coin": "LIT", "id": 4412, "side": "long", "confidence": 0.5, "px": 2.59,
-            "tp": 2.64, "sl": 2.564, "repeats": 1, "opened": 1795859700, "activity": 9}],
+            "tp": 2.64, "sl": 2.564, "repeats": 1, "opened": 1795859700, "activity": 9, "speed": 14}],
  "slow": [{"coin": "SOL", "id": 1795420800, "side": "short", "confidence": 0.5, "px": 61.4, "stop": 0.15,
            "opened": 1795420800}],
  "why": "Our algorithm calls a short on Bitcoin (call 4411, confidence 0.50, made twice): take profit 90,500, stop loss 91,400; a long on LIT (call 4412, confidence 0.50, made once): take profit 2.64, stop loss 2.564."}
@@ -90,6 +90,7 @@ calls:
 | `calls[i].repeats` | how many times our algorithm has made the call: 1 when it opens, one more each time it makes the same call again while it is open |
 | `calls[i].opened` | unix seconds, when the call opened |
 | `calls[i].activity` | optional: the activity its coin had when the call opened, fixed for its `id`. Left out when the server does not know it |
+| `calls[i].speed` | optional, since agent 0.18.0: a whole number from 0 to 100, how far the coin's price moved in the hour before the call opened, against its own last six days (see [What the speed score means](#what-the-speed-score-means)). Fixed for its `id`. Left out when the server does not know it. An agent before 0.18.0 does not read it |
 | `slow` | optional, since 18 December 2026: our slow calls open now, a list, possibly empty, at most one per coin (see [Slow calls](#slow-calls)). Only in a `live` message. An agent before 0.16.0 does not read it |
 | `slow[i].coin` | the coin's symbol, one that has a price in `prices` |
 | `slow[i].id` | a whole number, new for every slow call of a coin |
@@ -145,8 +146,8 @@ An agent refuses a message that breaks any of these, as it refuses a message wit
   to 100.
 - `calls`: a list of at most 32, **at most one per coin**, each coin present in `prices`. Each call has `id` (a whole
   number), `side` (`long` or `short`), `confidence` (from 0.5 to 1), `px`, `tp` and `sl` (prices, by the same rule as
-  `prices`), `repeats` (a whole number from 1 to 1,000) and `opened` (a finite number from 0); `activity` is optional
-  and, when present, a whole number from 0 to 100.
+  `prices`), `repeats` (a whole number from 1 to 1,000) and `opened` (a finite number from 0); `activity` and `speed` are
+  optional and, when present, whole numbers from 0 to 100.
 - A call's take profit is on its winning side of `px` and its stop loss on its losing side: on a long `sl < px < tp`,
   on a short `tp < px < sl`.
 - `slow`: optional; a list of at most 32, **at most one per coin**, each coin present in `prices`. Each slow call has
@@ -189,9 +190,24 @@ coin's futures market.
 does.** Nothing we measured says that trading in busy hours or in quiet hours does better. Choosing when the agent
 opens is the user's choice.
 
+## What the speed score means
+
+How far a coin's price moved in the hour before a call opened, compared with its own last six days. Exactly: the share,
+in percent, of the coin's closed hours in about the last six days (its hourly candles) whose range, the high over the
+low, was smaller than that of its last hour, the twelve five-minute slots before the current one. It is measured on the
+same market and against the same hours as the activity score, with the same calculation for every coin.
+
+- 0 means that hour moved less than every one of those hours; 100 means it moved more than every one.
+- Only a call carries it, as it was when the call opened, fixed for its `id`: made again, the call keeps it.
+- The server leaves the field out when it does not know the value: a coin with under three days of hourly history, a
+  measurement more than 15 minutes old, or a call that opened before the score existed.
+
+An agent uses it together with the call's activity for one thing: a call that opened with both at 50 or more, in a busy,
+fast market, gets no moving stop. Like activity, it does not say how likely a trade is to win.
+
 ## How an agent uses it
 
-This is how agent 0.17.0 uses it. Everything about the follower's money is decided in the agent, from its own settings:
+This is how agent 0.18.0 uses it. Everything about the follower's money is decided in the agent, from its own settings:
 `risk_per_trade` (0.1 to 10, in percent of its balance, standard 1), `max_adds` (0 to 10, standard 3, so at most 4 entries), the add rule
 (`add_at_loss`, standard on, and `add_from_bps`, 0 to 1,000, standard 1,000: never in profit), the moving stop (`trail`, standard on),
 `horizon` (1, the scalper, follows `calls`; 10, slow, follows `slow`; standard 1; a 2 to 9 saved by an earlier agent
@@ -236,8 +252,10 @@ own average entry, as the exchange shows it: `entry × tp / px` and `entry × sl
 out with the average; after an add in profit (only with `add_from_bps` under 1,000) its stop loss is at least the new
 average entry. With `trail` on, the
 moving stop: once the position is 50 bps in profit from its own average entry its stop loss keeps 25 bps of profit,
-at 80 bps it keeps 50, then every 30 bps further it keeps 30 more, and it never moves back. The agent places the pair
-again only when its levels change.
+at 80 bps it keeps 50, then every 30 bps further it keeps 30 more, and it never moves back. A call whose
+`activity` and `speed` are both 50 or more has no moving stop: its take profit and stop loss stay at the call's
+distances. When the call does not carry one of the two, the moving stop runs. The agent places the pair again only when
+its levels change.
 
 At horizon 10 the agent reads `slow` in place of `calls`, by the same rules for coins it does not know or does not
 follow. A slow call on one of its coins that it does not hold is opened with one entry at the market, at any price
@@ -278,7 +296,8 @@ Anything that fails is dropped without acting. With no valid message for 60 s th
 | 1 | `/v1/signal`, `/v1/stream` (no longer served) | Bitcoin and Ether only, one short-term trade | agents 0.4.x and 0.5.0 |
 
 Agents 0.14.0 to 0.15.1 read version 5 too. They do not read `slow`, and follow the calls as before at every
-horizon, so they keep working unchanged on the same signal.
+horizon, so they keep working unchanged on the same signal. Agents 0.14.0 to 0.17.0 do not read a call's `speed`: with
+`trail` on they run the moving stop on every call.
 
 Agent 0.14.0 refuses a message of versions 1 to 4 and says why: "a version 4 message: this agent reads version 5 of
 the signal (/v5/signal)". An agent before 0.14.0 gets no message of its version (the old paths answer 404): it holds

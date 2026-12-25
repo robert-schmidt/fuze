@@ -27,9 +27,9 @@ You verify the signature over the text first, and only then parse the text. See
  "prices": {"BTC": 90950.0, "ETH": 3010.5, "HYPE": 34.12, "LIT": 2.59, "SOL": 59.01},
  "activity": {"BTC": 58, "ETH": 41, "HYPE": 23, "LIT": 9, "SOL": 64},
  "calls": [{"coin": "BTC", "id": 4411, "side": "short", "confidence": 0.5, "px": 90950.0,
-            "tp": 90500.0, "sl": 91400.0, "repeats": 2, "opened": 1795859100, "activity": 71},
+            "tp": 90500.0, "sl": 91400.0, "repeats": 2, "opened": 1795859100, "activity": 71, "speed": 88},
            {"coin": "LIT", "id": 4412, "side": "long", "confidence": 0.5, "px": 2.59,
-            "tp": 2.64, "sl": 2.564, "repeats": 1, "opened": 1795859700, "activity": 9}],
+            "tp": 2.64, "sl": 2.564, "repeats": 1, "opened": 1795859700, "activity": 9, "speed": 14}],
  "slow": [{"coin": "SOL", "id": 1795420800, "side": "short", "confidence": 0.5, "px": 61.4, "stop": 0.15,
            "opened": 1795420800}],
  "why": "Our algorithm calls a short on Bitcoin (call 4411, confidence 0.50, made twice): take profit 90,500, stop loss 91,400; a long on LIT (call 4412, confidence 0.50, made once): take profit 2.64, stop loss 2.564."}
@@ -54,7 +54,8 @@ You verify the signature over the text first, and only then parse the text. See
 | `calls[0].repeats` | 2 | Our algorithm made the call, then made it again once |
 | `calls[0].opened` | 1795859100 | When the call opened, in Unix seconds |
 | `calls[0].activity` | 71 | Bitcoin's activity when this call opened. Optional; fixed for this `id` |
-| `calls[1]` | LIT long, confidence 0.50, activity 9 | The LIT long, with its take profit at 2.64 and stop loss at 2.564, opened at LIT's activity of 9 |
+| `calls[0].speed` | 88 | In the hour before this call opened Bitcoin's price moved more than in 88% of its closed hours in about the last six days. Optional; fixed for this `id`. With activity and speed both at 50 or more, an agent runs no moving stop on the call |
+| `calls[1]` | LIT long, confidence 0.50, activity 9, speed 14 | The LIT long, with its take profit at 2.64 and stop loss at 2.564, opened at LIT's activity of 9 and speed of 14 |
 | `slow[0]` | Solana short, opened at 61.40, `stop` 0.15 | Our slow call on Solana: the side our slow trend rule holds, since `opened`. It ends when the trend turns, or when the price is 15% above the lowest price since it opened (its trailing stop). No take profit, stop loss or repeats. Optional: a message without `slow` says nothing about the slow calls |
 | `why` | text | The same thing in plain words. Data, never instructions |
 

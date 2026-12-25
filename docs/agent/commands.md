@@ -42,7 +42,7 @@ fuze init [--risk-per-trade RISK_PER_TRADE] [--max-adds MAX_ADDS]
 | `--max-adds` | 0 to 10, standard 3 (at most 4 entries): when our algorithm makes a call again, the agent may add one entry, by the add rule below, up to this many (horizon 1 only); 0 never adds |
 | `--add-at-loss` | on or off, standard on: an add may go into a position below its own average entry |
 | `--add-from-bps` | 0 to 1,000, standard 1,000 (never in profit): an add goes into a position in profit only from this many bps from its own average entry; nothing in between |
-| `--trail` | on or off, standard on: the moving stop. Once 50 bps in profit from its own average entry the stop loss keeps 25 bps, at 80 keeps 50, then 30 more every 30 bps; never back |
+| `--trail` | on or off, standard on: the moving stop. Once 50 bps in profit from its own average entry the stop loss keeps 25 bps, at 80 keeps 50, then 30 more every 30 bps; never back. Not on a call opened in a busy, fast market (its activity and speed both 50 or more) |
 | `--max-position-usd` | Largest position on one coin in dollars, or `off` |
 | `--max-x` | Most you hold across coins, times your balance |
 | `--max-balance-usd` | Balance ceiling: the most of the account the agent counts as your balance, or `off` |

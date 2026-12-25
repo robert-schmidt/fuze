@@ -34,7 +34,7 @@ def mainnet_home(now: float | None = None, pid: int | None = None, key_file: boo
            "prices": {"BTC": 58520.0, "ETH": 1642.4, "HYPE": 34.12, "LIT": 2.59, "SOL": 59.01},
            "activity": {"BTC": 63, "ETH": 48, "HYPE": 12, "LIT": 31},  # SOL's activity: not known
            "calls": [{"coin": "BTC", "id": 796, "side": "short", "confidence": 0.58, "repeats": 2, "px": 58911.0,
-                      "tp": 58029.0, "sl": 59180.0, "opened": now - 3 * 3600, "activity": 71},
+                      "tp": 58029.0, "sl": 59180.0, "opened": now - 3 * 3600, "activity": 71, "speed": 88},
                      {"coin": "ETH", "id": 795, "side": "long", "confidence": 0.51, "repeats": 1, "px": 1630.1,
                       "tp": 1660.0, "sl": 1615.0, "opened": now - 2 * 3600, "activity": 48},
                      {"coin": "HYPE", "id": 797, "side": "short", "confidence": 0.52, "repeats": 1, "px": 34.12,

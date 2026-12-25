@@ -131,7 +131,8 @@ mainnet comes from the running agent or from `fuze rehearse` that the user start
 - Scalper or slow is the user's `horizon`, 1 or 10 (standard 1; a 2 to 9 saved by an agent before 0.16.0 counts as
   10). At 1 the agent follows FUZE's short-term calls: it holds each call under its own take profit and stop loss at
   the call's distances from the user's own average entry, adds by the add rule when the call is made again, moves its
-  stop by the moving stop (`trail`), turns when the call turns and closes when it ends. At 10 it follows FUZE's slow
+  stop by the moving stop (`trail`; not on a call opened in a busy, fast market, its `activity` and `speed` both 50 or
+  more), turns when the call turns and closes when it ends. At 10 it follows FUZE's slow
   calls instead (the side FUZE's slow trend rule holds on a coin, for days to weeks): one entry each, sized from the
   risk per trade on the call's 15% trailing stop, under no take profit or stop loss of its own (the emergency stop, 20%
   from the price, rests for it), never added to, closed when the call ends. A slow position is held for days and has

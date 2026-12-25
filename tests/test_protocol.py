@@ -142,6 +142,8 @@ MALFORMED = [
     _mut(["calls", 0, "px"], 59000.0),  # a price outside its own take profit and stop loss
     _mut(["calls", 0, "side"], "long"),  # a long's take profit is above its price
     _mut(["calls", 0, "activity"], 101), _mut(["calls", 0, "activity"], 50.0), _mut(["calls", 0, "activity"], None),
+    _mut(["calls", 0, "speed"], 101), _mut(["calls", 0, "speed"], 50.0), _mut(["calls", 0, "speed"], None),
+    _mut(["calls", 0, "speed"], True), _mut(["calls", 0, "speed"], -1),
     *[_drop(f) for f in ("coin", "id", "side", "confidence", "px", "tp", "sl", "repeats", "opened")],
     payload(calls=[CALL, call(id=8)]),  # at most one call per coin
     payload(state="flat"),  # flat and offline carry no call
@@ -170,6 +172,12 @@ def test_a_long_call_the_confidence_and_the_repeats_ranges():
         assert clean(payload(call=call(repeats=n)))["calls"][0]["repeats"] == n
     k = clean(payload(call=call(px=60100, tp=59400, sl=60420)))["calls"][0]  # whole numbers as prices: read as floats
     assert (k["px"], k["tp"], k["sl"]) == (60100.0, 59400.0, 60420.0) and isinstance(k["px"], float)
+
+
+def test_a_call_may_carry_the_activity_and_speed_it_opened_at():
+    for extra in ({}, {"activity": 71}, {"speed": 0}, {"activity": 71, "speed": 100}):
+        k = clean(payload(call=call(**extra)))["calls"][0]
+        assert {f: k[f] for f in ("activity", "speed") if f in k} == extra
 
 
 def test_five_coins_with_a_call_each(tmp_path, signer):

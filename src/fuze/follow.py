@@ -16,7 +16,8 @@ here, from the user's settings alone (followed(), decide()); the standard settin
   average entry, as the exchange shows it. After an add in profit the stop loss is at least that new average entry;
   after an add at a loss both move out with the average. With `trail` on, the stop climbs our ladder once the
   position is far enough in profit from its own entry (lock_bps: 50 bps keeps 25, 80 keeps 50, then every 30 bps 30
-  more) and never moves back. The pair is placed again only when one of its levels changes.
+  more) and never moves back. A call opened in a busy, fast market (fast()) has no moving stop: it keeps its take
+  profit and stop loss. The pair is placed again only when one of its levels changes.
 - add: when our algorithm repeats the call (`repeats` rises), one more entry, sized the same way at that moment, if
   the position has fewer than `max_adds` adds and is at a loss (with `add_at_loss`) or at least `add_from_bps` in
   profit from its own average entry; in between nothing is added (add_problem). Horizon 1 only.
@@ -66,6 +67,10 @@ SCALP_SL_MAX = 0.015  # a call whose stop loss is further than 1.5% from its pri
 # bps of profit the stop loss then keeps); past the last rung, every LADDER_STEP bps further it keeps LADDER_STEP more
 LADDER = ((50.0, 25.0), (80.0, 50.0))
 LADDER_STEP = 30.0
+# No moving stop on a call opened while its coin's activity and speed were both this high (0.18.0, fast()): there the
+# ladder closed the big winners early. A pre-registered test on six years of our calls: about a third less lost, 48% of
+# the trades won instead of 60%, the worst day -16.5% instead of -14.3%
+FAST_MIN = 50
 ROOM_MIN = 0.5  # a new call or an add is taken only when at least this share of what the caps allow it (with nothing
 #                 held) fits beside what is held
 # The emergency stop: a stop order that rests on the exchange for any part of a position with no take profit / stop
@@ -160,6 +165,12 @@ def lock_bps(g: float) -> float | None:
     if lock is not None and LADDER_STEP and g >= top:
         lock = max(lock, kept + LADDER_STEP * int((g - top) / LADDER_STEP + 1e-9))
     return lock
+
+
+def fast(call: dict) -> bool:
+    """Whether the call opened in a busy, fast market: its activity and its speed, both fixed when it opened, at
+    FAST_MIN or more. One the signal does not give is not known, and then the call is not fast."""
+    return all((call.get(k) or 0) >= FAST_MIN for k in ("activity", "speed"))
 
 
 def own_levels(call: dict, cur: dict, entry: float, price: float | None = None, trail: bool = False) -> tuple:
@@ -440,7 +451,7 @@ def decide(signal, received_at, now, account, cfg, flags, memory) -> Decision:
     entries = account.get("entries") or {}  # each held coin's average entry, as the exchange shows it
 
     def own(c, k, cur, e=None):  # (tp, sl, stop) of the call held on c at horizon 1, from its own average entry
-        return own_levels(k, cur, e or entries.get(c) or k["px"], px.get(c), cfg["trail"])
+        return own_levels(k, cur, e or entries.get(c) or k["px"], px.get(c), cfg["trail"] and not fast(k))
 
     # a held pair whose own levels changed (the ladder moved its stop, its average entry moved): placed again
     moved = any(cur["h"] == 1 and opened.get(c) == cur["id"] and k and k["id"] == cur["id"] and c in px
@@ -594,6 +605,9 @@ def decide(signal, received_at, now, account, cfg, flags, memory) -> Decision:
         tp, sl, cur["stop"] = own(c, k, cur, avg.get(c))
         if cur["stop"] is not None and cur["stop"] != stops.get(c):
             notes.append(f"{NAMES[c]}: the moving stop sets the stop loss at {cur['stop']:,.6g}.")
+        if cfg["trail"] and fast(k):
+            notes.append(f"No moving stop on the {NAMES[c]} call {k['id']}: it opened in a busy, fast market (activity "
+                         f"{k['activity']}, speed {k['speed']}, both {FAST_MIN} or more).")
         cur["risk"] = at_stop(targets[c] * px[c], abs(px[c] - sl) / px[c], bal)
         # the pair covers what is held for the call, a step under the smallest change included, so its stop loss or
         # take profit closes all of it (agent.protect: never more than is held)

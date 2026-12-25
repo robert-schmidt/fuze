@@ -3,6 +3,30 @@
 What changed in each version of the FUZE agent. Every new version asks for a new testnet rehearsal (`fuze rehearse`)
 before mainnet unlocks on a computer again; the entries say whether it changes how orders are sent.
 
+## 0.18.0 (25 December 2026)
+
+**The moving stop no longer runs on a call opened in a busy, fast market.** Such a call keeps its take profit and its
+stop loss until one of them fills or the call ends. Every other call has the moving stop as before, and adds at a loss
+work the same on both.
+
+- **What counts as busy and fast.** Each call now carries a speed score beside its activity: how far its coin's price
+  moved in the hour before the call, from 0 to 100 against the coin's own last six days. A call that opened with both
+  scores at 50 or more is busy and fast; about half of our calls are. Both are fixed when the call opens. If the signal
+  does not carry one of them, the moving stop runs.
+- **Why.** In a fast market the moving stop closed many trades early that went on to their take profit. We replayed the
+  standard agent on six years of our calls, with the test written down before it ran: this way it lost about a third
+  less, and less in each of the four periods.
+- **What it costs.** It wins less often, 48% of the trades instead of 60%, and its worst day was -16.5% of the balance
+  instead of -14.3%. Both ways lose over those six years.
+- **Your settings stay.** `fuze limits --trail off` still means no moving stop on any call. `fuze status` says when a
+  call has none: "No moving stop on the Bitcoin call 4411: it opened in a busy, fast market (activity 71, speed 88, both
+  50 or more)." The local page shows each call's speed.
+- **If you update while a position is open**, a stop loss the agent had already moved stays where it is. It never moves
+  back.
+
+Which orders are sent and their sizes are the same as 0.17.0's. An agent before 0.18.0 keeps working on the same signal,
+with the moving stop on every call.
+
 ## 0.17.0 (25 December 2026)
 
 **On testnet or mainnet, act before 15 January 2027.** Lighter retires its older API keys (Schnorr, 80 hexadecimal

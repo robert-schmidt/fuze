@@ -64,11 +64,13 @@ def test_mainnet_running_snapshot(fuze_home):
     assert [k["name"] for k in d["signal"]["calls"]] == ["Bitcoin", "Ether", "HYPE"]
     assert d["signal"]["calls"][0] == {"coin": "BTC", "name": "Bitcoin", "side": "short", "confidence": 0.58,
                                        "repeats": 2, "open_px": 58911.0, "tp": 58029.0, "sl": 59180.0, "id": 796,
-                                       "activity": 71, "opened": pytest.approx(time.time() - 3 * 3600, abs=60),
+                                       "activity": 71, "speed": 88, "opened": pytest.approx(time.time() - 3 * 3600, abs=60),
                                        "px": 58520.0, "agent": {"do": "held", "why": "holds it at horizon 1, under its "
                                                                 "own take profit and stop loss from its own average "
                                                                 "entry: it adds by your add rule when the call "
-                                                                "repeats, and closes when the call ends."}}
+                                                                "repeats, and closes when the call ends. No moving "
+                                                                "stop: the call opened in a busy, fast market."}}
+    assert d["signal"]["calls"][1]["speed"] is None  # the signal does not say
     assert d["signal"]["calls"][1]["agent"] == {"do": "held", "why": "holds it at horizon 5, under its own take "
                                                                      "profit and stop loss."}
     assert d["signal"]["prices"][0] == {"coin": "BTC", "name": "Bitcoin", "px": 58520.0, "activity": 63}
@@ -395,7 +397,7 @@ def test_every_term_has_its_help(fuze_home):
     js = (ui.resources.files("fuze") / "static" / "app.js").read_text()
     css = (ui.resources.files("fuze") / "static" / "app.css").read_text()
     tips = dict(re.findall(r"^  (\w+): \"([^\"]+)\",$", js, re.M))
-    for k in ("conf", "act", "risk", "adds", "horizon", "size", "margin", "entry", "tpsl", "entries", "repeats",
+    for k in ("conf", "act", "speed", "risk", "adds", "horizon", "size", "margin", "entry", "tpsl", "entries", "repeats",
               "callpx", "calltpsl", "addrule", "trail",
               "res", "riskstop", "maxx", "daily", "ceiling", "cap", "coins", "actrange", "stale", "wait", "held",
               "margins", "rev", "guard", "aim"):

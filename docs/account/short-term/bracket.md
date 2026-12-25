@@ -43,13 +43,28 @@ Our algorithm names no levels, so its calls always use the default bracket.
 A call's levels are measured from its price; an agent holds its own entries. At horizon 1 an agent rests its own take
 profit and stop loss at the call's distances from its own average entry, and closes when the call ends. With the moving
 stop on (the standard), once its position is 50 bps in profit its stop loss keeps 25 bps, at 80 bps it keeps 50, then
-30 more every 30 bps, and it never moves back. At horizon 10 an agent follows our slow calls instead, which have no
+30 more every 30 bps, and it never moves back; a call opened in a busy, fast market has no moving stop. At horizon 10 an agent follows our slow calls instead, which have no
 bracket: their own 15% trailing stop ends them, and the agent's emergency stop rests on the exchange. See
 [How following works](../../agent/following.md#5-take-profit-stop-loss-and-your-horizon).
 
 What the moving stop costs: in our tests on 2023 to 2026 it did not add money. A trade earned 0.5 to 1.5 bps less on
 average, because some trades that would have reached their take profit are closed on the way. What it changes is how
 trades end: 59% of them closed in profit instead of 43%.
+
+Since agent 0.18.0 (25 December 2026) the moving stop does not run on a call that opened in a busy, fast market: its
+coin's activity and speed both 50 or more, which is about half of the calls. There the moving stop closed many trades
+early that went on to their take profit. The standard agent replayed on six years of our algorithm's calls (January 2021
+to December 2026), five coins on one account, the test written down before it ran:
+
+| | Moving stop on every call | None on a call opened in a busy, fast market |
+|---|---|---|
+| Result, percent of the balance summed over the six years | -1,261 | -825, about a third less lost |
+| Trades closed in profit | 60% | 48% |
+| Worst day | -14.3% | -16.5% |
+
+It lost less in each of the four periods tested. It wins less often, its worst day is a little deeper, and both ways lose
+over the six years. Taking the moving stop off a random half of the calls instead gained about two thirds as much, so
+most of the gain comes from having less moving stop at all.
 
 ## Why the stop is never beyond 1%
 
