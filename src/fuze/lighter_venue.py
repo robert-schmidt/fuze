@@ -11,9 +11,9 @@ Two layers:
                  a take-profit-limit and a stop-loss-limit, the emergency stop a stop-loss (a market order once
                  triggered), so neither is ever mistaken for the other, also when a record on disk is lost.
                  Leverage: Lighter keeps one leverage setting per market for the whole account, and a market nobody set
-                 runs at Lighter's default (on 6 December 2026: Bitcoin and Ether 20 times where 50 is allowed, HYPE 15
-                 where 20 is). Before the first order that opens or adds on a market, the venue sets that market to
-                 the highest leverage Lighter allows there (10,000 over the market's min_initial_margin_fraction, from
+                 runs at Lighter's default (Bitcoin and Ether 20 times where 50 is allowed, HYPE 15 where 20 is, read on
+                 6 December 2026; Zcash 15 where 20 is, 25 December). Before the first order that opens or adds on a market, the venue sets that
+                 market to the highest leverage Lighter allows there (10,000 over its min_initial_margin_fraction, from
                  the market list), in cross margin, and records it in lighter-<mode>-leverage.json; it sets it again
                  when that highest changes, when the account index changes, or when the account read shows the market
                  at less (changed in Lighter's app). The sizes (sizing.fit) count each position's margin at that
@@ -43,18 +43,18 @@ from fuze.venue import CHAIN_ID, HOSTS, SLIP_ADD, SLIP_REDUCE, TESTNET_SLIP, Lev
 log = logging.getLogger("fuze")
 
 # Lighter's request limit: a standard account gets 60 requests in a rolling minute, orders included. In a quiet minute
-# the reads must leave half of it for orders. Each coin's open orders are one request (Lighter's accountActiveOrders,
-# per market), so they are read only as often as the budget allows:
+# the reads must leave about half of it for orders. Each coin's open orders are one request (Lighter's
+# accountActiveOrders, per market), so they are read only as often as the budget allows:
 #   the account                         every READ_EVERY_S (5 s)                          12 a minute
 #   prices (the market list)            every PRICE_EVERY_S (30 s)                         2
 #   coins under a take profit and stop loss (n of them): each every n x 5 s               12 in all, for any n
 #   a coin with only an emergency stop: every GUARD_READ_S (60 s)                         1 each
-# One short-term trade and emergency stops on the other four coins: 12 + 2 + 12 + 4 = 30; five short-term trades:
+# One short-term trade and emergency stops on the other five coins: 12 + 2 + 12 + 5 = 31; six short-term trades:
 # 12 + 2 + 12 = 26 (their emergency stops are in the same read). Besides that, a coin's orders are read at once when
 # the account read shows its position moved (a take profit, stop loss or emergency stop that fills moves it) and after
 # every order of ours on it.
-# What the slower check costs, with five pairs (each read every 25 s): a pair that FILLS is still seen at the next
-# account read, at most 5 s later, because the position moves. What can go unseen for up to 25 s is an order that went
+# What the slower check costs, with six pairs (each read every 30 s): a pair that FILLS is still seen at the next
+# account read, at most 5 s later, because the position moves. What can go unseen for up to 30 s is an order that went
 # WITHOUT a fill (cancelled on the exchange, or expired). Lighter cancels the other half of a filled pair itself (the
 # two are grouped, one cancels the other); if it ever left the stop order of a filled take profit resting, that order
 # is reduce-only, so it can only close part of what is held, never open or add, and it is found and cancelled when
@@ -63,8 +63,9 @@ READ_EVERY_S = 5.0  # the account
 PRICE_EVERY_S = 30.0  # the market list's price: it places the emergency stop (20% away) and is read fresh for an order
 TOKEN_LIFE_S, TOKEN_S = 600, 480.0  # the read token for open orders is asked for 10 minutes and renewed after 8
 GUARD_READ_S = 60.0  # a coin with only an emergency stop resting: its open orders are read this often
-READ_CAP = 45  # a busy step (five short-term trades opening at once is about 50 requests) must not run into the limit:
-#                a read waits while 45 requests went out in the last minute, so orders always have the last 15 of 60
+READ_CAP = 45  # a busy step (six short-term trades opening at once is 39 requests, 47 on a first start, and all six
+#                turning at once about 77) must not run into the limit: a read waits while 45 requests went out in the
+#                last minute, so orders always have the last 15 of 60 (at most 49 went out in any minute, measured)
 GUARD_SLIP = 0.04  # the emergency stop's worst price, past its trigger: it must fill in a fast market (Lighter checks
 #                    a trigger order's price against its trigger, with a threshold it does not publish; its 5% bound
 #                    from the mark price is for limit orders)
@@ -193,6 +194,8 @@ class LighterClient:
             self.token, self.token_t = token, time.time()
         r = self.get("accountActiveOrders", headers={"authorization": self.token},
                      account_index=self.account_index, market_id=market_id)
+        if r.get("code", 200) != 200:  # an error in an HTTP 200 is not "no orders": the pair would be taken for filled
+            raise RuntimeError(f"Lighter answered: {r.get('message') or r.get('code')}")
         return r.get("orders") or []
 
     def _send(self, coro, what: str):
@@ -394,6 +397,8 @@ class LighterVenue(Venue):
                     guards[coin] = dict(g)
                 continue
             shown, stop = self._ours(coin)
+            if pair and not shown and pos.get(coin) and pos[coin] == self.held.get(coin):  # gone, yet the position did
+                shown, stop = self._ours(coin)  # not move: asked once more before the position is closed for it
             if pair:
                 if shown:
                     brackets[coin] = pair["id"]

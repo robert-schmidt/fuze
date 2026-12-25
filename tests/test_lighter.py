@@ -32,7 +32,8 @@ def venue(fake, clock=None, home=None):
     return v
 
 
-CAP = {"max_position_usd": 120.0}  # every entry below is cut to $120: 0.002 BTC, 0.06 ETH, 3.52 HYPE, 48 LIT, 1.2 SOL
+CAP = {"max_position_usd": 120.0}  # every entry below is cut to $120: 0.002 BTC, 0.06 ETH, 3.52 HYPE, 48 LIT, 1.2 SOL,
+#                                    0.146 ZEC
 
 
 def agent(fake, signer, clock, cfg=None):
@@ -44,6 +45,7 @@ def agent(fake, signer, clock, cfg=None):
 BTC_CALL = call()  # a Bitcoin short, take profit 59,400, stop loss 60,420
 ETH_CALL = call(coin="ETH", id=8, px=2000.0, tp=1980.0, sl=2014.0)
 SOL_CALL = call(coin="SOL", id=5, px=100.0, tp=99.0, sl=101.0)
+ZEC_CALL = call(coin="ZEC", id=6, side="long", px=819.0, tp=827.19, sl=813.267)
 
 
 def send(a, signer, clock, **kw):
@@ -101,13 +103,13 @@ def test_account_reading(fake):
     fake.pos, fake.bal = {0: 0.5, 1: -0.01}, 1234.5
     a = venue(fake).account(fresh=True)
     assert a == {"balance": 1234.5, "positions": {"ETH": 0.5, "BTC": -0.01}, "brackets": {}, "guards": {},
-                 "absent": [], "leverage": {"ETH": 50, "BTC": 50, "HYPE": 20, "LIT": 5, "SOL": 25}}
+                 "absent": [], "leverage": {"ETH": 50, "BTC": 50, "HYPE": 20, "LIT": 5, "SOL": 25, "ZEC": 20}}
 
 
 def test_markets_resolve_by_symbol_on_either_network(fake):
     """Market numbers differ between mainnet and testnet (Bitcoin 1 and 4096): each is found by its symbol."""
     v = venue(fake)
-    assert {c: m["id"] for c, m in v.m.items()} == {"ETH": 0, "BTC": 1, "HYPE": 24, "LIT": 120, "SOL": 2}
+    assert {c: m["id"] for c, m in v.m.items()} == {"ETH": 0, "BTC": 1, "HYPE": 24, "LIT": 120, "SOL": 2, "ZEC": 90}
     assert v.m["HYPE"]["sd"] == 2 and v.m["HYPE"]["min_base"] == 0.07 and v.m["LIT"]["min_base"] == 1.0
     assert not v.tradable("HYPE", 0.06, 34.0) and not v.tradable("HYPE", 0.07, 100.0) and v.tradable("HYPE", 0.3, 34.0)
     assert not v.tradable("LIT", 0.9, 20.0) and v.tradable("LIT", 4.0, 2.5)
@@ -235,6 +237,104 @@ def test_an_unprotected_position_is_closed(fake, signer, trouble):
     n = len(fake.sent)
     send(a, signer, c, seq=2)
     assert len(fake.sent) == n  # that call is not opened again
+
+
+def beats(a, signer, c, seqs, **kw):
+    """The same revision again every 5 seconds, as the signal's stream sends it."""
+    for seq in seqs:
+        c.t += 5
+        send(a, signer, c, seq=seq, rev=5, **kw)
+
+
+def test_a_stop_loss_and_a_close_both_refused_once_do_not_leave_the_position_open(fake, signer):
+    """Lighter answers the pair's request 429, and the closing order after it with 'invalid nonce' (the SDK counted the
+    refused one): the same revision closes the position after the wait, not the next revision hours later."""
+    c = Clock()
+    a = agent(fake, signer, c)
+    fake.pair = "refused"
+    real, orders = fake.market_order, []
+
+    def once(*args):
+        orders.append(args)
+        if len(orders) == 2:
+            raise RuntimeError("market order refused by Lighter: invalid nonce")
+        return real(*args)
+
+    fake.market_order = once
+    send(a, signer, c, rev=5, call=BTC_CALL)
+    assert fake.pos[1] == pytest.approx(-0.002) and "BTC" not in a.acct["brackets"]
+    assert "the order that closes the position did not go through yet: it is tried again" in a.last_reason
+    fake.pair = "ok"
+    beats(a, signer, c, range(2, 16), call=BTC_CALL)
+    assert fake.pos[1] == 0.0 and len(orders) == 3 and a.acct["guards"] == {}  # one more order, and nothing after it
+
+
+def test_a_position_under_the_smallest_change_is_closed_too(fake, signer):
+    """$100 on a $20,000 balance is under the agent's smallest change (2%): the refused close is still tried again."""
+    fake.bal = 20000.0
+    c = Clock()
+    a = agent(fake, signer, c)
+    fake.pair, fake.pos[1] = "refused", 0.0
+    real, orders = fake.market_order, []
+
+    def once(*args):
+        orders.append(args)
+        if len(orders) == 2:
+            raise RuntimeError("market order refused by Lighter: invalid nonce")
+        return real(*args)
+
+    fake.market_order = once
+    a.cfg["max_position_usd"] = 420.0
+    send(a, signer, c, rev=5, call=BTC_CALL)
+    fake.pos[1] = round(fake.pos[1] / 4, 5)  # most of it left the exchange some other way: about $105 is held
+    fake.pair = "ok"
+    beats(a, signer, c, range(2, 20), call=BTC_CALL)
+    assert fake.pos[1] == 0.0 and len(orders) == 3 and "bare" not in a.memory and "bare_at" not in a.memory
+
+
+def test_one_empty_order_list_does_not_close_a_protected_position(fake, signer):
+    c = Clock()
+    a = agent(fake, signer, c)
+    send(a, signer, c, rev=5, call=BTC_CALL)
+    real, asked, n = fake.active_orders, [], len(fake.sent)
+
+    def once_empty(market_id):
+        asked.append(market_id)
+        return [] if len(asked) == 1 else real(market_id)
+
+    fake.active_orders = once_empty
+    beats(a, signer, c, range(2, 14), call=BTC_CALL)
+    assert len(asked) >= 2 and len(fake.sent) == n and fake.pos[1] == pytest.approx(-0.002)
+    assert a.acct["brackets"] == {"BTC": 7} and "BTC" not in a.memory["done"]
+
+
+def test_an_account_read_lost_after_an_opening_order_still_gets_its_stop_loss(fake, signer):
+    """The order filled, the read after it timed out: the pair is placed on the same revision."""
+    c = Clock()
+    a = agent(fake, signer, c)
+    real, reads = fake.account, []
+
+    def lost():
+        reads.append(1)
+        if len(reads) == 2:
+            raise OSError("timed out")
+        return real()
+
+    fake.account = lost
+    send(a, signer, c, rev=5, call=BTC_CALL)
+    assert fake.pos[1] == pytest.approx(-0.002) and fake.sent.count(PAIR) == 0
+    beats(a, signer, c, range(2, 8), call=BTC_CALL)
+    assert fake.pos[1] == pytest.approx(-0.002) and fake.sent.count(PAIR) == 1 and len(fake.markets_sent()) == 1
+    assert a.acct["brackets"] == {"BTC": 7}
+
+
+def test_a_pair_cancelled_on_the_exchange_closes_its_position_on_the_same_revision(fake, signer):
+    c = Clock()
+    a = agent(fake, signer, c)
+    send(a, signer, c, rev=5, call=BTC_CALL)
+    fake.orders = {i: o for i, o in fake.orders.items() if o["type"] == "stop-loss"}  # the pair cancelled by hand
+    beats(a, signer, c, range(2, 12), call=BTC_CALL)
+    assert fake.pos[1] == 0.0 and a.memory["done"]["BTC"] == 7 and "bare_at" not in a.memory
 
 
 def test_pair_replaced_when_levels_change_and_cancelled_when_the_call_closes(fake, signer):
@@ -421,14 +521,24 @@ FOUR_CALLS = [BTC_CALL, ETH_CALL, call(coin="HYPE", id=9, px=34.0, tp=33.66, sl=
               call(coin="LIT", id=10, side="long", px=2.5, tp=2.525, sl=2.482)]
 
 
-def quiet_minute(fake, signer, monkeypatch, **kw) -> dict:
-    """Requests in a minute of nothing to do (one step a second, a fresh signal each time), by kind."""
+SIX = {**FOUR, "SOL": 100.0, "ZEC": 819.0}
+SIX_CALLS = [*FOUR_CALLS, SOL_CALL, ZEC_CALL]
+
+
+def quiet_minute(fake, signer, monkeypatch, held=None, **kw) -> dict:
+    """Requests in a minute of nothing to do (one step a second, a fresh signal each time), by kind. held: positions
+    beside the calls (market id -> units), kept under PAUSE, each under an emergency stop."""
     reads = []
     for name in ("markets", "account", "active_orders"):
         monkeypatch.setattr(fake, name, lambda *a, _f=getattr(fake, name), _n=name: (reads.append(_n), _f(*a))[1])
     c = Clock()
     a = agent(fake, signer, c)
     send(a, signer, c, **kw)
+    if held:
+        (config.home() / "PAUSE").touch()
+        fake.pos.update(held)
+        c.t += 6
+        send(a, signer, c, **kw)
     del reads[:]
     n = len(fake.sent)
     for _ in range(60):
@@ -452,6 +562,16 @@ def test_a_quiet_minute_with_four_calls_still_leaves_half_for_orders(fake, signe
     assert len([o for o in fake.orders.values() if o["type"] != "stop-loss"]) == 8  # four pairs
     assert len([o for o in fake.orders.values() if o["type"] == "stop-loss"]) == 0  # nothing left uncovered
     assert got["account"] == 12 and got["active_orders"] == 12 and got["markets"] <= 2 and sum(got.values()) <= 30
+
+
+@pytest.mark.parametrize("held,resting,orders,most", [
+    (None, 12, 12, 26),  # a pair on every coin
+    ({0: -0.06, 24: -3.5, 120: 48.0, 2: -1.2, 90: 0.146}, 7, 17, 31)])  # one pair, an emergency stop on the other five
+def test_a_quiet_minute_with_six_coins(fake, signer, monkeypatch, held, resting, orders, most):
+    """The numbers lighter_venue's request budget counts on, with all six coins."""
+    got = quiet_minute(fake, signer, monkeypatch, held, prices=SIX, calls=[BTC_CALL] if held else SIX_CALLS)
+    assert len(fake.orders) == resting and len(fake.stops_sent()) == len(held or {})
+    assert got["account"] == 12 and got["active_orders"] == orders and got["markets"] <= 2 and sum(got.values()) <= most
 
 
 def test_a_filled_pair_is_seen_at_the_next_account_read_with_four_calls(fake, signer):
@@ -586,21 +706,58 @@ def test_the_agent_trades_sol_with_its_own_pair(fake, signer):
     assert fake.levs == [("leverage", 2, 25, 0)]  # 25 times, Lighter's highest on Solana, before its first order
 
 
-def test_a_testnet_without_hype_and_lit_skips_them_with_one_clear_line(fake, signer, caplog):
-    """Lighter testnet lists only BTC, ETH and SOL of these (6 December 2026): the agent says so once and trades the
+# --- Zcash (ZEC): market 90 on mainnet, not listed on testnet ------------------------------------------------------
+
+def test_zec_is_found_by_its_symbol_and_sized_on_lighters_grid(fake):
+    """On mainnet Lighter lists ZEC as market 90: 3 size and 3 price decimals, smallest 0.004 ZEC and $10, 20 times."""
+    v = LighterVenue(fake, config.ensure_home() / "lighter-mainnet.json", Clock(), net="mainnet", index=77)
+    assert v.absent == [] and v.m["ZEC"] == {"id": 90, "sd": 3, "pd": 3, "min_base": 0.004, "min_quote": 10.0,
+                                             "imf": 500, "px": 819.0}
+    assert v.top("ZEC") == 20
+    assert v.round("ZEC", 0.123456) == 0.123 and v.round("ZEC", -0.0999999999) == -0.1 and v.round("ZEC", 0.0009) == 0
+    assert not v.tradable("ZEC", 0.003, 9000.0)  # under the smallest size, whatever the price
+    assert not v.tradable("ZEC", 0.012, 819.0) and v.tradable("ZEC", 0.013, 819.0)  # $9.83 and $10.65
+    assert v.smallest("ZEC", 819.0) == pytest.approx(0.013)  # $10 x 1.05 / $819, up to the size step
+    v.market("ZEC", 0.5, 819.0, worst_price(819.0, 0.5, False), False)
+    assert fake.sent[-1] == ("market", 90, 500, 823095, False, False)  # 0.500 ZEC, worst price 823.095
+    v.protect("ZEC", 0.5, 827.19, 813.267, 6)
+    assert fake.sent[-1] == ("tp_sl", 90, 500, True, 827190, 823054, 813267, 797002)
+
+
+def test_the_agent_trades_zec_with_its_own_pair(fake, signer):
+    c = Clock()
+    a = agent(fake, signer, c)
+    send(a, signer, c, prices={"ZEC": 819.0}, call=ZEC_CALL)
+    assert fake.levs == [("leverage", 90, 20, 0)]  # 20 times, Lighter's highest on Zcash, before its first order
+    assert fake.sent == [("market", 90, 146, 823095, False, False),  # $120 at $819: 0.146 ZEC
+                         ("tp_sl", 90, 146, True, 827190, 823054, 813267, 797002)]  # all of it under its pair
+    assert fake.pos[90] == pytest.approx(0.146) and a.acct["brackets"] == {"ZEC": 6}
+
+
+def test_six_calls_open_at_once_each_under_its_own_pair(fake, signer):
+    c = Clock()
+    a = agent(fake, signer, c)
+    send(a, signer, c, prices=SIX, calls=SIX_CALLS)
+    assert [s[0] for s in fake.sent] == ["market", "tp_sl"] * 6
+    assert [s[1] for s in fake.markets_sent()] == [1, 0, 24, 120, 2, 90]
+    assert a.acct["brackets"] == {"BTC": 7, "ETH": 8, "HYPE": 9, "LIT": 10, "SOL": 5, "ZEC": 6}
+
+
+def test_a_testnet_without_hype_lit_and_zec_skips_them_with_one_clear_line(fake, signer, caplog):
+    """Lighter testnet lists only BTC, ETH and SOL of these (25 December 2026): the agent says so once and trades the
     coins it can, never crashing on the others."""
     fake.listed = {"BTC", "ETH", "SOL"}
     caplog.set_level("INFO", logger="fuze")
     c = Clock()
     a = agent(fake, signer, c)
-    assert a.ex.absent == ["HYPE", "LIT"]
+    assert a.ex.absent == ["HYPE", "LIT", "ZEC"]
     said = [r.getMessage() for r in caplog.records if "lists no" in r.getMessage()]
-    assert said == ["Lighter testnet lists no HYPE or LIT market: the agent does not trade them there."]
+    assert said == ["Lighter testnet lists no HYPE or LIT or ZEC market: the agent does not trade them there."]
     lit = call(coin="LIT", id=9, side="long", px=2.5, tp=2.53, sl=2.47)
     send(a, signer, c, prices={"BTC": 60000.0, "LIT": 2.5, "SOL": 100.0}, calls=[BTC_CALL, lit, SOL_CALL])
     assert sorted(s[1] for s in fake.markets_sent()) == [1, 2] and sorted(s[1] for s in fake.sent if s[0] == "tp_sl") == [1, 2]
     assert "The exchange lists no LIT market here: LIT is not traded." in a.last_reason
-    assert a.acct["absent"] == ["HYPE", "LIT"] and 120 not in fake.pos and fake.pos[2] == pytest.approx(-1.2)
+    assert a.acct["absent"] == ["HYPE", "LIT", "ZEC"] and 120 not in fake.pos and fake.pos[2] == pytest.approx(-1.2)
 
 
 def test_a_coin_the_agent_does_not_know_is_said_once_and_never_traded(fake, signer, caplog):
@@ -709,7 +866,7 @@ def test_each_market_is_set_to_its_highest_leverage_once_before_its_first_order(
     assert fake.levs == [("leverage", 1, 50, 0), ("leverage", 0, 50, 2)]
     assert fake.sent[:4] == [BTC_SELL, PAIR, ETH_SELL, ETH_PAIR] and fake.pos[2] == 0.0
     assert leverage_record() == {"BTC": (1, 50, 77), "ETH": (0, 50, 77)}
-    assert a.acct["leverage"] == {"ETH": 50, "BTC": 50, "HYPE": 20, "LIT": 5, "SOL": 25}  # what the sizes count
+    assert a.acct["leverage"] == {"ETH": 50, "BTC": 50, "HYPE": 20, "LIT": 5, "SOL": 25, "ZEC": 20}  # what the sizes count
     c.t += 6
     send(a, signer, c, seq=2, rev=2, calls=[BTC_LONG, ETH_CALL])
     assert fake.pos[1] == pytest.approx(0.002) and len(fake.levs) == 2  # opened again on Bitcoin: already set

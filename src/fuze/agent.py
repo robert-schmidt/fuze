@@ -528,12 +528,14 @@ class Agent:
             log.info("Protected %s %+.6f (call %s): take profit %g, stop loss %g.", c, units, br["id"], br["tp"], br["sl"])
             return
         log.error("The take profit / stop loss for %s are not on the exchange: closing the position.", c)
-        self.notes.append(f"The {NAMES[c]} take profit and stop loss could not be placed, so the position was "
-                          "closed.")
         ex.cancel(c)
-        m["done"] = {**(m.get("done") or {}), c: br["id"]}
-        if self.send(c, -units, ref, True, part="scalp", risk=br.get("risk")):
+        m["done"] = {**(m.get("done") or {}), c: br["id"]}  # over here: still held at a later step, it is closed there
+        closed = self.send(c, -units, ref, True, part="scalp", risk=br.get("risk"))
+        if closed:
             m["set"] = {**m.get("set", {}), c: self.acct["positions"].get(c, 0.0)}
+        self.notes.append(f"The {NAMES[c]} take profit and stop loss could not be placed, so the position was closed."
+                          if closed else f"The {NAMES[c]} take profit and stop loss could not be placed, and the order "
+                          "that closes the position did not go through yet: it is tried again.")
 
     # --- reporting (report.py): every call is wrapped; nothing here may stop, delay or change a step ----------------
     def _report(self, what: str, *args, **kw) -> None:

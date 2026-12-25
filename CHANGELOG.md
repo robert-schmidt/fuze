@@ -3,6 +3,37 @@
 What changed in each version of the FUZE agent. Every new version asks for a new testnet rehearsal (`fuze rehearse`)
 before mainnet unlocks on a computer again; the entries say whether it changes how orders are sent.
 
+## 0.19.0 (25 December 2026)
+
+**FUZE now also calls Zcash (ZEC).** It is a sixth coin: Bitcoin, Ether, HYPE, LIT and Solana stay, and the same rules
+and settings apply to every coin. It is one more coin to trade, not a better result: on six years of ZEC prices our
+algorithm's calls came out around zero before costs, like on the other coins (16,065 calls, -0.98 hundredths of a percent
+a call on average before costs).
+
+**A position that lost its stop loss is repaired within seconds, not at the signal's next change.** When Lighter refused a
+take profit and stop loss, or the account could not be read right after an opening order, a short-term position could stay
+open with only the emergency stop 20% away until the signal changed. The agent now looks again at every step: it places
+the pair, or closes the position when its call is over, and tries again every 60 seconds until it is done.
+
+- **Your settings stay.** A config.json that lists its coins keeps exactly those, and an update never adds Zcash to it.
+  To add it: `fuze limits --coins all`, or `--coins BTC,ETH,HYPE,LIT,SOL,ZEC` (a raise: it asks you to type `RAISE`). A
+  new setup follows all six.
+- **If your Lighter API key is restricted to some markets**, add Zcash (market 90) to it before you switch ZEC on, or
+  its orders are refused (the other coins carry on).
+- **On Lighter, Zcash is market 90**, at up to 20 times leverage (read from Lighter's market list, like every coin). It
+  is not on Lighter's testnet, so the rehearsal cannot trade it; the rehearsal trades Bitcoin.
+- **An agent before 0.19.0 ignores Zcash calls** (it says once in the log that the signal names a coin it does not
+  know) and trades the other coins as before.
+- With six coins, up to six short-term positions can be open at once. With the standard settings your caps are the same
+  as before: the exposure cap, the 90% margin limit and the daily loss stop.
+
+- **Going back to 0.18.0:** first run `fuze limits --coins BTC,ETH,HYPE,LIT,SOL` and let the agent close any Zcash
+  position. 0.18.0 does not read a settings file that names ZEC and does not manage that market.
+
+With the same coins as before, and nothing refused, the orders sent are 0.18.0's. With Zcash on, its positions share your
+caps, so another coin's call may be opened smaller or not at all. Like every version it asks for a new testnet rehearsal
+before mainnet.
+
 ## 0.18.0 (25 December 2026)
 
 **The moving stop no longer runs on a call opened in a busy, fast market.** Such a call keeps its take profit and its

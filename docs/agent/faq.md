@@ -30,10 +30,11 @@ No. Every agent reports; you choose private (the default) or public with `fuze s
 needs no account and sends nothing.
 
 **Which coins?**
-Bitcoin, Ether, HYPE, LIT and Solana (SOL): what our algorithm calls, and what the agent trades since 0.13.0 (Solana took
-Monero's place on 6 December 2026). A coin the signal names that your agent does not know is ignored and said once
-in its log, so a coin added later never stops the agent; a newer agent trades it. You can follow fewer with
-`fuze limits --coins BTC,ETH`; a coin you leave out is closed and never opened. See [Limits: Coins](limits.md#coins).
+Bitcoin, Ether, HYPE, LIT, Solana (SOL) and Zcash (ZEC): what our algorithm calls and what the agent trades (Solana took
+Monero's place in 0.13.0, on 6 December 2026; Zcash was added in 0.19.0, on 25 December 2026). A coin the signal names
+that your agent does not know is ignored and said once in its log, so a coin added later never stops the agent; a newer
+agent trades it. You can follow fewer with `fuze limits --coins BTC,ETH`; a coin you leave out is closed and never
+opened. See [Limits: Coins](limits.md#coins).
 
 **How big are my trades?**
 You choose your risk per trade: how much of your balance one entry loses if its stop loss fills (standard 1%, from 0.1

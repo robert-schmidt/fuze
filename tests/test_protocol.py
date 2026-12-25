@@ -180,9 +180,9 @@ def test_a_call_may_carry_the_activity_and_speed_it_opened_at():
         assert {f: k[f] for f in ("activity", "speed") if f in k} == extra
 
 
-def test_five_coins_with_a_call_each(tmp_path, signer):
+def test_six_coins_with_a_call_each(tmp_path, signer):
     g = Guard(tmp_path / "g.json", signer.keys)
-    prices = {"BTC": 90000.0, "ETH": 3000.0, "HYPE": 34.0, "LIT": 2.5, "SOL": 100.0}
+    prices = {"BTC": 90000.0, "ETH": 3000.0, "HYPE": 34.0, "LIT": 2.5, "SOL": 100.0, "ZEC": 819.0}
     calls = [{"coin": c, "id": i, "side": "short" if i % 2 else "long", "confidence": 0.5 + i / 10, "repeats": 1,
               "px": px, "tp": px * (0.99 if i % 2 else 1.01), "sl": px * (1.01 if i % 2 else 0.99), "opened": 900.0}
              for i, (c, px) in enumerate(prices.items())]

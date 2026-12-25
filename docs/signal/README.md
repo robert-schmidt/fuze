@@ -10,8 +10,8 @@ add, turn or close, how big, and where its own take profit and stop loss rest.
 
 ## In one paragraph
 
-Every 5 seconds, and the moment anything changes, our signer publishes a small message: per coin (BTC, ETH, HYPE, LIT
-and SOL, that is Solana), our algorithm's call, if any: long or short, its confidence, the price it opened at, the
+Every 5 seconds, and the moment anything changes, our signer publishes a small message: per coin (BTC, ETH, HYPE, LIT,
+SOL, that is Solana, and ZEC, that is Zcash), our algorithm's call, if any: long or short, its confidence, the price it opened at, the
 take profit and stop loss it set then, and how many times our algorithm has made it; our slow call on the coin, if
 any: the side our slow trend rule holds, for days to weeks, with its 15% trailing stop; each coin's price; an activity
 score for each coin; and a sentence saying the same in plain words. Each message is signed with a private key that never leaves our trading side.

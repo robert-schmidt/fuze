@@ -76,7 +76,7 @@ def test_mainnet_running_snapshot(fuze_home):
     assert d["signal"]["prices"][0] == {"coin": "BTC", "name": "Bitcoin", "px": 58520.0, "activity": 63}
     assert not {"targets", "scalps"} & set(d["signal"]) and "shorts" not in d
     assert (d["limits"]["risk_per_trade"], d["limits"]["max_adds"], d["limits"]["horizon"]) == (0.5, 3, 1)
-    assert d["limits"]["values"]["coins"] == "BTC, ETH, HYPE, LIT, SOL"
+    assert d["limits"]["values"]["coins"] == "BTC, ETH, HYPE, LIT, SOL, ZEC"
     assert d["limits"]["exposure_usd"] == pytest.approx(3 * 2431.8)
     assert d["limits"]["example"].startswith("With $2,432, a call at confidence 0.50 with its stop loss 1% away opens")
     assert (d["signal"]["follows"], d["signal"]["no_slow"]) == ("short-term", False)  # horizon 1: our short-term calls
@@ -95,7 +95,7 @@ def test_margin_is_the_value_at_the_entry_over_the_market_leverage(fuze_home):
     assert btc["margin"] == pytest.approx(0.0743 * 58911 / 50) and eth["margin"] == pytest.approx(0.652 * 1630.1 / 50)
     assert d["account"]["margin"] == pytest.approx(btc["margin"] + eth["margin"])
     assert d["account"]["margin_pct"] == pytest.approx(d["account"]["margin"] / 2431.8 * 100)
-    assert (ui.leverage("HYPE"), ui.leverage("LIT"), ui.leverage("SOL")) == (20, 5, 25)  # sizing.MAX_LEVERAGE
+    assert [ui.leverage(c) for c in ("HYPE", "LIT", "SOL", "ZEC")] == [20, 5, 25, 20]  # sizing.MAX_LEVERAGE
     st = config.read_json(fuze_home / "status.json")
     st["account"]["positions"], st["book"] = {"HYPE": -3.0}, {"HYPE": {"mark": 34.0}}  # no entry known: at the price
     config.write_json(fuze_home / "status.json", st)
@@ -119,7 +119,7 @@ def test_what_the_agent_does_with_each_call(fuze_home):
     assert hype == {"do": "skipped", "why": "does not open it: it opened at activity 12, under your lowest of 20."}
     assert verdicts(activity_min=0, coins=["BTC", "ETH", "LIT"])["HYPE"]["why"] == \
         "does not follow it: HYPE is not among your coins."
-    assert verdicts(coins=["BTC", "ETH", "HYPE", "LIT", "SOL"])["HYPE"] == {
+    assert verdicts(coins=["BTC", "ETH", "HYPE", "LIT", "SOL", "ZEC"])["HYPE"] == {
         "do": "", "why": "does not hold it right now; its last step, at the top of this page, says why."}
     st = config.read_json(fuze_home / "status.json")
     st["waiting"] = {"HYPE call": "HYPE: call 797 waits for the price to reach 34.22 (your wait of 0.3%)."}
@@ -201,7 +201,7 @@ def test_the_page_shows_what_the_signal_asks_for_next_to_what_is_held(fuze_home)
     assert btc["asked_usd"] == btc["held_usd"] and not btc["under_min_change"]
     assert any(line.startswith("BTC: the agent aims for short $") for line in d["asked"]["lines"])
     assert any(line.startswith("ETH: the agent aims for none, you hold long $") for line in d["asked"]["lines"])
-    assert not any(line.startswith(("HYPE", "LIT", "SOL")) for line in d["asked"]["lines"])  # nothing either way
+    assert not any(line.startswith(("HYPE", "LIT", "SOL", "ZEC")) for line in d["asked"]["lines"])  # nothing either way
     assert d["asked"]["min_change"] == 48.6
 
 
@@ -354,7 +354,7 @@ def test_agent_writes_what_the_page_needs(fuze_home):
     assert st["started"] and st["book"]["BTC"]["entry"] > 0 and st["book"]["BTC"]["mark"] > 0
     assert st["protected"]["BTC"]["id"] == 7 and st["protected"]["BTC"]["risk"] == 1.5 and st["day"]
     assert (st["limits"]["risk_per_trade"], st["limits"]["max_adds"]) == (1.0, 3) and "risk_allowed" not in st["limits"]
-    assert st["limits"]["coins"] == ["BTC", "ETH", "HYPE", "LIT", "SOL"]
+    assert st["limits"]["coins"] == ["BTC", "ETH", "HYPE", "LIT", "SOL", "ZEC"]
     mem = config.read_json(fuze_home / "state.json")  # the page reads each call's horizon, adds and risk from here
     assert mem["mode"] == st["mode"] and mem["calls"]["BTC"]["id"] == 7
     assert {"h", "adds", "risk"} <= set(mem["calls"]["BTC"]) and mem["calls"]["BTC"]["adds"] == 0
@@ -374,7 +374,7 @@ def test_the_page_has_each_activity_score_the_range_and_what_waits_for_it(fuze_h
     mainnet_home()
     d = ui.snapshot()
     assert {t["coin"]: t["activity"] for t in d["signal"]["prices"]} == {"BTC": 63, "ETH": 48, "HYPE": 12, "LIT": 31,
-                                                                         "SOL": None}  # not known: none shown
+                                                                         "SOL": None, "ZEC": 55}  # not known: none shown
     assert [k["activity"] for k in d["signal"]["calls"]] == [71, 48, 12]
     assert (d["limits"]["activity_min"], d["limits"]["activity_max"]) == (20, 100)
     assert d["signal"]["calls"][2]["activity"] == 12 and d["signal"]["calls"][2]["agent"]["do"] == "skipped"

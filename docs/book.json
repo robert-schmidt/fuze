@@ -1,6 +1,6 @@
 {
   "title": "FUZE docs",
-  "description": "How FUZE works: signed trading calls on Bitcoin, Ether, HYPE, LIT and Solana (SOL) futures, made by our algorithm, with our own account as a public example running the same agent, and the open-source agent and MCP server that decide on them on your own account, by your own settings.",
+  "description": "How FUZE works: signed trading calls on Bitcoin, Ether, HYPE, LIT, Solana (SOL) and Zcash (ZEC) futures, made by our algorithm, with our own account as a public example running the same agent, and the open-source agent and MCP server that decide on them on your own account, by your own settings.",
   "language": "en",
   "plugins": ["-sharing"],
   "styles": {

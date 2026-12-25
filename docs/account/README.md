@@ -7,7 +7,7 @@ and each follower's agent decides by its own settings.
 
 ## What the calls are on
 
-The calls are on **perpetual futures** ("perps") on Bitcoin (BTC), Ether (ETH), HYPE, LIT and Solana (SOL). A
+The calls are on **perpetual futures** ("perps") on Bitcoin (BTC), Ether (ETH), HYPE, LIT, Solana (SOL) and Zcash (ZEC). A
 perpetual future is a contract that tracks the coin's price with no expiry date. You can hold it **long** (you gain when
 the price rises) or **short** (you gain when it falls), and with **leverage**: a position larger than the money set
 aside for it.
@@ -36,7 +36,7 @@ the short-term calls. See [The slow trend and our slow calls](trend.md).
 
 ## Our account, the public example
 
-Our own account runs the standard FUZE agent, version 0.18.0, with exactly the standard settings, on practice money:
+Our own account runs the standard FUZE agent, version 0.19.0, with exactly the standard settings, on practice money:
 $1,000 simulated from 12 December 2026, at the signal's prices. It reads the signal from fuze.trade like anyone else,
 and its trades are reported and time-stamped like any agent's (see [What your agent reports](../agent/sharing.md) and
 [Proof of results](../record/proofs.md#an-agents-simulation-trades)).
@@ -50,7 +50,7 @@ and its trades are reported and time-stamped like any agent's (see [What your ag
 | Exposure cap | 3 times the balance |
 | Daily loss stop | 10% of the balance in a UTC day |
 | Horizon | 1, the scalper: our short-term calls |
-| Coins | all five |
+| Coins | all six |
 
 How it sizes each entry, when it adds, where it rests its own take profit and stop loss and how its moving stop climbs
 is what every agent does: see [How following works](../agent/following.md), [Sizing](../agent/sizing.md) and

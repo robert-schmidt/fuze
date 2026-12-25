@@ -38,8 +38,8 @@ With all 3 standard adds a position on one call holds 4 entries; all coins toget
 ## Leverage
 
 On Lighter an agent sets each market to the highest leverage Lighter allows there, in cross margin, and keeps the
-margin of all its positions together within 90% of its balance (on 6 December 2026: Bitcoin and Ether 50 times, HYPE
-20, LIT 5, Solana 25). The leverage decides how much of the balance a position holds as margin, not how big it is: at
+margin of all its positions together within 90% of its balance (on 25 December 2026: Bitcoin and Ether 50 times, HYPE
+20, LIT 5, Solana 25, Zcash 20). The leverage decides how much of the balance a position holds as margin, not how big it is: at
 50 times, $1,000 of Bitcoin holds $20. See [Sizing: Leverage and margin on Lighter](../../agent/sizing.md#leverage-and-margin-on-lighter).
 
 Until 12 December 2026 our previous account sized differently: a fixed share of its balance as margin on each entry, at

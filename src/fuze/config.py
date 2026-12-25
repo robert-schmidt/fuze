@@ -36,7 +36,7 @@ DEFAULTS = {
     "max_balance_usd": None,  # the most of the account's balance the agent counts; None: all of it
     "daily_loss_frac": 0.1,
     "stale_flat_min": None,
-    "coins": ["BTC", "ETH", "HYPE", "LIT", "SOL"],  # the coins followed, in protocol.COINS order; any other: held at 0
+    "coins": ["BTC", "ETH", "HYPE", "LIT", "SOL", "ZEC"],  # the coins followed, in COINS order; any other: held at 0
     # When the agent opens: a coin's activity score (0 to 100: how busy its market is now against its own last six
     # days) must be from activity_min to activity_max. Outside it nothing is opened or enlarged on that coin; what is
     # held is kept and still closes with the signal. 0 and 100: at any activity (follow.outside).
@@ -247,7 +247,7 @@ def migrate(cfg: dict) -> dict:
 
 
 def coins(v) -> list:
-    """A non-empty list among BTC, ETH, HYPE, LIT and SOL, returned in that fixed order without repeats."""
+    """A non-empty list among BTC, ETH, HYPE, LIT, SOL and ZEC, returned in that fixed order without repeats."""
     from fuze.protocol import COINS
     if isinstance(v, str) or not isinstance(v, (list, tuple)) or not all(isinstance(c, str) for c in v):
         raise ValueError("coins must be a list such as [\"BTC\", \"ETH\"]")
@@ -311,7 +311,8 @@ REPLACED = {"XMR": "SOL"}  # 0.13.0: FUZE no longer calls Monero; Solana takes i
 def load() -> dict:
     """A saved config without "coins" (written by 0.5.0, never saved again) keeps the four coins 0.6.x followed for
     it; only a brand-new config follows every coin of this version. A coin FUZE replaced becomes its successor in the
-    saved list (Monero becomes Solana, once, never twice); a list without it is left as it is."""
+    saved list (Monero becomes Solana, once, never twice); a list without it is left as it is. A coin FUZE
+    adds (Zcash, 0.19.0) joins a saved list only when the user confirms the raise (`fuze limits --coins all`)."""
     cfg = read_json(home() / "config.json")
     if cfg is None:
         return validate({})

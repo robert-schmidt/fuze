@@ -26,7 +26,7 @@ loss. The pages follow one call from start to finish.
 
 | Question | Answer |
 |---|---|
-| Coins | Bitcoin, Ether, HYPE, LIT and Solana (SOL), at most one open call per coin |
+| Coins | Bitcoin, Ether, HYPE, LIT, Solana (SOL) and Zcash (ZEC), at most one open call per coin |
 | When it looks | When a 5-minute candle closes on about 1.5 times the average volume of the 20 before |
 | Who decides | Our algorithm, on every coin, since 11 December 2026. Before that Claude Opus decided, in one call for every coin whose candle was busy at that 5-minute close, and our algorithm decided a coin when the AI had no answer for it; both answers are kept in the record |
 | Sides | Long or short; a call is never reversed |

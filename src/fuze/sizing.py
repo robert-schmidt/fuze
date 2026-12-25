@@ -27,10 +27,11 @@ CONF_FULL = 0.60  # the confidence at which the size doubles (our account: lever
 EXAMPLE = {"confidence": 0.50, "stop": 0.01}  # the worked example: a call at confidence 0.50 with its stop 1% away
 EXAMPLE_SLOW = 0.15  # ... and at a horizon above 1 a slow call whose trailing stop follows 15% behind the price
 # The highest leverage Lighter allows on each market, 10,000 over its min_initial_margin_fraction, as Lighter's mainnet
-# market list (orderBookDetails) showed it on 6 December 2026: 200, 200, 500, 2000 and 400 ten-thousandths. Exchange
-# data, not a rule. On Lighter the agent reads these from the market list itself and sets each market to them before it
-# opens there (lighter_venue); this table is for the simulation, `fuze limits`, and a market the list gives none for.
-MAX_LEVERAGE = {"BTC": 50.0, "ETH": 50.0, "HYPE": 20.0, "LIT": 5.0, "SOL": 25.0}
+# market list (orderBookDetails) showed it on 25 December 2026: 200, 200, 500, 2000, 400 and 500 ten-thousandths.
+# Exchange data, not a rule. On Lighter the agent reads these from the market list itself and sets each market to them
+# before it opens there (lighter_venue); this table is for the simulation, `fuze limits`, and a market the list gives
+# none for.
+MAX_LEVERAGE = {"BTC": 50.0, "ETH": 50.0, "HYPE": 20.0, "LIT": 5.0, "SOL": 25.0, "ZEC": 20.0}
 # Headroom: the price moves between sizing and the fill, and a small loss must not bring maintenance margin near
 MARGIN_USE = 0.9  # the margin of all positions together stays within 90% of the counted balance
 LABELS = {"risk_per_trade": "risk per trade", "max_adds": "adds per call", "add_at_loss": "add at a loss",

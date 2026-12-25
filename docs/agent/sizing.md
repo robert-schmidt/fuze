@@ -101,7 +101,7 @@ cap cuts an entry or a position, its take profit and stop loss are sized to what
 
 ### Leverage and margin on Lighter
 
-Lighter's market list gives each market's highest leverage. On 6 December 2026:
+Lighter's market list gives each market's highest leverage. On 25 December 2026:
 
 | Coin | Highest leverage | Margin for $1,000 of it |
 |---|---|---|
@@ -110,10 +110,11 @@ Lighter's market list gives each market's highest leverage. On 6 December 2026:
 | HYPE | 20 times | $50 |
 | LIT | 5 times | $200 |
 | Solana (SOL) | 25 times | $40 |
+| Zcash (ZEC) | 20 times | $50 |
 
 Before its first order that opens or adds on a market, the agent sets that market on your Lighter account to its
 highest leverage, in cross margin, once. A market nobody set runs at Lighter's default, which is lower (Bitcoin and
-Ether 20 times, HYPE 15 times), so a position the caps allow would need more margin than the agent counted. In cross
+Ether 20 times, HYPE and Zcash 15 times), so a position the caps allow would need more margin than the agent counted. In cross
 margin every position draws on the same balance: the margin of all of them together must fit in it, or Lighter refuses
 the next order. The agent reads the leverage from Lighter's market list every 30 seconds, so it follows when Lighter
 changes it, and sets the market again when the market list or the account shows something else. Change it in Lighter's app and

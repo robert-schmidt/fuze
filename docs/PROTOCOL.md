@@ -59,8 +59,8 @@ calls:
 
 ```json
 {"v": 5, "seq": 812, "rev": 57, "ts": 1795860000.123, "expires": 1795860060.123, "source": "paper", "state": "live",
- "prices": {"BTC": 90850.0, "ETH": 3010.5, "HYPE": 34.12, "LIT": 2.59, "SOL": 59.01},
- "activity": {"BTC": 58, "ETH": 41, "HYPE": 23, "LIT": 9, "SOL": 64},
+ "prices": {"BTC": 90850.0, "ETH": 3010.5, "HYPE": 34.12, "LIT": 2.59, "SOL": 59.01, "ZEC": 819.31},
+ "activity": {"BTC": 58, "ETH": 41, "HYPE": 23, "LIT": 9, "SOL": 64, "ZEC": 37},
  "calls": [{"coin": "BTC", "id": 4411, "side": "short", "confidence": 0.5, "px": 90950.0,
             "tp": 90500.0, "sl": 91400.0, "repeats": 2, "opened": 1795859100, "activity": 71, "speed": 88},
            {"coin": "LIT", "id": 4412, "side": "long", "confidence": 0.5, "px": 2.59,
@@ -78,7 +78,7 @@ calls:
 | `ts`, `expires` | unix seconds. `ts` rises with every message and **is the replay guard**. A message is valid until `expires` (60 s after `ts`); a heartbeat comes every 5 s |
 | `source` | the mode our own account, the public example, runs in: `paper` (practice money), `testnet`, `mainnet`. The calls are the same in every mode, and since the signal carries no size, a follower in any mode (simulation, testnet, mainnet) can follow them; an agent should say so when its mode risks more real money than the source |
 | `state` | `live`: follow `calls` (an agent at horizon 10: `slow`). `flat`: we stopped the calls by hand and are staying out (an emergency stop); close and stay out. `offline`: the server has no fresh calls or prices; hold what you have, open nothing new |
-| `prices` | one price per coin, keyed by its symbol (BTC, ETH, HYPE, LIT, SOL), in Lighter's prices, the prices the calls' levels are set in. A coin is present when the server has its price; an `offline` message may carry none |
+| `prices` | one price per coin, keyed by its symbol (BTC, ETH, HYPE, LIT, SOL, ZEC), in Lighter's prices, the prices the calls' levels are set in. A coin is present when the server has its price; an `offline` message may carry none |
 | `activity` | optional: per coin, a whole number from 0 to 100, how busy the coin's market is now against its own last six days (see [What the activity score means](#what-the-activity-score-means)). It moves with the hour and makes no new `rev`. A coin is left out when the server does not know it |
 | `calls` | the calls open now: a list, possibly empty, at most one per coin |
 | `calls[i].coin` | the coin's symbol, one that has a price in `prices` |
@@ -207,11 +207,11 @@ fast market, gets no moving stop. Like activity, it does not say how likely a tr
 
 ## How an agent uses it
 
-This is how agent 0.18.0 uses it. Everything about the follower's money is decided in the agent, from its own settings:
+This is how agent 0.19.0 uses it. Everything about the follower's money is decided in the agent, from its own settings:
 `risk_per_trade` (0.1 to 10, in percent of its balance, standard 1), `max_adds` (0 to 10, standard 3, so at most 4 entries), the add rule
 (`add_at_loss`, standard on, and `add_from_bps`, 0 to 1,000, standard 1,000: never in profit), the moving stop (`trail`, standard on),
 `horizon` (1, the scalper, follows `calls`; 10, slow, follows `slow`; standard 1; a 2 to 9 saved by an earlier agent
-counts as 10), `coins` (among BTC, ETH, HYPE, LIT, SOL, standard all five), the
+counts as 10), `coins` (among BTC, ETH, HYPE, LIT, SOL, ZEC, standard all six), the
 activity allowed (`activity_min` and `activity_max`, 0 to 100, standard 0 and 100) and its caps. The standard settings
 are the rules our own account runs.
 
@@ -237,8 +237,8 @@ distance is the call's own, `|sl / px − 1|` (for a slow call, its `stop`), and
 straight line from 1 at confidence 0.50 to 2 at 0.60 and above. So a full stop loss on one entry costs
 `risk_per_trade` percent of the balance at confidence 0.50, the confidence every call carries since 18 December 2026.
 A position is the sum of its entries, each fixed when taken. Then the agent's caps: cap per position, the highest
-leverage Lighter allows on each coin's market (from Lighter's market list; on 6 December 2026 BTC and ETH 50, HYPE 20,
-LIT 5, SOL 25), the exposure cap `max_x` across coins, the margin of all positions together (each one's value over
+leverage Lighter allows on each coin's market (from Lighter's market list; on 25 December 2026 BTC and ETH 50, HYPE 20,
+LIT 5, SOL 25, ZEC 20), the exposure cap `max_x` across coins, the margin of all positions together (each one's value over
 that leverage) within 90% of the balance, the balance ceiling, the daily loss stop and the smallest order. The caps
 bound what the agent opens and adds, never what it holds: a new call or an add takes the room left beside what is
 held, and is not taken at all when less than half of what the caps would allow it with nothing held fits there (a
@@ -297,7 +297,8 @@ Anything that fails is dropped without acting. With no valid message for 60 s th
 
 Agents 0.14.0 to 0.15.1 read version 5 too. They do not read `slow`, and follow the calls as before at every
 horizon, so they keep working unchanged on the same signal. Agents 0.14.0 to 0.17.0 do not read a call's `speed`: with
-`trail` on they run the moving stop on every call.
+`trail` on they run the moving stop on every call. Agents before 0.19.0 do not know `ZEC` (Zcash, called since
+25 December 2026): they ignore it, say so once in the log and trade the other coins as before.
 
 Agent 0.14.0 refuses a message of versions 1 to 4 and says why: "a version 4 message: this agent reads version 5 of
 the signal (/v5/signal)". An agent before 0.14.0 gets no message of its version (the old paths answer 404): it holds

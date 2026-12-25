@@ -1,8 +1,9 @@
 """A fake Lighter client: the raw calls of fuze.lighter_venue.LighterClient, in Lighter's integer units, no network.
 
 Market ids, decimals and minimums as Lighter's orderBookDetails showed them (ETH 0, BTC 1), HYPE 24 (size step 0.01,
-smallest 0.07 HYPE and $10), LIT 120 (smallest 1 LIT and $10) and SOL 2 (size and price 3 decimals, smallest 0.055 SOL
-and $10); XMR 77 is listed too, a market the agent does not trade (FUZE no longer calls it since 0.13.0). Knobs:
+smallest 0.07 HYPE and $10), LIT 120 (smallest 1 LIT and $10), SOL 2 (size and price 3 decimals, smallest 0.055 SOL
+and $10) and ZEC 90 (size and price 3 decimals, smallest 0.004 ZEC and $10); XMR 77 is listed too, a market the agent
+does not trade (FUZE no longer calls it since 0.13.0). Knobs:
   fill   "full", "half", "none", or "lost" (fills, but the answer never comes back: the call raises)
   pair   "ok", "hidden" (accepted but never shown on the account), "refused" (raises)
   stop   the same three, for the emergency stop
@@ -20,20 +21,22 @@ one is set) and margin_mode (0 cross); `imf` and `mode` hold it per market id, t
 
 import time
 
-COINS = {0: "ETH", 1: "BTC", 24: "HYPE", 120: "LIT", 2: "SOL"}
-DEC = {0: (4, 2), 1: (5, 1), 24: (2, 4), 120: (1, 5), 2: (3, 3)}  # market id -> (size decimals, price decimals)
-MIN_BASE = {0: "0.0050", 1: "0.00020", 24: "0.07", 120: "1.0", 2: "0.055"}
+COINS = {0: "ETH", 1: "BTC", 24: "HYPE", 120: "LIT", 2: "SOL", 90: "ZEC"}
+# market id -> (size decimals, price decimals)
+DEC = {0: (4, 2), 1: (5, 1), 24: (2, 4), 120: (1, 5), 2: (3, 3), 90: (3, 3)}
+MIN_BASE = {0: "0.0050", 1: "0.00020", 24: "0.07", 120: "1.0", 2: "0.055", 90: "0.004"}
 # min_initial_margin_fraction and default_initial_margin_fraction, as Lighter's mainnet market list showed them on
-# 6 December 2026: highest leverage 50, 50, 20, 5 and 25 (and 10 on XMR); a market nobody set runs at 20, 20, 15, 5, 15
-MIN_IMF = {0: 200, 1: 200, 24: 500, 120: 2000, 2: 400, 77: 1000}
-DEF_IMF = {0: 500, 1: 500, 24: 666, 120: 2000, 2: 666, 77: 1000}
+# 25 December 2026: highest leverage 50, 50, 20, 5, 25 and 20 (and 10 on XMR); a market nobody set runs at 20, 20,
+# 15, 5, 15 and 15
+MIN_IMF = {0: 200, 1: 200, 24: 500, 120: 2000, 2: 400, 90: 500, 77: 1000}
+DEF_IMF = {0: 500, 1: 500, 24: 666, 120: 2000, 2: 666, 90: 666, 77: 1000}
 
 
 class FakeLighter:
     def __init__(self, balance=1000.0, account=77, key_index=4):
-        self.px = {"BTC": 60000.0, "ETH": 2000.0, "HYPE": 34.0, "LIT": 2.5, "SOL": 100.0}
+        self.px = {"BTC": 60000.0, "ETH": 2000.0, "HYPE": 34.0, "LIT": 2.5, "SOL": 100.0, "ZEC": 819.0}
         self.bal, self.pos, self.orders, self.sent = balance, {0: 0.0, 1: 0.0}, {}, []
-        self.listed = {"BTC", "ETH", "HYPE", "LIT", "XMR", "SOL"}
+        self.listed = {"BTC", "ETH", "HYPE", "LIT", "XMR", "SOL", "ZEC"}
         self.fill, self.pair, self.stop, self.next = "full", "ok", "ok", 100
         self.account_index, self.key_index, self.txs, self.down = account, key_index, {}, False
         self.refuse, self.lev_refuse, self.top, self.levs, self.imf, self.mode = {}, {}, dict(MIN_IMF), [], {}, {}

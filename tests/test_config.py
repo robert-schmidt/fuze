@@ -151,7 +151,7 @@ def test_coins_defaults_and_rules(fuze_home):
     assert cfg["risk_per_trade"] == 0.5 and cfg["coins"] == ["BTC", "ETH", "HYPE", "LIT"]
     assert config.save(cfg)["coins"] == ["BTC", "ETH", "HYPE", "LIT"] and config.load()["coins"] == cfg["coins"]
     (fuze_home / "config.json").unlink()
-    assert config.load()["coins"] == ["BTC", "ETH", "HYPE", "LIT", "SOL"]  # a brand-new config: all five
+    assert config.load()["coins"] == ["BTC", "ETH", "HYPE", "LIT", "SOL", "ZEC"]  # a brand-new config: all six
     assert config.validate({"coins": ["LIT", "BTC", "LIT"]})["coins"] == ["BTC", "LIT"]  # fixed order, no repeats
     for bad, why in (({"coins": []}, "at least one"), ({"coins": ["DOGE"]}, "among BTC"), ({"coins": "BTC"}, "list"),
                      ({"coins": ["btc"]}, "among BTC")):
@@ -161,19 +161,32 @@ def test_coins_defaults_and_rules(fuze_home):
     assert tuple(config.DEFAULTS["coins"]) == COINS and "coins" in config.LIMITS
 
 
-def test_a_stored_four_coin_config_keeps_four_and_a_fresh_one_has_five(fuze_home):
+def test_a_stored_four_coin_config_keeps_four_and_a_fresh_one_has_six(fuze_home):
     """0.6.x wrote the coins it followed into config.json (every save writes them): such a user chose four and keeps
-    four on 0.7.0, also through a later save. A new config follows all five."""
+    four on 0.7.0, also through a later save. A new config follows all six."""
     config.ensure_home()
     four = ["BTC", "ETH", "HYPE", "LIT"]
     config.write_json(fuze_home / "config.json", {**config.DEFAULTS, "coins": four})
     assert config.load()["coins"] == four
     assert config.save({**config.load(), "max_x": 2.0})["coins"] == four and config.load()["coins"] == four
     (fuze_home / "config.json").unlink()
-    assert config.load()["coins"] == ["BTC", "ETH", "HYPE", "LIT", "SOL"]
-    assert config.validate({"coins": ["SOL"]})["coins"] == ["SOL"]
+    assert config.load()["coins"] == ["BTC", "ETH", "HYPE", "LIT", "SOL", "ZEC"]
+    assert config.validate({"coins": ["ZEC", "SOL"]})["coins"] == ["SOL", "ZEC"]
     with pytest.raises(ValueError, match="among BTC"):
         config.validate({"coins": ["XMR"]})  # FUZE no longer calls Monero
+
+
+def test_a_saved_five_coin_config_never_gets_zcash_by_an_update(fuze_home):
+    """0.19.0 also calls Zcash. A settings file saved before keeps exactly its five coins, after a load and after a later
+    save of something else; following Zcash is a raise the user confirms. Only a brand-new setup follows all six."""
+    config.ensure_home()
+    five = ["BTC", "ETH", "HYPE", "LIT", "SOL"]
+    config.write_json(fuze_home / "config.json", {**config.DEFAULTS, "coins": five})
+    assert config.load()["coins"] == five
+    assert config.save({**config.load(), "max_x": 2.0})["coins"] == five
+    assert config.load()["coins"] == five == config.read_json(fuze_home / "config.json")["coins"]
+    (fuze_home / "config.json").unlink()
+    assert config.load()["coins"] == [*five, "ZEC"]
 
 
 def test_a_saved_config_with_monero_reads_solana_in_its_place(fuze_home):

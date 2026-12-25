@@ -115,11 +115,11 @@ def margin(usd, f, lev=None):
 
 
 def test_the_table_has_every_coins_highest_leverage_on_lighter():
-    """As Lighter's mainnet market list showed it on 6 December 2026 (min_initial_margin_fraction 200, 200, 500,
-    2000, 400): the simulation's table, and the fallback for a market the list gives none for."""
+    """As Lighter's mainnet market list showed it on 25 December 2026 (min_initial_margin_fraction 200, 200, 500,
+    2000, 400, 500): the simulation's table, and the fallback for a market the list gives none for."""
     from fuze.protocol import COINS
     from fuze.sizing import MARGIN_USE, MAX_LEVERAGE
-    assert MAX_LEVERAGE == {"BTC": 50.0, "ETH": 50.0, "HYPE": 20.0, "LIT": 5.0, "SOL": 25.0}
+    assert MAX_LEVERAGE == {"BTC": 50.0, "ETH": 50.0, "HYPE": 20.0, "LIT": 5.0, "SOL": 25.0, "ZEC": 20.0}
     assert set(MAX_LEVERAGE) == set(COINS) and MARGIN_USE == 0.9
 
 

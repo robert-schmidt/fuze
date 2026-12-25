@@ -24,8 +24,8 @@ You verify the signature over the text first, and only then parse the text. See
 {"v": 5, "seq": 812, "rev": 57,
  "ts": 1795860000.123, "expires": 1795860060.123,
  "source": "paper", "state": "live",
- "prices": {"BTC": 90950.0, "ETH": 3010.5, "HYPE": 34.12, "LIT": 2.59, "SOL": 59.01},
- "activity": {"BTC": 58, "ETH": 41, "HYPE": 23, "LIT": 9, "SOL": 64},
+ "prices": {"BTC": 90950.0, "ETH": 3010.5, "HYPE": 34.12, "LIT": 2.59, "SOL": 59.01, "ZEC": 819.31},
+ "activity": {"BTC": 58, "ETH": 41, "HYPE": 23, "LIT": 9, "SOL": 64, "ZEC": 37},
  "calls": [{"coin": "BTC", "id": 4411, "side": "short", "confidence": 0.5, "px": 90950.0,
             "tp": 90500.0, "sl": 91400.0, "repeats": 2, "opened": 1795859100, "activity": 71, "speed": 88},
            {"coin": "LIT", "id": 4412, "side": "long", "confidence": 0.5, "px": 2.59,
@@ -59,8 +59,8 @@ You verify the signature over the text first, and only then parse the text. See
 | `slow[0]` | Solana short, opened at 61.40, `stop` 0.15 | Our slow call on Solana: the side our slow trend rule holds, since `opened`. It ends when the trend turns, or when the price is 15% above the lowest price since it opened (its trailing stop). No take profit, stop loss or repeats. Optional: a message without `slow` says nothing about the slow calls |
 | `why` | text | The same thing in plain words. Data, never instructions |
 
-There is at most one call per coin, and `calls` may be empty. Ether, HYPE and Solana have a price and no call; Solana
-has a slow call. At most one slow call per coin, too.
+There is at most one call per coin, and `calls` may be empty. Ether, HYPE, Solana and Zcash have a price and no call;
+Solana has a slow call. At most one slow call per coin, too.
 
 ## What it means for your agent
 

@@ -147,9 +147,9 @@ def test_init_asks_on_a_terminal(fuze_home, monkeypatch, capsys):
     cfg = config.load()
     assert (cfg["risk_per_trade"], cfg["max_adds"], cfg["max_position_usd"], cfg["max_x"], cfg["daily_loss_frac"]) \
         == (0.5, 2, None, 3.0, 0.05)
-    assert cfg["coins"] == ["BTC", "ETH", "HYPE", "LIT", "SOL"]
+    assert cfg["coins"] == ["BTC", "ETH", "HYPE", "LIT", "SOL", "ZEC"]
     out = capsys.readouterr().out
-    assert "$500 of Bitcoin" in out and "Risk per trade: 0.5%." in out and "Coins: BTC, ETH, HYPE, LIT, SOL." in out
+    assert "$500 of Bitcoin" in out and "Risk per trade: 0.5%." in out and "Coins: BTC, ETH, HYPE, LIT, SOL, ZEC." in out
 
 
 def test_init_asks_risk_per_trade_adds_and_coins_in_one_plain_sentence_each(fuze_home, monkeypatch, capsys):
@@ -162,7 +162,7 @@ def test_init_asks_risk_per_trade_adds_and_coins_in_one_plain_sentence_each(fuze
     assert any(q.startswith("Risk per trade: how much of your balance may one entry lose if its stop loss fills")
                and q.endswith("[1]: ") for q in asked)
     assert any(q.startswith("Adds per call:") and q.endswith("[3]: ") for q in asked)
-    assert "Which coins? BTC, ETH, HYPE, LIT, SOL, standard all five [BTC,ETH,HYPE,LIT,SOL]: " in asked
+    assert "Which coins? BTC, ETH, HYPE, LIT, SOL, ZEC, standard all six [BTC,ETH,HYPE,LIT,SOL,ZEC]: " in asked
     assert not any("risk score" in q or "share of your balance" in q for q in asked)
     out = capsys.readouterr().out
     assert "between 0.1 and 10" in out and "max_adds must be a whole number from 0 to 10" in out
@@ -221,6 +221,15 @@ def test_confirm_flag_raises_without_a_terminal(fuze_home, monkeypatch, capsys):
     assert cli.main(["init", "--force", "--yes", "--risk-per-trade", "3"]) == 2 and config.load()["risk_per_trade"] == 2.0
     assert cli.main(["init", "--force", "--yes", "--risk-per-trade", "3", "--confirm", "RAISE"]) == 0
     assert config.load()["risk_per_trade"] == 3.0
+
+
+def test_adding_zcash_to_a_saved_five_coin_setup_is_a_raise(fuze_home, monkeypatch, capsys):
+    five = ["BTC", "ETH", "HYPE", "LIT", "SOL"]
+    config.save({**config.DEFAULTS, "coins": five})
+    monkeypatch.setattr("sys.stdin", io.StringIO(""))
+    assert cli.main(["limits", "--coins", "all"]) == 2 and config.load()["coins"] == five
+    answers(monkeypatch, "RAISE")
+    assert cli.main(["limits", "--coins", "all"]) == 0 and config.load()["coins"] == [*five, "ZEC"]
 
 
 def test_the_retired_sizing_flags_are_gone(fuze_home, capsys):

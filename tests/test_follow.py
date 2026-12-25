@@ -5,9 +5,9 @@ from fuze.follow import GUARD_AGE_S, compare, decide, guard_plan, lock_bps, migr
 from fuze.protocol import clean
 
 CFG = {"risk_per_trade": 1.0, "max_adds": 4, "max_position_usd": None, "max_x": 3.0, "max_balance_usd": None,
-       "daily_loss_frac": 0.1, "stale_flat_min": None, "coins": ["BTC", "ETH", "HYPE", "LIT", "SOL"],
+       "daily_loss_frac": 0.1, "stale_flat_min": None, "coins": ["BTC", "ETH", "HYPE", "LIT", "SOL", "ZEC"],
        "activity_min": 0, "activity_max": 100, "horizon": 1, "add_at_loss": True, "add_from_bps": 50.0, "trail": True}
-ZERO = {"BTC": 0.0, "ETH": 0.0, "HYPE": 0.0, "LIT": 0.0, "SOL": 0.0}
+ZERO = {"BTC": 0.0, "ETH": 0.0, "HYPE": 0.0, "LIT": 0.0, "SOL": 0.0, "ZEC": 0.0}
 DAY = 86400.0 * 20000  # a UTC midnight
 PX = {"BTC": 60000.0, "ETH": 2000.0}
 WIDE = {"max_x": 25.0}  # room for several entries of the usual call ($2,143 each) under the exposure cap

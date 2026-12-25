@@ -33,8 +33,8 @@ install anything.
 
 - Futures let a position be many times larger than the money behind it. A 1% move against a 50x position is about a
   50% loss of the money set aside for it.
-- On Lighter your agent sets each market it trades to the highest leverage Lighter allows there (on 6 December 2026:
-  Bitcoin and Ether 50 times, HYPE 20, LIT 5, Solana 25), in cross margin. How big a position is comes from your risk
+- On Lighter your agent sets each market it trades to the highest leverage Lighter allows there (on 25 December 2026:
+  Bitcoin and Ether 50 times, HYPE 20, LIT 5, Solana 25, Zcash 20), in cross margin. How big a position is comes from your risk
   per trade and caps; the leverage decides how much of your balance it holds as margin, and the agent keeps the margin
   of all positions together within 90% of the balance. In cross margin every position draws on the same balance: a
   loss on one coin leaves less for the others, and Lighter's liquidation (below) looks at the whole account.

@@ -78,6 +78,8 @@ ROOM_MIN = 0.5  # a new call or an add is taken only when at least this share of
 # is not a trading rule: while the agent follows a live signal it is kept GUARD_FRAC from the price, on both sides of a
 # move, and it fills only when nobody is moving it (the agent is off, or the signal is gone or paused).
 GUARD_FRAC = 0.20  # how far from the price the stop is set
+BARE_S = 5.0  # a short-term position seen without its pair for this long (a second account read) is acted on ...
+BARE_AGAIN_S = 60.0  # ... and again this often while it stays so: the wait after a refused order
 GUARD_STEP = 0.05  # it is set again once the price is this far from where it was set
 GUARD_AGE_S = 14 * 86400.0  # ... or once it is this old: placed for 28 days (the SDK's default; Lighter allows 5 min
 #                             to 30 days)
@@ -457,10 +459,27 @@ def decide(signal, received_at, now, account, cfg, flags, memory) -> Decision:
     moved = any(cur["h"] == 1 and opened.get(c) == cur["id"] and k and k["id"] == cur["id"] and c in px
                 and own(c, k, cur)[:2] != (prots[c]["tp"], prots[c]["sl"])
                 for c, cur, k in ((c, cur, call_of(signal, c)) for c, cur in (m.get("calls") or {}).items()))
-    if same and not drift and not changed and not reached and not moved:
+    # held on a short-term call with no pair of its own resting: placing it failed or could not be read back, or the
+    # order that closes the position without it was refused. Seen again BARE_S later (the position and the orders are
+    # two reads: a pair that just filled is not one of these), it is acted on, then once every BARE_AGAIN_S
+    bare = [c for c, cur in (m.get("calls") or {}).items()
+            if cur["h"] == 1 and held.get(c, 0.0) * cur["units"] > 0 and opened.get(c) != cur["id"]]
+    # one of these whose call is over here and whose closing order did not go through yet, also under the smallest change
+    bare += [c for c in m.get("bare") or [] if c not in (m.get("calls") or {}) and c not in opened
+             and abs(held.get(c, 0.0)) * px.get(c, 0.0) >= MIN_DIFF_USD]
+    if not bare:
+        m.pop("bare_at", None)
+        m.pop("bare", None)
+    naked = bool(bare) and now >= m.setdefault("bare_at", now + BARE_S)
+    if naked:
+        m["bare_at"], m["bare"] = now + BARE_AGAIN_S, bare
+    if same and not drift and not changed and not reached and not moved and not naked:
         return hold(f"Following revision {rev}; nothing to change.")
 
     notes = []
+    if naked:
+        notes.append(f"{' and '.join(NAMES[c] for c in bare)}: held with no take profit and stop loss confirmed on the "
+                     "exchange; they are placed again, or the position is closed if its call is over.")
     if changed:
         notes.append("Your limits changed: the caps apply now, the rest to the next entry.")
     elif same and drift - fired:
@@ -502,9 +521,10 @@ def decide(signal, received_at, now, account, cfg, flags, memory) -> Decision:
             continue
         if not cur:
             if k["id"] == done.get(c):
-                notes.append(f"{NAMES[c]}: the agent's position on call {k['id']} already " + (
-                    "left the exchange" if "stop" in k else "closed at its own stop loss or take profit")
-                    + "; that call is not opened again.")
+                notes.append(f"{NAMES[c]}: call {k['id']} is over here; what is still held of it is closed."
+                             if held.get(c) else f"{NAMES[c]}: the agent's position on call {k['id']} already " + (
+                                 "left the exchange" if "stop" in k else "closed at its own stop loss or take profit")
+                             + "; that call is not opened again.")
                 continue
             problem = ("less than half of its entry fit under your caps when it was called"
                        if k["id"] == passed.get(c) else call_problem(k, px[c]))

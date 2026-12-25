@@ -30,7 +30,7 @@ Your sizing, shown on a $1,000 balance:
   Most you hold across coins: 2 times your balance.
   Daily loss stop: 5% of the balance in a UTC day closes everything.
   Horizon: 1, scalper. The agent follows our short-term calls. Each is held under its take profit and stop loss, at the call's distances from your own average entry: the agent adds by your add rule when our algorithm repeats the call, moves its stop by your moving stop, turns when the call turns, and closes when the call ends.
-  Coins: BTC, ETH, HYPE, LIT, SOL. Any other coin is not opened, and what is held of it is closed.
+  Coins: BTC, ETH, HYPE, LIT, SOL, ZEC. Any other coin is not opened, and what is held of it is closed.
   Activity allowed: any (0 to 100). The agent opens at any hour, busy or quiet.
   With $1,000, a call at confidence 0.50 with its stop loss 1% away opens $300 of Bitcoin ($500 before your caps); if that stop loss fills it loses $3.00, 0.30% of the balance.
 ```
@@ -59,7 +59,7 @@ With the settings above, while our algorithm calls a Bitcoin short and a LIT lon
 FUZE agent (simulated account, no real money). Ctrl+C to stop.
 ... Protected BTC -0.003299 (call 4411): take profit 90500, stop loss 91400.
 ... Protected LIT +115.830116 (call 4412): take profit 2.64, stop loss 2.564.
-... Following revision 57: the agent aims for BTC short $300 (call 4411, 0.15% of the balance at its stop loss), ETH none, HYPE none, LIT long $300 (call 4412, 0.3% of the balance at its stop loss), SOL none. Cut to your cap of $300 per position.
+... Following revision 57: the agent aims for BTC short $300 (call 4411, 0.15% of the balance at its stop loss), ETH none, HYPE none, LIT long $300 (call 4412, 0.3% of the balance at its stop loss), SOL none, ZEC none. Cut to your cap of $300 per position.
 ... Following revision 57; nothing to change.
 ```
 
@@ -83,7 +83,7 @@ Positions (what the agent aims for at your settings, and what you hold):
 Take profit and stop loss (each call held): BTC -0.00329852, take profit 90,500.00, stop loss 91,400.00, LIT +115.83, take profit 2.64, stop loss 2.56
 Signal: revision 57, live; our own account trades practice money (paper). Why (data from the server): Our algorithm calls a short on Bitcoin (call 4411, confidence 0.50, made twice): ...
 Our calls: BTC short (call 4411, confidence 0.50, made 2 times), LIT long (call 4412, confidence 0.50, made once)
-Activity now (0 is a coin's quietest hour of its last six days, 100 its busiest): BTC 58, ETH 41, HYPE 23, LIT 9, SOL 64. You allow 0 to 100.
+Activity now (0 is a coin's quietest hour of its last six days, 100 its busiest): BTC 58, ETH 41, HYPE 23, LIT 9, SOL 64, ZEC 37. You allow 0 to 100.
 Last step: Following revision 57; nothing to change.
 Pause: off. Flatten: off.
 Sizing:

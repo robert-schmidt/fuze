@@ -30,7 +30,7 @@ Every message is checked in this order; anything that fails is dropped without a
    each with a side, a confidence from 0.50 to 1, the price it opened at and a trailing stop from 1% to 50%. One
    malformed coin or slow call drops the whole message. The full list is in
    [the protocol](../PROTOCOL.md#rules).
-6. A coin the agent does not trade (anything but Bitcoin, Ether, HYPE, LIT and Solana) passes the same checks and is
+6. A coin the agent does not trade (anything but Bitcoin, Ether, HYPE, LIT, Solana and Zcash) passes the same checks and is
    then ignored: the agent never opens it and says so once in its log, "The signal names DOGE, which this agent does
    not know; it is ignored. A newer agent may trade it."
 
@@ -123,8 +123,8 @@ is the sum of its entries.
 Your caps bound what the agent opens and adds, **never what it holds**. What you hold is never cut to make room:
 
 1. a new call or an add takes the room left beside what you hold, under your cap per position (if you set one), the
-   highest leverage Lighter allows on its market times your counted balance (on 6 December 2026: Bitcoin and Ether
-   50, HYPE 20, LIT 5, Solana 25, read from Lighter's market list), your exposure cap (`max_x` times your balance)
+   highest leverage Lighter allows on its market times your counted balance (on 25 December 2026: Bitcoin and Ether
+   50, HYPE 20, LIT 5, Solana 25, Zcash 20, read from Lighter's market list), your exposure cap (`max_x` times your balance)
    and the margin of everything together (each position's value divided by its coin's highest leverage) within 90%
    of your counted balance;
 2. if that room is less than half of what your caps would allow it with nothing held, it is not taken at all: a
@@ -273,18 +273,19 @@ loses $10 if the call ends 15% from your entry, and it is closed when the slow c
   to reduce or close. On Lighter testnet, whose order book is thin, the bounds are 3% and 4%.
 - Sizes and prices are rounded to the decimals and smallest order Lighter publishes.
 - If a coin's take profit and stop loss cannot be seen on the exchange after placing them, that position is closed with
-  a reduce-only order.
+  a reduce-only order. If that order is refused too, or the account cannot be read at that moment, the agent looks again
+  at every step and tries again every 60 seconds until the position is protected or closed.
 - Coins are handled one at a time, those with a call first: cancel that coin's old pair if its call changed or ended,
   trade the coin, then place its new pair. A turn is two orders: a reduce-only close, then the new side. The pair is
   always cancelled before any order on its coin, so an old take profit or stop loss can never fill against the new
   side. If an order does not fill in full, the agent stops there, and the coins it did not reach keep their pairs.
-- Markets are found by their symbol on Lighter (mainnet: BTC 1, ETH 0, HYPE 24, LIT 120, SOL 2). A coin with no
-  market on that network is said and not traded: on 6 December 2026 Lighter testnet listed Bitcoin, Ether and Solana
-  but not HYPE or LIT.
-- Lighter allows 60 requests a minute per account, orders included. In a quiet minute the agent stays at 30 or fewer
-  with a call on every coin. With several pairs resting, it reads each coin's orders less often (with five pairs, each
-  every 25 seconds). A take profit or stop loss that fills is still seen within 5 seconds, because the position moves;
-  what can go unseen for up to 25 seconds is an order that went without a fill (cancelled or expired on the exchange).
+- Markets are found by their symbol on Lighter (mainnet: BTC 1, ETH 0, HYPE 24, LIT 120, SOL 2, ZEC 90). A coin
+  with no market on that network is said and not traded: on 25 December 2026 Lighter testnet listed Bitcoin, Ether and
+  Solana but not HYPE, LIT or Zcash.
+- Lighter allows 60 requests a minute per account, orders included. In a quiet minute the agent stays at 31 or fewer
+  with a call on every coin. With several pairs resting, it reads each coin's orders less often (with six pairs, each
+  every 30 seconds). A take profit or stop loss that fills is still seen within 5 seconds, because the position moves;
+  what can go unseen for up to 30 seconds is an order that went without a fill (cancelled or expired on the exchange).
   When a busy minute reaches 45 requests, reads wait; orders never do.
 - The take profit, the stop loss and the emergency stop trigger on Lighter's mark price, not on the last trade. Lighter
   calls the mark price "the fair price of a perpetual contract" and builds it from its own order book, an index of spot
