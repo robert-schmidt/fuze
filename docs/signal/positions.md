@@ -48,8 +48,8 @@ its emergency stop, 20% from the price, rests on the exchange.
 Each call is opened whole or not at all: the agent opens it when its coin is among the user's coins, its activity is in
 the user's range, and its stop loss and take profit pass the agent's checks. A repeat adds one entry by the user's add
 rule, up to the user's adds per call. The user's caps can make an entry smaller, and an entry with too little room
-left beside what the agent holds is not taken at all. The confidence says how sure our algorithm was, not how likely
-the call is to win.
+left beside what the agent holds is not taken at all. Every call carries confidence 0.50 since
+18 December 2026; it sets the size of an entry and is not a chance of winning.
 
 ## Why a follower closes when the call ends
 

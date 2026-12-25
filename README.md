@@ -337,8 +337,8 @@ where a key is stored. Links lead to [fuze.trade](https://fuze.trade) (our publi
 
 ## How big are my positions
 
-The signal carries no size: per coin it gives our call, how sure it is (confidence 0.50 to 1) and where its stop loss
-rests. You choose how much one entry may lose, your **risk per trade**, at `fuze init` (it asks; Enter keeps
+The signal carries no size: per coin it gives our call, its confidence (0.50 on every call since 18 December 2026) and
+where its stop loss rests. You choose how much one entry may lose, your **risk per trade**, at `fuze init` (it asks; Enter keeps
 the default) and later with `fuze limits`:
 
 ```

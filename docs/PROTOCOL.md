@@ -3,8 +3,8 @@
 This page is the authoritative specification of the signal. For the same thing in plain words, see
 [The signal](signal/README.md); to check a message yourself, see [Verifying a message yourself](signal/verify.md).
 
-FUZE publishes **signed trading calls** made by our algorithm: per coin, long or short, how sure it is (the
-confidence), the price the call opened at, the take profit and stop loss it set then, how many times our algorithm has
+FUZE publishes **signed trading calls** made by our algorithm: per coin, long or short, a confidence
+(0.5 on every call since 18 December 2026), the price the call opened at, the take profit and stop loss it set then, how many times our algorithm has
 made the call, and each coin's price. Since 18 December 2026 it also carries our **slow calls**: per coin, the side our
 slow trend rule holds, for days to weeks (see [Slow calls](#slow-calls)). The signal carries **nothing of any
 account**: no size, no amount, no multiple of a balance, no leverage, no entry of ours. Each agent decides everything
