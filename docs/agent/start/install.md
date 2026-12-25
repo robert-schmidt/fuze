@@ -126,7 +126,7 @@ coding tool needs the full path: `fuze mcp-config` prints its settings with it.
 |---|---|---|
 | none | The agent (one dependency, `cryptography`) | Simulation |
 | `[mcp]` | The official MCP SDK | Using it from an AI coding tool (`fuze mcp`) |
-| `[mcp,lighter]` | Lighter's official SDK (pinned to 1.1.8) and `keyring` | Testnet and mainnet |
+| `[mcp,lighter]` | Lighter's official SDK (pinned to 1.3.3) and `keyring` | Testnet and mainnet |
 
 To add `lighter` later, run the install again with both extras, the way you installed:
 

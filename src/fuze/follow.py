@@ -490,9 +490,12 @@ def decide(signal, received_at, now, account, cfg, flags, memory) -> Decision:
                        f"(your wait of {cfg['scalp_wait']:g}%).")
             continue
         if not cur:
-            problem = (("its position already left the exchange" if "stop" in k else
-                        "it already closed at its stop loss or take profit") if k["id"] == done.get(c)
-                       else "less than half of its entry fit under your caps when it was called"
+            if k["id"] == done.get(c):
+                notes.append(f"{NAMES[c]}: the agent's position on call {k['id']} already " + (
+                    "left the exchange" if "stop" in k else "closed at its own stop loss or take profit")
+                    + "; that call is not opened again.")
+                continue
+            problem = ("less than half of its entry fit under your caps when it was called"
                        if k["id"] == passed.get(c) else call_problem(k, px[c]))
             if problem:
                 notes.append(f"The {NAMES[c]} call {k['id']} is not opened: {problem}.")
@@ -605,6 +608,9 @@ def decide(signal, received_at, now, account, cfg, flags, memory) -> Decision:
         if abs(v) < 0.005:
             return f"{c} none"
         cur = mine.get(c) or {}
+        sl, e = (brackets.get(c) or {}).get("sl"), avg.get(c) or entries.get(c)
+        if sl and e and (sl - e) * v > 0:  # the moving stop is past the average entry: it closes with a profit
+            return f"{c} {'short' if v < 0 else 'long'} ${abs(v):,.0f} (call {cur['id']}, its stop loss now in profit)"
         return (f"{c} {'short' if v < 0 else 'long'} ${abs(v):,.0f}"
                 + (f" ({'slow call' if cur.get('slow') else 'call'} {cur['id']}, {cur['risk']:g}% of the balance at "
                    f"its {'trailing stop' if cur.get('slow') else 'stop loss'})" if "risk" in cur else ""))

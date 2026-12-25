@@ -377,7 +377,16 @@ def _keys_prompt(cfg, net: str, account=None, key_index=None) -> dict:
     keep = " (Enter keeps the stored one)" if keys.state(net) == "set" else ""
     secret = getpass.getpass(f"Lighter {net} API private key{keep}: ")
     if secret.strip():
-        keys.clean(secret)  # a wrong key saves nothing, the account index included
+        secret = keys.clean(secret)  # a wrong key saves nothing, the account index included
+        if keys.old(secret):
+            print(keys.OLD_NOTE.format(net=net))
+        else:  # a wallet's private key has the same length: only a key Lighter knows on this account is stored
+            from fuze.lighter_venue import confirm
+            try:
+                confirm(net, account, key_index, secret)
+            except (RuntimeError, OSError) as e:
+                raise ValueError(f"{e} Nothing was saved. If what you pasted is your wallet's private key, do not use "
+                                 "it here: FUZE needs the API key you registered on Lighter.") from None
     config.save(new)
     if secret.strip():
         where = keys.save(net, secret)

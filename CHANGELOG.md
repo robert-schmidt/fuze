@@ -3,6 +3,27 @@
 What changed in each version of the FUZE agent. Every new version asks for a new testnet rehearsal (`fuze rehearse`)
 before mainnet unlocks on a computer again; the entries say whether it changes how orders are sent.
 
+## 0.17.0 (25 December 2026)
+
+**On testnet or mainnet, act before 15 January 2027.** Lighter retires its older API keys (Schnorr, 80 hexadecimal
+characters) that day. Agents before 0.17.0 can sign with that kind only. Update, then follow
+[Replacing an older key](docs/lighter-setup.md#replacing-an-older-key). Simulation needs no key and is not affected.
+
+Which orders are sent, their sizes and their levels are the same as 0.16.1's; what signs them is Lighter's new SDK, so
+the testnet rehearsal every version asks for matters here.
+
+- **Both kinds of Lighter API key work**: the new ECDSA keys (64 hexadecimal characters), which Lighter's own SDK has made
+  since December 2026 and the agent refused until now, and the older ones until Lighter retires them. The agent says so
+  when you enter an older key and each time it starts with one.
+- **A wallet's private key cannot be stored by mistake.** It has 64 hexadecimal characters as well, so the length no longer
+  tells them apart. `fuze keys` now saves a 64-character key only once Lighter confirms it is the API key registered at
+  that index of your account; otherwise nothing is saved. The key itself never leaves your computer.
+- **`lighter-sdk` 1.3.3** (was 1.1.8), the oldest version Lighter names for the new keys.
+- **Two messages say what happened.** A call the agent opened and closed at its own stop loss or take profit used to be
+  listed as "not opened"; it now reads "the agent's position on call 4411 already closed at its own stop loss or take
+  profit; that call is not opened again". And once the moving stop is past the average entry the status says "its stop
+  loss now in profit" instead of a percentage of the balance.
+
 ## 0.16.1 (18 December 2026)
 
 This version changes only the real-money lock; the orders sent are the same as 0.16.0's. Like every version it asks

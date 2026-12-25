@@ -126,8 +126,9 @@ fuze keys [--account ACCOUNT] [--key-index KEY_INDEX] [--delete] [{testnet,mainn
 ```
 
 With no argument: shows the account index, key index and "set" or "missing" for each network. With a network: asks the
-account index, key index (4 to 254) and the key, hidden. A key that is not 80 hexadecimal characters is refused and
-nothing is saved. `--delete` removes the stored key from this machine (it still works on Lighter until you replace it
+account index, key index (4 to 254) and the key, hidden. A key has 64 hexadecimal characters (80 for one of Lighter's
+older keys); anything else is refused and nothing is saved. A 64-character key is saved only once Lighter confirms it is
+the API key registered at that index, because a wallet's private key has the same length. `--delete` removes the stored key from this machine (it still works on Lighter until you replace it
 there).
 
 ## fuze rehearse

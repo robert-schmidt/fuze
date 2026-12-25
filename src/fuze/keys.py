@@ -14,8 +14,13 @@ import re
 from fuze import config
 
 SERVICE = "fuze-agent"
-KEY_HEX = 80  # a Lighter API private key: 40 bytes, written as 80 hexadecimal characters (0x in front is allowed)
-SHAPE = re.compile(r"(?:0x)?[0-9a-fA-F]{%d}" % KEY_HEX)
+# A Lighter API private key in hexadecimal characters (0x in front is allowed): 64 for the ECDSA keys Lighter makes since
+# December 2026, 80 for the older Schnorr keys, which it retires on 15 January 2027. A wallet's private key has 64 too,
+# so a new 64-character key is stored only once Lighter confirms it (cli._keys_prompt, lighter_venue.confirm).
+KEY_HEX, OLD_HEX = 64, 80
+SHAPE = re.compile(r"(?:0x)?(?:[0-9a-fA-F]{%d}|[0-9a-fA-F]{%d})" % (KEY_HEX, OLD_HEX))
+OLD_NOTE = ("This is one of Lighter's older API keys (80 hexadecimal characters). Lighter retires them on 15 January "
+            "2027: register a new key on Lighter before then and enter it with `fuze keys {net}`.")
 
 
 def _keyring():
@@ -44,9 +49,14 @@ def clean(text: str) -> str:
     if not SHAPE.fullmatch(text):
         digits = len(text.removeprefix("0x")) if re.fullmatch(r"(?:0x)?[0-9a-fA-F]+", text) else None
         what = f"it has {digits} hexadecimal characters" if digits is not None else "it is not hexadecimal text"
-        raise ValueError(f"that is not a Lighter API private key: those are {KEY_HEX} hexadecimal characters "
-                         f"(0x in front is allowed), and {what}. Nothing was saved.")
+        raise ValueError(f"that is not a Lighter API private key: those are {KEY_HEX} hexadecimal characters, "
+                         f"or {OLD_HEX} for an older key (0x in front is allowed), and {what}. Nothing was saved.")
     return text.removeprefix("0x")
+
+
+def old(secret: str) -> bool:
+    """Whether a cleaned key is of the older kind that Lighter retires on 15 January 2027."""
+    return len(secret) == OLD_HEX
 
 
 def save(net: str, secret: str) -> str:

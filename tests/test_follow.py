@@ -103,7 +103,7 @@ def test_the_call_leaving_the_signal_closes_it():
 def test_a_fired_stop_is_not_called_a_resync():
     d = run(sig())
     d2 = run(sig(seq=2), pos={"BTC": 0.0, "ETH": 0.0}, brackets={}, memory=placed(d))  # its stop loss filled
-    assert "Resync" not in d2.reason and "already closed at its stop loss or take profit" in d2.reason
+    assert "Resync" not in d2.reason and "already closed at its own stop loss or take profit" in d2.reason
 
 
 def test_resync_when_position_changed_outside():
@@ -214,7 +214,7 @@ def test_a_call_closed_by_its_own_pair_is_not_reopened():
     d2 = run(sig(seq=2), pos={}, brackets={}, memory=placed(d))  # the stop loss closed the position
     assert d2.memory["done"] == {"BTC": 7} and d2.brackets == {} and d2.targets["BTC"] == 0.0
     d3 = run(sig(seq=3, rev=2), memory=placed(d2))  # a new revision of the same call: still not reopened
-    assert d3.targets["BTC"] == 0.0 and "already closed at its stop loss or take profit" in d3.reason
+    assert d3.targets["BTC"] == 0.0 and "already closed at its own stop loss or take profit" in d3.reason
     d4 = run(sig(seq=4, rev=3, call=call(id=8)), memory=placed(d3))  # our next call opens
     assert d4.brackets["BTC"]["id"] == 8
 
@@ -345,6 +345,7 @@ def test_the_moving_stop_climbs_with_the_price_on_the_same_revision_and_never_ba
     assert d.act and d.targets["BTC"] == pos["BTC"]  # 83 bps in profit: the stop keeps 50
     assert d.brackets["BTC"]["sl"] == pytest.approx(59700.0) and d.brackets["BTC"]["tp"] == 59400.0
     assert "Bitcoin: the moving stop sets the stop loss at 59,700." in d.reason
+    assert "its stop loss now in profit" in d.reason and "of the balance at its stop loss" not in d.reason
     d2 = run(sig(seq=3, prices={"BTC": 59800.0, "ETH": 2000.0}), pos=pos, brackets=br, memory=placed(d), entries=AT)
     assert not d2.act  # the price came back: the stop stays where it is
     pos, br, m = held_on()

@@ -574,8 +574,44 @@ def test_a_key_of_the_wrong_shape_saves_nothing_not_even_the_account(monkeypatch
     answers(monkeypatch, "999999999999", "", secret=bad)
     assert cli.main(["keys", "testnet"]) == 2
     out = capsys.readouterr().out
-    assert "80 hexadecimal characters" in out and why in out and "Nothing was saved" in out and bad not in out
+    assert "64 hexadecimal characters" in out and why in out and "Nothing was saved" in out and bad not in out
     assert config.load()["testnet_account"] is None and keys.state("testnet") == "missing"
+
+
+@pytest.mark.parametrize("known", [True, False])
+def test_a_new_kind_of_key_is_stored_only_when_lighter_knows_it(monkeypatch, capsys, known):
+    """64 characters is also the length of a wallet's private key: one that is not the account's API key never lands on disk."""
+    monkeypatch.setenv("FUZE_NO_KEYRING", "1")
+    config.save(dict(config.DEFAULTS))
+    sdk, sc, new, seen = types.ModuleType("lighter"), types.ModuleType("lighter.signer_client"), "5e" * 32, []
+    sc.CreateOrderTxReq = object
+
+    class Client:
+        def __init__(self, **kw):
+            seen.append((kw["account_index"], kw["api_private_keys"]))
+
+        def check_client(self):
+            return None if known else "public key mismatch"
+
+        async def close(self):
+            pass
+
+    sdk.SignerClient = Client
+    monkeypatch.setitem(sys.modules, "lighter", sdk)
+    monkeypatch.setitem(sys.modules, "lighter.signer_client", sc)
+    answers(monkeypatch, "77", "9", secret="0x" + new)
+    assert cli.main(["keys", "testnet"]) == (0 if known else 2) and seen == [(77, {9: new})]
+    out = capsys.readouterr().out
+    assert new not in out and (keys.load("testnet"), config.load()["testnet_account"]) == ((new, 77) if known else (None, None))
+    assert known or ("Nothing was saved" in out and "wallet's private key" in out)
+
+
+def test_an_older_key_still_works_and_says_when_lighter_retires_it(monkeypatch, capsys):
+    monkeypatch.setenv("FUZE_NO_KEYRING", "1")
+    config.save(dict(config.DEFAULTS))
+    answers(monkeypatch, "77", "")
+    assert cli.main(["keys", "testnet"]) == 0 and keys.load("testnet") == KEY[2:]
+    assert "15 January 2027" in capsys.readouterr().out
 
 
 def test_a_stored_key_of_the_wrong_length_fails_in_plain_words_before_the_sdk(monkeypatch):
@@ -586,7 +622,7 @@ def test_a_stored_key_of_the_wrong_length_fails_in_plain_words_before_the_sdk(mo
     monkeypatch.setitem(sys.modules, "lighter", None)  # the SDK is never reached
     with pytest.raises(RuntimeError) as e:
         lighter_venue.connect(config.load(), "testnet")
-    assert "80 hexadecimal characters" in str(e.value) and "fuze keys testnet" in str(e.value)
+    assert "64 hexadecimal" in str(e.value) and "fuze keys testnet" in str(e.value)
     assert "abab" not in str(e.value)
 
 
@@ -610,7 +646,7 @@ def test_a_refused_key_closes_the_sdk_session(monkeypatch):
     monkeypatch.setitem(sys.modules, "lighter.signer_client", sc)
     with pytest.raises(RuntimeError) as e:
         lighter_venue.LighterClient("testnet", 77, 4, KEY)
-    assert closed == [True] and "80 hexadecimal characters" in str(e.value) and "fuze keys testnet" in str(e.value)
+    assert closed == [True] and "64 hexadecimal characters" in str(e.value) and "fuze keys testnet" in str(e.value)
 
 
 def test_os_keyring_is_used_when_available(monkeypatch):

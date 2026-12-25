@@ -92,7 +92,7 @@ practice money, `fuze status`, `fuze check` and the MCP `status` tool say so in 
   rehearsal, a mainnet account and key, the switch) and skips what is done. Keys, account numbers and the rehearsal
   stay on this computer, so `fuze mode simulation` and `fuze mode mainnet` then move you back and forth.
 - **Keys**: `fuze keys testnet` (or `mainnet`) asks your Lighter account index, the API key's index and the API key
-  itself (80 hexadecimal characters), hidden as you type; a key of the wrong shape is refused and nothing is saved. The key goes into your OS keyring (with the `keyring` package) or else a file only you can
+  itself (64 hexadecimal characters; 80 for the older keys Lighter retires on 15 January 2027), hidden as you type; a key of the wrong shape, or a 64-character key Lighter does not know on that account, is refused and nothing is saved. The key goes into your OS keyring (with the `keyring` package) or else a file only you can
   read in `~/.fuze`. It is never printed, logged, shown to an AI tool, or accepted as a command-line argument. Use an
   API key restricted to the markets of the coins you follow (BTC, ETH, HYPE, LIT, SOL), on a sub-account holding only what you can lose:
   [docs/lighter-setup.md](docs/lighter-setup.md).

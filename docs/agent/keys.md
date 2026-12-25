@@ -5,7 +5,7 @@ This page explains which key the agent needs, where it is kept, and what never s
 ## Which key
 
 Only a **Lighter API key**: a separate key pair Lighter lets you register on your account for trading. The agent needs
-its private half, a hexadecimal text of 80 characters. Never your wallet's private key or recovery phrase: FUZE never
+its private half, a hexadecimal text of 64 characters (80 for the older keys Lighter retires on 15 January 2027). Never your wallet's private key or recovery phrase: FUZE never
 asks for them, and nothing in FUZE accepts them.
 
 With it the agent also needs two numbers, both public:
@@ -24,9 +24,11 @@ fuze keys testnet      # or: fuze keys mainnet
 ```
 
 It asks the account index, the key index, then the key, **hidden as you type**. It refuses when input is not a
-terminal, and the key is never accepted as a command-line argument. The key's shape is checked as you enter it: 80
-hexadecimal characters (with or without `0x` in front). Anything else is refused with its length and **nothing is
-saved**, neither the key nor the account index. You can pass the two public numbers as flags:
+terminal, and the key is never accepted as a command-line argument. The key's shape is checked as you enter it: 64
+hexadecimal characters, or 80 for an older key (with or without `0x` in front). Anything else is refused with its length and **nothing is
+saved**, neither the key nor the account index. A wallet's private key has
+64 characters too, so a 64-character key is saved only once Lighter confirms that it is the API key registered at that
+index of your account. The check runs on your machine and compares public halves; the key itself is never sent. You can pass the two public numbers as flags:
 
 ```sh
 fuze keys testnet --account 12345 --key-index 4

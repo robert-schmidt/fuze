@@ -123,7 +123,7 @@ class LighterClient:
         except Exception as e:  # never the text: it could quote the key
             self._close_partial(e)
             raise RuntimeError(f"the Lighter SDK could not use the stored {net} API key ({type(e).__name__}). A Lighter "
-                               f"API private key is 80 hexadecimal characters; enter it again with `fuze keys {net}`, "
+                               f"API private key is 64 hexadecimal characters (80 for an older one); enter it again with `fuze keys {net}`, "
                                "or register a new key on Lighter (docs/lighter-setup.md).") from None
         atexit.register(self.close)  # a command that ends with the SDK's session open prints "unclosed client session"
         if err:
@@ -248,9 +248,17 @@ def connect(cfg, net: str) -> LighterClient:
     try:
         key = keys.clean(key)  # a key stored by an older version may have the wrong length: say so before the SDK
     except ValueError:
-        raise RuntimeError(f"the stored {net} API key is not a Lighter API private key (those are 80 hexadecimal "
-                           f"characters): enter it again with `fuze keys {net}` in a terminal") from None
+        raise RuntimeError(f"the stored {net} API key is not a Lighter API private key (those are 64 hexadecimal "
+                           f"characters, or 80 for an older one): enter it again with `fuze keys {net}` in a terminal") from None
+    if keys.old(key):
+        log.warning(keys.OLD_NOTE.format(net=net))
     return LighterClient(net, acct, cfg[f"{net}_key_index"], key)
+
+
+def confirm(net: str, account: int, key_index: int, secret: str) -> None:
+    """Raise RuntimeError unless Lighter knows this key as the API key at this index of this account. The SDK compares the
+    key's public half with the one Lighter shows; the key itself never leaves this machine."""
+    LighterClient(net, account, key_index, secret).close()
 
 
 def _num(v, default=0.0) -> float:

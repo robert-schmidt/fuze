@@ -83,8 +83,10 @@ https://docs.lighter.xyz/developers/integration-guides/deposits-transfers-and-wi
 ## 4. An API key and its index
 
 An **API key** is a key pair, separate from your wallet's key, that signs Lighter transactions for one account. The part
-FUZE needs is its **private key: 80 hexadecimal characters** (40 bytes), the form Lighter's SDK generates and expects. It
-is bound to one account index and registered at one **API key index**.
+FUZE needs is its **private key: 64 hexadecimal characters** (32 bytes, an ECDSA key), the form Lighter's SDK makes. Keys
+of Lighter's older kind (Schnorr, 80 characters) work until Lighter retires them on 15 January 2027: see
+[Replacing an older key](#replacing-an-older-key). A key is bound to one account index and registered at one **API key
+index**.
 
 What Lighter's docs say (https://docs.lighter.xyz/developers/integration-guides/api-keys.md):
 
@@ -131,6 +133,22 @@ sub-account index for FUZE, then restrict the key to the markets of the coins yo
 What this means: a leaked FUZE key cannot (per Lighter's docs) send your money to someone else's address, but an
 unrestricted one can trade it away. Restrict it to markets, keep only what you can lose on that sub-account, and never
 paste the key into a chat or an AI tool.
+
+### Replacing an older key
+
+Lighter's docs: "Both networks will deprecate ECgFp5 Schnorr API keys on January 15, 2027."
+(https://docs.lighter.xyz/developers/integration-guides/ecdsa-api-keys). This concerns a key of 80 hexadecimal characters;
+one of 64 is already the new kind. The FUZE agent takes both from version 0.17.0, and says so when it starts with an
+older one. To replace it before that date:
+
+1. Update the agent to 0.17.0 or later and stop it (`Ctrl+C`). What rests on the exchange stays there.
+2. Register a new key at an unused index from 4 to 254.
+3. **Restrict the new key again** to the markets of the coins you follow: Lighter does not carry restrictions over.
+4. `fuze keys testnet` (or `mainnet`): the new index and the new key. Then `fuze check`, and start the agent.
+5. Revoke the old key on Lighter.
+
+To see which kind is registered: `https://mainnet.zklighter.elliot.ai/api/v1/apikeys?account_index=YOUR_INDEX&api_key_index=255`
+shows `key_type` for each key, 0 for the older kind and 1 for the new.
 
 ## 5. Give FUZE the key (your terminal, never a chat)
 

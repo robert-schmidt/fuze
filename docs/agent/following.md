@@ -95,7 +95,7 @@ A short-term call is **not opened**, and a repeat of it **adds nothing**, if:
 
 - the price is already past the call's stop loss or take profit,
 - the call's stop loss is more than 1.5% from its price,
-- it already closed at its stop loss or take profit in your account (the same call is never opened again),
+- it already closed at its own stop loss or take profit in your account (the same call is never opened again),
 - the room left under your caps beside what you hold is less than half of what the call would get with nothing held
   (section 4): a call passed over this way is not opened later either, even if room frees up, and an add is not
   counted among your adds per call, or

@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "fuze-agent"
-version = "0.16.1"
+version = "0.17.0"
 description = "Vibe trading, with your limits: tell your AI coding tool to follow the signed FUZE position signal on Bitcoin, Ether, HYPE, LIT and Solana (SOL), and it sets up this agent on your own account (simulation, Lighter testnet or mainnet). No promise of profit."
 keywords = ["vibe trading", "trading agent", "copy trading", "signal", "perpetual futures", "bitcoin", "ether", "hype", "lit", "solana", "sol", "lighter", "mcp", "ai coding tool", "claude code", "codex", "self-custody"]
 readme = "README.md"
@@ -17,7 +17,7 @@ dependencies = ["cryptography>=42"]  # the trading loop needs nothing else
 mcp = ["mcp>=2.0,<3"]  # only for `fuze mcp` (the server AI coding tools talk to). MCP 2 renamed FastMCP to MCPServer
 # only for modes testnet and mainnet: Lighter's official SDK signs orders on your machine (pinned: the adapter is written
 # against this version's API), keyring keeps the API key in the OS keyring (without it: a 0600 file)
-lighter = ["lighter-sdk==1.1.8", "keyring>=24"]
+lighter = ["lighter-sdk==1.3.3", "keyring>=24"]
 test = ["pytest>=8", "mcp>=2.0,<3"]
 
 [project.scripts]

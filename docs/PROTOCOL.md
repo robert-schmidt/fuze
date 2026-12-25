@@ -191,7 +191,7 @@ opens is the user's choice.
 
 ## How an agent uses it
 
-This is how agent 0.16.1 uses it. Everything about the follower's money is decided in the agent, from its own settings:
+This is how agent 0.17.0 uses it. Everything about the follower's money is decided in the agent, from its own settings:
 `risk_per_trade` (0.1 to 10, in percent of its balance, standard 1), `max_adds` (0 to 10, standard 3, so at most 4 entries), the add rule
 (`add_at_loss`, standard on, and `add_from_bps`, 0 to 1,000, standard 1,000: never in profit), the moving stop (`trail`, standard on),
 `horizon` (1, the scalper, follows `calls`; 10, slow, follows `slow`; standard 1; a 2 to 9 saved by an earlier agent
