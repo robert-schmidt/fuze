@@ -16,9 +16,9 @@ account's history, and the time-stamped proofs that the record was not changed a
 
 | Where | What you see |
 |---|---|
-| [fuze.trade](https://fuze.trade) | The calls open now, the calls that ended with their results, how many of the proven calls won, and every agent combined (our own ten test agents included) |
+| [fuze.trade](https://fuze.trade) | The calls open now, how many of the proven calls won, and every agent combined (our own ten test agents included) |
 | [fuze.trade/run](https://fuze.trade/run) | The figures behind the real-money lock |
-| [fuze.trade/account](https://fuze.trade/account) | Our account: its balance, its positions and its last closes |
+| [fuze.trade/account](https://fuze.trade/account) | Our account: its balance, its positions and its last closes. Below them, the latest calls that ended, with their results and stamps |
 | [fuze.trade/account](https://fuze.trade/account), **All the data** | Read-only research and history: results by period and by day, the previous account's closed trades with their proofs, the change history, the markets we watch |
 | `https://fuze.trade/v1/record` | The record as JSON: the latest calls with their results and proofs, the lock's figures, the balance figures (see [Balance and test periods](balance.md)) |
 
