@@ -13,8 +13,7 @@ made it; never an amount, and nothing of any account. Since 18 December 2026 the
 coin, the side our slow trend rule holds, for days to weeks.
 
 Our algorithm makes the calls. Each call opens at Lighter's mid price with a take profit and stop loss fixed for its
-whole life, and ends at one of them, after 8 hours, or after an hour for a burst (a call against the slow trend) that
-is losing then; its opening and end are time-stamped in a Bitcoin block, and its own result is the public record. We also run agents of our own in
+whole life, both 2% away since 27 December 2026, and ends at one of them or after 24 hours; its opening and end are time-stamped in a Bitcoin block, and its own result is the public record. We also run agents of our own in
 public, on practice money, marked as run by FUZE in the [Fellowship](https://fuze.trade/fellowship): one with the standard settings since
 12 December 2026, and ten tests that each have something set differently.
 
@@ -114,7 +113,7 @@ practice money, `fuze status`, `fuze check` and the MCP `status` tool say so in 
   https://fuze.trade/v1/record and checks the figures itself, against the 500 calls and two standard errors written in
   the agent, before it asks you anything; when the record cannot be read, mainnet stays locked. `fuze mode` and
   https://fuze.trade/run show the live figures. Until 18 December 2026 (agent 0.16.1) the lock opened when more than half of the
-  proven calls had won; our calls set a take profit 1.5 times as far as the stop loss, so they break even at 40% won,
+  proven calls had won; our calls then set a take profit 1.5 times as far as the stop loss, so they broke even at 40% won,
   and that rule said nothing about whether they made money. An agent already in mainnet keeps running, and leaving
   mainnet always works.
 - **`fuze check`** in testnet or mainnet reads your key and account (balance, positions, protective orders) and sends

@@ -45,8 +45,8 @@ Risk per trade 1%, horizon 1 unless said, the standard caps (exposure cap 3 time
 
 | Call | Entry | If its stop loss fills |
 |---|---|---|
-| Bitcoin short, confidence 0.50, stop loss 1% away | $1,000 of Bitcoin | loses $10, 1% of the balance |
-| Bitcoin short, confidence 0.50, stop loss 0.8% away (a burst) | $1,250 | loses $10, 1% |
+| Bitcoin short, confidence 0.50, stop loss 2% away (our calls since 27 December 2026) | $500 of Bitcoin | loses $10, 1% of the balance |
+| Bitcoin short, confidence 0.50, stop loss 1% away | $1,000 | loses $10, 1% |
 | Bitcoin short, confidence 0.50, stop loss 0.5% away | $2,000 | loses $10, 1% |
 | Bitcoin short, confidence 0.60 or more, stop loss 1% away | $2,000 | loses $20, 2% |
 | A slow Bitcoin short at horizon 10, confidence 0.50, its trailing stop 15% | $66.67, under no stop loss of its own | loses $10, 1%, if the call ends 15% from your entry |

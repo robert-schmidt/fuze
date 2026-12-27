@@ -10,7 +10,7 @@ This page defines the terms used in these docs, in alphabetical order.
 | Balance | The account's value, including open positions |
 | bps (basis points) | Hundredths of a percent. 100 bps = 1% |
 | Bracket | The take profit and stop loss set around a trade |
-| Burst | A call against the slow trend, made when the last 24 hours, the last hour and the last 15 minutes all moved its way. Its stop loss is at 0.8 of the usual distance, and it ends 60 minutes after it opened if it is losing then |
+| Burst | A call against the slow trend, made when the last 24 hours, the last hour and the last 15 minutes all moved its way. Since 27 December 2026 it has the same take profit, stop loss and end as any other call; before, a nearer stop loss, and it ended after 60 minutes if it was losing then |
 | Call | What the signal publishes per coin: the side our algorithm calls (long or short), its confidence, the price it opened at, the take profit and stop loss it set then, and how many times it has been made (`repeats`). Never a size, nothing of any account. See also Slow call |
 | Confidence | A number each call carries, from 0.50 to 1, that sets the size of an entry. An agent's entry at 0.60 and above is twice its size at 0.50. Every call carries 0.50 since 18 December 2026 (0.55 before). Not a probability of winning |
 | Candle | A summary of the price over a fixed period: open, high, low, close and volume |

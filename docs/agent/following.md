@@ -250,13 +250,13 @@ What it does not do:
 
 You follow with the standard settings on a $1,000 balance: risk per trade 1%, adds per call 3, adds only at a loss,
 moving stop on, horizon 1. The signal shows a Bitcoin short, call 4411, confidence 0.50, made once, at 60,000
-with its stop loss at 60,600, 1% above, opened in a calm hour (speed 31). Your agent opens one entry: 1% of $1,000
-over a 1% stop is a $1,000 Bitcoin short. It fills at 60,000, so its stop loss rests at 60,600 and its take profit
+with its stop loss at 61,200, 2% above, opened in a calm hour (speed 31). Your agent opens one entry: 1% of $1,000
+over a 2% stop is a $500 Bitcoin short. It fills at 60,000, so its stop loss rests at 61,200 and its take profit
 at the call's distance below 60,000. If the stop loss fills it loses $10, 1% of the balance.
 
 The price falls to 59,640, 60 bps in profit: the moving stop sets the stop loss at 59,850, keeping 25 bps. Our
 algorithm makes the call again: the position is in profit, so with the standard add rule your agent adds nothing (set
-to add from 50 bps, it would add one entry of $1,000 and place the pair again for the whole $2,000 position, its stop
+to add from 50 bps, it would add one entry of $500 and place the pair again for the whole $1,000 position, its stop
 loss at the new average entry). Had the price been at 60,300, 50 bps against it, the repeat would have added one
 entry and moved the pair out with the new average. Our algorithm then turns: the signal shows call 4420, a Bitcoin long. Your agent
 cancels the pair, closes the short with a reduce-only order and opens one long entry, sized the same way.

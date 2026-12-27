@@ -16,11 +16,11 @@ answer to the same snapshot every time, which makes it testable on years of hist
 |---|---|---|
 | Which side | The slow trend's side. If the slow trend is unknown: the side that at least two of the 1-hour, 4-hour and 1-day structures point to, with none pointing the other way. Otherwise no trade | The slow trend is the only input that beat a coin flip in 2023 to 2026 |
 | When to enter | A busy candle **with** the trend that kept most of its move (closed in the trend-side half of its range), or a candle of either colour **pushed back with the trend** from a new 1-hour extreme (a rejected spike) | This is where the AI traded too |
-| Burst | A busy candle **against** the trend that kept its move is traded its own way when the last 24 hours, the last hour and the last 15 minutes all moved that way too. Its stop loss sits at 0.8 of the usual distance, and the call ends if it is still losing an hour after it opened | Since 11 December 2026 the last 24 hours must agree: on 8 coins from 2023 to 2026, the bursts against the day's move lost in every period and on every coin |
+| Burst | A busy candle **against** the trend that kept its move is traded its own way when the last 24 hours, the last hour and the last 15 minutes all moved that way too. Its take profit, stop loss and end are those of any other call (until 27 December 2026: a nearer stop loss, and out after an hour at a loss) | Since 11 December 2026 the last 24 hours must agree: on 8 coins from 2023 to 2026, the bursts against the day's move lost in every period and on every coin |
 | When to wait | A spike against the trend that held without the day, the hour and the 15 minutes behind it, a with-trend candle pushed back from its own new extreme, or a with-trend candle that gave most of its move back | |
 | Halt | An economic release within 10 minutes, stale data, or $1 million or more of liquidations against the trade in the last minute | The AI's danger list, where it can be stated as a number |
 | Open call | The same side again: the call's `repeats` rises by one, its levels and end stay (each agent decides from its own add rule whether to add). The other side: ignored. Never reverse | Reversing measured about 13 bps worse than holding |
-| Stop and target | Names no levels, so the default bracket applies: stop 1%, target 1.5% from the call's price | Named levels pulled the stop toward the price and closed winners early |
+| Stop and target | Names no levels, so the default bracket applies: stop and target both 2% from the call's price | Named levels pulled the stop toward the price and closed winners early |
 | Confidence | Always 0.50 since 18 December 2026 (0.55 before, which made every agent's entry 1.5 times its stated risk): an entry then risks exactly the agent's risk per trade | No input separated winners from losers, so there is nothing honest to rank one call above another by |
 
 It also writes a market read in plain words (trend, how many timeframes agree, the day's move, the share of buyers in
@@ -30,7 +30,7 @@ the last candle), like the AI's mood summary.
 
 The slow trend reads -1 (down). A 5-minute candle closes down on 2.4 times the average volume and near its low. The
 algorithm answers: short, confidence 0.50, "Down candle on 2.4x volume with the slow trend, closed near its low: short.
-Stop 100 bps, target 150 bps from the entry."
+Stop 200 bps, target 200 bps from the entry."
 
 If instead the candle had spiked up and held, it waits. If it had spiked up to a new 1-hour high and been pushed back
 down, it shorts: a rejected spike with the trend.

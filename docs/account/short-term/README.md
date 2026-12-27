@@ -1,6 +1,6 @@
 # The short-term calls
 
-This section explains how our algorithm makes a call, held for minutes to hours, each with its own take profit and stop
+This section explains how our algorithm makes a call, held for minutes to a day, each with its own take profit and stop
 loss. The pages follow one call from start to finish.
 
 ## The life of one call
@@ -19,8 +19,8 @@ loss. The pages follow one call from start to finish.
    included. See [Size and leverage](leverage-size.md).
 6. **Maybe repeats.** Each later answer on the same side adds 1 to the call's `repeats`; each agent decides from its own
    add rule whether to add. An answer on the other side is ignored. See [Repeats and adding](adding.md).
-7. **An end.** The call ends at its take profit, its stop loss or its time limit, whichever comes first (a burst also
-   an hour after it opened, if it is losing then), and its result is time-stamped and counted in the record.
+7. **An end.** The call ends at its take profit, its stop loss or its time limit, whichever comes first, and its
+   result is time-stamped and counted in the record.
 
 ## In one table
 
@@ -31,7 +31,7 @@ loss. The pages follow one call from start to finish.
 | Who decides | Our algorithm, on every coin, since 11 December 2026. Before that Claude Opus decided, in one call for every coin whose candle was busy at that 5-minute close, and our algorithm decided a coin when the AI had no answer for it; both answers are kept in the record |
 | Sides | Long or short; a call is never reversed |
 | Price | Lighter's mid price when the call opens (`px`) |
-| Take profit / stop loss | 150 / 100 bps from the call's price, fixed for its whole life; the stop never more than 1% away; a burst's stop at 0.8 of the distance |
-| Time limit | 8 hours after it opened; a burst still losing 60 minutes after it opened ends then |
+| Take profit / stop loss | 200 / 200 bps from the call's price, fixed for its whole life (150 / 100 until 27 December 2026) |
+| Time limit | 24 hours after it opened (8 until 27 December 2026) |
 | Repeats | One more for each same-side answer while it is open; its levels and end do not change |
 | Size and leverage | None: each agent decides |

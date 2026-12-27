@@ -7,34 +7,37 @@ a take profit above (for a long) and a stop loss below, or the other way round f
 
 | Exit | What ends the call | Distance |
 |---|---|---|
-| **Take profit** | Lighter's mid price touches a target in its favour | 1.5% (150 bps) from the call's price |
-| **Stop loss** | Lighter's mid price touches a level against it | 1% (100 bps) from the call's price, and never more; a burst's at 0.8 of the distance |
-| **Time limit** | Neither has been touched | 8 hours after the call opened |
-| **Burst exit** | A burst (a call against the slow trend) is losing | 60 minutes after it opened, checked once |
+| **Take profit** | Lighter's mid price touches a target in its favour | 2% (200 bps) from the call's price |
+| **Stop loss** | Lighter's mid price touches a level against it | 2% (200 bps) from the call's price |
+| **Time limit** | Neither has been touched | 24 hours after the call opened |
 
 Whichever comes first ends the call, as does our manual stop. The **call's price** (`px`) is Lighter's mid price when
 it opened. The take profit and stop loss are fixed from it for the call's whole life: a repeat of the call changes
 neither them nor its end, and they never move.
 
+Until 27 December 2026 the take profit was 1.5% away, the stop loss 1% and the time limit 8 hours, and a burst (a call
+against the slow trend) had its stop loss at 0.8% and ended after 60 minutes if it was losing then. A call that was open
+at the change keeps the levels and the end it opened with.
+
 ## Worked example
 
 A short call opens at 60,000 with the default bracket:
 
-- take profit at 59,100 (1.5% below),
-- stop loss at 60,600 (1% above), or 60,480 for a burst (0.8%),
-- ended at the mid price after 8 hours if the price is still between the two.
+- take profit at 58,800 (2% below),
+- stop loss at 61,200 (2% above),
+- ended at the mid price after 24 hours if the price is still between the two.
 
-Its result is 150 bps at the take profit, -100 bps at the stop loss, or the move from 60,000 to the price at its end.
+Its result is 200 bps at the take profit, -200 bps at the stop loss, or the move from 60,000 to the price at its end.
 
 ## When the decider names levels
 
 The AI may name a stop level (the level whose loss proves it wrong) and a target level (where it expects the price to
-go). The code then:
+go). The AI is paused; when it decided, until 11 December 2026, the code then:
 
-1. puts the stop a few bps beyond the named level and the take profit a few bps in front of its target level;
-2. keeps the stop between 60 and 100 bps from the price, and the target between 100 and 400 bps;
-3. never lets the stop sit more than 1% from the call's price;
-4. uses the default distance for a level that is missing or on the wrong side of the price.
+1. put the stop a few bps beyond the named level and the take profit a few bps in front of its target level;
+2. kept the stop between 60 and 100 bps from the price, and the target between 100 and 400 bps;
+3. never let the stop sit more than 1% from the call's price;
+4. used the default distance for a level that is missing or on the wrong side of the price.
 
 Our algorithm names no levels, so its calls always use the default bracket.
 
@@ -66,22 +69,30 @@ It lost less in each of the four periods tested. It wins less often, its worst d
 over the six years. Taking the moving stop off a random half of the calls instead gained about two thirds as much, so
 most of the gain comes from having less moving stop at all.
 
-## Why the stop is never beyond 1%
-
-At high leverage a position is liquidated after a move not much larger than that: by our own rough arithmetic, a 40x
-Bitcoin position held on its own (isolated margin) on Lighter would start to be liquidated after a move of about 1.3%
-against it, since Lighter's maintenance margin for Bitcoin is 1.2%
-(https://docs.lighter.xyz/trading/contract-specifications.md). It is also a rule we keep on purpose: cut losses short.
-An agent does not open a call whose stop loss is more than 2.5% from its price.
-
 ## Why these distances
 
-- A 1.5% / 1% bracket with an 8-hour limit was the only bracket in our tests that was not clearly negative at
-  Lighter's costs (no trading fee on a standard account, only the spread) when trading on the side of the slow trend. It is still not positive.
-- Of about 70 exit variants tested on 70,000 busy candles, none beat it per trade; stops and targets at chart levels
-  did not either. See [What the tests found](../../research/findings.md).
-- A high win rate on its own is not an edge: a 0.2% take profit with a 0.8% stop wins 70% of the time and still lost
-  about 8 bps a trade after costs.
+Until 27 December 2026 a stop loss was never more than 1% away. We tested 180 combinations of take profit, stop loss and
+time limit on 77,615 of our algorithm's calls, January 2021 to December 2026, on 8 coins, the test written down before it
+ran:
+
+| | 1.5% / 1% / 8 hours, burst rules | 2% / 2% / 24 hours |
+|---|---|---|
+| Calls won | 37.3% | 50.4% |
+| Average result a call, after 2 bps for costs | -1.7 bps | +0.5 bps |
+| The standard agent on five coins, percent of the balance summed over the six years | -825 | +13 |
+| Its worst day | -17.5% | -13.9% |
+
+- It did better than the old distances in each of the four periods tested, by more than luck explains.
+- It is not a profit: +0.5 bps a call is zero within luck, and we picked these distances on the same years we tested them
+  on. About two thirds of the agent's gain is lower costs, from trading a third as much.
+- The share of calls won follows the distances, not the calls: the opposite side of every call won as often. A 0.5%
+  take profit with a 2% stop loss won over 75% of the time and lost more money.
+- Of about 70 exit variants tested before on 70,000 busy candles, none beat a fixed bracket; stops and targets at chart
+  levels did not either. See [What the tests found](../../research/findings.md).
+
+An entry loses the same at a stop 2% away as at one 1% away: the agent sizes it on that distance, so it is half as large.
+An agent does not open a call whose stop loss is more than 2.5% from its price; before agent 0.21.0 the limit was 1.5%,
+so an older agent opens none of the calls made since the change.
 
 ## In the signal
 

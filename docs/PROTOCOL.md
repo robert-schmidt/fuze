@@ -102,14 +102,13 @@ calls:
 
 A call opens when our algorithm calls a side on a coin that has no open call, at Lighter's mid price then (`px`). It is
 not opened when another coin opened a call on the same side less than 15 minutes earlier: one bet per call. Its
-take profit and stop loss are set from `px` and fixed for its whole life: take profit 150 bps and stop loss 100 bps
-from `px`, the stop never more than 1% away; a burst (a call against the slow trend) has its stop loss at 0.8 of that
-distance. Each later call on the same side adds 1 to `repeats` and changes neither its levels nor its end. A call on
+take profit and stop loss are set from `px` and fixed for its whole life: both 200 bps from `px` (until 27 December
+2026: take profit 150 bps, stop loss 100 bps, and 80 bps for a burst, a call against the slow trend). Each later call on the same side adds 1 to `repeats` and changes neither its levels nor its end. A call on
 the other side is ignored: a call is never reversed. A call ends at the first of:
 
 - Lighter's mid price touching its take profit or its stop loss;
-- 8 hours after it opened;
-- for a burst, 60 minutes after it opened, if it is losing then;
+- 24 hours after it opened (a call from before the change of 27 December 2026: 8 hours, and a burst 60 minutes after it
+  opened if it was losing then);
 - our manual stop (`state: "flat"`).
 
 When it ends, it leaves `calls` with a new `rev`. No account's position opens or ends a call. Each call's opening and

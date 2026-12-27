@@ -62,8 +62,8 @@ says how far from zero the average of that many calls lands by luck alone. If th
 this would open by luck about 1 time in 40.
 
 Why this rule: until 18 December 2026 (agent 0.16.1) the lock opened when more than half of the proven calls had won.
-Our calls set a take profit 1.5 times as far as the stop loss (150 against 100 bps), so they break even at 40% won;
-over four years of history and in the live record they win 37% to 41% of the time. More than half won could not open
+Our calls then set a take profit 1.5 times as far as the stop loss (150 against 100 bps), so they broke even at 40% won;
+over four years of history and in the live record they won 37% to 41% of the time. More than half won could not open
 even if the calls made money, and it said nothing about whether they do.
 
 Every switch to mainnet (`fuze mode mainnet`, `fuze go-live`, `fuze init` with mainnet) reads `proven` from the public

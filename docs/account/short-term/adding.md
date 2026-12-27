@@ -6,7 +6,7 @@ with it, and why an opposite call never reverses a call.
 ## Same side: the call is made again
 
 A long answer while a long call is open (or short while short) adds 1 to the call's `repeats`. Nothing else changes:
-the call keeps its price, its take profit and stop loss, and its end (8 hours after it opened). The signal shows the
+the call keeps its price, its take profit and stop loss, and its end (24 hours after it opened). The signal shows the
 call with its new count and a new revision.
 
 ## What an agent does with a repeat
@@ -26,29 +26,29 @@ four entries, about four times what one entry loses at its stop.
 
 ## Worked example
 
-Our account with the standard settings on $1,000. A short call opens at 60,000, confidence 0.50, take profit 59,100,
-stop loss 60,600, in a calm market (in a busy, fast one the moving stop does not run):
+Our account with the standard settings on $1,000. A short call opens at 60,000, confidence 0.50, take profit 58,800,
+stop loss 61,200, in a calm market (in a busy, fast one the moving stop does not run):
 
 | Step | Price | Entries | Position | Average entry | Its stop loss | Its take profit |
 |---|---|---|---|---|---|---|
-| The call opens | 60,000 | 1 | $1,000 short | 60,000 | 60,600 (1% above) | 59,100 (1.5% below) |
-| Made again, 30 bps in profit | 59,820 | 1 | $1,000 short | 60,000 | 60,600 | 59,100 |
-| 50 bps in profit: the moving stop | 59,700 | 1 | $1,000 short | 60,000 | 59,850 (25 bps in profit) | 59,100 |
-| Made again | 59,700 | 1 | $1,000 short | 60,000 | 59,850 (kept) | 59,100 |
+| The call opens | 60,000 | 1 | $500 short | 60,000 | 61,200 (2% above) | 58,800 (2% below) |
+| Made again, 30 bps in profit | 59,820 | 1 | $500 short | 60,000 | 61,200 | 58,800 |
+| 50 bps in profit: the moving stop | 59,700 | 1 | $500 short | 60,000 | 59,850 (25 bps in profit) | 58,800 |
+| Made again | 59,700 | 1 | $500 short | 60,000 | 59,850 (kept) | 58,800 |
 
 In profit, the standard agent adds nothing. An agent set to add in profit (`--add-from-bps 50`) would double the
 position here with its stop loss at the new average entry, so a bounce would close the whole position at about break
-even. The call itself still has its take profit at 59,100 and its stop loss at 60,600, and ends there.
+even. The call itself still has its take profit at 58,800 and its stop loss at 61,200, and ends there.
 
 The same call, when the price goes against it:
 
 | Step | Price | Entries | Position | Average entry | Its stop loss | Its take profit |
 |---|---|---|---|---|---|---|
-| The call opens | 60,000 | 1 | $1,000 short | 60,000 | 60,600 (1% above) | 59,100 (1.5% below) |
-| Made again, 50 bps against it | 60,300 | 2 | $2,000 short | 60,150 | about 60,751 (1% above the average) | about 59,247 |
+| The call opens | 60,000 | 1 | $500 short | 60,000 | 61,200 (2% above) | 58,800 (2% below) |
+| Made again, 50 bps against it | 60,300 | 2 | $1,000 short | 60,150 | about 61,353 (2% above the average) | about 58,947 |
 
 The agent's stop loss and take profit moved out with its average entry. The call's did not: if the price reaches
-60,600, the call ends at its stop loss and the agent closes what it holds: about $15 lost on $2,000, where the first
+61,200, the call ends at its stop loss and the agent closes what it holds: about $17.50 lost on $1,000, where the first
 entry alone would have lost $10.
 
 You can change each part of the rule with `fuze limits` (see [Sizing: Adds](../../agent/sizing.md#adds)). An add takes

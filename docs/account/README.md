@@ -18,13 +18,12 @@ On each busy 5-minute candle our algorithm answers long, short or skip for that 
 
 - **Open.** A call opens when our algorithm calls a side on a coin that has no open call, at Lighter's mid price then
   (the call's price, `px`). It is not opened when another coin opened a call on the same side less than 15 minutes
-  earlier: one bet per call. Its take profit and stop loss are set from that price and fixed for its whole life: take
-  profit 150 bps and stop loss 100 bps away, the stop never more than 1%. A burst, a call against the slow trend, has
-  its stop loss at 0.8 of that distance. See [The bracket](short-term/bracket.md).
+  earlier: one bet per call. Its take profit and stop loss are set from that price and fixed for its whole life: both
+  200 bps away, on every coin (until 27 December 2026: 150 and 100 bps). See [The bracket](short-term/bracket.md).
 - **Repeat.** Each later call on the same side adds 1 to the call's `repeats`, and changes neither its levels nor its
   end. A call on the other side is ignored: a call is never reversed. See [Repeats and adding](short-term/adding.md).
-- **End.** At the first of: Lighter's mid price touching its take profit or stop loss; 8 hours after it opened; for a
-  burst, 60 minutes after it opened if it is losing then; our manual stop.
+- **End.** At the first of: Lighter's mid price touching its take profit or stop loss; 24 hours after it opened;
+  our manual stop.
 
 Each call's opening and end are time-stamped in a Bitcoin block with OpenTimestamps. Its result is its own, in percent
 from its price to where it ended: it won when it ended above its price for a long, below it for a short. The public
@@ -71,12 +70,12 @@ adds by its add rule, moves its own stop, and closes when a call ends.
 
 ## A picture with numbers
 
-Our algorithm calls a short on Bitcoin at 60,000, confidence 0.50: take profit 59,100, stop loss 60,600. Our account,
-with $1,000 and the standard settings, opens one entry of $1,000 short (1% of $1,000 over the 1% stop distance, times
+Our algorithm calls a short on Bitcoin at 60,000, confidence 0.50: take profit 58,800, stop loss 61,200. Our account,
+with $1,000 and the standard settings, opens one entry of $500 short (1% of $1,000 over the 2% stop distance, times
 1 for confidence 0.50): a full stop loss would cost it $10. If our algorithm makes the call again while that short is
 at a loss, it adds one more entry (never in profit); its own take profit and stop loss are then measured
 from its new average entry, while the call's stay where they are. When the call ends, it closes what it still holds. The signal carries
-the call, never the $1,000. A follower at another balance or risk holds the same call at its own size.
+the call, never the $500. A follower at another balance or risk holds the same call at its own size.
 
 ## Our previous account (25 November to 12 December 2026)
 
