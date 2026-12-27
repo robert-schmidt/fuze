@@ -36,6 +36,7 @@ This page defines the terms used in these docs, in alphabetical order.
 | MCP (Model Context Protocol) | A standard way for AI tools to call local programs. The agent's MCP server is how your AI tool talks to it |
 | Open interest | The value of all futures positions still open |
 | Order book | The orders waiting to buy (bids) and sell (asks) |
+| Our own account | The practice account that FUZE standard trades: the agent we run ourselves with the standard settings, in the [Fellowship](https://fuze.trade/fellowship) and marked as run by FUZE. Before 12 December 2026, the account a program of ours traded (see [Our previous account](account/netting.md)) |
 | Paper (practice money) | Simulated trading at real prices, with no money at stake |
 | Perpetual future (perp) | A futures contract with no expiry that tracks the coin's price |
 | Placebo | A deliberately meaningless version of a signal, used to check that a test result is not noise |

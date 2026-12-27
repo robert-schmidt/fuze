@@ -30,7 +30,7 @@ you hold, and is not taken at all when that room is less than half of what the c
 [Sizing: Then your caps](sizing.md#then-your-caps)). Only when you lower a cap is what you hold cut to it, every coin
 in proportion. When a cap cuts an entry or a position, its take profit and stop loss are sized to what is held. The
 signal can never loosen any of these: it carries no size at all, only our algorithm's calls. The standard values are
-the rules our own account, the public example, runs.
+the rules our own account runs (FUZE standard in the Fellowship).
 
 More limits come from Lighter and are not settings:
 

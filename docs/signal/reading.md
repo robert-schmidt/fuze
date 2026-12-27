@@ -42,7 +42,7 @@ You verify the signature over the text first, and only then parse the text. See
 | `rev` | 57 | Rises only when a call opens, is made again, or ends, when a slow call opens or ends, or when the state changes. Act on a new `rev` |
 | `ts` | 1795860000.123 | When it was signed, in Unix seconds (seconds since 1 January 1970 UTC) |
 | `expires` | 60 s after `ts` | After this, ignore it |
-| `source` | `paper` | Our own account, the public example, trades practice money (`testnet` and `mainnet` are the others) |
+| `source` | `paper` | Our own account (FUZE standard's) trades practice money (`testnet` and `mainnet` are the others) |
 | `state` | `live` | Follow the calls (see [Freshness and states](states.md)) |
 | `prices.BTC` | 90,950 | Bitcoin's price, in Lighter's prices: those the calls' levels are set in |
 | `activity.BTC` | 58 | Bitcoin's last hour traded more dollars than 58% of its closed hours in about the last six days. Optional; it moves with the hour and makes no new `rev` |

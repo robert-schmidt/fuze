@@ -3,7 +3,7 @@
 This page explains how each call and trade record is time-stamped on the Bitcoin blockchain, so it cannot be changed
 later without it showing, and how you can check one yourself. It covers our algorithm's calls (since 12 December 2026),
 our previous account's trades (until 12 December 2026), and the trades that agents report while they run in simulation
-(since 6 December 2026, [below](#an-agents-simulation-trades)), our own account's included.
+(since 6 December 2026, [below](#an-agents-simulation-trades)), our own agents' included.
 
 ## What is stamped
 
@@ -18,14 +18,14 @@ The result:
 - a record cannot be removed or inserted without breaking the chain;
 - the stamp proves the record existed at that time.
 
-**All the data** on [fuze.trade/account](https://fuze.trade/account) says whether every record since the start is
+**All the data** on [fuze.trade/calls](https://fuze.trade/calls#a-proofs) says whether every record since the start is
 chained and stamped, and shows a warning if not.
 
 ## How to check a call or a trade
 
 1. Find its fingerprint: for a call, `proof.open.proof` or `proof.end.proof` in `https://fuze.trade/v1/record` (see
    [Balance and test periods](balance.md)); for a trade of our previous account, the **Proof** column of
-   **Closed trades**, under **All the data** on [fuze.trade/account](https://fuze.trade/account#a-trades).
+   **Closed trades**, under **All the data** on [fuze.trade/calls](https://fuze.trade/calls#a-trades).
 2. Download the record, `https://fuze.trade/proof/<fingerprint>.json`, and its stamp, the same address ending in
    `.json.ots`.
 3. Drop both files on [opentimestamps.org](https://opentimestamps.org/). It shows the Bitcoin block that confirms the

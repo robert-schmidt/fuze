@@ -1,8 +1,7 @@
-# The calls and our account
+# The calls and our own agents
 
-This page explains where FUZE's calls come from, how each one opens and ends, and what our own account does with them.
-Our algorithm makes the calls. Our own account is a public example: it runs the standard FUZE agent with the standard
-settings and follows the calls like any other agent. The signal publishes the calls, never anything of any account,
+This page explains where FUZE's calls come from, how each one opens and ends, and what our own agents do with them.
+Our algorithm makes the calls. We run agents of our own in public, which follow the calls like any other agent. The signal publishes the calls, never anything of any account,
 and each follower's agent decides by its own settings.
 
 ## What the calls are on
@@ -35,12 +34,23 @@ Since 18 December 2026 the signal also carries our **slow calls**: per coin, the
 days to weeks, ended by the trend turning or by a 15% trailing stop. An agent follows them at horizon 10, instead of
 the short-term calls. See [The slow trend and our slow calls](trend.md).
 
-## Our account, the public example
+## Our own agents
 
-Our own account runs the standard FUZE agent, version 0.19.0, with exactly the standard settings, on practice money:
-$1,000 simulated from 12 December 2026, at the signal's prices. It reads the signal from fuze.trade like anyone else,
-and its trades are reported and time-stamped like any agent's (see [What your agent reports](../agent/sharing.md) and
+We run agents of our own on practice money, and all of them are in the [FUZE Fellowship](https://fuze.trade/fellowship), marked as run by
+FUZE. They have no page or figures of their own anywhere else: what you see of them is what any public agent shows.
+They run on the server that signs the signal, so each message reaches them a few milliseconds sooner than it reaches you.
+
+- **[FUZE standard](https://fuze.trade/fellowship/db43d9fdd2eb5c41)** trades what these docs call *our own account*. It runs the agent, version 0.19.0, with
+  exactly the standard settings below: $1,000 simulated from 12 December 2026, at the signal's prices.
+- **FUZE test 1 to 10** (since 25 December 2026) run the same agent with something set differently: a lower or a higher
+  risk, fewer coins, no adds, no moving stop, only busy or only quiet markets, a wait for a better price, the slow calls.
+  Their results are there to be compared with FUZE standard's.
+- **Three that have stopped** stay in the list with their results, each named with the day it stopped.
+
+Their trades are reported and time-stamped like any agent's (see [What your agent reports](../agent/sharing.md) and
 [Proof of results](../record/proofs.md#an-agents-simulation-trades)).
+
+The standard settings, which FUZE standard runs:
 
 | Setting | Standard value |
 |---|---|
@@ -55,7 +65,7 @@ and its trades are reported and time-stamped like any agent's (see [What your ag
 
 How it sizes each entry, when it adds, where it rests its own take profit and stop loss and how its moving stop climbs
 is what every agent does: see [How following works](../agent/following.md), [Sizing](../agent/sizing.md) and
-[Limits and safety switches](../agent/limits.md). Its result is not the calls' result: it enters at its own prices,
+[Limits and safety switches](../agent/limits.md). An agent's result is not the calls' result: it enters at its own prices,
 adds by its add rule, moves its own stop, and closes when a call ends.
 
 ## A picture with numbers

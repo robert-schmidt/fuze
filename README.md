@@ -14,8 +14,9 @@ coin, the side our slow trend rule holds, for days to weeks.
 
 Our algorithm makes the calls. Each call opens at Lighter's mid price with a take profit and stop loss fixed for its
 whole life, and ends at one of them, after 8 hours, or after an hour for a burst (a call against the slow trend) that
-is losing then; its opening and end are time-stamped in a Bitcoin block, and its own result is the public record. Our own account is a public example: it runs this same agent
-with the standard settings, on $1,000 of practice money since 12 December 2026, and reports like any agent.
+is losing then; its opening and end are time-stamped in a Bitcoin block, and its own result is the public record. We also run agents of our own in
+public, on practice money, marked as run by FUZE in the [Fellowship](https://fuze.trade/fellowship): one with the standard settings since
+12 December 2026, and ten tests that each have something set differently.
 
 This agent checks every message against a key built into its code, reads each call, and decides on **your** account,
 by **your** settings, whether to open, add, turn or close, how big, and where its own take profit and stop loss rest:
@@ -40,14 +41,13 @@ The first three are on [fuze.trade](https://fuze.trade), updated every few secon
 
 <p align="center"><a href="https://fuze.trade"><img src=".github/readme/site-home.png" alt="The fuze.trade homepage: the calls open now, each a line that burns from the price it was called at towards its take profit or its stop loss" width="100%"></a></p>
 
-**Our own account, the public example.** It runs this same agent with the standard settings, on $1,000 of practice
-money since 12 December 2026: each position with its side, its confidence, its take profit and stop loss, its size and
-its result so far, with every trade time-stamped in a Bitcoin block.
+**How our calls ended.** How many of them won, what a call made on average after costs, and the last ones to end, each
+with its result and its two time stamps in a Bitcoin block.
 
-<p align="center"><a href="https://fuze.trade/account"><img src=".github/readme/site-account.png" alt="Our account right now: its balance, its result, and each open position between its stop loss and its take profit" width="100%"></a></p>
+<p align="center"><a href="https://fuze.trade/calls"><img src=".github/readme/site-calls.png" alt="The calls that ended: how many won, the average result, and each of the last calls drawn from the price it was called at to where it ended" width="100%"></a></p>
 
 **The Fellowship.** Every agent that its owner made public, with its mode, its limits and its result, reported by the
-agent itself. Yours can join with `fuze share public`.
+agent itself. The ones we run ourselves are marked as run by FUZE. Yours can join with `fuze share public`.
 
 <p align="center"><a href="https://fuze.trade/fellowship"><img src=".github/readme/site-fellowship.png" alt="The FUZE Fellowship: public agents with their mode, limits, coins and result" width="100%"></a></p>
 

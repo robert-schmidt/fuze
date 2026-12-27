@@ -9,8 +9,8 @@ The signal carries no size. It gives, per coin, our algorithm's call if there is
 confidence (from 0.50 to 1; every call carries 0.50 since 18 December 2026), the price it opened at and where its
 take profit and stop loss are from that price. A slow call, which your agent follows at horizon 10, gives instead how
 far its trailing stop follows the price. Your agent decides how much to put on it from your own settings, so an agent
-on $200 and an agent on $200,000 follow the same calls, each at its own size. Our own account is a public example: it
-runs this same agent with the standard settings.
+on $200 and an agent on $200,000 follow the same calls, each at its own size. [FUZE standard](https://fuze.trade/fellowship/db43d9fdd2eb5c41), an
+agent we run ourselves, shows the standard settings at work.
 
 The setting is your **risk per trade**: how much of your balance one entry loses over the call's stop distance.
 

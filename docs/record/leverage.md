@@ -36,7 +36,7 @@ the $1,000 left under the exposure cap; a fourth would not be opened, and nothin
 
 - The signal carries no size and no leverage: only each call's side, confidence, price and levels (see
   [Reading a message](../signal/reading.md)).
-- An agent reports each position as a multiple of its balance (x) and its results in percent; our own account reports
+- An agent reports each position as a multiple of its balance (x) and its results in percent; our own agents report
   the same way (see [What your agent reports](../agent/sharing.md)).
-- **All the data** on [fuze.trade/account](https://fuze.trade/account) keeps the size, margin and leverage of our
+- **All the data** on [fuze.trade/calls](https://fuze.trade/calls#advanced) keeps the size, margin and leverage of our
   previous account's trades, until 12 December 2026.

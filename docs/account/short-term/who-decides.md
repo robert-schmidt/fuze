@@ -16,7 +16,7 @@ While both run, the one that does not decide still trades: its answers run a sec
 bracket and the same sizing. Both start level. So the comparison is not only "which call was right" but "which wallet
 ended higher", with every cost counted.
 
-**All the data** on [fuze.trade/account](https://fuze.trade/account#a-ab) shows the answers from when both were asked,
+**All the data** on [fuze.trade/calls](https://fuze.trade/calls#a-ab) shows the answers from when both were asked,
 side by side for each trigger (time, price, what was open, what each one said, and the result of each) and a score of
 how often each would have reached the take profit first.
 

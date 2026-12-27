@@ -9,7 +9,7 @@ and each coin's price. Since 18 December 2026 it also carries our slow calls: pe
 holds, for days to weeks (see [The slow trend and our slow calls](../account/trend.md)). It carries nothing of any
 account. Everything about your money is decided in your agent, from your own settings: which of our calls it follows
 (your horizon), whether to open, how much, when to add, where its own take profit and stop loss rest, when to close.
-Our own account is a public example: it runs this same agent with the standard settings.
+[FUZE standard](https://fuze.trade/fellowship/db43d9fdd2eb5c41), an agent we run ourselves, shows the standard settings at work.
 
 ## 1. Check the message
 

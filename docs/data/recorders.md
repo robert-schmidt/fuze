@@ -31,5 +31,5 @@ price sits in middle and small accounts.
 ## How these appear publicly
 
 The order-book walls and the liquidation levels near the price are shown under **All the data** on the
-[account page](https://fuze.trade/account#a-markets) of
+[Calls page](https://fuze.trade/calls#a-markets) of
 [fuze.trade](https://fuze.trade), under "Markets we watch".

@@ -5,11 +5,11 @@ install anything.
 
 ## The strategy
 
-- **You follow one source of calls.** Our algorithm makes every call; our own account is a public example running this
-  same agent with the standard settings. There is no second opinion and no hedge: when the calls lose, the ones your
+- **You follow one source of calls.** Our algorithm makes every call; the agents we run ourselves follow the same ones. There
+  is no second opinion and no hedge: when the calls lose, the ones your
   agent followed lose too. What your agent follows is set by you (risk per trade, adds per call, add rule, moving stop,
   horizon, coins, activity allowed, daily loss stop), so your result is your own and can be better or worse than the
-  calls' and than our own account's.
+  calls' and than our own agents'.
 - **The short-term trades have no proven edge.** About 10,000 rule variants and a machine-learning study found nothing
   short-term that beats trading costs. On three years of history the short-term trades lost a little after costs.
   See [What the tests found](research/findings.md).
@@ -22,11 +22,11 @@ install anything.
 - **Horizon 10 follows our slow calls.** Since 18 December 2026 the signal carries the slow trend's side on each coin as
   our slow calls, and an agent at horizon 10 follows them instead of the short-term calls. A slow position is held for
   days to weeks, so funding counts, and it has no take profit or stop loss of its own: the agent closes it when its
-  call ends, and on the exchange only the emergency stop, 20% from the price, rests for it. Our own account stays at
-  horizon 1. Before 0.16.0 the horizons above 1
+  call ends, and on the exchange only the emergency stop, 20% from the price, rests for it. FUZE standard, our own agent with the
+  standard settings, stays at horizon 1. Before 0.16.0 the horizons above 1
   held our short-term trades longer under wider levels; replayed on four years of our calls, that lost at every
   horizon tried.
-- **The calls carry no money, and our own account trades practice money.** Their results cost nothing. If you follow
+- **The calls carry no money, and our own agents trade practice money.** Their results cost nothing. If you follow
   with real money, yours do. The agent tells you when this is the case.
 
 ## Leverage
@@ -51,11 +51,11 @@ install anything.
 
 ## Following is not the same as holding
 
-- Your fills will differ from the calls' prices and from our own account's: a different moment, a different price,
+- Your fills will differ from the calls' prices and from our own agents': a different moment, a different price,
   different exchange conditions.
 - Your settings change what you follow on purpose. Your agent sizes every entry from your own risk per trade, and your
   adds per call, add rule, moving stop, coins, activity allowed, a cap per position, an exposure cap or the rule that skips
-  tiny changes all make your result differ from our own account's, in either direction.
+  tiny changes all make your result differ from our own agents', in either direction.
 
 ## Software and services
 

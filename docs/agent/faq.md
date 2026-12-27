@@ -7,7 +7,7 @@ Nothing. The signal is free and public, the agent is open source, and FUZE takes
 funding on your own trades are yours.
 
 **Is it real money today?**
-The calls carry no money, and our own account, the public example, trades practice money. The agent's default is a simulated account with no money. Mainnet (real money)
+The calls carry no money, and our own agents trade practice money. The agent's default is a simulated account with no money. Mainnet (real money)
 stays locked on each machine until that machine has passed the testnet rehearsal, and until FUZE's proven calls have
 made money after costs by more than luck explains (`fuze mode` and [fuze.trade/run](https://fuze.trade/run) show the figures). See
 [The three modes](modes/README.md).
@@ -83,8 +83,9 @@ publicly on Ethereum" (https://lighter.xyz); its sequencer first gives "soft fin
 (https://docs.lighter.xyz/about-lighter/technical-architecture-lighter-core.md). Lighter's terms exclude residents of
 some countries; check yours.
 
-**Why does my position differ from our account's?**
-It is sized from your own balance and risk per trade, not from ours. Your fills also come at a different moment and
+**Why does my position differ from FUZE standard's?**
+FUZE standard is the agent we run ourselves with the standard settings. Your position is sized from your own balance and
+risk per trade, not from its. Your fills also come at a different moment and
 price, its own take profit and stop loss rest at the call's distances from your own entry, your caps can cut it, your
 add rule decides each add, and changes under the larger of $10 and 2% of
 your balance are skipped. `fuze status` shows per coin what the agent aims for and what you hold. See [How following works](following.md).

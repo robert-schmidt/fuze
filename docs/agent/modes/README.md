@@ -55,8 +55,8 @@ a new version of FUZE asks for a new rehearsal, and so does another computer.
 
 ## Any mode can follow any source
 
-Because the signal carries no size, a follower in any mode can follow the calls, whichever mode our own account, the
-public example, runs in (`source`: `paper`, `testnet` or `mainnet`). When your mode risks more real money than our
+Because the signal carries no size, a follower in any mode can follow the calls, whichever mode our own account (the
+one our standard agent trades) runs in (`source`: `paper`, `testnet` or `mainnet`). When your mode risks more real money than our
 account (for example, real money while our account trades practice money), `fuze status`, `fuze check` and the MCP
 `status` tool say so in plain words. Our account trades practice money.
 

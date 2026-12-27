@@ -55,8 +55,8 @@ says what is being tested and its starting balance. A reset never removes earlie
 and the change history says what changed and why.
 
 - **12 December 2026.** Our algorithm's calls are kept on their own, with no money, and the record and the real-money
-  lock count them. Our own account becomes the public example: the standard agent with the standard settings, on $1,000
-  of practice money.
+  lock count them. Our own account is traded from then on by the agent with the standard settings, on $1,000 of practice
+  money: FUZE standard in the Fellowship.
 - **27 November to 12 December 2026**, "Opus trades with the day's news; $1,000 start": our previous account's last test
   period, from $1,000 of practice money to $1,645.52.
 

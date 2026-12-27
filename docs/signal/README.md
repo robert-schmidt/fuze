@@ -4,8 +4,8 @@ This section explains what FUZE publishes: signed trading calls, every few secon
 public and read-only: anyone can read it, nobody needs an account, and reading it sends us nothing.
 
 Our algorithm makes the calls (see [The short-term calls](../account/short-term/README.md)), and each call's own
-result, time-stamped, is the public record (see [The public record](../record/README.md)). Our own account is a public
-example: it runs this same agent with the standard settings and follows the calls like any other agent. Your agent reads each call and decides by its own settings whether to open,
+result, time-stamped, is the public record (see [The public record](../record/README.md)). We also run
+agents of our own in public, marked as run by FUZE in the [FUZE Fellowship](https://fuze.trade/fellowship). Your agent reads each call and decides by its own settings whether to open,
 add, turn or close, how big, and where its own take profit and stop loss rest.
 
 ## In one paragraph

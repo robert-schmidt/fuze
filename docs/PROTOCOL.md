@@ -9,9 +9,8 @@ made the call, and each coin's price. Since 18 December 2026 it also carries our
 slow trend rule holds, for days to weeks (see [Slow calls](#slow-calls)). The signal carries **nothing of any
 account**: no size, no amount, no multiple of a balance, no leverage, no entry of ours. Each agent decides everything
 else from its own settings: whether to
-open, how much to put on, when to add, where its own take profit and stop loss rest, when to turn and close. Our own
-account is a public example: it runs this same agent with the standard settings and follows the calls like any other
-agent. The signal does not publish orders
+open, how much to put on, when to add, where its own take profit and stop loss rest, when to turn and close. The
+agents we run ourselves follow the calls like any other agent. The signal does not publish orders
 either: an agent that starts late, reconnects, or misses a message still sees the same calls.
 
 Version 5 (11 December 2026) replaces version 4, which described our account's position on each call (its entries,
@@ -76,7 +75,7 @@ calls:
 | `seq` | rises by one with every signed message, heartbeats included. For spotting gaps; it may restart if the signer is rebuilt, so it is not the replay guard |
 | `rev` | rises only when a call opens, is made again (its `repeats` rises), or ends, when a slow call opens or ends, or when `state` or `source` changes. **Act on a new `rev`**, not on every message. `prices` and `activity` change without a new `rev` |
 | `ts`, `expires` | unix seconds. `ts` rises with every message and **is the replay guard**. A message is valid until `expires` (60 s after `ts`); a heartbeat comes every 5 s |
-| `source` | the mode our own account, the public example, runs in: `paper` (practice money), `testnet`, `mainnet`. The calls are the same in every mode, and since the signal carries no size, a follower in any mode (simulation, testnet, mainnet) can follow them; an agent should say so when its mode risks more real money than the source |
+| `source` | the mode our own account (the one our standard agent trades) runs in: `paper` (practice money), `testnet`, `mainnet`. The calls are the same in every mode, and since the signal carries no size, a follower in any mode (simulation, testnet, mainnet) can follow them; an agent should say so when its mode risks more real money than the source |
 | `state` | `live`: follow `calls` (an agent at horizon 10: `slow`). `flat`: we stopped the calls by hand and are staying out (an emergency stop); close and stay out. `offline`: the server has no fresh calls or prices; hold what you have, open nothing new |
 | `prices` | one price per coin, keyed by its symbol (BTC, ETH, HYPE, LIT, SOL, ZEC), in Lighter's prices, the prices the calls' levels are set in. A coin is present when the server has its price; an `offline` message may carry none |
 | `activity` | optional: per coin, a whole number from 0 to 100, how busy the coin's market is now against its own last six days (see [What the activity score means](#what-the-activity-score-means)). It moves with the hour and makes no new `rev`. A coin is left out when the server does not know it |

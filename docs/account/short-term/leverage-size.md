@@ -1,13 +1,13 @@
 # Size and leverage
 
-This page explains why a call has no size, and how an agent, our own account included, decides how big its position on
+This page explains why a call has no size, and how an agent, ours included, decides how big its position on
 a call is.
 
 ## A call has no size
 
 A call carries its side, its confidence, its price and its take profit and stop loss: no amount, no leverage, no
 multiple of any balance. The same call serves an agent with $50 and one with $50,000. Each agent sizes it from its own
-settings, and our own account, the public example, does the same with the standard settings.
+settings, and FUZE standard, an agent we run ourselves, does the same with the standard settings.
 
 ## How an agent sizes an entry
 

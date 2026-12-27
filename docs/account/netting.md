@@ -1,8 +1,8 @@
 # Our previous account (25 November to 12 December 2026)
 
 This page describes how our account traded until 12 December 2026, when a program of its own traded it and the signal
-described its positions. Since then our algorithm's calls are kept on their own, with no money, and our account runs
-the standard agent with the standard settings (see [The calls and our account](README.md)). This account's trades and
+described its positions. Since then our algorithm's calls are kept on their own, with no money, and our account is
+traded by FUZE standard, the agent with the standard settings (see [The calls and our own agents](README.md)). This account's trades and
 their proofs stay in the public record as history.
 
 ## One position per coin
