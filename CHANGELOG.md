@@ -3,6 +3,16 @@
 What changed in each version of the FUZE agent. Every new version asks for a new testnet rehearsal (`fuze rehearse`)
 before mainnet unlocks on a computer again; the entries say whether it changes how orders are sent.
 
+## 0.21.0 (27 December 2026)
+
+The agent accepts our new calls, whose stop loss is 2% away.
+
+- **A call is opened and added to when its stop loss is at most 2.5% from its price** (1.5% before). Our algorithm's
+  calls move to a take profit and a stop loss 2% from their price once our own agents run this version. **An older agent
+  opens none of those calls**, so update before you go on following.
+- An entry still loses your risk per trade at its stop loss: with the stop twice as far, it is half as large.
+- Nothing else about how orders are sent changed.
+
 ## 0.20.0 (27 December 2026)
 
 A public agent's page shows its positions in full.

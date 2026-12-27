@@ -207,7 +207,7 @@ fast market, gets no moving stop. Like activity, it does not say how likely a tr
 
 ## How an agent uses it
 
-This is how agent 0.20.0 uses it. Everything about the follower's money is decided in the agent, from its own settings:
+This is how agent 0.21.0 uses it. Everything about the follower's money is decided in the agent, from its own settings:
 `risk_per_trade` (0.1 to 10, in percent of its balance, standard 1), `max_adds` (0 to 10, standard 3, so at most 4 entries), the add rule
 (`add_at_loss`, standard on, and `add_from_bps`, 0 to 1,000, standard 1,000: never in profit), the moving stop (`trail`, standard on),
 `horizon` (1, the scalper, follows `calls`; 10, slow, follows `slow`; standard 1; a 2 to 9 saved by an earlier agent
@@ -220,7 +220,7 @@ At horizon 1, for each coin:
 - **not known to the agent:** ignored, as above; the agent wants 0 of it and never opens it.
 - **not in `coins`:** the agent wants 0 of it: it never opens it, closes what it holds of it, and ignores its call.
 - **a call the agent does not hold:** opened with one entry, when its activity is inside the activity allowed (with the
-  standard range, always), the price is still between its `tp` and `sl`, and its `sl` is at most 1.5% from its `px`.
+  standard range, always), the price is still between its `tp` and `sl`, and its `sl` is at most 2.5% from its `px` (1.5% before agent 0.21.0).
   A call that already closed at the agent's own take profit or stop loss is never opened again. An agent that first
   sees a call made several times opens one entry.
 - **the call it holds, with a higher `repeats`:** our algorithm made it again. The agent adds one entry

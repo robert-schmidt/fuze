@@ -192,7 +192,7 @@ def test_pause_holds_and_flatten_closes():
 
 
 @pytest.mark.parametrize("k,px,why", [
-    (call(sl=61000.0), 60000.0, "1.5%"),
+    (call(sl=61800.0), 60000.0, "2.5%"),
     (call(), 60500.0, "past its stop loss"),  # the price is already past the stop loss
     (call(), 59350.0, "past its take profit"),  # ... or past the take profit
 ])
@@ -200,6 +200,11 @@ def test_a_call_with_bad_levels_is_not_opened(k, px, why):
     d = run(sig(call=k, prices={"BTC": px, "ETH": 2000.0}))
     assert d.brackets == {} and why in d.reason and "The Bitcoin call 7 is not opened" in d.reason
     assert d.targets["BTC"] == 0.0
+
+
+def test_a_call_with_a_2_percent_stop_is_opened_at_half_the_size():  # 0.21.0: our calls' take profit and stop loss, 2% each
+    d = run(sig(call=call(confidence=0.5, tp=58800.0, sl=61200.0)))
+    assert -d.targets["BTC"] == pytest.approx(entry(0.5, 61200.0)) == pytest.approx(entry(0.5, 60600.0) / 2) and d.brackets["BTC"]
 
 
 def test_a_long_call():

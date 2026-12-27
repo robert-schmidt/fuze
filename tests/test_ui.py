@@ -137,7 +137,7 @@ def test_what_the_agent_does_with_each_call(fuze_home):
     (fuze_home / "PAUSE").unlink()
     st["signal"]["calls"][2]["sl"] = 35.0  # 2.6% from the price: not opened
     config.write_json(fuze_home / "status.json", st)
-    assert verdicts()["HYPE"]["why"] == "does not open it: its stop loss is more than 1.5% from its price."
+    assert verdicts()["HYPE"]["why"] == "does not open it: its stop loss is more than 2.5% from its price."
     st["signal"]["calls"][1]["id"] = 799  # a new Ether call while the horizon-5 position from 795 is held
     config.write_json(fuze_home / "status.json", st)
     assert verdicts()["ETH"]["why"] == ("does not follow it: your position from call 795 is held at horizon 5 until "

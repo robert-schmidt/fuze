@@ -72,7 +72,7 @@ DOCS = {
                  "From the signal's next revision after a change of horizon, what is held on the calls the agent no "
                  "longer follows is closed; a position an agent before 0.16.0 opened at a horizon above 1 keeps its "
                  "own take profit and stop loss until one of them fills. Only the coins the user chose (standard "
-                 "all six). A call whose stop loss is more than 1.5% from its price, or whose take profit or stop "
+                 "all six). A call whose stop loss is more than 2.5% from its price, or whose take profit or stop "
                  "loss the price has already passed, is not opened (a slow call has neither level). Sizes are fixed "
                  "when an entry is taken; the "
                  "price moving does not resize a position, and changes smaller than the larger of $10 and 2% of the "

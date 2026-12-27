@@ -72,7 +72,7 @@ At high leverage a position is liquidated after a move not much larger than that
 Bitcoin position held on its own (isolated margin) on Lighter would start to be liquidated after a move of about 1.3%
 against it, since Lighter's maintenance margin for Bitcoin is 1.2%
 (https://docs.lighter.xyz/trading/contract-specifications.md). It is also a rule we keep on purpose: cut losses short.
-An agent does not open a call whose stop loss is more than 1.5% from its price.
+An agent does not open a call whose stop loss is more than 2.5% from its price.
 
 ## Why these distances
 

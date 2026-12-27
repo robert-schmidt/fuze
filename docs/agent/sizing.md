@@ -132,7 +132,7 @@ are scaled by 0.9: LIT $3,600 and Bitcoin $9,000, $900 of margin. `fuze status` 
 ## Small sizes
 
 A change smaller than **$10 or 2% of your balance** (whichever is larger) is skipped, unless it closes the coin. Since
-no call is opened with its stop loss more than 1.5% away, an entry at the standard 1% and horizon 1 is at least two thirds of your
+no call is opened with its stop loss more than 2.5% away, an entry at the standard 1% and horizon 1 is at least two fifths of your
 balance, far above that step. At 0.1% on a balance of a few hundred dollars an entry
 can fall under it and is then not taken; the exchange's own smallest order also applies. At horizon 10 an entry at the
 standard 1% is a fifteenth of your balance (1% over the slow call's 15%), so on a balance under $150 it is under the

@@ -10,7 +10,7 @@ be agent agnostic"): per coin the open call, its side and confidence, the price 
 and stop loss it set then, and how many times our algorithm has made it (`repeats`). What to do with it is decided
 here, from the user's settings alone (followed(), decide()); the standard settings are the rules our own account runs:
 - open: a call on one of the user's coins, opened at an activity in the user's range, while the price is still between
-  its take profit and stop loss and with its stop loss no more than 1.5% from its price, is opened with one entry sized
+  its take profit and stop loss and with its stop loss no more than 2.5% from its price, is opened with one entry sized
   from `risk_per_trade` on the call's stop distance (entry_units, sizing.entry_usd).
 - levels (own_levels): at horizon 1 the take profit and stop loss rest at the call's distances from the agent's OWN
   average entry, as the exchange shows it. After an add in profit the stop loss is at least that new average entry;
@@ -62,7 +62,7 @@ MIN_DIFF_USD = 10.0  # ignore changes smaller than this ...
 MIN_DIFF_FRAC = 0.02  # ... or than 2% of the balance, unless the target is zero
 NOISE_USD = 1.0  # a difference under a dollar (balance and price wiggle) is not worth a word
 STALE_S = 60.0  # no valid message for this long = offline
-SCALP_SL_MAX = 0.015  # a call whose stop loss is further than 1.5% from its price is not opened or added to
+SCALP_SL_MAX = 0.025  # a call whose stop loss is further than this from its price is not opened or added to (0.21.0: our calls' stop is 2%, plus room for price steps; 1.5% before)
 # Our account's moving stop (owner 2026-11-27), the `trail` setting's ladder: (bps in profit from the average entry,
 # bps of profit the stop loss then keeps); past the last rung, every LADDER_STEP bps further it keeps LADDER_STEP more
 LADDER = ((50.0, 25.0), (80.0, 50.0))

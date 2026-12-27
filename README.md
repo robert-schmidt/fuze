@@ -304,7 +304,7 @@ where a key is stored. Links lead to [fuze.trade](https://fuze.trade) (our publi
    A coin not among your coins is closed and never opened. With an activity allowed narrower than the standard 0 to
    100 (`activity_min`, `activity_max`), a call opened at an activity outside it is skipped whole; nothing is closed
    because of activity. If the price is already past the call's stop loss or take profit, or the call's stop loss is
-   more than 1.5% from its price, a call is not opened and a repeat adds nothing. `fuze status` says each skip in plain words.
+   more than 2.5% from its price, a call is not opened and a repeat adds nothing. `fuze status` says each skip in plain words.
 4. Each entry is sized from your **risk per trade** (see [How big are my positions](#how-big-are-my-positions)). Your
    caps bound what the agent opens and adds, never what it holds: a new call or an add takes the room left beside what
    you hold under your cap per position, the highest leverage Lighter allows on its coin times your balance (BTC and
