@@ -1,14 +1,31 @@
 # Changes
 
 What changed in each version of the FUZE agent. Every new version asks for a new testnet rehearsal (`fuze rehearse`)
-before mainnet unlocks on a computer again; the entries say whether it changes how orders are sent.
+before mainnet unlocks on a computer again; the entries say whether it changes how orders are sent. A change to our calls
+themselves is listed too, by its date: it reaches every agent through the signal.
+
+## Our calls (27 December 2026, 16:05 UTC)
+
+**A call's take profit and stop loss are both 2% from its price, and it ends after 24 hours at the latest**, on every
+coin. Before: take profit 1.5%, stop loss 1%, 8 hours, and a burst (a call against the slow trend) had a nearer stop loss
+and ended after an hour if it was losing then.
+
+- **You need agent 0.21.0 or newer to follow them.** An older agent opens none of these calls.
+- **Why:** on 77,615 calls since 2021, 50% won instead of 37%, and the standard agent came out at about zero over six
+  years where it lost with the old distances. That is not a profit: see
+  [The bracket](https://docs.fuze.trade/account/short-term/bracket.html#why-these-distances).
+- **An entry still loses your risk per trade at its stop loss**: it is half as large. There are about 40% fewer calls, each
+  held longer.
+- **The record counts the calls from before and after together**, in one win rate and one average, and so does the
+  real-money lock. Our own agents kept their balances and results too.
+- A call that was open at the change kept its levels and its end.
 
 ## 0.21.0 (27 December 2026)
 
 The agent accepts our new calls, whose stop loss is 2% away.
 
 - **A call is opened and added to when its stop loss is at most 2.5% from its price** (1.5% before). Our algorithm's
-  calls move to a take profit and a stop loss 2% from their price once our own agents run this version. **An older agent
+  calls moved to a take profit and a stop loss 2% from their price the same day (above). **An older agent
   opens none of those calls**, so update before you go on following.
 - An entry still loses your risk per trade at its stop loss: with the stop twice as far, it is half as large.
 - Nothing else about how orders are sent changed.

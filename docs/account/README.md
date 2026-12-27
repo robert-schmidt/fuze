@@ -45,6 +45,8 @@ They run on the server that signs the signal, so each message reaches them a few
 - **FUZE test 1 to 10** (since 25 December 2026) run the same agent with something set differently: a lower or a higher
   risk, fewer coins, no adds, no moving stop, only busy or only quiet markets, a wait for a better price, the slow calls.
   Their results are there to be compared with FUZE standard's.
+- **The short-term calls they follow changed on 27 December 2026**: take profit and stop loss 2% away, before 1.5% and
+  1%. No balance was reset, so each result spans both rules (test 10 follows the slow calls, which did not change).
 - **Three that have stopped** stay in the list with their results, each named with the day it stopped.
 
 Their trades are reported and time-stamped like any agent's (see [What your agent reports](../agent/sharing.md) and

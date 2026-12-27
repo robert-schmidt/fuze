@@ -49,11 +49,17 @@ Times are Unix seconds.
 
 ## Test periods
 
-The balance of an account is reset when the way of trading changes in a way that would make old and new results
+The previous account's test periods and the changes since. The balance of an account is reset when the way of trading changes in a way that would make old and new results
 meaningless to compare: a new decider, new sizing, a new exchange. Each reset starts a **test period** with a name that
 says what is being tested and its starting balance. A reset never removes earlier trades; they stay with their proofs,
 and the change history says what changed and why.
 
+- **27 December 2026, 16:05 UTC.** A call's take profit and stop loss are both 2% from its price and it ends after 24
+  hours at the latest; before, 1.5%, 1% and 8 hours, with a nearer stop loss and an earlier end for a burst
+  ([The bracket](../account/short-term/bracket.md#why-these-distances)). **This started no new period**: `proven` counts
+  the calls from before and after together, and the real-money lock reads that one count. Our own agents kept their
+  balances and results, so theirs span both rules too. To tell the calls apart, look at `tp`: 2% from `px` since the
+  change, 1.5% before.
 - **12 December 2026.** Our algorithm's calls are kept on their own, with no money, and the record and the real-money
   lock count them. Our own account is traded from then on by the agent with the standard settings, on $1,000 of practice
   money: FUZE standard in the Fellowship.
