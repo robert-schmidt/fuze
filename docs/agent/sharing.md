@@ -65,6 +65,7 @@ and the agent's public key with the signature.
 |---|---|
 | `equity` | Your result since the start, as a multiple: 1.02 is 2% up. Deposits and withdrawals are left out (below) |
 | `x` | Each position as a multiple of your balance: −0.18 is a short worth 18% of the balance |
+| `pos` | Only when public (since 0.20.0): for each position, `entry` (its average entry price), `tp` and `sl` (the take profit and stop loss prices resting for it) and `lev` (the leverage Lighter allows on that market, which decides the margin the position takes). Prices only: no size beyond `x` |
 | `state` | `following`, `paused`, `flat`, `daily_stop` (stopped for the rest of the UTC day) or `no_signal` |
 
 **trade**: after each order of the agent's that filled, and when a take profit, stop loss or emergency stop is found
@@ -116,12 +117,13 @@ limit how many new agents one address can add, and never writes it to disk.
 | Who sees the reports | FUZE only | Anyone, on the site |
 | Counts in the combined figures on the homepage | Yes, as one of many: counts and middle values only | Yes |
 | Listed in the FUZE Fellowship | No | Yes, at `https://fuze.trade/fellowship/<id>` |
-| Shown about this agent | Nothing | Your handle, the mode, the agent's version, the settings above, how long the agent has been running, what it is doing now (following, paused and so on), each position it holds as a multiple of your balance, its result in percent, its last trades (in simulation, each with its proof: below), and on Lighter its account number after `fuze share prove` |
-| Handle and account number kept by the server | No: going private removes them | Yes |
+| Shown about this agent | Nothing | Your handle, the mode, the agent's version, the settings above, how long the agent has been running, what it is doing now (following, paused and so on), each position it holds as a multiple of your balance, with its entry, take profit and stop loss prices and its leverage, its result in percent, its last trades (in simulation, each with its proof: below), and on Lighter its account number after `fuze share prove` |
+| Handle, account number and entry prices kept by the server | No: going private removes them | Yes |
 
 A public agent's page shows what the reports say, nothing more. The one exception is the agents we run
 ourselves: we name them ("FUZE standard", "FUZE test 1: low risk"), mark them as run by FUZE and give them no profile
-link, so nobody takes one for a follower's. They run the same public agent on practice money and count in the combined
+link, so nobody takes one for a follower's. Their pages also show a balance in dollars: all of them started
+with $1,000 of practice money, so it is worked out from their result. No agent sends a balance. They run the same public agent on practice money and count in the combined
 figures. In the public answers (`/v1/fellows`) `own` is such a name or null, and `ours` is how many there are. Others can see your handle next to your result, and,
 once you prove it, your Lighter account number, which opens that account's public page on Lighter's explorer.
 

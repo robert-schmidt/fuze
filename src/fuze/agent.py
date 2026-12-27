@@ -40,7 +40,7 @@ from fuze import __version__
 from fuze.config import LIMITS, ensure_home, load, read_json, write_json
 from fuze.follow import GUARD_AGE_S, GUARD_FRAC, STALE_S, decide, guard_plan, migrate, min_change, own_levels, utc_day
 from fuze.protocol import COINS, NAMES, PATHS, PINNED, Guard, call_of
-from fuze.sizing import counted
+from fuze.sizing import MAX_LEVERAGE, counted
 from fuze.venue import LeverageRefused, open_venue, tx_link
 
 log = logging.getLogger("fuze")
@@ -559,6 +559,15 @@ class Agent:
         a = self.acct or {}
         return a.get("balance"), dict(a.get("positions") or {}), self._prices()
 
+    def _held(self) -> dict:
+        """Each position's average entry, the take profit and stop loss resting for it, and the exchange's leverage:
+        what a public agent's page shows beside its size (report.beat)."""
+        a, prots = self.acct or {}, self.memory.get("prots") or {}
+        rest, lev = a.get("brackets") or {}, {**MAX_LEVERAGE, **(a.get("leverage") or {})}
+        return {c: {"entry": e, "lev": lev.get(c), **({k: prots[c].get(k) for k in ("tp", "sl")}
+                                                     if c in prots and rest.get(c) == prots[c].get("id") else {})}
+                for c, e in self.entries().items()}
+
     def _beat(self, now: float, flags: dict) -> None:
         if self.reporter is None:
             return
@@ -569,7 +578,7 @@ class Agent:
             state = ("flat" if flags.get("flatten") else "daily_stop" if self.memory.get("stopped_day") == utc_day(now)
                      else "paused" if flags.get("pause") else "no_signal" if not fresh
                      else "flat" if sig["state"] == "flat" else "following")
-            self._report("beat", *self._snap(), state)
+            self._report("beat", *self._snap(), state, self._held())
         except Exception as e:
             log.debug("Report not queued: %s", type(e).__name__)
 

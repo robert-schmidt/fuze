@@ -37,10 +37,11 @@ the short-term calls. See [The slow trend and our slow calls](trend.md).
 ## Our own agents
 
 We run agents of our own on practice money, and all of them are in the [FUZE Fellowship](https://fuze.trade/fellowship), marked as run by
-FUZE. They have no page or figures of their own anywhere else: what you see of them is what any public agent shows.
+FUZE. They have no page or figures of their own anywhere else: what you see of them is what any public agent
+shows, plus their balance in practice dollars, which no other agent reports.
 They run on the server that signs the signal, so each message reaches them a few milliseconds sooner than it reaches you.
 
-- **[FUZE standard](https://fuze.trade/fellowship/db43d9fdd2eb5c41)** trades what these docs call *our own account*. It runs the agent, version 0.19.0, with
+- **[FUZE standard](https://fuze.trade/fellowship/db43d9fdd2eb5c41)** trades what these docs call *our own account*. It runs the agent, version 0.20.0, with
   exactly the standard settings below: $1,000 simulated from 12 December 2026, at the signal's prices.
 - **FUZE test 1 to 10** (since 25 December 2026) run the same agent with something set differently: a lower or a higher
   risk, fewer coins, no adds, no moving stop, only busy or only quiet markets, a wait for a better price, the slow calls.

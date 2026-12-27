@@ -3,6 +3,17 @@
 What changed in each version of the FUZE agent. Every new version asks for a new testnet rehearsal (`fuze rehearse`)
 before mainnet unlocks on a computer again; the entries say whether it changes how orders are sent.
 
+## 0.20.0 (27 December 2026)
+
+A public agent's page shows its positions in full.
+
+- **A public agent also reports, every 5 minutes, each position's average entry price, its take profit and stop loss
+  prices and the leverage Lighter allows on that market.** Its page in the FUZE Fellowship shows them beside the size,
+  with how far each position has come. `fuze share` lists them.
+- **A private agent's reports are unchanged.** No agent sends a balance, a dollar amount or a number of coins, as
+  before.
+- Nothing about trading changed.
+
 ## 0.19.0 (25 December 2026)
 
 **FUZE now also calls Zcash (ZEC).** It is a sixth coin: Bitcoin, Ether, HYPE, LIT and Solana stay, and the same rules

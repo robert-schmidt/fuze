@@ -19,7 +19,7 @@ from fuze.agent import Agent
 from fuze.report import Equity, Reporter, handle
 
 BASE = {"v", "seq", "ts", "kind", "ver", "mode", "public"}
-CONTRACT = {"hello": BASE | {"settings", "handle"}, "beat": BASE | {"equity", "x", "state"},
+CONTRACT = {"hello": BASE | {"settings", "handle"}, "beat": BASE | {"equity", "x", "state", "pos"},
             "trade": BASE | {"coin", "side", "why", "part", "risk", "x", "px", "ref", "rev", "late", "result"},
             "prove": BASE | {"wallet"}, "bye": BASE}
 SETTINGS = {"risk_per_trade", "max_adds", "max_x", "daily_loss_frac", "ceiling", "cap", "coins", "activity_min",
@@ -110,6 +110,22 @@ def test_private_sends_no_handle_and_no_dollar_amount(fuze_home):
     p = wire.payloads()[0]
     assert p["public"] is False and "handle" not in p and "777" not in json.dumps(p) and "4321" not in json.dumps(p)
     assert p["settings"]["cap"] is True and p["settings"]["ceiling"] is True
+
+
+def test_only_a_public_agent_sends_its_entries_and_levels(fuze_home):
+    held = {"BTC": {"entry": 60010.0, "tp": 59000.0, "sl": 60400.0, "lev": 50.0}, "ETH": {"entry": 2000.0},
+            "SOL": {"entry": None, "tp": 1.0}, "LIT": {"entry": float("nan")}}
+    seen = {}
+    for public in (True, False):
+        wire = Wire()
+        r = reporter(wire, public=public)
+        r.hello(cfg(public=public))
+        r.beat(1234.5, {"BTC": -0.003, "SOL": 1.0, "LIT": 1.0}, {"BTC": 60000.0, "SOL": 60.0, "LIT": 2.0}, "following", held)
+        r._drain()
+        seen[public] = wire.payloads()[1]
+        assert "1234" not in json.dumps(seen[public])  # never the balance
+    assert seen[True]["pos"] == {"BTC": held["BTC"]}  # ETH is not held; SOL and LIT have no entry
+    assert "pos" not in seen[False] and set(seen[True]) - set(seen[False]) == {"pos"}
 
 
 def test_seq_only_goes_up_across_restarts(fuze_home):
@@ -355,6 +371,8 @@ def test_a_stop_loss_found_filled_is_reported(fuze_home, signer):
     assert rec.of("beat")[0][0][3] == "following"
     entry = a.memory["entries"]["BTC"]
     sl = entry * 1.007  # the call's 0.7% from the agent's own entry
+    held = a._held()["BTC"]  # what a public page shows: the pair resting for the position, and the leverage
+    assert held["entry"] == entry and held["sl"] == pytest.approx(sl) and held["tp"] < entry and held["lev"] == 50.0
     step(2, 60500.0)  # through the stop loss
     found = [(args, kw) for args, kw in rec.of("trade") if args[2] == "sl"]
     assert len(found) == 1

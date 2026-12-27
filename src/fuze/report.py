@@ -65,9 +65,10 @@ SENT = [
     "of the balance.",
     "When the agent stops: that it stopped.",
 ]
-PUBLIC_ADDS = ("Public adds your handle (an X or GitHub profile link) to the hello report. The site then lists the "
-               "agent in the FUZE Fellowship: its handle, mode, settings, how long it has been running, its result in "
-               "percent and its trades. On testnet or mainnet, after `fuze share prove`, also its Lighter account "
+PUBLIC_ADDS = ("Public adds your handle (an X or GitHub profile link) to the hello report, and to the report every 5 "
+               "minutes, for each position, its average entry price, its take profit and stop loss prices and the "
+               "exchange's leverage. The site then lists the agent in the FUZE Fellowship: its handle, mode, settings, "
+               "how long it has been running, its result in percent, its positions and its trades. On testnet or mainnet, after `fuze share prove`, also its Lighter account "
                "number.")
 NEVER = ("Never sent: a dollar amount, a number of coins, your balance, any key, or anything about this computer. The "
          "Lighter account number is sent only by `fuze share prove`, and shown only while the agent is public. Like "
@@ -77,7 +78,7 @@ DISCLOSURE = ("This agent reports its trades and results to the FUZE server. Siz
               "balance and results in percent: no dollar amount, no balance and no key. Private (the default): only "
               "FUZE sees them, and they count in the combined figures on fuze.trade (how many agents, their middle "
               "result, wins and losses by coin), where no single agent can be told apart. Public: the agent is listed in the FUZE Fellowship on fuze.trade with your X or GitHub "
-              "link. `fuze share` shows exactly what is sent, and changes it.")
+              "link, its positions with their entry, take profit and stop loss prices, and its trades. `fuze share` shows exactly what is sent, and changes it.")
 
 
 # --- the agent's own key ---------------------------------------------------------------------------------------------
@@ -276,16 +277,19 @@ class Reporter:
         except Exception as e:
             log.debug("Report not queued: %s", type(e).__name__)
 
-    def beat(self, balance, units: dict, prices: dict, state: str) -> None:
+    def beat(self, balance, units: dict, prices: dict, state: str, held: dict | None = None) -> None:
         """balance and units stay on this computer: they move the result index here, and only the index and each
-        position as a multiple of the balance are sent."""
+        position as a multiple of the balance are sent. held: {coin: {"entry", "tp", "sl", "lev"}}, prices and the
+        exchange's leverage, sent only while the agent is public (_payload)."""
         try:
             x = {}
             if _num(balance) and balance > 0:
                 for c, u in units.items():
                     if _num(u) and _num(prices.get(c)):
                         x[c] = round(max(-50.0, min(50.0, u * prices[c] / balance)), 4)
-            self._put({"kind": "beat", "x": x, "state": state if state in STATES else "following",
+            pos = {c: {k: float(h[k]) for k in ("entry", "tp", "sl", "lev") if _num(h.get(k)) and h[k] > 0}
+                   for c, h in (held or {}).items() if x.get(c)}
+            self._put({"kind": "beat", "x": x, "pos": {c: h for c, h in pos.items() if "entry" in h}, "state": state if state in STATES else "following",
                        "snap": (balance, dict(units), dict(prices))})
         except Exception as e:
             log.debug("Report not queued: %s", type(e).__name__)
@@ -427,6 +431,8 @@ class Reporter:
         elif kind == "beat":
             p.update(equity=round(max(0.0, min(1000.0, item.get("equity", self.equity.index))), 6), x=item["x"],
                      state=item["state"])
+            if self.public and item.get("pos"):
+                p["pos"] = item["pos"]
         elif kind == "trade":
             p.update(item["trade"])
         elif kind == "prove":
