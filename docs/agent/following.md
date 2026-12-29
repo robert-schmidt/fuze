@@ -178,8 +178,8 @@ follows our short-term calls, 10 (slow) follows our slow calls. It is set at `fu
 - **Horizon 10, slow.** The agent follows our slow calls, not the short-term ones: the side our slow trend rule holds
   on a coin, for days to weeks (see [The slow trend and our slow calls](../account/trend.md)). When a slow call is live
   on one of your coins and the agent holds nothing there, it opens one entry at the market, also in the middle of a
-  call. The entry is sized on the call's trailing stop: with $1,000 and the standard 1%, $1,000 × 1% ÷ 15% = $66.67 per
-  coin, which loses $10, 1% of the balance, if the call ends 15% from your entry. The position rests under **no take
+  call. The entry is sized on the call's trailing stop: with $1,000 and the standard 2%, $1,000 × 2% ÷ 15% = $133.33 per
+  coin, which loses $20, 2% of the balance, if the call ends 15% from your entry. The position rests under **no take
   profit or stop loss of its own**: the emergency stop, 20% from the price, rests on the exchange for it (section 6).
   The agent closes it when the call leaves the signal and turns it when a slow call on the other side replaces it. If
   the position was held and is gone from the account (the emergency stop filled, or you closed it on the exchange),
@@ -248,23 +248,23 @@ What it does not do:
 
 ## Example
 
-You follow with the standard settings on a $1,000 balance: risk per trade 1%, adds per call 3, adds only at a loss,
+You follow with the standard settings on a $1,000 balance: risk per trade 2%, adds per call 3, adds only at a loss,
 moving stop on, horizon 1. The signal shows a Bitcoin short, call 4411, confidence 0.50, made once, at 60,000
-with its stop loss at 61,200, 2% above, opened in a calm hour (speed 31). Your agent opens one entry: 1% of $1,000
-over a 2% stop is a $500 Bitcoin short. It fills at 60,000, so its stop loss rests at 61,200 and its take profit
-at the call's distance below 60,000. If the stop loss fills it loses $10, 1% of the balance.
+with its stop loss at 61,200, 2% above, opened in a calm hour (speed 31). Your agent opens one entry: 2% of $1,000
+over a 2% stop is a $1,000 Bitcoin short. It fills at 60,000, so its stop loss rests at 61,200 and its take profit
+at the call's distance below 60,000. If the stop loss fills it loses $20, 2% of the balance.
 
 The price falls to 59,640, 60 bps in profit: the moving stop sets the stop loss at 59,850, keeping 25 bps. Our
 algorithm makes the call again: the position is in profit, so with the standard add rule your agent adds nothing (set
-to add from 50 bps, it would add one entry of $500 and place the pair again for the whole $1,000 position, its stop
+to add from 50 bps, it would add one entry of $1,000 and place the pair again for the whole $2,000 position, its stop
 loss at the new average entry). Had the price been at 60,300, 50 bps against it, the repeat would have added one
 entry and moved the pair out with the new average. Our algorithm then turns: the signal shows call 4420, a Bitcoin long. Your agent
 cancels the pair, closes the short with a reduce-only order and opens one long entry, sized the same way.
 
 At horizon 10 instead, none of these calls is followed. If the signal carries a slow call on Bitcoin, say a short
-opened days before at 63,000, your agent opens one entry at the market: 1% of $1,000 over the call's 15% trailing stop,
-a $66.67 Bitcoin short, with no take profit or stop loss of its own and the emergency stop 20% above the price. It
-loses $10 if the call ends 15% from your entry, and it is closed when the slow call ends.
+opened days before at 63,000, your agent opens one entry at the market: 2% of $1,000 over the call's 15% trailing stop,
+a $133.33 Bitcoin short, with no take profit or stop loss of its own and the emergency stop 20% above the price. It
+loses $20 if the call ends 15% from your entry, and it is closed when the slow call ends.
 
 ## On Lighter, in addition
 

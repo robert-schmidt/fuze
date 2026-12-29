@@ -32,7 +32,7 @@ Your sizing, shown on a $1,000 balance:
   Horizon: 1, scalper. The agent follows our short-term calls. Each is held under its take profit and stop loss, at the call's distances from your own average entry: the agent adds by your add rule when our algorithm repeats the call, moves its stop by your moving stop, turns when the call turns, and closes when the call ends.
   Coins: BTC, ETH, HYPE, LIT, SOL, ZEC. Any other coin is not opened, and what is held of it is closed.
   Activity allowed: any (0 to 100). The agent opens at any hour, busy or quiet.
-  With $1,000, a call at confidence 0.50 with its stop loss 1% away opens $300 of Bitcoin ($500 before your caps); if that stop loss fills it loses $3.00, 0.30% of the balance.
+  With $1,000, a call at confidence 0.50 with its stop loss 2% away opens $250 of Bitcoin; if that stop loss fills it loses $5.00, 0.50% of the balance.
 ```
 
 What the choices mean: [Sizing](../sizing.md) and [Limits and safety switches](../limits.md).

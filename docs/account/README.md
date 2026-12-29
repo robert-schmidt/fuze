@@ -40,16 +40,18 @@ FUZE. They have no page or figures of their own anywhere else: what you see of t
 shows, plus their balance in practice dollars, which no other agent reports.
 They run on the server that signs the signal, so each message reaches them a few milliseconds sooner than it reaches you.
 
-- **[FUZE standard](https://fuze.trade/fellowship/db43d9fdd2eb5c41)** trades what these docs call *our own account*. It runs the agent, version 0.21.0, with
+- **[FUZE standard](https://fuze.trade/fellowship/db43d9fdd2eb5c41)** trades what these docs call *our own account*. It runs the agent, version 0.22.0, with
   exactly the standard settings below: $1,000 simulated from 12 December 2026, at the signal's prices.
 - **FUZE test 1 to 10** (since 25 December 2026) run the same agent with something set differently: a lower or a higher
   risk, fewer coins, no adds, no moving stop, only busy or only quiet markets, a wait for a better price, the slow calls.
   Their results are there to be compared with FUZE standard's.
 - **FUZE test 11: calls only** (since 29 December 2026) opens each short-term call once and holds it to the call's take
-  profit, stop loss or end: no adds, no moving stop. Each position is half its balance, which is 10% margin at 5x, and it
-  holds at most five times its balance. To set yours the same way: `fuze limits --max-adds 0 --trail off --max-x 5`.
+  profit, stop loss or end: no adds, no moving stop. It risks 1% a trade, so each position is half its balance, which is 10% margin at 5x, and it
+  holds at most five times its balance. To set yours the same way: `fuze limits --risk-per-trade 1 --max-adds 0 --trail off --max-x 5`.
 - **The short-term calls they follow changed on 27 December 2026**: take profit and stop loss 2% away, before 1.5% and
   1%. No balance was reset, so each result spans both rules (test 10 follows the slow calls, which did not change).
+- **Their risk per trade went up on 29 December 2026**: 2% for FUZE standard and tests 3 to 10 (1% before), and 10%
+  for test 2, the high risk (3% before). Test 1, the low risk, stays at 0.25%, and test 11 at 1%. No balance was reset.
 - **Three that have stopped** stay in the list with their results, each named with the day it stopped.
 
 Their trades are reported and time-stamped like any agent's (see [What your agent reports](../agent/sharing.md) and
@@ -59,7 +61,7 @@ The standard settings, which FUZE standard runs:
 
 | Setting | Standard value |
 |---|---|
-| Risk per trade | 1% of the balance |
+| Risk per trade | 2% of the balance (1% until 29 December 2026) |
 | Adds per call | up to 3, so at most 4 entries |
 | Add rule | only at a loss from its own average entry, never in profit |
 | Moving stop | on, except on a call opened in a busy, fast market |
@@ -76,11 +78,11 @@ adds by its add rule, moves its own stop, and closes when a call ends.
 ## A picture with numbers
 
 Our algorithm calls a short on Bitcoin at 60,000, confidence 0.50: take profit 58,800, stop loss 61,200. Our account,
-with $1,000 and the standard settings, opens one entry of $500 short (1% of $1,000 over the 2% stop distance, times
-1 for confidence 0.50): a full stop loss would cost it $10. If our algorithm makes the call again while that short is
+with $1,000 and the standard settings, opens one entry of $1,000 short (2% of $1,000 over the 2% stop distance, times
+1 for confidence 0.50): a full stop loss would cost it $20. If our algorithm makes the call again while that short is
 at a loss, it adds one more entry (never in profit); its own take profit and stop loss are then measured
 from its new average entry, while the call's stay where they are. When the call ends, it closes what it still holds. The signal carries
-the call, never the $500. A follower at another balance or risk holds the same call at its own size.
+the call, never the $1,000. A follower at another balance or risk holds the same call at its own size.
 
 ## Our previous account (25 November to 12 December 2026)
 

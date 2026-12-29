@@ -1,6 +1,6 @@
 # Command reference
 
-This page lists every `fuze` command with its options, as printed by `fuze --help` in version 0.21.0. Commands marked
+This page lists every `fuze` command with its options, as printed by `fuze --help` in version 0.22.0. Commands marked
 "terminal only" refuse to run when input is not a terminal.
 
 | Command | What it does | Terminal only |
@@ -39,7 +39,7 @@ fuze init [--risk-per-trade RISK_PER_TRADE] [--max-adds MAX_ADDS]
 
 | Option | Meaning |
 |---|---|
-| `--risk-per-trade` | 0.1 to 10 percent, standard 1: what one entry loses if its stop loss fills, at confidence 0.50 (twice that at 0.60 or more); the agent sizes each entry from it (see [Sizing](sizing.md)) |
+| `--risk-per-trade` | 0.1 to 10 percent, standard 2: what one entry loses if its stop loss fills, at confidence 0.50 (twice that at 0.60 or more); the agent sizes each entry from it (see [Sizing](sizing.md)) |
 | `--max-adds` | 0 to 10, standard 3 (at most 4 entries): when our algorithm makes a call again, the agent may add one entry, by the add rule below, up to this many (horizon 1 only); 0 never adds |
 | `--add-at-loss` | on or off, standard on: an add may go into a position below its own average entry |
 | `--add-from-bps` | 0 to 1,000, standard 1,000 (never in profit): an add goes into a position in profit only from this many bps from its own average entry; nothing in between |
@@ -59,7 +59,7 @@ fuze init [--risk-per-trade RISK_PER_TRADE] [--max-adds MAX_ADDS]
 | `--mode` | Where to trade (default simulation); testnet and mainnet ask you to confirm at a terminal |
 
 At a terminal it first asks "Scalper or slow? Horizon 1 or 10." with what 1 and 10 mean (Enter keeps 1), then "Risk
-per trade: how much of your balance may one entry lose if its stop loss fills, in percent (0.1 to 10, standard 1)?",
+per trade: how much of your balance may one entry lose if its stop loss fills, in percent (0.1 to 10, standard 2)?",
 the adds per call, the cap per position, the exposure cap, the daily loss stop, "Which coins? BTC, ETH, HYPE, LIT,
 SOL, ZEC, standard all six", and two questions for the activity allowed: "Lowest activity at which the agent opens" and
 "Highest activity at which the agent opens". Enter keeps 0 and 100: the agent opens at any activity.

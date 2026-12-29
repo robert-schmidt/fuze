@@ -37,8 +37,8 @@ agent trades it. You can follow fewer with `fuze limits --coins BTC,ETH`; a coin
 opened. See [Limits: Coins](limits.md#coins).
 
 **How big are my trades?**
-You choose your risk per trade: how much of your balance one entry loses if its stop loss fills (standard 1%, from 0.1
-to 10). The agent sizes each entry from it and the call's stop loss: with $1,000 at 1% and a stop loss 1% away, an
+You choose your risk per trade: how much of your balance one entry loses if its stop loss fills (standard 2%, from 0.1
+to 10). The agent sizes each entry from it and the call's stop loss: with $1,000 at 2% and a stop loss 2% away, an
 entry is $1,000 of the coin at confidence 0.50, the confidence every call carries since 18 December 2026 (twice that
 at 0.60 or more). When our algorithm makes a call again, your
 agent adds one entry if its position is at a loss from its own average entry (never in profit, the standard), up to your

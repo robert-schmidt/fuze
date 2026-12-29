@@ -923,7 +923,7 @@ def _interview(cfg) -> dict:
         "stop, under the emergency stop alone, closed when the call ends.", f"{cfg['horizon']}",
         lambda t: {"horizon": _whole(t, "horizon")})
     ask("Risk per trade: how much of your balance may one entry lose if its stop loss fills, in percent (0.1 to 10, "
-        "standard 1)? The signal carries no size: the agent sizes each entry from this and the call's stop loss. A "
+        "standard 2)? The signal carries no size: the agent sizes each entry from this and the call's stop loss. A "
         "call at confidence 0.60 or more takes twice this.", f"{cfg['risk_per_trade']:g}",
         lambda t: {"risk_per_trade": _num(t)})
     ask("Adds per call: when our algorithm makes a call again, the agent adds one entry to its position, up to this "
@@ -1114,7 +1114,7 @@ def cmd_mcp_config(args) -> int:
 
 def _sizing_args(p) -> None:
     p.add_argument("--risk-per-trade", dest="risk_per_trade", type=float,
-                   help="0.1 to 10 (standard 1), in percent: what one entry loses if its stop loss fills, at "
+                   help="0.1 to 10 (standard 2), in percent: what one entry loses if its stop loss fills, at "
                         "confidence 0.50 (twice that at 0.60 or more); the agent sizes each entry from it")
     p.add_argument("--max-adds", dest="max_adds", type=int,
                    help="0 to 10 (standard 3, so at most 4 entries): when our algorithm makes a call again, the agent adds one entry to its "

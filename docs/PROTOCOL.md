@@ -61,12 +61,12 @@ calls:
  "prices": {"BTC": 90850.0, "ETH": 3010.5, "HYPE": 34.12, "LIT": 2.59, "SOL": 59.01, "ZEC": 819.31},
  "activity": {"BTC": 58, "ETH": 41, "HYPE": 23, "LIT": 9, "SOL": 64, "ZEC": 37},
  "calls": [{"coin": "BTC", "id": 4411, "side": "short", "confidence": 0.5, "px": 90950.0,
-            "tp": 89586.0, "sl": 91859.0, "repeats": 2, "opened": 1795859100, "activity": 71, "speed": 88},
+            "tp": 89131.0, "sl": 92769.0, "repeats": 2, "opened": 1795859100, "activity": 71, "speed": 88},
            {"coin": "LIT", "id": 4412, "side": "long", "confidence": 0.5, "px": 2.59,
-            "tp": 2.6288, "sl": 2.5641, "repeats": 1, "opened": 1795859700, "activity": 9, "speed": 14}],
+            "tp": 2.6418, "sl": 2.5382, "repeats": 1, "opened": 1795859700, "activity": 9, "speed": 14}],
  "slow": [{"coin": "SOL", "id": 1795420800, "side": "short", "confidence": 0.5, "px": 61.4, "stop": 0.15,
            "opened": 1795420800}],
- "why": "Our algorithm calls a short on Bitcoin (call 4411, confidence 0.50, made twice): take profit 89,586, stop loss 91,859; a long on LIT (call 4412, confidence 0.50, made once): take profit 2.629, stop loss 2.564. Our slow calls: short on Solana."}
+ "why": "Our algorithm calls a short on Bitcoin (call 4411, confidence 0.50, made twice): take profit 89,131, stop loss 92,769; a long on LIT (call 4412, confidence 0.50, made once): take profit 2.642, stop loss 2.538. Our slow calls: short on Solana."}
 ```
 
 | Field | Meaning |
@@ -206,8 +206,8 @@ fast market, gets no moving stop. Like activity, it does not say how likely a tr
 
 ## How an agent uses it
 
-This is how agent 0.21.0 uses it. Everything about the follower's money is decided in the agent, from its own settings:
-`risk_per_trade` (0.1 to 10, in percent of its balance, standard 1), `max_adds` (0 to 10, standard 3, so at most 4 entries), the add rule
+This is how agent 0.22.0 uses it. Everything about the follower's money is decided in the agent, from its own settings:
+`risk_per_trade` (0.1 to 10, in percent of its balance, standard 2), `max_adds` (0 to 10, standard 3, so at most 4 entries), the add rule
 (`add_at_loss`, standard on, and `add_from_bps`, 0 to 1,000, standard 1,000: never in profit), the moving stop (`trail`, standard on),
 `horizon` (1, the scalper, follows `calls`; 10, slow, follows `slow`; standard 1; a 2 to 9 saved by an earlier agent
 counts as 10), `coins` (among BTC, ETH, HYPE, LIT, SOL, ZEC, standard all six), the
@@ -260,7 +260,7 @@ until it is done. Otherwise the agent places the pair again only after 14 days o
 At horizon 10 the agent reads `slow` in place of `calls`, by the same rules for coins it does not know or does not
 follow. A slow call on one of its coins that it does not hold is opened with one entry at the market, at any price
 while the call is live, so an agent that starts in the middle of a slow call joins it. The entry is sized on the
-call's `stop`: with $1,000 and the standard 1%, $1,000 × 1% ÷ 0.15 = $66.67, which loses $10 if the call ends 15%
+call's `stop`: with $1,000 and the standard 2%, $1,000 × 2% ÷ 0.15 = $133.33, which loses $20 if the call ends 15%
 from the agent's entry. It rests under no take profit or stop loss of its own; the agent's emergency stop, 20% from
 the price, rests on the exchange for it. The agent closes the position when the slow call leaves `slow`, and turns it
 when a slow call on the other side replaces it. A slow position the agent held that is gone from the account (the

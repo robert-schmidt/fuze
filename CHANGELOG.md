@@ -4,6 +4,22 @@ What changed in each version of the FUZE agent. Every new version asks for a new
 before mainnet unlocks on a computer again; the entries say whether it changes how orders are sent. A change to our calls
 themselves is listed too, by its date: it reaches every agent through the signal.
 
+## 0.22.0 (29 December 2026)
+
+**The standard risk per trade is 2% of the balance, 1% before.** The range stays 0.1% to 10%.
+
+- **Your setting stays.** An update never raises your risk: a saved config keeps its own risk per trade, or 1% if it
+  names none. Only a new setup starts at 2%. To move yours: `fuze limits --risk-per-trade 2` (it asks you to type
+  `RAISE`).
+- **What it means:** with our calls' stop loss 2% away, one entry is as large as your balance and loses 2% of it at its
+  stop. The standard exposure cap stays at 3 times the balance, so it holds three full entries: a call or an add that finds less than
+  half of its room is not taken.
+- **What the history says:** over six years of our calls the standard agent's balance ends about where it did at 1%
+  (83% down against 84%), with far larger swings on the way: 125 days cost 10% of the balance or more instead of 22. See
+  [The bracket](https://docs.fuze.trade/account/short-term/bracket.html#why-these-distances).
+- The worked example in `fuze init`, `fuze limits` and the status tool now shows a stop loss 2% away, as our calls have.
+- Nothing about how orders are sent changed.
+
 ## Our calls (27 December 2026, 16:05 UTC)
 
 **A call's take profit and stop loss are both 2% from its price, and it ends after 24 hours at the latest**, on every

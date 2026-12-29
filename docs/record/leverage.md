@@ -20,7 +20,7 @@ position's margin. A position's size comes from the risk per trade, not from its
 
 ## Worked example
 
-Two calls on a $1,000 balance, standard settings, each with its stop loss 1% from its price:
+Two calls on a $1,000 balance, standard settings, each with its stop loss 2% from its price:
 
 | | x | Size | Note |
 |---|---|---|---|
@@ -28,8 +28,8 @@ Two calls on a $1,000 balance, standard settings, each with its stop loss 1% fro
 | Ether long, confidence 0.50 | 1.00 | $1,000 long | 50x, so $20 of margin |
 | **Account leverage** | | **$2,000 / $1,000 = 2x** | within the standard exposure cap of 3x |
 
-What a move does: if Bitcoin rose 1%, the Bitcoin short would lose about $10 (1% of the balance); its stop loss is
-there, so it would close, losing about $10 plus costs. A third call of the same size arriving now would just fit in
+What a move does: if Bitcoin rose 2%, the Bitcoin short would lose about $20 (2% of the balance); its stop loss is
+there, so it would close, losing about $20 plus costs. A third call of the same size arriving now would just fit in
 the $1,000 left under the exposure cap; a fourth would not be opened, and nothing held would be cut for it.
 
 ## Where to see them

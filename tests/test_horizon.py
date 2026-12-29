@@ -17,7 +17,7 @@ DAY = 86400.0 * 20000
 SLOW = {"coin": "BTC", "id": 1700000000, "side": "short", "confidence": 0.5, "px": 61000.0, "stop": 0.15,
         "opened": 900.0}
 ETH = {**SLOW, "coin": "ETH", "id": 1700000500, "side": "long", "px": 1990.0}
-ONE = 0.01 * 1000 / 0.15 / 60000  # one slow entry in BTC: 1% of $1,000 over the 15% its stop trails, $66.67
+ONE = 0.02 * 1000 / 0.15 / 60000  # one slow entry in BTC: 2% of $1,000 over the 15% its stop trails, $133.33
 
 
 def sig(**kw):
@@ -32,7 +32,7 @@ def run(s, pos=None, brackets=None, memory=None, **cfg):
 def test_above_1_the_agent_follows_the_slow_call_and_not_the_short_term_one():
     d = run(sig(slow=[SLOW]))  # the message also carries the usual short-term Bitcoin call 7
     assert d.targets["BTC"] == pytest.approx(-ONE) and d.targets["ETH"] == 0.0
-    assert d.brackets == {} and d.parts["BTC"] == ("trend", 1.0)  # no pair; it loses 1% if the call ends 15% away
+    assert d.brackets == {} and d.parts["BTC"] == ("trend", 2.0)  # no pair; it loses 2% if the call ends 15% away
     assert d.memory["calls"]["BTC"]["id"] == SLOW["id"] and d.memory["calls"]["BTC"]["slow"]
     one = run(sig(slow=[SLOW]), horizon=1)  # horizon 1: the short-term call under its pair, the slow one unread
     assert one.brackets["BTC"]["id"] == 7 and "slow" not in one.memory["calls"]["BTC"]
@@ -105,7 +105,7 @@ def test_the_setting():
     assert raised(cur, {**cur, "horizon": 10}, 1000.0) == ["horizon"] and raised({**cur, "horizon": 10}, cur, 1000.0) == []
     words = " ".join(describe({**cur, "horizon": 10}, 1000.0))
     assert "follows our slow calls" in words and f"{GUARD_FRAC:.0%} from the price" in words
-    assert "opens $67 of Bitcoin; if the call ends that far from your entry it loses $10.00, 1.00%" in words
+    assert "opens $133 of Bitcoin; if the call ends that far from your entry it loses $20.00, 2.00%" in words
 
 
 def test_the_message():
@@ -145,7 +145,7 @@ def test_the_simulated_agent_opens_guards_and_closes_with_the_slow_call(signer):
 
 def test_a_slow_position_is_named_and_reported_as_the_trend_part_even_when_everything_closes():
     d = run(sig(slow=[SLOW]))
-    assert "BTC short $67 (slow call 1700000000, 1% of the balance at its trailing stop)" in d.reason
+    assert "BTC short $133 (slow call 1700000000, 2% of the balance at its trailing stop)" in d.reason
     acct = {"balance": 1000.0, "positions": {"BTC": d.targets["BTC"]}, "brackets": {}, "absent": []}
     out = decide(sig(seq=2, slow=[SLOW]), DAY + 1005.0, DAY + 1010.0, acct, CFG, {"flatten": True}, d.memory)
-    assert out.targets["BTC"] == 0.0 and out.parts == {"BTC": ("trend", 1.0)}  # FLATTEN: the report says trend
+    assert out.targets["BTC"] == 0.0 and out.parts == {"BTC": ("trend", 2.0)}  # FLATTEN: the report says trend

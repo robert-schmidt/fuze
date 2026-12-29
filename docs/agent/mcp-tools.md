@@ -59,19 +59,19 @@ MONEY warning in mainnet. `sharing` says `private` or `public` and `reporting` s
 status()
 -> {"mode": "simulation", "mode_in_words": "simulation (a simulated account, no money)",
     "account": {"balance": 1000.04, "positions": {"BTC": -0.011001}, "brackets": {"BTC": 4411}},
-    "risk_per_trade": 1.0, "max_adds": 3, "horizon": 1, "coins": ["BTC", "ETH", "HYPE", "LIT", "SOL", "ZEC"],
+    "risk_per_trade": 2.0, "max_adds": 3, "horizon": 1, "coins": ["BTC", "ETH", "HYPE", "LIT", "SOL", "ZEC"],
     "add_at_loss": true, "add_from_bps": 50.0, "trail": true,
     "activity_min": 30, "activity_max": 100,
     "activity": {"BTC": 12, "ETH": 41, "HYPE": 23, "LIT": 9, "SOL": 64, "ZEC": 37},
     "calls": [{"coin": "BTC", "id": 4411, "side": "short", "confidence": 0.5, "px": 90950.0,
-               "tp": 89586.0, "sl": 91859.0, "repeats": 1, "opened": 1795859100, "activity": 71}],
+               "tp": 89131.0, "sl": 92769.0, "repeats": 1, "opened": 1795859100, "activity": 71}],
     "calls_followed": "our short-term calls",
     "waiting": [],
     "reason": "Following revision 5; nothing to change.", "running": true,
     "positions_in_words": ["BTC: the agent aims for short $1,001, you hold short $1,001"],
     "flags": {"pause": false, "flatten": false},
     "api_key": {"testnet": "missing", "mainnet": "missing"},
-    "sizing": ["Risk per trade: 1%. An entry loses about 1% of your balance if its stop loss fills, ...", ...]}
+    "sizing": ["Risk per trade: 2%. An entry loses about 2% of your balance if its stop loss fills, ...", ...]}
 ```
 
 Before the agent has run: `{"running": false, "hint": "No status yet. The user starts the agent with fuze run."}`. With
@@ -87,7 +87,7 @@ signal()
 -> {"signal": {"v": 5, "rev": 57, "state": "live", "source": "paper",
                "prices": {"BTC": 90950.0, "ETH": 3010.5, ...},
                "calls": [{"coin": "BTC", "id": 4411, "side": "short", "confidence": 0.5, "px": 90950.0,
-                          "tp": 89586.0, "sl": 91859.0, "repeats": 1, "opened": 1795859100}],
+                          "tp": 89131.0, "sl": 92769.0, "repeats": 1, "opened": 1795859100}],
                "slow": [{"coin": "SOL", "id": 1795420800, "side": "short", "confidence": 0.5, "px": 61.4,
                          "stop": 0.15, "repeats": 1, "opened": 1795420800}],
                "why": "Our algorithm calls a short on Bitcoin (call 4411, confidence 0.50, made once): ..."},
@@ -166,7 +166,7 @@ applies a lowered cap to what you hold within seconds, and a lowered risk per tr
 lower_limits(risk_per_trade=0.5)
 -> {"risk_per_trade": 0.5, "sizing": ["Risk per trade: 0.5%. An entry loses about 0.5% of your balance if its stop
     loss fills, at confidence 0.50; at 0.60 or more twice that, 1%. ...", ...,
-    "With $1,000, a call at confidence 0.50 with its stop loss 1% away opens $500 of Bitcoin; if that stop loss fills
+    "With $1,000, a call at confidence 0.50 with its stop loss 2% away opens $250 of Bitcoin; if that stop loss fills
     it loses $5.00, 0.50% of the balance."]}
 
 lower_limits(coins=["BTC", "ETH"])

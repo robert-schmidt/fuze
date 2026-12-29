@@ -18,8 +18,8 @@ DEFAULTS = {
     # How big a trade is (follow.entry_units, owner 2026-12-06): the share of the counted balance, in percent, that one
     # entry loses if its stop loss fills (on a slow call: if the call ends its trailing stop's distance away), at
     # confidence 0.50. The signal carries no size: each agent sizes its own trades from this. Confidence 0.60 or more
-    # doubles it.
-    "risk_per_trade": 1.0,
+    # doubles it. 2 since 0.22.0 (owner 2026-12-29), 1 before; a saved config.json keeps its own (OLD_RISK, load).
+    "risk_per_trade": 2.0,
     # When our algorithm makes a call again (its repeats rise), the agent adds one entry to the position it holds on it,
     # up to this many adds (horizon 1 only): when that position is at a loss (add_at_loss) or at least add_from_bps in
     # profit from its own average entry; in between it adds nothing (follow.add_problem). Our account's rules.
@@ -226,8 +226,8 @@ def max_adds(v) -> int:
 
 def migrate(cfg: dict) -> dict:
     """A config.json written by agent 0.10.x or before: its sizing becomes risk_per_trade (0.11.0), scale to scale:
-    `percent` 1 to 100 (standard 10) becomes 0.1 to 10 (standard 1), so the standard stays the standard and the most
-    the most; a fixed amount, or no sizing at all, takes the standard 1%. It is not the same risk: a share of our
+    `percent` 1 to 100 (standard 10) becomes 0.1 to 10 (the standard then 1), so the standard stayed the standard and
+    the most the most; a fixed amount, or no sizing at all, takes OLD_RISK, 1%. It is not the same risk: a share of our
     position risked that share of what our entry risked at its stop (up to about 6% of our balance), so 10% risked up
     to about 0.6% where 1% now risks 1% to 2%. risk_allowed has no successor: the agent works out its own risk."""
     if not any(k in cfg for k in RETIRED + ("scale",)):
@@ -243,6 +243,7 @@ def migrate(cfg: dict) -> dict:
         cfg["risk_per_trade"] = round(min(10.0, max(0.1, pct / 10)), 2)
     for k in RETIRED:
         cfg.pop(k, None)
+    cfg.setdefault("risk_per_trade", OLD_RISK)
     return cfg
 
 
@@ -304,6 +305,7 @@ def validate(cfg) -> dict:
     return out
 
 
+OLD_RISK = 1.0  # the standard risk per trade before 0.22.0: a saved config that names none keeps it, never the new one
 FOUR_COINS = ["BTC", "ETH", "HYPE", "LIT"]  # what 0.6.x followed when config.json named no coins
 REPLACED = {"XMR": "SOL"}  # 0.13.0: FUZE no longer calls Monero; Solana takes its place (owner, 6 December 2026)
 
@@ -316,6 +318,8 @@ def load() -> dict:
     cfg = read_json(home() / "config.json")
     if cfg is None:
         return validate({})
+    if isinstance(cfg, dict):  # an update never raises a user's risk: a file that names none keeps the old standard
+        cfg = {"risk_per_trade": OLD_RISK, **migrate(cfg)}
     if isinstance(cfg, dict) and "coins" not in cfg:
         cfg = {**cfg, "coins": FOUR_COINS}
     if isinstance(cfg, dict) and isinstance(cfg.get("coins"), list):

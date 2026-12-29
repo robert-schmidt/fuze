@@ -78,7 +78,7 @@ def test_mainnet_running_snapshot(fuze_home):
     assert (d["limits"]["risk_per_trade"], d["limits"]["max_adds"], d["limits"]["horizon"]) == (0.5, 3, 1)
     assert d["limits"]["values"]["coins"] == "BTC, ETH, HYPE, LIT, SOL, ZEC"
     assert d["limits"]["exposure_usd"] == pytest.approx(3 * 2431.8)
-    assert d["limits"]["example"].startswith("With $2,432, a call at confidence 0.50 with its stop loss 1% away opens")
+    assert d["limits"]["example"].startswith("With $2,432, a call at confidence 0.50 with its stop loss 2% away opens")
     assert (d["signal"]["follows"], d["signal"]["no_slow"]) == ("short-term", False)  # horizon 1: our short-term calls
     assert "REAL money" in d["signal"]["note"] and d["signal"]["fresh"] and d["signal"]["origin"] == "agent"
     assert d["keys"]["mainnet"]["key"] == "set" and d["rehearsal"] == "passed"

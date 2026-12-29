@@ -8,7 +8,7 @@ from fuze import config
 def test_defaults_and_private_files(fuze_home):
     cfg = config.save(dict(config.DEFAULTS))
     assert cfg == config.load() and cfg["mode"] == "simulation"
-    assert cfg["risk_per_trade"] == 1.0 and cfg["max_adds"] == 3 and cfg["max_position_usd"] is None
+    assert cfg["risk_per_trade"] == 2.0 and cfg["max_adds"] == 3 and cfg["max_position_usd"] is None
     assert not {"size_mode", "percent", "fixed_usd", "risk_allowed"} & set(cfg)
     assert stat.S_IMODE(fuze_home.stat().st_mode) == 0o700
     assert stat.S_IMODE((fuze_home / "config.json").stat().st_mode) == 0o600
@@ -78,10 +78,23 @@ def test_invalid_file_refused(fuze_home):
 ])
 def test_an_older_sizing_becomes_risk_per_trade(old, risk):
     """0.10.x and before: a share of the balance followed our position, whose entries risked about a tenth of it at
-    our stop; a fixed amount, or no sizing, takes the standard 1%. The retired fields are gone after a load."""
+    our stop; a fixed amount, or no sizing, takes 1%, the standard before 0.22.0. The retired fields are gone after a load."""
     cfg = config.validate(old)
     assert cfg["risk_per_trade"] == risk
     assert not {"size_mode", "percent", "fixed_usd", "risk_allowed", "scale"} & set(cfg)
+
+
+def test_an_update_never_raises_a_saved_risk(fuze_home):
+    """The standard became 2% in 0.22.0: a new setup gets it, a saved config keeps its own, or the old 1% if it names
+    none."""
+    config.ensure_home()
+    for saved, risk in (({"risk_per_trade": 1.0}, 1.0), ({"risk_per_trade": 0.3}, 0.3), ({"max_x": 2.0}, 1.0),
+                        ({"size_mode": "fixed", "fixed_usd": 100.0}, 1.0), ({"percent": 5}, 0.5)):
+        config.write_json(fuze_home / "config.json", saved)
+        assert config.load()["risk_per_trade"] == risk
+        assert config.save(config.load())["risk_per_trade"] == risk == config.load()["risk_per_trade"]
+    (fuze_home / "config.json").unlink()
+    assert config.load()["risk_per_trade"] == 2.0
 
 
 def test_a_new_value_wins_over_an_old_one():

@@ -24,7 +24,7 @@ def run(s, pos=None, memory=None, entries=None, **cfg):
     m = memory or {}
     acct = {"balance": 1000.0, "positions": pos or {}, "absent": [], "entries": entries or {},
             "brackets": {c: p["id"] for c, p in (m.get("prots") or {}).items()}}
-    d = decide(s, DAY + 1005.0, DAY + 1010.0, acct, {**config.DEFAULTS, **cfg}, {}, m)
+    d = decide(s, DAY + 1005.0, DAY + 1010.0, acct, {**config.DEFAULTS, "risk_per_trade": 1.0, **cfg}, {}, m)
     d.memory["prots"] = {**(d.memory.get("prots") or {}), **d.brackets}  # the pair as the agent would place it
     return d
 

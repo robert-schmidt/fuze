@@ -57,7 +57,7 @@ class Wire:
 
 
 def cfg(**kw):
-    return config.validate({"max_position_usd": 500.0, **kw})
+    return config.validate({"max_position_usd": 500.0, "risk_per_trade": 1.0, **kw})
 
 
 def reporter(wire, clock=lambda: 1_800_000_000.0, **kw):
@@ -272,7 +272,7 @@ def test_reporter_calls_never_raise(fuze_home):
 
 def signal_run(rep, signer, steps=3):
     """A simulated agent following a few signals; returns it."""
-    config.save(dict(config.DEFAULTS))
+    config.save({**config.DEFAULTS, "risk_per_trade": 1.0})
     now = [1010.0]
     a = Agent(home=config.ensure_home(), keys=signer.keys, clock=lambda: now[0], reporter=rep)
     for seq in range(1, steps + 1):
@@ -285,7 +285,7 @@ def test_a_sender_that_always_raises_changes_nothing_in_trading(fuze_home, signe
     def boom(body):
         raise RuntimeError("the server exploded")
 
-    rep = Reporter(config.validate({}), home=config.ensure_home(), send=boom)
+    rep = Reporter(config.validate({"risk_per_trade": 1.0}), home=config.ensure_home(), send=boom)
     a = signal_run(rep, signer)
     assert a.acct["positions"]["BTC"] == pytest.approx(-ONE) and a.acct["brackets"] == {"BTC": 7}
     time.sleep(0.2)
@@ -294,7 +294,7 @@ def test_a_sender_that_always_raises_changes_nothing_in_trading(fuze_home, signe
 
 def test_a_sender_that_hangs_never_holds_up_trading(fuze_home, signer):
     release = threading.Event()
-    rep = Reporter(config.validate({}), home=config.ensure_home(), send=lambda body: release.wait() and (200, {}))
+    rep = Reporter(config.validate({"risk_per_trade": 1.0}), home=config.ensure_home(), send=lambda body: release.wait() and (200, {}))
     try:
         t0 = time.monotonic()
         a = signal_run(rep, signer)
@@ -323,7 +323,7 @@ class Recorder:
 def test_a_full_run_reports_hello_trades_a_beat_and_bye(fuze_home):
     from test_agent import Server
     server, rec = Server(), Recorder()
-    agent = Agent(config.validate({"server": server.url}), home=config.ensure_home(), keys=TEST_KEYS,
+    agent = Agent(config.validate({"server": server.url, "risk_per_trade": 1.0}), home=config.ensure_home(), keys=TEST_KEYS,
                   clock=lambda: 1010.0, reporter=rec)
     stop = threading.Event()
     t = threading.Thread(target=agent.run, args=(stop,), daemon=True)
@@ -358,7 +358,7 @@ def test_a_stop_loss_found_filled_is_reported(fuze_home, signer):
     """The call's stop loss fills on the (simulated) exchange between two steps: a trade with why sl at the price it
     filled at (past the stop, at the first price seen beyond it), measured from the entry kept at the end of the last
     step."""
-    config.save(dict(config.DEFAULTS))
+    config.save({**config.DEFAULTS, "risk_per_trade": 1.0})
     rec, now = Recorder(), [1010.0]
     a = Agent(home=config.ensure_home(), keys=signer.keys, clock=lambda: now[0], reporter=rec)
 
@@ -533,4 +533,4 @@ def test_status_and_mcp_say_public_or_private(fuze_home, capsys):
     assert not any("share" in n or "public" in n for n in names)
     out = asyncio.run(app.call_tool("status", {}))
     text = json.dumps(out, default=str)
-    assert '"sharing": "private"' in text.replace("\\", "")
+    assert '"sharing":"private"' in text.replace("\\", "").replace(" ", "")  # newer mcp versions write no spaces

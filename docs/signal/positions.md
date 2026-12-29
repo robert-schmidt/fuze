@@ -12,7 +12,7 @@ up.
 ## A call is self-correcting
 
 We publish the **state** of each call: "our algorithm calls a short on Bitcoin, call 4411, confidence 0.50, at 90,950,
-take profit 89,586, stop loss 91,859, made twice". A follower compares that with what it holds and acts on the
+take profit 89,131, stop loss 92,769, made twice". A follower compares that with what it holds and acts on the
 difference: a call it does not hold is opened, a higher `repeats` may be an add (by its own add rule), a new call on
 the other side is a turn, a call that is gone is closed.
 If it starts late, reconnects or misses messages, the next message brings it to the same calls. A repeated message
@@ -28,9 +28,9 @@ fills.
 
 | The call | Follower | One entry |
 |---|---|---|
-| Bitcoin short, confidence 0.50, stop loss 1% away | $1,000 balance, risk per trade 1% | short $1,000 of Bitcoin; a full stop loss loses $10 |
-| The same | $5,000 balance, risk per trade 1% | short $5,000; a full stop loss loses $50 |
-| The same | $5,000 balance, risk per trade 0.5% | short $2,500; a full stop loss loses $25 |
+| Bitcoin short, confidence 0.50, stop loss 2% away | $1,000 balance, risk per trade 2% | short $1,000 of Bitcoin; a full stop loss loses $20 |
+| The same | $5,000 balance, risk per trade 2% | short $5,000; a full stop loss loses $100 |
+| The same | $5,000 balance, risk per trade 0.5% | short $1,250; a full stop loss loses $25 |
 
 So any balance follows the same calls, whichever mode our own account runs in (practice, test or real), and no
 account's dollar amounts are ever needed. See [Sizing](../agent/sizing.md).

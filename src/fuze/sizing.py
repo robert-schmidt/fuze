@@ -24,7 +24,7 @@ from fuze.config import ADD_NEVER
 STOP_FLOOR = 0.005  # ponytail: an entry is sized as if its stop were at least 0.5% away, so a stop moved close to the
 #                     price (our stop ladder) never makes a huge entry; the caps bound the rest
 CONF_FULL = 0.60  # the confidence at which the size doubles (our account: leverage from 20x at 0.50 to 40x at 0.60)
-EXAMPLE = {"confidence": 0.50, "stop": 0.01}  # the worked example: a call at confidence 0.50 with its stop 1% away
+EXAMPLE = {"confidence": 0.50, "stop": 0.02}  # the worked example: a call at confidence 0.50 with its stop 2% away, as our calls have
 EXAMPLE_SLOW = 0.15  # ... and at a horizon above 1 a slow call whose trailing stop follows 15% behind the price
 # The highest leverage Lighter allows on each market, 10,000 over its min_initial_margin_fraction, as Lighter's mainnet
 # market list (orderBookDetails) showed it on 25 December 2026: 200, 200, 500, 2000, 400 and 500 ten-thousandths.

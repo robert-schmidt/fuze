@@ -25,7 +25,7 @@ call ends; 10, slow, follows our slow calls for days to weeks).
 Nobody else holds your keys or your money. No promise of profit: the calls can lose, and so can you.
 
 **Vibe trading, with your limits.** Tell your AI coding tool (Claude Code, Codex, GitHub Copilot, Cursor and others),
-in plain words, "follow the FUZE signal, risking 1% of my balance per trade". It installs and sets up this agent for
+in plain words, "follow the FUZE signal, risking 2% of my balance per trade". It installs and sets up this agent for
 you, on your machine and your own account. Your limits stay yours: you can raise or lower them at any time, yourself or
 by asking your AI tool (a raise is confirmed with `RAISE`). FUZE's MCP server can only lower them and stop the agent.
 The mode (simulation, test money, real money) and your exchange key are typed by you in your own terminal. Those typed
@@ -351,16 +351,16 @@ The distance to the stop loss is the call's, from its price, never counted under
 trailing stop). The confidence factor is 1 at confidence 0.50, rising to 2 at 0.60 and above; every call carries 0.50
 since 18 December 2026, so an entry risks exactly your risk per trade.
 
-| Setting | Flag | What it does | With $1,000, a Bitcoin call at confidence 0.50, stop loss 1% away |
+| Setting | Flag | What it does | With $1,000, a Bitcoin call at confidence 0.50, stop loss 2% away |
 |---|---|---|---|
-| Risk per trade | `--risk-per-trade 1` (0.1 to 10 percent, standard 1) | what one entry loses at its stop loss, at confidence 0.50 | $1,000 of Bitcoin; a full stop loss loses $10. At 0.5%: $500 |
+| Risk per trade | `--risk-per-trade 2` (0.1 to 10 percent, standard 2) | what one entry loses at its stop loss, at confidence 0.50 | $1,000 of Bitcoin; a full stop loss loses $20. At 0.5%: $250 |
 | Adds per call | `--max-adds 3` (0 to 10, standard 3) | one entry more when our algorithm makes the call again, by your add rule, up to this many; 0 never adds | up to four entries |
 | Add rule | `--add-at-loss on`, `--add-from-bps 1000` (0 to 1,000) | add at a loss, or once at least this many bps in profit from your own average entry (1,000: never in profit); nothing in between | |
 | Moving stop | `--trail on` (or `off`) | once 50 bps in profit the stop loss keeps 25, at 80 keeps 50, then 30 more every 30 bps. Not on a call opened in a busy, fast market (its activity and speed both 50 or more) | |
 | Cap per position (optional) | `--max-position-usd 300` (10 to 1,000,000, or `off`) | no coin above $300 | $300 instead of $1,000 |
 | Exposure cap | `--max-x 3` (0.1 to 25) | everything together at most 3 times your **real** balance | at most $3,000 across coins |
 | Daily loss stop | `--daily-loss 10` (percent, 1 to 50) | if the balance falls 10% in a UTC day, everything closes until the next UTC day | |
-| Horizon | `--horizon 1` (1 or 10, standard 1) | 1, the scalper: our short-term calls, each held at its distances from your own entry. 10, slow: our slow calls, held for days to weeks under the emergency stop alone | at horizon 10, a slow call: $66.67, which loses $10 if the call ends 15% from your entry |
+| Horizon | `--horizon 1` (1 or 10, standard 1) | 1, the scalper: our short-term calls, each held at its distances from your own entry. 10, slow: our slow calls, held for days to weeks under the emergency stop alone | at horizon 10, a slow call: $133.33, which loses $20 if the call ends 15% from your entry |
 | Coins | `--coins BTC,ETH` (or `all`, standard) | only these coins are followed; any other is closed | |
 | Activity allowed | `--activity-min 30`, `--activity-max 100` (0 to 100, standard 0 and 100) | the agent opens a call only when the activity its coin had when it opened is in this range | |
 | Short-term wait | `--scalp-wait 0.3` (0 to 10 percent, standard 0) | a call opens only once the price has moved this far against it from the call's price | |
@@ -372,7 +372,7 @@ stop loss are sized to what is held. More in [docs/agent/sizing.md](docs/agent/s
 
 | Setting | Range | Default | Meaning |
 |---|---|---|---|
-| `risk_per_trade` | 0.1 – 10 percent | 1 | what one entry loses if its stop loss fills, at confidence 0.50 (twice that at 0.60 and above) |
+| `risk_per_trade` | 0.1 – 10 percent | 2 | what one entry loses if its stop loss fills, at confidence 0.50 (twice that at 0.60 and above) |
 | `max_adds` | 0 – 10 | 3 | entries added when our algorithm makes a call again, horizon 1 only; 0 never adds |
 | `add_at_loss` | true or false | true | an add may go into a position below its own average entry |
 | `add_from_bps` | 0 – 1,000 | 1,000 | an add goes into a position in profit only from this many bps from its own average entry; 1,000 never adds in profit |
@@ -403,7 +403,8 @@ Setting up without questions (for scripts, or an AI coding tool doing what you a
 and no flags it writes the safe defaults. It never replaces an existing config without `--force`, and a new config
 is saved in mode `simulation` unless you confirm another mode at a terminal. A config written by an older version
 still loads: mode `dry` is `simulation`; a share of the balance (`percent`) becomes a risk per trade of a tenth of it
-(10% becomes 1%), a fixed amount the standard 1%, and the risk allowed is dropped.
+(10% becomes 1%), a fixed amount becomes 1%, and the risk allowed is dropped. An update never raises
+your risk per trade: the standard became 2% in 0.22.0 for new setups, and a saved config keeps its own.
 
 ## Use it from an AI coding tool
 

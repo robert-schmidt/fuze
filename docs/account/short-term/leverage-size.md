@@ -19,20 +19,21 @@ The distance to the stop loss is the call's, from its price to its stop loss (ne
 factor is 1 at confidence 0.50, rising in a straight line to 2 at 0.60 and above. So a full stop loss on one entry
 costs the risk per trade at confidence 0.50, and up to twice that on a surer call.
 
-With the standard settings (risk per trade 1%, horizon 1) on a $1,000 balance, a call with its stop loss 2% away, as our calls have since 27 December 2026:
+With the standard settings (risk per trade 2%, horizon 1) on a $1,000 balance, a call with its stop loss 2% away, as our calls have since 27 December 2026:
 
 | Confidence | Entry | If its stop loss fills |
 |---|---|---|
-| 0.50 (our algorithm's answer since 18 December 2026) | $500 (x = 0.5) | loses $10, 1% of the balance |
-| 0.55 (our algorithm's answer until 18 December 2026) | $750 (x = 0.75) | loses $15, 1.5% |
-| 0.60 or more | $1,000 (x = 1.0) | loses $20, 2% |
+| 0.50 (our algorithm's answer since 18 December 2026) | $1,000 (x = 1.0) | loses $20, 2% of the balance |
+| 0.55 (our algorithm's answer until 18 December 2026) | $1,500 (x = 1.5) | loses $30, 3% |
+| 0.60 or more | $2,000 (x = 2.0) | loses $40, 4% |
 
-A stop loss 1% away, as our calls had before, gives $1,000 (x = 1.0) and loses the same $10 at its stop. An agent at horizon 10
-sizes an entry on one of our slow calls the same way, on the call's 15% trailing stop: $66.67 (x = 0.07), which loses
-$10 if the call ends 15% from its entry.
+A stop loss 1% away, as our calls had before, gives $2,000 (x = 2.0) and loses the same $20 at its stop. An agent at horizon 10
+sizes an entry on one of our slow calls the same way, on the call's 15% trailing stop: $133.33 (x = 0.13), which loses
+$20 if the call ends 15% from its entry.
 
-With all 3 standard adds a position on one call holds 4 entries; all coins together stay within the exposure cap,
-3 times the balance as standard. The caps, the worked examples and the other settings are on
+With all 3 standard adds a position on one call would hold 4 entries, but all coins together stay within the exposure
+cap, 3 times the balance as standard: with the stop loss 2% away that is room for three full entries, on one coin or
+several. A call or an add that finds less than half of its room is not taken. The caps, the worked examples and the other settings are on
 [Sizing](../../agent/sizing.md).
 
 ## Leverage

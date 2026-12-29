@@ -3,7 +3,7 @@ import pytest
 from fuze import config
 from fuze.sizing import (STOP_FLOOR, at_stop, conf_factor, describe, entry_usd, example, fit, fmt, raised)
 
-BASE = config.validate({})  # risk per trade 1%, 3 adds, no cap per position, max_x 3, daily loss 10%, horizon 1
+BASE = config.validate({})  # risk per trade 2%, 3 adds, no cap per position, max_x 3, daily loss 10%, horizon 1
 
 
 def cfg(**kw):
@@ -17,21 +17,21 @@ def test_the_confidence_factor_runs_from_1_at_050_to_2_at_060_and_above():
 
 def test_an_entry_loses_the_risk_per_trade_at_its_stop():
     """size = risk% x balance / stop distance x confidence factor."""
-    assert entry_usd(BASE, 1000.0, 0.5, 0.01) == pytest.approx(1000.0)  # 1% of $1,000 lost over a 1% stop
-    assert entry_usd(BASE, 1000.0, 0.6, 0.01) == pytest.approx(2000.0)
-    assert entry_usd(BASE, 1000.0, 0.55, 0.02) == pytest.approx(750.0)
+    assert entry_usd(BASE, 1000.0, 0.5, 0.02) == pytest.approx(1000.0)  # 2% of $1,000 lost over a 2% stop
+    assert entry_usd(BASE, 1000.0, 0.6, 0.02) == pytest.approx(2000.0)
+    assert entry_usd(BASE, 1000.0, 0.55, 0.02) == pytest.approx(1500.0)
     assert entry_usd(cfg(risk_per_trade=0.5), 2000.0, 0.5, 0.01) == pytest.approx(1000.0)
-    for usd, stop in ((1000.0, 0.01), (750.0, 0.02)):
-        assert at_stop(usd, stop, 1000.0) in (1.0, 1.5)
+    for usd, risk in ((1000.0, 2.0), (1500.0, 3.0), (2000.0, 4.0)):
+        assert at_stop(usd, 0.02, 1000.0) == risk
 
 
 def test_a_stop_close_to_the_price_never_makes_a_huge_entry():
-    assert entry_usd(BASE, 1000.0, 0.5, 0.001) == entry_usd(BASE, 1000.0, 0.5, STOP_FLOOR) == pytest.approx(2000.0)
-    assert entry_usd(BASE, 1000.0, 0.5, 0.0) == pytest.approx(2000.0)
+    assert entry_usd(BASE, 1000.0, 0.5, 0.001) == entry_usd(BASE, 1000.0, 0.5, STOP_FLOOR) == pytest.approx(4000.0)
+    assert entry_usd(BASE, 1000.0, 0.5, 0.0) == pytest.approx(4000.0)
 
 
 def test_the_entry_is_worked_out_on_the_counted_balance():
-    assert entry_usd(cfg(max_balance_usd=500.0), 1000.0, 0.5, 0.01) == pytest.approx(500.0)
+    assert entry_usd(cfg(max_balance_usd=500.0), 1000.0, 0.5, 0.02) == pytest.approx(500.0)
 
 
 def test_at_stop():
@@ -40,13 +40,13 @@ def test_at_stop():
 
 
 def test_worked_example():
-    assert example(BASE, 1000.0) == ("With $1,000, a call at confidence 0.50 with its stop loss 1% away opens $1,000 of "
-                                      "Bitcoin; if that stop loss fills it loses $10.00, 1.00% of the balance.")
+    assert example(BASE, 1000.0) == ("With $1,000, a call at confidence 0.50 with its stop loss 2% away opens $1,000 of "
+                                      "Bitcoin; if that stop loss fills it loses $20.00, 2.00% of the balance.")
     capped = example(cfg(max_position_usd=500), 1000)
-    assert "opens $500 of Bitcoin ($1,000 before your caps)" in capped and "loses $5.00, 0.50%" in capped
+    assert "opens $500 of Bitcoin ($1,000 before your caps)" in capped and "loses $10.00, 1.00%" in capped
     slow = example(cfg(horizon=10), 1000)  # our slow calls: sized on the trailing stop's distance, 15% here
     assert slow == ("With $1,000, a slow call at confidence 0.50 whose trailing stop follows 15% behind the price "
-                    "opens $67 of Bitcoin; if the call ends that far from your entry it loses $10.00, 1.00% of the "
+                    "opens $133 of Bitcoin; if the call ends that far from your entry it loses $20.00, 2.00% of the "
                     "balance.")
 
 
@@ -61,7 +61,7 @@ def test_describe_in_plain_words():
 
 
 @pytest.mark.parametrize("change,up", [
-    ({"risk_per_trade": 2}, ["risk_per_trade"]),
+    ({"risk_per_trade": 3}, ["risk_per_trade"]),
     ({"risk_per_trade": 0.5}, []),
     ({"max_adds": 5}, ["max_adds"]),
     ({"max_adds": 0}, []),

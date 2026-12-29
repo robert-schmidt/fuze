@@ -58,14 +58,14 @@ def test_status_shows_sizing_in_plain_words(fuze_home):
     config.save(dict(config.DEFAULTS))
     st = call("status")
     text = " ".join(st["sizing"])
-    assert "Risk per trade: 1%." in text and "opens $1,000 of Bitcoin" in text
-    assert (st["risk_per_trade"], st["max_adds"], st["horizon"]) == (1.0, 3, 1)
+    assert "Risk per trade: 2%." in text and "opens $1,000 of Bitcoin" in text
+    assert (st["risk_per_trade"], st["max_adds"], st["horizon"]) == (2.0, 3, 1)
 
 
 def test_lower_limits_lowers_risk_per_trade_adds_and_caps_only(fuze_home):
     config.save(dict(config.DEFAULTS))
     with pytest.raises(ToolError, match="can only lower"):
-        call("lower_limits", risk_per_trade=2.0)
+        call("lower_limits", risk_per_trade=3.0)
     assert call("lower_limits", risk_per_trade=0.5)["risk_per_trade"] == 0.5
     with pytest.raises(ToolError, match="can only lower"):
         call("lower_limits", max_adds=5)
@@ -185,7 +185,7 @@ def test_a_refused_raise_names_the_command_to_type(fuze_home):
     """A newcomer's AI tool said "run fuze --help" because the refusal gave no flag (new-user test, 2026-11-25)."""
     config.save(dict(config.DEFAULTS))
     for asked, command in (({"max_x": 5.0}, "`fuze limits --max-x 5`"),
-                           ({"risk_per_trade": 2.0}, "`fuze limits --risk-per-trade 2`"),
+                           ({"risk_per_trade": 3.0}, "`fuze limits --risk-per-trade 3`"),
                            ({"max_adds": 6}, "`fuze limits --max-adds 6`"),
                            ({"daily_loss_frac": 0.2}, "`fuze limits --daily-loss 20`")):
         with pytest.raises(ToolError) as e:

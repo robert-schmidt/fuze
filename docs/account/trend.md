@@ -70,6 +70,6 @@ On hourly prices from 2023 to 13 December 2026, the rule as the slow calls run i
 balance per coin on our five coins with the 15% trailing stop and 1 bp a fill, made about 134 percentage points of the
 balance a year before funding. 2025 was about flat, almost all of the result came from longs, a third of its positions
 won, and the worst month lost about 47 points. That is a test on the history the rule's settings were chosen on, so
-the future will be worse than that. At the standard risk per trade of 1% an agent at horizon 10 holds about 6.7% of its
-balance on a coin, under a tenth of the size in that test. History is not a forecast, and there is no promise of
+the future will be worse than that. At the standard risk per trade of 2% an agent at horizon 10 holds about 13% of its
+balance on a coin, under a fifth of the size in that test. History is not a forecast, and there is no promise of
 profit.

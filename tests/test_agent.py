@@ -60,7 +60,7 @@ ONE = 0.01 * 1000 / 0.007 * 1.5 / 60000  # one entry of the vectors' call on $1,
 
 
 def run_agent(fuze_home, server, until):
-    cfg = config.validate({"server": server.url})
+    cfg = config.validate({"server": server.url, "risk_per_trade": 1.0})
     agent = Agent(cfg, home=config.ensure_home(), keys=TEST_KEYS, clock=lambda: 1010.0)
     stop = threading.Event()
     t = threading.Thread(target=agent.run, args=(stop,), daemon=True)
@@ -131,7 +131,7 @@ def test_lowering_a_limit_shrinks_the_held_position_on_the_next_step(fuze_home, 
     """`fuze limits` / MCP lower_limits write config.json; the running agent applies a lower cap on its next step
     (seconds), on the same signal revision, and writes what it aims for next to what is held."""
     from conftest import payload
-    config.save(dict(config.DEFAULTS))
+    config.save({**config.DEFAULTS, "risk_per_trade": 1.0})
     now = [1010.0]
     agent = Agent(home=config.ensure_home(), keys=signer.keys, clock=lambda: now[0])
     agent.handle(json.dumps(signer.envelope(payload(seq=1))))
@@ -163,7 +163,7 @@ def test_the_moving_stop_and_an_add_in_profit_are_followed(fuze_home, signer):
     once 50 bps in profit; a repeat in profit adds one entry and the stop goes to the new average entry; the price
     coming back through it closes the position, and the call is not opened again."""
     from conftest import call, payload
-    config.save({**config.DEFAULTS, "max_x": 25.0, "add_from_bps": 50.0})  # adds in profit from +50 (0.14.x's standard)
+    config.save({**config.DEFAULTS, "risk_per_trade": 1.0, "max_x": 25.0, "add_from_bps": 50.0})  # adds in profit from +50
     now = [1010.0]
     agent = Agent(home=config.ensure_home(), keys=signer.keys, clock=lambda: now[0])
 
@@ -196,7 +196,7 @@ def test_a_new_revision_keeps_the_resting_pair(fuze_home, signer):
     """A new revision for another coin leaves Bitcoin's size and its resting pair as they are (sizes are fixed when an
     entry is taken); the moving stop still replaces it."""
     from conftest import call, payload
-    config.save(dict(config.DEFAULTS))
+    config.save({**config.DEFAULTS, "risk_per_trade": 1.0})
     now = [1010.0]
     agent = Agent(home=config.ensure_home(), keys=signer.keys, clock=lambda: now[0])
     calls, place = [], agent.ex.protect

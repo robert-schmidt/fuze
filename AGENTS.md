@@ -75,7 +75,7 @@ mainnet comes from the running agent or from `fuze rehearse` that the user start
    When the user wants to read the code first: `git clone https://github.com/robert-schmidt/fuze`, then in the clone
    `python3 -m venv ~/.fuze-venv && ~/.fuze-venv/bin/pip install '.[mcp]'`, or hash-pinned as `SECURITY.md` shows.
 2. `fuze init` creates `~/.fuze` and sets how big the user's positions are. The signal carries no size: the agent sizes each entry from the user's
-   **risk per trade**, the share of their balance one entry loses if its stop loss fills (default 1%, from 0.1 to 10; twice that on a call at
+   **risk per trade**, the share of their balance one entry loses if its stop loss fills (default 2%, from 0.1 to 10; twice that on a call at
    confidence 0.60 or more). Ask the user, in plain words, their risk per trade, how many times the agent may add to a call when FUZE's algorithm
    makes it again (default 3, so at most 4 entries; 0 never; an add goes in only while the position is at a loss from the user's own average entry,
    never in profit, unless they set `--add-from-bps`), an optional cap per position in dollars, the exposure cap (default 3 times the balance) and the
@@ -110,7 +110,7 @@ mainnet comes from the running agent or from `fuze rehearse` that the user start
 
 ## Good habits
 
-- Suggest small sizes first: a risk per trade of 1% or lower, `max_x` 3 or lower, a daily loss stop of 10% or lower,
+- Suggest small sizes first: a risk per trade of 2% or lower, `max_x` 3 or lower, a daily loss stop of 10% or lower,
   horizon 1 until they have watched it trade.
 - Later changes: you may lower sizes and limits with `lower_limits` or `fuze limits` (lower values only, including a
   lower `risk_per_trade` or `max_adds`, `add_at_loss` off, a higher `add_from_bps`, `trail` on, fewer `coins`, and a

@@ -10,7 +10,7 @@ typed at a terminal, or `--confirm RAISE` when you ask your AI tool to do it.
 
 | Setting | Flag | Range | Default | What it does |
 |---|---|---|---|---|
-| Risk per trade | `--risk-per-trade` | 0.1 to 10 (percent) | 1 | What one entry loses if its stop loss fills, at confidence 0.50; twice that at 0.60 or more (see [Sizing](sizing.md)) |
+| Risk per trade | `--risk-per-trade` | 0.1 to 10 (percent) | 2 | What one entry loses if its stop loss fills, at confidence 0.50; twice that at 0.60 or more (see [Sizing](sizing.md)) |
 | Adds per call | `--max-adds` | 0 to 10, whole numbers | 3 | When our algorithm makes a call again, the agent may add one entry, up to this many (horizon 1 only); 0 never adds |
 | Add at a loss | `--add-at-loss` | on or off | on | An add may go into a position below its own average entry |
 | Adds in profit | `--add-from-bps` | 0 to 1,000 (bps) | 1,000 (never in profit) | An add goes into a position in profit only once it is this far from its own average entry; nothing is added in between (see [Sizing: Adds](sizing.md#adds)) |
@@ -61,7 +61,7 @@ saved by an agent before 0.16.0, counts as 10.
 - **10, slow:** the agent follows our slow calls instead: the side our slow trend rule holds on a coin, for days to
   weeks (see [The slow trend and our slow calls](../account/trend.md)). When a slow call is live on one of your coins
   and the agent holds nothing there, it opens one entry at the market, sized from your risk per trade on the call's
-  15% trailing stop: with $1,000 and the standard 1%, $66.67 per coin, which loses $10 if the call ends 15% from your
+  15% trailing stop: with $1,000 and the standard 2%, $133.33 per coin, which loses $20 if the call ends 15% from your
   entry. The position rests under no take profit or stop loss of its own; the emergency stop, 20% from the price,
   rests on the exchange for it. The agent closes it when the call ends and turns it when a slow call on the other side
   replaces it. It never adds and has no moving stop; your activity allowed and short-term wait do not apply.
@@ -81,7 +81,7 @@ On the same four years of hourly prices, the slow rule, held at three quarters o
 coins with a 15% trailing stop and 1 bp a fill, made about 134 percentage points of the balance a year before funding;
 2025 was about flat, almost all of it came from longs, a third of its positions won, and the worst month lost about 47
 points. That is a test on the history the rule's settings were chosen on, so the future will be worse than that, and
-at the standard 1% an agent holds under a tenth of that size. A slow position is held for days to weeks, so funding
+at the standard 2% an agent holds under a fifth of that size. A slow position is held for days to weeks, so funding
 is a cost. Our own account stays at horizon 1. Nothing here is a promise of profit.
 
 ## Activity allowed
@@ -203,7 +203,7 @@ the signal says flat, and only then follows the calls.
 
 ## Suggested starting values
 
-A risk per trade of 1% or lower, `max_x` 3 or lower, a daily loss stop of 10% or lower, a cap per position, and horizon
+A risk per trade of 2% or lower, `max_x` 3 or lower, a daily loss stop of 10% or lower, a cap per position, and horizon
 1 until you have watched the agent trade.
 
 ## The short-term wait

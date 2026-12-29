@@ -18,7 +18,7 @@ computer does the trading, and nobody but you holds your money or your keys.
 ## Vibe trading, in two honest sentences
 
 You tell your AI coding tool (Claude Code, Codex, GitHub Copilot or Cursor), in plain words, "follow the FUZE signal,
-risking 1% of my balance per trade", and it installs and sets up the agent for you. It does the setup and can explain
+risking 2% of my balance per trade", and it installs and sets up the agent for you. It does the setup and can explain
 what the agent is doing; it does not make the trades win, and anything that raises your risk is typed by you, in your
 own terminal, or asked of your AI tool.
 

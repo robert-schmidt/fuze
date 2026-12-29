@@ -89,6 +89,10 @@ ran:
   results the standard agent's balance ends 84% down after the six years (its worst fall 96%), not 13% up. An agent that
   only opens each call and holds it to its end, with no adds and no moving stop, ends 7% up with a worst fall of 81%; at
   twice the size it ends 95% down. These runs leave out the agent's daily loss stop.
+- **At a higher risk per trade.** Those runs risked 1% a trade, the standard until 29 December 2026. At today's 2%, with
+  the same exposure cap of 3, the standard agent ends 83% down, about the same, but its swings are far larger: 125 days
+  cost 10% of the balance or more instead of 22, and its worst fall is 98%. With the cap raised to 6 as well, or at a 10%
+  risk with a cap of 10, almost nothing of the balance is left.
 - The share of calls won follows the distances, not the calls: the opposite side of every call won as often. A 0.5%
   take profit with a 2% stop loss won over 75% of the time and lost more money.
 - Of about 70 exit variants tested before on 70,000 busy candles, none beat a fixed bracket; stops and targets at chart

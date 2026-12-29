@@ -44,7 +44,7 @@ This page defines the terms used in these docs, in alphabetical order.
 | Rehearsal | The agent's testnet run that opens, protects and closes a small position, required before mainnet |
 | Reduce-only | An order that can only shrink a position, never open or grow one |
 | Revision (`rev`) | The signal's counter that rises only when a call opens, is made again, or ends, when a slow call opens or ends, or when the state or source changes |
-| Risk per trade | Your agent's setting: how much of your balance one entry loses if its stop loss fills, at confidence 0.50 (standard 1%). The agent sizes every entry from it |
+| Risk per trade | Your agent's setting: how much of your balance one entry loses if its stop loss fills, at confidence 0.50 (standard 2%). The agent sizes every entry from it |
 | Scalp | A short-term trade with a take profit and a stop loss, held minutes to hours |
 | Shadow | Running alongside, logged and graded, without trading |
 | Simulation | The agent's default mode: a simulated $1,000 account on your computer, no money |
