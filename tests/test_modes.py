@@ -540,8 +540,8 @@ def test_check_in_a_live_mode_reads_and_sends_nothing(exchanges, monkeypatch, ca
 
 
 def test_note_when_the_follower_is_more_real_than_the_source():
-    assert "REAL money" in modes.realer_note("mainnet", "paper") and "practice money" in modes.realer_note("mainnet",
-                                                                                                         "paper")
+    assert "REAL money" in modes.realer_note("mainnet", "paper")
+    assert "practice money" in modes.realer_note("mainnet", "paper")
     assert "test money" in modes.realer_note("testnet", "paper")
     assert modes.realer_note("simulation", "mainnet") == "" and modes.realer_note("mainnet", "mainnet") == ""
 

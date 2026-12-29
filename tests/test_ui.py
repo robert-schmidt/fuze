@@ -296,7 +296,7 @@ def test_static_files_have_no_inline_code_and_load_nothing_from_elsewhere():
     assert re.findall(r'<link[^>]*href="([^"]*)"', html) == ["/favicon.svg", "/app.css", "/archivo.woff2"]
     assert "http" not in css and "@import" not in css
     assert re.findall(r"fetch\(([^,)]*)", js) == ['"/api/status"']
-    assert "innerHTML" not in js and "eval(" not in js and "localStorage" not in js
+    assert "innerHTML" not in js and "eval" not in js and "localStorage" not in js
     assert set(ui.FILES.values()) <= {(n, t) for n, t in ui.FILES.values() if (root / n).is_file()}
     assert (root / "archivo-OFL.txt").read_text().count("SIL Open Font License") >= 2
 
