@@ -15,7 +15,7 @@ coin, the side our slow trend rule holds, for days to weeks.
 Our algorithm makes the calls. Each call opens at Lighter's mid price with a take profit and stop loss fixed for its
 whole life, both 2% away since 27 December 2026, and ends at one of them or after 24 hours; its opening and end are time-stamped in a Bitcoin block, and its own result is the public record. We also run agents of our own in
 public, on practice money, marked as run by FUZE in the [Fellowship](https://fuze.trade/fellowship): one with the standard settings since
-12 December 2026, and ten tests that each have something set differently.
+12 December 2026, and eleven tests that each have something set differently.
 
 This agent checks every message against a key built into its code, reads each call, and decides on **your** account,
 by **your** settings, whether to open, add, turn or close, how big, and where its own take profit and stop loss rest:

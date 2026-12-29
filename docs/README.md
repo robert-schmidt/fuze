@@ -9,7 +9,7 @@ and how the rest of these docs are laid out.
 
 Our algorithm makes the calls, and each call's own result, time-stamped in a Bitcoin block, is the public record. We
 also run agents of our own in public, on practice money, marked as run by FUZE in the [FUZE Fellowship](https://fuze.trade/fellowship): one,
-FUZE standard, has the standard settings, and ten tests each have something set differently. Your agent reads each call and decides by your own settings whether to
+FUZE standard, has the standard settings, and eleven tests each have something set differently. Your agent reads each call and decides by your own settings whether to
 open, add, turn or close, how big, and where its own take profit and stop loss rest.
 
 The name stands for **F**utures signals, **U**ser-side, **Z**ero-custody **E**xecution: we publish the calls, your own

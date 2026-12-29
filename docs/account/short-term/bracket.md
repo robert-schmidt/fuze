@@ -85,6 +85,10 @@ ran:
 - It did better than the old distances in each of the four periods tested, by more than luck explains.
 - It is not a profit: +0.5 bps a call is zero within luck, and we picked these distances on the same years we tested them
   on. About two thirds of the agent's gain is lower costs, from trading a third as much.
+- **Summed percentages are not what a balance does.** A real balance compounds, and large swings eat it: with the same
+  results the standard agent's balance ends 84% down after the six years (its worst fall 96%), not 13% up. An agent that
+  only opens each call and holds it to its end, with no adds and no moving stop, ends 7% up with a worst fall of 81%; at
+  twice the size it ends 95% down. These runs leave out the agent's daily loss stop.
 - The share of calls won follows the distances, not the calls: the opposite side of every call won as often. A 0.5%
   take profit with a 2% stop loss won over 75% of the time and lost more money.
 - Of about 70 exit variants tested before on 70,000 busy candles, none beat a fixed bracket; stops and targets at chart

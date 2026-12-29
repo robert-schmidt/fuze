@@ -11,8 +11,9 @@ coin. Before: take profit 1.5%, stop loss 1%, 8 hours, and a burst (a call again
 and ended after an hour if it was losing then.
 
 - **You need agent 0.21.0 or newer to follow them.** An older agent opens none of these calls.
-- **Why:** on 77,615 calls since 2021, 50% won instead of 37%, and the standard agent came out at about zero over six
-  years where it lost with the old distances. That is not a profit: see
+- **Why:** on 77,615 calls since 2021, 50% won instead of 37%, and the standard agent's daily results added up to
+  about zero over six years where they added up to a large loss with the old distances. That is not a profit, and a
+  balance that compounds would have lost 84% (added 29 December): see
   [The bracket](https://docs.fuze.trade/account/short-term/bracket.html#why-these-distances).
 - **An entry still loses your risk per trade at its stop loss**: it is half as large. There are about 40% fewer calls, each
   held longer.

@@ -45,6 +45,9 @@ They run on the server that signs the signal, so each message reaches them a few
 - **FUZE test 1 to 10** (since 25 December 2026) run the same agent with something set differently: a lower or a higher
   risk, fewer coins, no adds, no moving stop, only busy or only quiet markets, a wait for a better price, the slow calls.
   Their results are there to be compared with FUZE standard's.
+- **FUZE test 11: calls only** (since 29 December 2026) opens each short-term call once and holds it to the call's take
+  profit, stop loss or end: no adds, no moving stop. Each position is half its balance, which is 10% margin at 5x, and it
+  holds at most five times its balance. To set yours the same way: `fuze limits --max-adds 0 --trail off --max-x 5`.
 - **The short-term calls they follow changed on 27 December 2026**: take profit and stop loss 2% away, before 1.5% and
   1%. No balance was reset, so each result spans both rules (test 10 follows the slow calls, which did not change).
 - **Three that have stopped** stay in the list with their results, each named with the day it stopped.
