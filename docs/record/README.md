@@ -18,9 +18,9 @@ account's history, and the time-stamped proofs that the record was not changed a
 |---|---|
 | [fuze.trade](https://fuze.trade) | The calls open now, how many of the proven calls won, and every agent combined, with how many of them we run ourselves |
 | [fuze.trade/run](https://fuze.trade/run) | The figures behind the real-money lock |
-| [fuze.trade/calls](https://fuze.trade/calls) | The latest calls that ended, with their results and stamps, how many of the proven calls won and what one made on average. Below them, the previous account's record until 12 December 2026 |
+| [fuze.trade/calls](https://fuze.trade/calls) | The latest calls that ended, with their results and stamps, how many of the proven calls won and what one made on average |
 | [fuze.trade/fellowship](https://fuze.trade/fellowship) | Every public agent: its settings, what it holds, its result and its last trades. The ones we run ourselves are marked as run by FUZE |
-| [fuze.trade/calls](https://fuze.trade/calls#advanced), **All the data** | Read-only research and history: results by period and by day, the previous account's closed trades with their proofs, the change history, the markets we watch |
+| [fuze.trade/calls](https://fuze.trade/calls#advanced), **All the data** | Lower on the same page: every call that ended, with its result and proof, and how they did by period, by coin and by day. Then read-only research and history: the previous account's closed trades with their proofs, the change history, the markets we watch |
 | `https://fuze.trade/v1/record` | The record as JSON: the latest calls with their results and proofs, the lock's figures, the balance figures (see [Balance and test periods](balance.md)) |
 
 ## The record is shown as it is

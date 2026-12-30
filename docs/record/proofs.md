@@ -23,9 +23,10 @@ chained and stamped, and shows a warning if not.
 
 ## How to check a call or a trade
 
-1. Find its fingerprint: for a call, `proof.open.proof` or `proof.end.proof` in `https://fuze.trade/v1/record` (see
-   [Balance and test periods](balance.md)); for a trade of our previous account, the **Proof** column of
-   **Closed trades**, under **All the data** on [fuze.trade/calls](https://fuze.trade/calls#a-trades).
+1. Find its fingerprint: for a call, the **Proof** column of **Every call**, under **All the data** on
+   [fuze.trade/calls](https://fuze.trade/calls#a-calls) (the latest ones are also in `https://fuze.trade/v1/record`, as
+   `proof.open.proof` and `proof.end.proof`); for a trade of our previous account, the same column of
+   [**Closed trades**](https://fuze.trade/calls#a-trades).
 2. Download the record, `https://fuze.trade/proof/<fingerprint>.json`, and its stamp, the same address ending in
    `.json.ots`.
 3. Drop both files on [opentimestamps.org](https://opentimestamps.org/). It shows the Bitcoin block that confirms the
