@@ -23,7 +23,7 @@ CONTRACT = {"hello": BASE | {"settings", "handle"}, "beat": BASE | {"equity", "x
             "trade": BASE | {"coin", "side", "why", "part", "risk", "x", "px", "ref", "rev", "late", "result"},
             "prove": BASE | {"wallet"}, "bye": BASE}
 SETTINGS = {"risk_per_trade", "max_adds", "max_x", "daily_loss_frac", "ceiling", "cap", "coins", "activity_min",
-            "activity_max", "horizon"}
+            "activity_max", "confidence_min", "horizon"}
 ONE = 0.01 * 1000 / 0.007 * 1.5 / 60000  # the usual call on $1,000: one entry, in BTC (1.5% of the balance at its stop)
 
 
@@ -90,7 +90,7 @@ def test_envelopes_verify_and_carry_only_fields_from_the_contract(fuze_home):
     hello, beat, trade = wire.payloads()[:3]
     st = hello["settings"]
     assert set(st) <= SETTINGS and st["cap"] is True and st["ceiling"] is False
-    assert (st["risk_per_trade"], st["max_adds"], st["horizon"]) == (1.0, 3, 1)
+    assert (st["risk_per_trade"], st["max_adds"], st["horizon"], st["confidence_min"]) == (1.0, 3, 1, 0.5)
     assert st["coins"] == ["BTC", "ETH", "HYPE", "LIT", "SOL", "ZEC"] and not {"percent", "size_mode", "risk_allowed"} & set(st)
     tp, close = wire.payloads()[3:5]
     assert (tp["part"], tp["risk"]) == ("scalp", 0.75) and "part" not in close and "risk" not in close
@@ -511,7 +511,7 @@ def test_share_prove_github_and_lighter(fuze_home, monkeypatch, wire, capsys):
 
 def test_init_asks_public_or_private_and_says_what_is_sent(fuze_home, monkeypatch, capsys):
     from test_cli import answers
-    answers(monkeypatch, "", "", "", "", "", "", "", "", "", "", "yes", "github.com/octo", "")
+    answers(monkeypatch, "", "", "", "", "", "", "", "", "", "", "", "yes", "github.com/octo", "")
     assert cli.main(["init"]) == 0
     c = config.load()
     assert c["public"] is True and c["handle"] == "https://github.com/octo"

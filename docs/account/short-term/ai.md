@@ -38,7 +38,7 @@ Where each of these comes from is on [Data sources](../../data/README.md).
 | Answer | Meaning |
 |---|---|
 | Action | Long, short or skip, now |
-| Confidence | Its probability, 0 to 1, that the take profit is hit before the stop loss. It must be at least 0.5 to trade, and it becomes the call's confidence, which each agent sizes from (see [Size and leverage](leverage-size.md)) |
+| Confidence | Its probability, 0 to 1, that the take profit is hit before the stop loss. It had to be at least 0.5 to trade, and while the AI decided it became the call's confidence. Since 31 December 2026 a call's confidence comes from [our model](algorithm.md#the-chance-of-winning) |
 | Stop level, target level | Prices: the level whose loss proves the trade wrong, and the level it expects to be reached within hours |
 | p_up | Its probability that Bitcoin is higher 15 minutes from now. Graded afterwards, to measure calibration |
 | Risk off | A halt on all new entries, for danger only: a liquidation cascade against the trade, a cross-asset shock, an economic release within 10 minutes, stale data |

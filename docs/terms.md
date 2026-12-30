@@ -12,7 +12,7 @@ This page defines the terms used in these docs, in alphabetical order.
 | Bracket | The take profit and stop loss set around a trade |
 | Burst | A call against the slow trend, made when the last 24 hours, the last hour and the last 15 minutes all moved its way. Since 27 December 2026 it has the same take profit, stop loss and end as any other call; before, a nearer stop loss, and it ended after 60 minutes if it was losing then |
 | Call | What the signal publishes per coin: the side our algorithm calls (long or short), its confidence, the price it opened at, the take profit and stop loss it set then, and how many times it has been made (`repeats`). Never a size, nothing of any account. See also Slow call |
-| Confidence | A number each call carries, from 0.50 to 1, that sets the size of an entry. An agent's entry at 0.60 and above is twice its size at 0.50. Every call carries 0.50 since 18 December 2026 (0.55 before). Not a probability of winning |
+| Confidence | A number each call carries, from 0.50 to 1. On a short-term call it is the chance that the call wins, as our model measured it when the call opened (since 31 December 2026; made only at 0.52 or more). It also sets the size of an entry: 1.2 times at 0.52, twice at 0.60 and above, against 0.50. Slow calls are not measured and carry 0.50 |
 | Candle | A summary of the price over a fixed period: open, high, low, close and volume |
 | Cross margin | All positions share one margin pool, the whole balance |
 | Drawdown | A fall from a previous high in the balance |
@@ -29,6 +29,7 @@ This page defines the terms used in these docs, in alphabetical order.
 | Lighter | A decentralized exchange for perpetual futures, built as a zero-knowledge rollup on Ethereum. A standard account pays no trading fee on regular orders; TWAP, advanced orders and RFQ cost 1 bp, and funding and the spread are paid as anywhere (https://docs.lighter.xyz/trading/trading-fees.md). The calls are priced at its mid price, and the agent trades there in its testnet and mainnet modes |
 | Liquidation | The exchange closing positions by force because the account's margin ran out. Lighter does it in stages on the mark price: below the maintenance margin it cancels the account's open orders and closes its positions at any price, taking up to 1% as a fee for its insurance fund; below the lower close-out margin the fund takes the positions over; when the fund cannot, positions on the other side are cut (auto-deleveraging) (https://docs.lighter.xyz/trading/liquidations-and-llp-insurance-fund.md) |
 | Long / short | A position that gains when the price rises / falls |
+| Lowest confidence (`confidence_min`) | Your agent's setting: it opens a short-term call only at this confidence or more (standard 0.50: every call) |
 | Mainnet | The real exchange, with real money |
 | Maker / taker | A maker order waits in the book; a taker order trades at once. Many exchanges charge the taker more; on Lighter's standard account neither pays a fee |
 | Margin | The part of the balance set aside to hold a position |
@@ -60,3 +61,4 @@ This page defines the terms used in these docs, in alphabetical order.
 | Trigger | A 5-minute candle that closes on unusually high volume, which makes our algorithm take a look |
 | VWAP | The day's average price weighted by volume |
 | x | A position's value divided by the balance. Negative is short. The agents' reports use it; the signal carries no size |
+| Win rate (public) | The share of calls won among those whose chance of winning our model measured at 0.52 or more when they opened (measured since 31 December 2026). Older calls stay listed with their own total. The real-money lock judges every proven call |

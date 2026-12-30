@@ -12,7 +12,7 @@ fuze init
 It asks where to trade (press Enter to keep `simulation`), whether your agent is a scalper or slow (its horizon: 1
 follows our short-term calls, 10 our slow calls; see [Limits](../limits.md#horizon)), your risk per trade (how much of your balance one entry may lose at its stop
 loss; see [Sizing](../sizing.md)), your adds per call, three limits, your coins, and the lowest and highest activity at
-which the agent opens (see [Limits](../limits.md#activity-allowed)); Enter keeps each default (horizon 1,
+which the agent opens (see [Limits](../limits.md#activity-allowed)), and your lowest confidence (see [Limits](../limits.md#lowest-confidence)); Enter keeps each default (horizon 1,
 the scalper). Or give the answers as flags:
 
 ```sh
@@ -23,7 +23,7 @@ It prints your sizing in words, with a worked example:
 
 ```text
 Your sizing, shown on a $1,000 balance:
-  Risk per trade: 0.5%. An entry loses about 0.5% of your balance if its stop loss fills, at confidence 0.50; at 0.60 or more twice that, 1%. The signal carries no size: the agent sizes each entry from this, the call's stop loss and your balance.
+  Risk per trade: 0.5%. An entry loses about 0.5% of your balance if its stop loss fills, at confidence 0.50; 0.6% at 0.52 (the lowest our algorithm makes a call at) and 1% at 0.60 or more. The signal carries no size: the agent sizes each entry from this, the call's stop loss and your balance.
   Adds per call: up to 3 adds per call. When our algorithm makes a call again, the agent adds one entry, sized the same way, only when its position is at a loss from its own average entry, never in profit. Horizon 1 only. After an add at a loss the take profit and stop loss move out with the average.
   Moving stop: on. Once a position is 50 bps in profit from its own average entry, its stop loss keeps 25 bps of profit; at 80 bps it keeps 50; then every 30 bps further it keeps 30 more. It never moves back. A call opened in a busy, fast market (its activity and speed both 50 or more) has none: it keeps its take profit and stop loss. Horizon 1 only.
   Largest position on one coin: $300.
@@ -32,7 +32,8 @@ Your sizing, shown on a $1,000 balance:
   Horizon: 1, scalper. The agent follows our short-term calls. Each is held under its take profit and stop loss, at the call's distances from your own average entry: the agent adds by your add rule when our algorithm repeats the call, moves its stop by your moving stop, turns when the call turns, and closes when the call ends.
   Coins: BTC, ETH, HYPE, LIT, SOL, ZEC. Any other coin is not opened, and what is held of it is closed.
   Activity allowed: any (0 to 100). The agent opens at any hour, busy or quiet.
-  With $1,000, a call at confidence 0.50 with its stop loss 2% away opens $250 of Bitcoin; if that stop loss fills it loses $5.00, 0.50% of the balance.
+  Lowest confidence: 0.50. The agent opens our calls whatever their confidence.
+  With $1,000, a call at confidence 0.52 with its stop loss 2% away opens $300 of Bitcoin; if that stop loss fills it loses $6.00, 0.60% of the balance.
 ```
 
 What the choices mean: [Sizing](../sizing.md) and [Limits and safety switches](../limits.md).
@@ -81,8 +82,8 @@ Positions (what the agent aims for at your settings, and what you hold):
   BTC: the agent aims for short $300, you hold short $300
   LIT: the agent aims for long $300, you hold long $300
 Take profit and stop loss (each call held): BTC -0.00329852, take profit 89,577.04, stop loss 91,849.81, LIT +115.83, take profit 2.63, stop loss 2.56
-Signal: revision 57, live; our own account trades practice money (paper). Why (data from the server): Our algorithm calls a short on Bitcoin (call 4411, confidence 0.50, made twice): ...
-Our calls: BTC short (call 4411, confidence 0.50, made 2 times), LIT long (call 4412, confidence 0.50, made once)
+Signal: revision 57, live; our own account trades practice money (paper). Why (data from the server): Our algorithm calls a short on Bitcoin (call 4411, confidence 0.54, made twice): ...
+Our calls: BTC short (call 4411, confidence 0.54, made 2 times), LIT long (call 4412, confidence 0.52, made once). You allow confidence 0.50 or more.
 Activity now (0 is a coin's quietest hour of its last six days, 100 its busiest): BTC 58, ETH 41, HYPE 23, LIT 9, SOL 64, ZEC 37. You allow 0 to 100.
 Last step: Following revision 57; nothing to change.
 Pause: off. Flatten: off.
@@ -91,7 +92,7 @@ Sizing:
 ```
 
 Per coin it shows what the agent aims for at your settings and what you hold, in dollars; our calls as the signal
-carries them; and each call it skips or waits for, because of your coins, your activity allowed, a stop loss too far
+carries them; and each call it skips or waits for, because of your coins, your activity allowed, your lowest confidence, a stop loss too far
 from its price or your add rule, and each coin the exchange does not list. Here both entries are cut to your cap of
 $300 per position: with nothing else held, a cap per position cuts an entry to it (see
 [How following works](../following.md#4-size-each-entry)).

@@ -39,16 +39,24 @@ opened. See [Limits: Coins](limits.md#coins).
 **How big are my trades?**
 You choose your risk per trade: how much of your balance one entry loses if its stop loss fills (standard 2%, from 0.1
 to 10). The agent sizes each entry from it and the call's stop loss: with $1,000 at 2% and a stop loss 2% away, an
-entry is $1,000 of the coin at confidence 0.50, the confidence every call carries since 18 December 2026 (twice that
-at 0.60 or more). When our algorithm makes a call again, your
+entry is $1,200 of the coin at confidence 0.52, the lowest our algorithm makes a call at, and loses $24, 2.4% of the
+balance, at its stop loss ($1,400 at 0.54, $2,000 at 0.60 or more). When our algorithm makes a call again, your
 agent adds one entry if its position is at a loss from its own average entry (never in profit, the standard), up to your
 adds per call (standard 3, so at most 4 entries). See [Sizing](sizing.md).
 
-**What is the confidence?** Each call carries one, a number from 0.50 to 1 that sets the size of an entry. Your agent
-sizes a call with a higher one larger: an entry at 0.60 or more is twice an entry at 0.50. Since 18 December 2026 every
-call carries 0.50 (it was 0.55): nothing in our tests ranks one call above another, so an entry risks exactly your risk
-per trade. It is our call's own measure, not a probability of winning; nothing we measured says how likely a trade is to
-win.
+**What is the confidence?** On a short-term call it is the chance that the call wins, as our model measures it when the
+call opens, learned from six years of our algorithm's calls. A call wins when it ends in its own direction: with take
+profit and stop loss both 2% away that is close to a coin flip, so most calls carry 0.52 to 0.56, and 0.60 almost never
+appears. It is an estimate, not a promise: over any 100 calls the share won can be anywhere from about 45% to 59%. Your
+agent sizes each entry from it: at the same risk per trade, 1.2 times at 0.52, 1.4 times at 0.54 and twice at 0.60 or
+more, against 0.50. Slow calls are not measured and carry 0.50.
+
+**Why are there so few calls?** Since 31 December 2026 our algorithm makes a call only when its chance of winning is
+0.52 or more: about two a day over the six coins, where there were about fifteen to twenty.
+
+**Can I follow only calls with a higher confidence?** Yes, since agent 0.23.0: `fuze limits --confidence-min 0.54`.
+The standard, 0.50, follows every call. A higher setting opens far fewer, and each entry is larger. Nothing you hold is
+closed because of it. See [Limits: Lowest confidence](limits.md#lowest-confidence).
 
 **What happens when the calls turn from short to long?**
 A call is never reversed: while a short call is open, a long answer on that coin is ignored. Once it has ended, the next
@@ -72,7 +80,7 @@ Yes. Each coin in the signal carries an activity score from 0 to 100: how busy i
 six days. `fuze limits --activity-min 30` makes the agent open a call only when its coin's activity was 30 or more
 when we opened it; `fuze limits --activity-max 40` opens only in quiet hours. Outside your range a call is skipped whole;
 nothing held is closed because of it. The standard, 0 to 100, opens at any
-activity. The score says how busy a market is, not how likely a trade is to win: nothing we measured says busy or
+activity. The score says how busy a market is, not how likely a trade is to win, and nothing we measured says busy or
 quiet hours trade better. See [Limits: Activity allowed](limits.md#activity-allowed).
 
 **Why only Lighter?**

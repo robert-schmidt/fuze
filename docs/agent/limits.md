@@ -10,7 +10,7 @@ typed at a terminal, or `--confirm RAISE` when you ask your AI tool to do it.
 
 | Setting | Flag | Range | Default | What it does |
 |---|---|---|---|---|
-| Risk per trade | `--risk-per-trade` | 0.1 to 10 (percent) | 2 | What one entry loses if its stop loss fills, at confidence 0.50; twice that at 0.60 or more (see [Sizing](sizing.md)) |
+| Risk per trade | `--risk-per-trade` | 0.1 to 10 (percent) | 2 | What one entry loses if its stop loss fills, at confidence 0.50; 1.2 times that at 0.52, twice at 0.60 or more (see [Sizing](sizing.md)) |
 | Adds per call | `--max-adds` | 0 to 10, whole numbers | 3 | When our algorithm makes a call again, the agent may add one entry, up to this many (horizon 1 only); 0 never adds |
 | Add at a loss | `--add-at-loss` | on or off | on | An add may go into a position below its own average entry |
 | Adds in profit | `--add-from-bps` | 0 to 1,000 (bps) | 1,000 (never in profit) | An add goes into a position in profit only once it is this far from its own average entry; nothing is added in between (see [Sizing: Adds](sizing.md#adds)) |
@@ -22,6 +22,7 @@ typed at a terminal, or `--confirm RAISE` when you ask your AI tool to do it.
 | Daily loss stop | `--daily-loss` | 1 to 50 (percent) | 10 | If the balance falls this much in a UTC day, everything closes until the next UTC day |
 | Close after no signal | `--stale-flat-min` | off, or minutes | off | Close everything after this long without a live signal (`fuze limits` only) |
 | Activity allowed | `--activity-min`, `--activity-max` | 0 to 100, whole numbers, lowest not above highest | 0 and 100 | The agent opens a call only when the activity its coin had when the call opened is in this range (below) |
+| Lowest confidence | `--confidence-min` | 0.50 to 1, at most two decimals | 0.50 | The agent opens a short-term call only when its confidence is this or more (below) |
 | Short-term wait | `--scalp-wait` | 0 to 10 (percent) | 0 | A call is opened only once the price has moved this far against it from the call's price (below) |
 | Coins | `--coins` | among BTC, ETH, HYPE, LIT, SOL, ZEC, or `all` | all six | The coins the agent follows; any other is closed and never opened (below) |
 
@@ -64,7 +65,7 @@ saved by an agent before 0.16.0, counts as 10.
   15% trailing stop: with $1,000 and the standard 2%, $133.33 per coin, which loses $20 if the call ends 15% from your
   entry. The position rests under no take profit or stop loss of its own; the emergency stop, 20% from the price,
   rests on the exchange for it. The agent closes it when the call ends and turns it when a slow call on the other side
-  replaces it. It never adds and has no moving stop; your activity allowed and short-term wait do not apply.
+  replaces it. It never adds and has no moving stop; your activity allowed, lowest confidence and short-term wait do not apply.
 
 Changing the horizon closes, at the signal's next revision, what the agent opened on the other kind of call. A position an
 agent before 0.16.0 opened at a horizon above 1 keeps the take profit and stop loss it rests under until one of them
@@ -120,9 +121,34 @@ Narrowing the range (raising `activity_min` or lowering `activity_max`) applies 
 `activity_min` or raising `activity_max`) lets the agent open more, so it counts as raising risk: it asks you to type
 `RAISE`.
 
-**The activity score says how busy a market is. It does not say how likely a trade is to win; nothing we measured
-does.** Nothing we measured says that busy or quiet hours trade better. The range is your choice of when the agent
+**The activity score says how busy a market is. It does not say how likely a trade is to win.** Nothing we measured says that busy or quiet hours trade better. The range is your choice of when the agent
 opens. A narrower range opens fewer calls: it skips their losses and their gains alike.
+
+## Lowest confidence
+
+A short-term call's confidence is the chance that it wins, as our model measured it when the call opened, learned from
+six years of our algorithm's calls. A call wins when it ends in its own direction. Our algorithm makes a call only at
+0.52 or more; most carry 0.52 to 0.56 and almost none 0.60.
+
+`confidence_min` is the lowest confidence at which your agent opens a call: from 0.50 to 1 with at most two decimals.
+The standard, 0.50, follows every call, like our own account. Set it with `fuze limits --confidence-min 0.54`.
+
+- **A call** under your setting is not opened: "The Bitcoin call opened at confidence 0.52, under your lowest of 0.54:
+  not followed." The number is fixed for the call, so this does not change while it is open. A call that carries exactly
+  your setting is opened.
+- **Nothing is ever closed, cut or dropped because of it**, also when you raise it while your order is still on its way.
+  Adds to a call you hold go on by your add rule.
+- **Slow calls** are not measured and are always followed.
+
+A higher setting opens far fewer calls: about one a day at 0.53. **It does not mean more wins:** in our test on history
+since 2022, on five of our coins, calls at 0.53, 0.54 or 0.55 and more won 52% to 53%, as those at 0.52 and more did, and
+over 0.55 there are too few to tell. Each entry is larger too, because size follows confidence: with a risk per trade of
+2%, an entry at 0.54 loses 2.8% of the balance at its stop loss. It is an estimate and no promise: over any 100
+calls the share won can be anywhere from about 45% to 59%.
+
+Raising the setting applies at once. Lowering it lets the agent open more, so it counts as raising risk: it asks you to
+type `RAISE`. If a call that was skipped is still open when you lower it, the agent may open that call then, at the
+price of that moment.
 
 ## Coins
 
@@ -168,9 +194,9 @@ it any time with `fuze limits --max-balance-usd 1000`; raising or removing it as
 | Lower the risk per trade or the adds per call; add later | `fuze limits --risk-per-trade 0.5`, `--max-adds 2`, `--add-at-loss off` or `--add-from-bps 80`, or your AI tool's `lower_limits` tool. Applies to the next entry |
 | Turn the moving stop on | `fuze limits --trail on`, or `lower_limits` |
 | Lower a cap, add a cap per position | `fuze limits --max-x 2` or `--max-position-usd 500`, or `lower_limits`. The running agent cuts what you hold within seconds, on the same signal revision |
-| Remove a coin, narrow the activity allowed | `fuze limits --coins BTC,ETH` or `--activity-min 30`, or `lower_limits` |
+| Remove a coin, narrow the activity allowed, raise the lowest confidence | `fuze limits --coins BTC,ETH`, `--activity-min 30` or `--confidence-min 0.54`, or `lower_limits` |
 | Lower the horizon | `fuze limits --horizon 1`, no `RAISE`. The next time it acts, the agent closes what it holds on slow calls and follows the short-term calls |
-| Raise the risk per trade, adds per call, horizon, `max_x`, daily loss stop or `stale_flat_min`; add at a loss again or from a lower profit; turn the moving stop off; add a coin; widen the activity allowed; raise or remove the cap per position or the balance ceiling | `fuze limits ...` in a terminal, then type `RAISE`; or ask your AI tool, which runs `fuze limits ... --confirm RAISE` |
+| Raise the risk per trade, adds per call, horizon, `max_x`, daily loss stop or `stale_flat_min`; add at a loss again or from a lower profit; turn the moving stop off; add a coin; widen the activity allowed; lower the lowest confidence; raise or remove the cap per position or the balance ceiling | `fuze limits ...` in a terminal, then type `RAISE`; or ask your AI tool, which runs `fuze limits ... --confirm RAISE` |
 | Replace the whole config | `fuze init --force`; if it raises anything, you type `RAISE` (or add `--confirm RAISE`) |
 
 A raise you confirmed also applies to the running agent within seconds, without a restart.

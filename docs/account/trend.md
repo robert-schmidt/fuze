@@ -18,7 +18,7 @@ first of:
 - the price being 15% worse than the best price since the call opened: its trailing stop, checked every hour. After a
   trailing-stop end there is no new slow call on that side of the coin until the trend has turned.
 
-A slow call carries its coin, its id, its side, its confidence (0.50), the price it opened at, `stop` (0.15: how far
+A slow call carries its coin, its id, its side, its confidence (0.50: slow calls are not measured), the price it opened at, `stop` (0.15: how far
 behind the best price its trailing stop follows) and when it opened. It has no take profit, no stop loss price and no
 repeats. Starting or ending one raises the signal's revision. Every field is in
 [the protocol](../PROTOCOL.md#slow-calls).

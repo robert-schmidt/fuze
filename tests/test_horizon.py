@@ -108,6 +108,11 @@ def test_the_setting():
     assert "opens $133 of Bitcoin; if the call ends that far from your entry it loses $20.00, 2.00%" in words
 
 
+def test_the_lowest_confidence_is_not_asked_of_a_slow_call():
+    d = run(sig(slow=[SLOW]), confidence_min=0.6)  # it carries 0.50: not measured
+    assert d.targets["BTC"] == pytest.approx(-ONE) and "not followed" not in d.reason
+
+
 def test_the_message():
     assert sig()["slow"] is None and sig(slow=[])["slow"] == []
     assert sig(slow=[SLOW])["slow"] == [{**SLOW, "repeats": 1}]

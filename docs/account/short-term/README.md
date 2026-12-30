@@ -12,6 +12,8 @@ loss. The pages follow one call from start to finish.
 3. **One decides.** Which one makes the calls is a switch. See [Who decides](who-decides.md).
 4. **A call with a bracket.** When the answer is long or short and the coin has no open call, a call opens at Lighter's
    mid price, with a take profit and stop loss fixed from that price and an end in time. See [The bracket](bracket.md).
+   Since 31 December 2026 it opens only when our model puts its chance of winning at 0.52 or more; that number is the
+   call's [confidence](algorithm.md#the-chance-of-winning).
    A call is not opened while another coin opened one on the same side less than 15 minutes before: one answer that
    picks several coins the same way is one bet. On the 98 trades from 28 November to 2 December 2026, 14 of 21 such
    groups all won or all lost together.
@@ -30,6 +32,8 @@ loss. The pages follow one call from start to finish.
 | When it looks | When a 5-minute candle closes on about 1.5 times the average volume of the 20 before |
 | Who decides | Our algorithm, on every coin, since 11 December 2026. Before that Claude Opus decided, in one call for every coin whose candle was busy at that 5-minute close, and our algorithm decided a coin when the AI had no answer for it; both answers are kept in the record |
 | Sides | Long or short; a call is never reversed |
+| Confidence | The chance that the call wins, measured when it opens; 0.52 or more, mostly 0.52 to 0.56 |
+| How often | About two calls a day over the six coins |
 | Price | Lighter's mid price when the call opens (`px`) |
 | Take profit / stop loss | 200 / 200 bps from the call's price, fixed for its whole life (150 / 100 until 27 December 2026) |
 | Time limit | 24 hours after it opened (8 until 27 December 2026) |

@@ -8,7 +8,7 @@ install anything.
 - **You follow one source of calls.** Our algorithm makes every call; the agents we run ourselves follow the same ones. There
   is no second opinion and no hedge: when the calls lose, the ones your
   agent followed lose too. What your agent follows is set by you (risk per trade, adds per call, add rule, moving stop,
-  horizon, coins, activity allowed, daily loss stop), so your result is your own and can be better or worse than the
+  horizon, coins, activity allowed, lowest confidence, daily loss stop), so your result is your own and can be better or worse than the
   calls' and than our own agents'.
 - **The short-term trades have no proven edge.** About 10,000 rule variants and a machine-learning study found nothing
   short-term that beats trading costs. On three years of history the short-term trades lost a little after costs.
@@ -40,7 +40,7 @@ install anything.
   loss on one coin leaves less for the others, and Lighter's liquidation (below) looks at the whole account.
 - You can lose everything you put in, quickly. A stop loss limits a loss; it does not guarantee the price you get.
 - Your risk per trade is what one entry loses if its stop loss fills at its price, at confidence 0.50; a surer call
-  takes up to twice that. A call can hold one entry plus your adds per call (four with the standard 3), and several
+  takes more: 1.2 times that at 0.52, the lowest our algorithm makes a call at, up to twice at 0.60 or more. A call can hold one entry plus your adds per call (four with the standard 3), and several
   coins can be open at once, so one bad hour can cost several times your risk per trade, and a stop loss can fill past
   its price.
 - If your account's margin runs out, Lighter liquidates it in stages on the mark price: it cancels the open orders and
@@ -54,7 +54,7 @@ install anything.
 - Your fills will differ from the calls' prices and from our own agents': a different moment, a different price,
   different exchange conditions.
 - Your settings change what you follow on purpose. Your agent sizes every entry from your own risk per trade, and your
-  adds per call, add rule, moving stop, coins, activity allowed, a cap per position, an exposure cap or the rule that skips
+  adds per call, add rule, moving stop, coins, activity allowed, lowest confidence, a cap per position, an exposure cap or the rule that skips
   tiny changes all make your result differ from our own agents', in either direction.
 
 ## Software and services

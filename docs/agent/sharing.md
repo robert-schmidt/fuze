@@ -54,6 +54,7 @@ and the agent's public key with the signature.
 | `settings.daily_loss_frac` | Your daily loss stop (0.1 is 10%) |
 | `settings.coins` | The coins you follow, for example `["BTC", "ETH", "HYPE", "LIT", "SOL", "ZEC"]` |
 | `settings.activity_min`, `settings.activity_max` | Your activity allowed, each 0 to 100 (see [Limits](limits.md#activity-allowed)) |
+| `settings.confidence_min` | Your lowest confidence, 0.50 to 1 (see [Limits](limits.md#lowest-confidence)); agents from 0.23.0 |
 | `settings.horizon` | Your horizon, 1 (scalper: our short-term calls) or 10 (slow: our slow calls); agents 0.10.0 to 0.15.1 report 1 to 10 (see [Limits](limits.md#horizon)) |
 | `settings.ceiling` | Yes or no: whether a balance ceiling is set (never its amount) |
 | `settings.cap` | Yes or no: whether a cap per position is set (never its amount) |

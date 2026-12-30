@@ -94,6 +94,9 @@ when the call opened is inside your range, and skipped whole otherwise (or when 
 This never flips while the call is open, and nothing is closed because of activity. The activity allowed applies to
 our short-term calls only: a slow call is opened at any activity.
 
+Your [lowest confidence](limits.md#lowest-confidence) decides too (standard 0.50: every call). A short-term call whose
+confidence is under it is not opened; one you hold is kept and added to as before. Slow calls are exempt.
+
 A short-term call is **not opened**, and a repeat of it **adds nothing**, if:
 
 - the price is already past the call's stop loss or take profit,
@@ -112,14 +115,14 @@ Each skip is said in plain words in `fuze status`, for example "The Bitcoin call
 more than 2.5% from its price.", "Bitcoin: our algorithm repeated call 4411; the agent does not add (it is +20 bps
 from your average entry, and you add only at a loss).", "The Ether call 4415 is not opened: less than half of its
 entry fits under your caps beside what you hold." or "The Bitcoin call opened at activity 12, under
-your lowest of 30: not followed." The confidence and
-the activity score say nothing certain about whether a call wins; nothing we measured does.
+your lowest of 30: not followed." The activity score says nothing about whether a call wins. The confidence estimates
+it, and is no promise.
 
 ## 4. Size each entry
 
 One entry's value is your risk per trade, in percent of your balance, divided by the call's stop distance, times the
-confidence factor (1 at confidence 0.50, rising to 2 at 0.60 and above; every call carries 0.50 since 18 December
-2026). The stop distance of a short-term call is its stop loss from its price, never counted under 0.5%; that of a
+confidence factor (1 at confidence 0.50, 1.2 at 0.52, rising to 2 at 0.60 and above; a short-term call carries 0.52 or
+more, a slow call 0.50). The stop distance of a short-term call is its stop loss from its price, never counted under 0.5%; that of a
 slow call is how far its trailing stop follows the price, 15%. See [Sizing](sizing.md) for worked examples. A position
 is the sum of its entries.
 
@@ -183,7 +186,7 @@ follows our short-term calls, 10 (slow) follows our slow calls. It is set at `fu
   profit or stop loss of its own**: the emergency stop, 20% from the price, rests on the exchange for it (section 6).
   The agent closes it when the call leaves the signal and turns it when a slow call on the other side replaces it. If
   the position was held and is gone from the account (the emergency stop filled, or you closed it on the exchange),
-  that call is not opened again. No adds, no moving stop; the activity allowed and the short-term wait do not apply.
+  that call is not opened again. No adds, no moving stop; the activity allowed, the lowest confidence and the short-term wait do not apply.
   A signed message without slow calls says nothing about them: the agent holds what it has and opens nothing.
 
 Changing the horizon closes, at the signal's next revision, what the agent opened on the other kind of call: that call
@@ -249,14 +252,14 @@ What it does not do:
 ## Example
 
 You follow with the standard settings on a $1,000 balance: risk per trade 2%, adds per call 3, adds only at a loss,
-moving stop on, horizon 1. The signal shows a Bitcoin short, call 4411, confidence 0.50, made once, at 60,000
+moving stop on, horizon 1. The signal shows a Bitcoin short, call 4411, confidence 0.52, made once, at 60,000
 with its stop loss at 61,200, 2% above, opened in a calm hour (speed 31). Your agent opens one entry: 2% of $1,000
-over a 2% stop is a $1,000 Bitcoin short. It fills at 60,000, so its stop loss rests at 61,200 and its take profit
-at the call's distance below 60,000. If the stop loss fills it loses $20, 2% of the balance.
+over a 2% stop, times 1.2 for confidence 0.52, is a $1,200 Bitcoin short. It fills at 60,000, so its stop loss rests at 61,200 and its take profit
+at the call's distance below 60,000. If the stop loss fills it loses $24, 2.4% of the balance.
 
 The price falls to 59,640, 60 bps in profit: the moving stop sets the stop loss at 59,850, keeping 25 bps. Our
 algorithm makes the call again: the position is in profit, so with the standard add rule your agent adds nothing (set
-to add from 50 bps, it would add one entry of $1,000 and place the pair again for the whole $2,000 position, its stop
+to add from 50 bps, it would add one entry of $1,200 and place the pair again for the whole $2,400 position, its stop
 loss at the new average entry). Had the price been at 60,300, 50 bps against it, the repeat would have added one
 entry and moved the pair out with the new average. Our algorithm then turns: the signal shows call 4420, a Bitcoin long. Your agent
 cancels the pair, closes the short with a reduce-only order and opens one long entry, sized the same way.

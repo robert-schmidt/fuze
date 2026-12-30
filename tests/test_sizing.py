@@ -40,11 +40,12 @@ def test_at_stop():
 
 
 def test_worked_example():
-    assert example(BASE, 1000.0) == ("With $1,000, a call at confidence 0.50 with its stop loss 2% away opens $1,000 of "
-                                      "Bitcoin; if that stop loss fills it loses $20.00, 2.00% of the balance.")
+    assert example(BASE, 1000.0) == ("With $1,000, a call at confidence 0.52 with its stop loss 2% away opens $1,200 of "
+                                      "Bitcoin; if that stop loss fills it loses $24.00, 2.40% of the balance.")
     capped = example(cfg(max_position_usd=500), 1000)
-    assert "opens $500 of Bitcoin ($1,000 before your caps)" in capped and "loses $10.00, 1.00%" in capped
-    slow = example(cfg(horizon=10), 1000)  # our slow calls: sized on the trailing stop's distance, 15% here
+    assert "opens $500 of Bitcoin ($1,200 before your caps)" in capped and "loses $10.00, 1.00%" in capped
+    assert "a call at confidence 0.60" in example(cfg(confidence_min=0.6), 1000)  # one the agent would open
+    slow = example(cfg(horizon=10, confidence_min=0.6), 1000)  # our slow calls: sized on the trailing stop's distance, 15% here
     assert slow == ("With $1,000, a slow call at confidence 0.50 whose trailing stop follows 15% behind the price "
                     "opens $133 of Bitcoin; if the call ends that far from your entry it loses $20.00, 2.00% of the "
                     "balance.")
@@ -52,7 +53,10 @@ def test_worked_example():
 
 def test_describe_in_plain_words():
     text = " ".join(describe(cfg(risk_per_trade=0.5, max_adds=2, max_position_usd=300), 1000))
-    assert "Risk per trade: 0.5%." in text and "twice that, 1%" in text and "carries no size" in text
+    assert "Risk per trade: 0.5%." in text and "carries no size" in text
+    assert "at confidence 0.50; 0.6% at 0.52 (the lowest our algorithm makes a call at) and 1% at 0.60 or more." in text
+    assert "2.4% at 0.52" in describe(BASE, 1000)[0] and "4% at 0.60 or more" in describe(BASE, 1000)[0]
+    assert "at confidence 0.50, which every slow call carries." in describe(cfg(horizon=10), 1000)[0]
     assert "up to 2 adds per call" in text and "$300" in text and "3 times" in text
     assert "never adds" in " ".join(describe(cfg(max_adds=0), 1000))
     for gone in ("risk score", "Risk allowed", "share of your balance", "fixed"):
@@ -73,6 +77,7 @@ def test_describe_in_plain_words():
     ({"stale_flat_min": 30}, []),
     ({"coins": ["BTC", "ETH"]}, []),  # fewer coins
     ({"activity_min": 30, "activity_max": 80}, []),  # a narrower range of activity: the agent opens less often
+    ({"confidence_min": 0.54}, []),  # fewer calls
     ({"horizon": 10}, ["horizon"]),  # our slow calls: held for days, under the emergency stop alone
 ])
 def test_what_raises_risk(change, up):
@@ -189,3 +194,14 @@ def test_widening_the_activity_range_raises_risk_and_narrowing_does_not():
     from fuze.sizing import activity_words
     assert activity_words(cfg()) == "Activity allowed: any (0 to 100). The agent opens at any hour, busy or quiet."
     assert activity_words(cur).startswith("Activity allowed: 30 to 80.") and activity_words(cur) in describe(cur, 1000.0)
+
+
+def test_a_lower_confidence_raises_risk_and_a_higher_one_does_not():
+    cur = cfg(confidence_min=0.54)
+    assert raised(cur, cfg(confidence_min=0.53), 1000.0) == ["confidence_min"] == raised(cur, BASE, 1000.0)
+    assert raised(cur, cfg(confidence_min=0.55), 1000.0) == raised(cur, cur, 1000.0) == []
+    from fuze.sizing import confidence_words
+    assert confidence_words(BASE) == "Lowest confidence: 0.50. The agent opens our calls whatever their confidence."
+    assert confidence_words(cur).startswith("Lowest confidence: 0.54.") and confidence_words(cur) in describe(cur, 1000.0)
+    assert fmt("confidence_min", 0.5) == "0.50" and "slow calls are not measured" in confidence_words(cfg(
+        confidence_min=0.54, horizon=10))

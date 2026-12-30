@@ -58,7 +58,7 @@ def test_status_shows_sizing_in_plain_words(fuze_home):
     config.save(dict(config.DEFAULTS))
     st = call("status")
     text = " ".join(st["sizing"])
-    assert "Risk per trade: 2%." in text and "opens $1,000 of Bitcoin" in text
+    assert "Risk per trade: 2%." in text and "opens $1,200 of Bitcoin" in text
     assert (st["risk_per_trade"], st["max_adds"], st["horizon"]) == (2.0, 3, 1)
 
 
@@ -110,7 +110,7 @@ def test_no_tool_switches_the_mode_the_horizon_or_removes_a_cap():
     tools = {t.name: t for t in asyncio.run(build().list_tools())}
     props = set(tools["lower_limits"].input_schema["properties"])
     assert props == {"risk_per_trade", "max_adds", "max_position_usd", "max_x", "daily_loss_frac", "max_balance_usd",
-                     "coins", "activity_min", "activity_max", "add_at_loss", "add_from_bps", "trail"}
+                     "coins", "activity_min", "activity_max", "confidence_min", "add_at_loss", "add_from_bps", "trail"}
     assert not any(k in t.input_schema.get("properties", {}) for t in tools.values() for k in ("size_mode", "horizon"))
 
 
@@ -231,3 +231,17 @@ def test_lower_limits_narrows_the_activity_range_and_never_widens_it(fuze_home):
     st = call("status")
     assert (st["activity_min"], st["activity_max"]) == (35, 80)
     assert any(line.startswith("Activity allowed: 35 to 80.") for line in st["sizing"])
+
+
+def test_lower_limits_raises_the_lowest_confidence_and_never_lowers_it(fuze_home):
+    config.save(dict(config.DEFAULTS))
+    assert call("lower_limits", confidence_min=0.54)["confidence_min"] == 0.54
+    with pytest.raises(ToolError, match="can only lower limits") as e:
+        call("lower_limits", confidence_min=0.52)
+    assert "`fuze limits --confidence-min 0.52`" in str(e.value) and "--confirm RAISE" in str(e.value)
+    for bad in (0.545, 1.2, 54.0):
+        with pytest.raises(ToolError, match="confidence_min must"):
+            call("lower_limits", confidence_min=bad)
+    assert config.load()["confidence_min"] == 0.54
+    st = call("status")
+    assert st["confidence_min"] == 0.54 and any(x.startswith("Lowest confidence: 0.54.") for x in st["sizing"])

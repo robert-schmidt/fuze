@@ -56,7 +56,7 @@ price to its end, in the call's direction, in bps (hundredths of a percent). Unt
 our previous account's trades. This lock comes on top of the rehearsal; passing one does not replace the other.
 
 The rule: over at least 500 proven calls, their average result, after 2 bps a call for costs, is above zero by more
-than two standard errors. 2 bps a call is the simulated account's cost: 1 bp on each of two fills. The standard error
+than two standard errors. Every proven call counts, whatever its confidence, old and new. 2 bps a call is the simulated account's cost: 1 bp on each of two fills. The standard error
 is the spread of the results (their sample standard deviation) divided by the square root of how many there are: it
 says how far from zero the average of that many calls lands by luck alone. If the calls had no real edge, a rule like
 this would open by luck about 1 time in 40.

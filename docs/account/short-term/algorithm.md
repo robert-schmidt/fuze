@@ -1,8 +1,9 @@
 # Our own algorithm
 
 This page describes the hand-written algorithm that answers the same question as the AI, from the same snapshot, in the
-same form. It is the AI's playbook cut down to what our measurements support, with no fitted weights. Since
-11 December 2026 it makes every call FUZE publishes.
+same form. It is the AI's playbook cut down to what our measurements support. The rules have no fitted weights; the
+chance of winning that each call must reach is learned (below). Since 11 December 2026 it makes every call FUZE
+publishes.
 
 ## Why it exists
 
@@ -21,16 +22,29 @@ answer to the same snapshot every time, which makes it testable on years of hist
 | Halt | An economic release within 10 minutes, stale data, or $1 million or more of liquidations against the trade in the last minute | The AI's danger list, where it can be stated as a number |
 | Open call | The same side again: the call's `repeats` rises by one, its levels and end stay (each agent decides from its own add rule whether to add). The other side: ignored. Never reverse | Reversing measured about 13 bps worse than holding |
 | Stop and target | Names no levels, so the default bracket applies: stop and target both 2% from the call's price | Named levels pulled the stop toward the price and closed winners early |
-| Confidence | Always 0.50 since 18 December 2026 (0.55 before, which made every agent's entry 1.5 times its stated risk): an entry then risks exactly the agent's risk per trade | No input separated winners from losers, so there is nothing honest to rank one call above another by |
+| Confidence | The chance of winning our model measures when the call would open. Under 0.52 no call is made | See [The chance of winning](#the-chance-of-winning) |
 
 It also writes a market read in plain words (trend, how many timeframes agree, the day's move, the share of buyers in
 the last candle), like the AI's mood summary.
 
+## The chance of winning
+
+Since 31 December 2026 a model, learned from six years of our algorithm's calls, measures for each new call the chance
+that it wins: that it ends in its own direction. With take profit and stop loss both 2% away that is close to a coin
+flip. A call is made only when the chance is 0.52 or more, so most calls carry 0.52 to 0.56 and 0.60 almost never
+appears. That makes far fewer calls: about two a day over the six coins, where there were about fifteen to twenty. The
+number is the call's confidence, fixed for its `id` and part of its time-stamped opening. Slow calls are not measured.
+
+In a test on history since 2022, on five of our coins, calls at 0.52 or more won 52.0% and all calls 50.2%, and the
+standard agent's deepest fall was 32% instead of 95%. A test on history is no promise. Over any 100 calls the share won
+can be anywhere from about 45% to 59%.
+
 ## An example
 
 The slow trend reads -1 (down). A 5-minute candle closes down on 2.4 times the average volume and near its low. The
-algorithm answers: short, confidence 0.50, "Down candle on 2.4x volume with the slow trend, closed near its low: short.
-Stop 200 bps, target 200 bps from the entry."
+algorithm answers: short, "Down candle on 2.4x volume with the slow trend, closed near its low: short.
+Stop 200 bps, target 200 bps from the entry." If the model puts its chance of winning at 0.54, the call opens
+with confidence 0.54; under 0.52 there is no call.
 
 If instead the candle had spiked up and held, it waits. If it had spiked up to a new 1-hour high and been pushed back
 down, it shorts: a rejected spike with the trend.

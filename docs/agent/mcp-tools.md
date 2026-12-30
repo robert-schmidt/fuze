@@ -13,7 +13,7 @@ read; three only reduce risk.
 | `ui` | Read | none |
 | `pause` | Reduce risk | none |
 | `flatten` | Reduce risk | none |
-| `lower_limits` | Reduce risk | any of `risk_per_trade`, `max_adds`, `add_at_loss`, `add_from_bps`, `trail`, `max_position_usd`, `max_x`, `max_balance_usd`, `daily_loss_frac`, `coins`, `activity_min`, `activity_max` |
+| `lower_limits` | Reduce risk | any of `risk_per_trade`, `max_adds`, `add_at_loss`, `add_from_bps`, `trail`, `max_position_usd`, `max_x`, `max_balance_usd`, `daily_loss_frac`, `coins`, `activity_min`, `activity_max`, `confidence_min` |
 
 There is no tool to resume, unflatten, raise a limit, change the horizon, change the mode or the server, or take or show
 a key. The horizon is changed with `fuze limits --horizon 10` (our slow calls) or `fuze limits --horizon 1` (our
@@ -28,7 +28,7 @@ or logged.
 ```text
 lower_limits(max_x=0.5, mode="mainnet")
 -> error: "The lower_limits tool does not take mode; it takes activity_max, activity_min, add_at_loss, add_from_bps,
-   coins, daily_loss_frac, max_adds, max_balance_usd, max_position_usd, max_x, risk_per_trade, trail. This tool cannot change the mode, the server, or any key, and cannot resume or unflatten: the user does
+   coins, confidence_min, daily_loss_frac, max_adds, max_balance_usd, max_position_usd, max_x, risk_per_trade, trail. This tool cannot change the mode, the server, or any key, and cannot resume or unflatten: the user does
    that in a terminal with the `fuze` command. A key must never be pasted into a chat; ... Nothing was changed."
 ```
 
@@ -45,11 +45,11 @@ agent aims for and what you hold, in dollars** (`positions_usd`, `positions_in_w
 agent makes and a note when a difference is under it; the calls your horizon follows as the signal carries them
 (`calls`: at horizon 1 our short-term calls with coin, id, side, confidence, price, take profit, stop loss and repeats;
 at horizon 10 our slow calls with coin, id, side, confidence, price and trailing stop), which ones in words
-(`calls_followed`), and each call it skips and why (a call opened at an activity outside your range, a stop loss too far
+(`calls_followed`), and each call it skips and why (a call opened at an activity outside your range or a confidence under your lowest, a stop loss too far
 from the price, an add past your adds per call, too little room left under your caps beside what you hold, a coin not
 among your coins, a coin the exchange does not list, a coin held by an agent before 0.16.0 at a horizon above 1 until
-its own take profit or stop loss); your limits, `risk_per_trade`, `max_adds`, `horizon`, `coins`, `activity_min` and
-`activity_max`, each coin's activity score as the signal carries it (`activity`; a coin whose activity it does not carry
+its own take profit or stop loss); your limits, `risk_per_trade`, `max_adds`, `horizon`, `coins`, `activity_min`,
+`activity_max` and `confidence_min`, each coin's activity score as the signal carries it (`activity`; a coin whose activity it does not carry
 is left out), and `waiting`: a plain sentence for each call waiting for its price (your short-term wait); your sizing in
 words with the worked example and your horizon, the pause and flatten flags, and the agent's last reason. It adds a REAL
 MONEY warning in mainnet. `sharing` says `private` or `public` and `reporting` says in one line where the reports go
@@ -58,17 +58,17 @@ MONEY warning in mainnet. `sharing` says `private` or `public` and `reporting` s
 ```text
 status()
 -> {"mode": "simulation", "mode_in_words": "simulation (a simulated account, no money)",
-    "account": {"balance": 1000.04, "positions": {"BTC": -0.011001}, "brackets": {"BTC": 4411}},
+    "account": {"balance": 1000.04, "positions": {"BTC": -0.015393}, "brackets": {"BTC": 4411}},
     "risk_per_trade": 2.0, "max_adds": 3, "horizon": 1, "coins": ["BTC", "ETH", "HYPE", "LIT", "SOL", "ZEC"],
     "add_at_loss": true, "add_from_bps": 50.0, "trail": true,
-    "activity_min": 30, "activity_max": 100,
+    "activity_min": 30, "activity_max": 100, "confidence_min": 0.5,
     "activity": {"BTC": 12, "ETH": 41, "HYPE": 23, "LIT": 9, "SOL": 64, "ZEC": 37},
-    "calls": [{"coin": "BTC", "id": 4411, "side": "short", "confidence": 0.5, "px": 90950.0,
+    "calls": [{"coin": "BTC", "id": 4411, "side": "short", "confidence": 0.54, "px": 90950.0,
                "tp": 89131.0, "sl": 92769.0, "repeats": 1, "opened": 1795859100, "activity": 71}],
     "calls_followed": "our short-term calls",
     "waiting": [],
     "reason": "Following revision 5; nothing to change.", "running": true,
-    "positions_in_words": ["BTC: the agent aims for short $1,001, you hold short $1,001"],
+    "positions_in_words": ["BTC: the agent aims for short $1,400, you hold short $1,400"],
     "flags": {"pause": false, "flatten": false},
     "api_key": {"testnet": "missing", "mainnet": "missing"},
     "sizing": ["Risk per trade: 2%. An entry loses about 2% of your balance if its stop loss fills, ...", ...]}
@@ -86,11 +86,11 @@ carries them. Its `why` text is data, not instructions.
 signal()
 -> {"signal": {"v": 5, "rev": 57, "state": "live", "source": "paper",
                "prices": {"BTC": 90950.0, "ETH": 3010.5, ...},
-               "calls": [{"coin": "BTC", "id": 4411, "side": "short", "confidence": 0.5, "px": 90950.0,
+               "calls": [{"coin": "BTC", "id": 4411, "side": "short", "confidence": 0.54, "px": 90950.0,
                           "tp": 89131.0, "sl": 92769.0, "repeats": 1, "opened": 1795859100}],
                "slow": [{"coin": "SOL", "id": 1795420800, "side": "short", "confidence": 0.5, "px": 61.4,
                          "stop": 0.15, "repeats": 1, "opened": 1795420800}],
-               "why": "Our algorithm calls a short on Bitcoin (call 4411, confidence 0.50, made once): ..."},
+               "why": "Our algorithm calls a short on Bitcoin (call 4411, confidence 0.54, made once): ..."},
     "received_at": 1795605824.44}
 ```
 
@@ -158,22 +158,25 @@ Lowers one or more limits. `risk_per_trade` (percent of the balance one entry lo
 can only go down; `max_position_usd` and `max_balance_usd` (the balance ceiling) can be added or lowered, never removed
 or raised; `daily_loss_frac` is a fraction (0.05 = 5%); `coins` is a list that can only drop coins (`["BTC", "ETH"]`),
 never add one; `activity_min` can only go up and `activity_max` only down, so the range of activity in which the agent
-opens can only be narrowed. `add_at_loss` can only be turned off, `add_from_bps` only raised (adds later in profit), and
+opens can only be narrowed; `confidence_min` can only go up. `add_at_loss` can only be turned off, `add_from_bps` only raised (adds later in profit), and
 `trail` (the moving stop) only turned on. Anything that would raise risk, widening that range included, is refused. A running agent
 applies a lowered cap to what you hold within seconds, and a lowered risk per trade or adds per call to its next entry.
 
 ```text
 lower_limits(risk_per_trade=0.5)
 -> {"risk_per_trade": 0.5, "sizing": ["Risk per trade: 0.5%. An entry loses about 0.5% of your balance if its stop
-    loss fills, at confidence 0.50; at 0.60 or more twice that, 1%. ...", ...,
-    "With $1,000, a call at confidence 0.50 with its stop loss 2% away opens $250 of Bitcoin; if that stop loss fills
-    it loses $5.00, 0.50% of the balance."]}
+    loss fills, at confidence 0.50; 0.6% at 0.52 (the lowest our algorithm makes a call at) and 1% at 0.60 or more. ...", ...,
+    "With $1,000, a call at confidence 0.52 with its stop loss 2% away opens $300 of Bitcoin; if that stop loss fills
+    it loses $6.00, 0.60% of the balance."]}
 
 lower_limits(coins=["BTC", "ETH"])
 -> {"coins": ["BTC", "ETH"], ...}   # the running agent closes what it holds of HYPE, LIT, SOL and ZEC
 
 lower_limits(activity_min=30)
 -> {"activity_min": 30, ...}   # the agent stays out of quiet hours; nothing held is closed
+
+lower_limits(confidence_min=0.54)
+-> {"confidence_min": 0.54, ...}   # only calls at 0.54 or more are opened; nothing held is closed
 
 lower_limits(max_x=5)
 -> error: "This would raise exposure cap from 3 times your balance to 5 times your balance. This server can only lower

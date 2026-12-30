@@ -22,20 +22,21 @@ which our own account runs:
   entry, so after an add at a loss both move out with it.
 
 An add at a loss makes the position larger while the trade goes against it: with several entries in, the stop loss closes them all
-at once. With the standard settings the exposure cap of 3 times the balance leaves room for three full entries, on one
-coin or several, so a position loses at most about three times what one entry loses at its stop.
+at once. With the standard settings the exposure cap of 3 times the balance leaves room for about two entries at a
+confidence of 0.52 to 0.56, on one coin or several. With the stop loss 2% away, everything held under that cap loses at most about 6% of
+the balance at its stops.
 
 ## Worked example
 
-Our account with the standard settings on $1,000. A short call opens at 60,000, confidence 0.50, take profit 58,800,
+Our account with the standard settings on $1,000. A short call opens at 60,000, confidence 0.52, take profit 58,800,
 stop loss 61,200, in a calm market (in a busy, fast one the moving stop does not run):
 
 | Step | Price | Entries | Position | Average entry | Its stop loss | Its take profit |
 |---|---|---|---|---|---|---|
-| The call opens | 60,000 | 1 | $1,000 short | 60,000 | 61,200 (2% above) | 58,800 (2% below) |
-| Made again, 30 bps in profit | 59,820 | 1 | $1,000 short | 60,000 | 61,200 | 58,800 |
-| 50 bps in profit: the moving stop | 59,700 | 1 | $1,000 short | 60,000 | 59,850 (25 bps in profit) | 58,800 |
-| Made again | 59,700 | 1 | $1,000 short | 60,000 | 59,850 (kept) | 58,800 |
+| The call opens | 60,000 | 1 | $1,200 short | 60,000 | 61,200 (2% above) | 58,800 (2% below) |
+| Made again, 30 bps in profit | 59,820 | 1 | $1,200 short | 60,000 | 61,200 | 58,800 |
+| 50 bps in profit: the moving stop | 59,700 | 1 | $1,200 short | 60,000 | 59,850 (25 bps in profit) | 58,800 |
+| Made again | 59,700 | 1 | $1,200 short | 60,000 | 59,850 (kept) | 58,800 |
 
 In profit, the standard agent adds nothing. An agent set to add in profit (`--add-from-bps 50`) would double the
 position here with its stop loss at the new average entry, so a bounce would close the whole position at about break
@@ -45,12 +46,12 @@ The same call, when the price goes against it:
 
 | Step | Price | Entries | Position | Average entry | Its stop loss | Its take profit |
 |---|---|---|---|---|---|---|
-| The call opens | 60,000 | 1 | $1,000 short | 60,000 | 61,200 (2% above) | 58,800 (2% below) |
-| Made again, 50 bps against it | 60,300 | 2 | $2,000 short | 60,150 | about 61,353 (2% above the average) | about 58,947 |
+| The call opens | 60,000 | 1 | $1,200 short | 60,000 | 61,200 (2% above) | 58,800 (2% below) |
+| Made again, 50 bps against it | 60,300 | 2 | $2,400 short | 60,150 | about 61,353 (2% above the average) | about 58,947 |
 
 The agent's stop loss and take profit moved out with its average entry. The call's did not: if the price reaches
-61,200, the call ends at its stop loss and the agent closes what it holds: about $35 lost on $2,000, where the first
-entry alone would have lost $20.
+61,200, the call ends at its stop loss and the agent closes what it holds: about $42 lost on $2,400, where the first
+entry alone would have lost $24.
 
 You can change each part of the rule with `fuze limits` (see [Sizing: Adds](../../agent/sizing.md#adds)). An add takes
 only the room left under the follower's caps beside what it holds, and is not made when that room is less than half

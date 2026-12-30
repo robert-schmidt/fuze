@@ -31,12 +31,12 @@ starts the page first if it is not running.
 - **Our calls**, the ones your horizon follows: at horizon 1, per coin, the side, call number, confidence, repeats,
   the call's price, take profit, stop loss and the activity it opened at; at horizon 10 our slow calls, with the side,
   call number, confidence, the price it opened at and its trailing stop. For each, what your agent does with it at
-  your settings: holds it, does not open it (and why: your activity allowed, your coins, its stop loss too far, too
+  your settings: holds it, does not open it (and why: your activity allowed, your lowest confidence, your coins, its stop loss too far, too
   little room under your caps, under the smallest change), waits for its price, or closed it. The signal carries no
   size: your agent decides from your own settings.
 - The signal itself: state, which calls your horizon follows, each coin's activity now, revision, age, whether the
   signature checked out, and the mode our own account runs in (`source`).
-- **Your settings**, one per line: risk per trade, adds per call, horizon, coins, activity allowed, cap per position,
+- **Your settings**, one per line: risk per trade, adds per call, horizon, coins, activity allowed, lowest confidence, cap per position,
   exposure cap, balance counted, daily loss stop, close after no signal, short-term wait, and what one Bitcoin entry
   would be at your balance.
 - Recent orders, with explorer links in testnet and mainnet.

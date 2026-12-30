@@ -231,3 +231,18 @@ def test_the_activity_range_is_two_whole_numbers_from_0_to_100_lowest_first():
             config.validate(bad)
     with pytest.raises(ValueError, match="activity_min must not be above activity_max"):
         config.validate({"activity_min": 60, "activity_max": 40})
+
+
+def test_the_lowest_confidence_is_from_050_to_1_with_two_decimals_and_an_old_config_gets_050(fuze_home):
+    assert config.validate({})["confidence_min"] == 0.5 and "confidence_min" in config.LIMITS
+    config.ensure_home()
+    old = {k: v for k, v in config.DEFAULTS.items() if k != "confidence_min"}  # saved by agent 0.22.0
+    config.write_json(fuze_home / "config.json", old)
+    assert config.load()["confidence_min"] == 0.5
+    for ok in (0.5, 0.52, 0.54, 0.57, 0.58, 0.6, 1):
+        assert config.save({**config.DEFAULTS, "confidence_min": ok}) == config.load() and config.load()["confidence_min"] == ok
+    for bad in (0.49, 1.01, 54, 0, float("nan"), "0.54", True, None):
+        with pytest.raises(ValueError, match="confidence_min must be"):
+            config.validate({"confidence_min": bad})
+    with pytest.raises(ValueError, match="at most two decimals"):
+        config.validate({"confidence_min": 0.545})

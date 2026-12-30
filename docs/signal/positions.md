@@ -11,7 +11,7 @@ up.
 
 ## A call is self-correcting
 
-We publish the **state** of each call: "our algorithm calls a short on Bitcoin, call 4411, confidence 0.50, at 90,950,
+We publish the **state** of each call: "our algorithm calls a short on Bitcoin, call 4411, confidence 0.54, at 90,950,
 take profit 89,131, stop loss 92,769, made twice". A follower compares that with what it holds and acts on the
 difference: a call it does not hold is opened, a higher `repeats` may be an add (by its own add rule), a new call on
 the other side is a turn, a call that is gone is closed.
@@ -28,9 +28,9 @@ fills.
 
 | The call | Follower | One entry |
 |---|---|---|
-| Bitcoin short, confidence 0.50, stop loss 2% away | $1,000 balance, risk per trade 2% | short $1,000 of Bitcoin; a full stop loss loses $20 |
-| The same | $5,000 balance, risk per trade 2% | short $5,000; a full stop loss loses $100 |
-| The same | $5,000 balance, risk per trade 0.5% | short $1,250; a full stop loss loses $25 |
+| Bitcoin short, confidence 0.52, stop loss 2% away | $1,000 balance, risk per trade 2% | short $1,200 of Bitcoin; a full stop loss loses $24 |
+| The same | $5,000 balance, risk per trade 2% | short $6,000; a full stop loss loses $120 |
+| The same | $5,000 balance, risk per trade 0.5% | short $1,500; a full stop loss loses $30 |
 
 So any balance follows the same calls, whichever mode our own account runs in (practice, test or real), and no
 account's dollar amounts are ever needed. See [Sizing](../agent/sizing.md).
@@ -46,10 +46,10 @@ its emergency stop, 20% from the price, rests on the exchange.
 ## Calls are followed whole
 
 Each call is opened whole or not at all: the agent opens it when its coin is among the user's coins, its activity is in
-the user's range, and its stop loss and take profit pass the agent's checks. A repeat adds one entry by the user's add
+the user's range, its confidence is at or over the user's lowest confidence, and its stop loss and take profit pass the agent's checks. A repeat adds one entry by the user's add
 rule, up to the user's adds per call. The user's caps can make an entry smaller, and an entry with too little room
-left beside what the agent holds is not taken at all. Every call carries confidence 0.50 since
-18 December 2026; it sets the size of an entry and is not a chance of winning.
+left beside what the agent holds is not taken at all. A call's confidence is the chance
+that it wins, as our model measured it when the call opened; it also sets the size of an entry.
 
 ## Why a follower closes when the call ends
 

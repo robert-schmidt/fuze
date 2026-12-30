@@ -26,13 +26,18 @@ Separately, the agent reports its trades and results to our server, as multiples
 
 ## The confidence
 
-Each call carries a confidence from 0.50 to 1, a number that sets the size of an entry. Your agent sizes
-from it: an entry at 0.60 or more is twice an entry at 0.50, at the same risk per trade. Since 18 December 2026 every
-call, slow calls included, carries 0.50: nothing in our tests ranks one call above another, so an entry risks exactly
-your risk per trade.
+Each short-term call carries a confidence from 0.50 to 1: the chance that the call wins, as our model measures it when
+the call opens, learned from six years of our algorithm's calls. A call wins when it ends in its own direction. With
+take profit and stop loss both 2% away that is close to a coin flip, so most calls carry 0.52 to 0.56, and 0.60 almost
+never appears. Our algorithm makes a call only when the chance is 0.52 or more, about two a day over the six coins. The
+number is fixed for the call's `id` and is part of its time-stamped opening. Slow calls are not measured and carry
+0.50, as did the short-term calls opened from 18 to 30 December 2026.
 
-The confidence is our call's own measure. It is not a probability of winning: nothing we measured says how likely a
-trade is to win.
+It is an estimate, not a promise: over any 100 calls the share won can be anywhere from about 45% to 59%.
+
+Your agent sizes each entry from it: at the same risk per trade an entry at 0.52 is 1.2 times an entry at 0.50, at
+0.54 1.4 times, and at 0.60 or more twice. You can also choose a
+[lowest confidence](../agent/limits.md#lowest-confidence).
 
 ## The activity score
 
@@ -42,7 +47,7 @@ activity its coin had when it opened. Your agent opens at any activity unless yo
 for example from 30 to 100 to stay out of quiet hours (see [Limits](../agent/limits.md#activity-allowed)). Both fields
 are optional: the server leaves them out when it does not know the value.
 
-The activity score says how busy a market is. It does not say how likely a trade is to win; nothing we measured does.
+The activity score says how busy a market is. It does not say how likely a trade is to win.
 
 ## The speed score
 

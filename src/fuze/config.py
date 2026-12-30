@@ -42,6 +42,10 @@ DEFAULTS = {
     # held is kept and still closes with the signal. 0 and 100: at any activity (follow.outside).
     "activity_min": 0,
     "activity_max": 100,
+    # The lowest confidence at which the agent opens a short-term call: since 31 December 2026 a call carries the chance
+    # that it wins, as our model measured it when it opened (our algorithm makes none under 0.52). What is held is kept
+    # and added to whatever it carries; our slow calls are not measured and always pass. 0.50: every call.
+    "confidence_min": 0.5,
     # A short-term trade is opened only once the price has moved this many percent against it from the signal's entry
     # (a short waits for a bounce up, a long for a dip): a better price, fewer trades (follow.wait_check). 0: at once.
     "scalp_wait": 0.0,
@@ -61,16 +65,19 @@ DEFAULTS = {
 RANGES = {"risk_per_trade": (0.1, 10.0), "max_position_usd": (10.0, 1e6),
           "max_balance_usd": (10.0, 1e9),
           "max_x": (0.1, 25.0), "daily_loss_frac": (0.01, 0.5), "dry_balance": (10.0, 1e9),
-          "stale_flat_min": (1.0, 10080.0), "scalp_wait": (0.0, 10.0), "add_from_bps": (0.0, 1000.0)}
+          "stale_flat_min": (1.0, 10080.0), "scalp_wait": (0.0, 10.0), "add_from_bps": (0.0, 1000.0),
+          "confidence_min": (0.5, 1.0)}
 MAX_ADDS = 10
 RETIRED = ("size_mode", "percent", "fixed_usd", "risk_allowed")  # agent 0.10.x and before (validate() migrates them)
 # Every setting that sizes or bounds what the agent holds. A change to one reaches the running agent at its next step
 # (follow.decide): a cap applies at once, risk_per_trade and the add rule to the next entry, the moving stop to the next
-# step. Raising one needs RAISE typed at a terminal (sizing.raised). Coins and the activity range are here too: one more
-# coin or a wider range of activity lets the agent hold more. The horizon is not one (it says which of our calls are
-# followed, the short-term or the slow ones, from the signal's next revision on), but raising it is a raise too.
+# step. Raising one needs RAISE typed at a terminal (sizing.raised). Coins, the activity range and the lowest confidence
+# are here too: one more coin, a wider range of activity or a lower confidence lets the agent hold more. The horizon is
+# not one (it says which of our calls are followed, the short-term or the slow ones, from the signal's next revision
+# on), but raising it is a raise too.
 LIMITS = ("risk_per_trade", "max_adds", "max_position_usd", "max_x", "max_balance_usd", "daily_loss_frac",
-          "stale_flat_min", "coins", "activity_min", "activity_max", "add_at_loss", "add_from_bps", "trail")
+          "stale_flat_min", "coins", "activity_min", "activity_max", "confidence_min", "add_at_loss", "add_from_bps",
+          "trail")
 LOCAL_HOSTS = ("localhost", "127.0.0.1")
 MODES = ("simulation", "testnet", "mainnet")  # in order of how real the money is
 NETS = ("testnet", "mainnet")
@@ -280,8 +287,11 @@ def validate(cfg) -> dict:
         if not (_whole(idx) and 4 <= idx <= 254):
             raise ValueError(f"{net}_key_index must be a whole number from 4 to 254 "
                              "(Lighter keeps 0 to 3 for its own apps)")
-    for name in ("dry_balance", "risk_per_trade", "max_x", "daily_loss_frac", "scalp_wait", "add_from_bps"):
+    for name in ("dry_balance", "risk_per_trade", "max_x", "daily_loss_frac", "scalp_wait", "add_from_bps",
+                 "confidence_min"):
         out[name] = _number(name, out[name])
+    if round(out["confidence_min"], 2) != out["confidence_min"]:  # a call's confidence is shown and compared to two
+        raise ValueError("confidence_min must have at most two decimals, such as 0.54")
     for name in ("max_position_usd", "max_balance_usd", "stale_flat_min"):
         if out[name] is not None:
             out[name] = _number(name, out[name])

@@ -9,9 +9,10 @@ The signal carries our algorithm's calls and nothing of any account (protocol v5
 be agent agnostic"): per coin the open call, its side and confidence, the price it opened at (`px`), the take profit
 and stop loss it set then, and how many times our algorithm has made it (`repeats`). What to do with it is decided
 here, from the user's settings alone (followed(), decide()); the standard settings are the rules our own account runs:
-- open: a call on one of the user's coins, opened at an activity in the user's range, while the price is still between
-  its take profit and stop loss and with its stop loss no more than 2.5% from its price, is opened with one entry sized
-  from `risk_per_trade` on the call's stop distance (entry_units, sizing.entry_usd).
+- open: a call on one of the user's coins, opened at an activity in the user's range and at the user's lowest confidence
+  or more, while the price is still between its take profit and stop loss and with its stop loss no more than 2.5% from
+  its price, is opened with one entry sized from `risk_per_trade` on the call's stop distance (entry_units,
+  sizing.entry_usd).
 - levels (own_levels): at horizon 1 the take profit and stop loss rest at the call's distances from the agent's OWN
   average entry, as the exchange shows it. After an add in profit the stop loss is at least that new average entry;
   after an add at a loss both move out with the average. With `trail` on, the stop climbs our ladder once the
@@ -40,13 +41,15 @@ call is live, sized from `risk_per_trade` on the call's `stop` (how far its trai
 it under no take profit or stop loss of its own, and closes it when the call leaves the signal. Meanwhile the
 emergency stop (guard_plan) rests on the exchange for it. A slow position that was held and is gone from the account
 (that stop filled, or it was closed on the exchange) is not opened again on the same call. No adds, no moving stop,
-no activity range, no wait. A message without `slow` says nothing of them: what is held stays, nothing opens.
+no activity range, no lowest confidence, no wait. A message without `slow` says nothing of them: what is held stays,
+nothing opens.
 A position opened by an agent before 0.16.0 at a horizon above 1 keeps the take profit and stop loss it rests under
 until one of them fills.
 
 When the agent opens (outside()): the user's `activity_min` to `activity_max` is the range of a coin's activity score
 in which a call may be opened. A call carries the activity its coin had when it opened, fixed for its id, so it is
-opened whole or not at all (one already held is kept when the range is narrowed).
+opened whole or not at all (one already held is kept when the range is narrowed). The same goes for `confidence_min`,
+the lowest confidence: the chance that a call wins, as our model measured it when it opened, fixed for its id too.
 """
 
 from __future__ import annotations
@@ -78,6 +81,8 @@ ROOM_MIN = 0.5  # a new call or an add is taken only when at least this share of
 # is not a trading rule: while the agent follows a live signal it is kept GUARD_FRAC from the price, on both sides of a
 # move, and it fills only when nobody is moving it (the agent is off, or the signal is gone or paused).
 GUARD_FRAC = 0.20  # how far from the price the stop is set
+# The settings that only say which calls are opened: a change to one never closes, cuts or drops what is held
+OPENS = ("activity_min", "activity_max", "confidence_min")
 BARE_S = 5.0  # a short-term position seen without its pair for this long (a second account read) is acted on ...
 BARE_AGAIN_S = 60.0  # ... and again this often while it stays so: the wait after a refused order
 GUARD_STEP = 0.05  # it is set again once the price is this far from where it was set
@@ -128,21 +133,25 @@ def migrate(memory) -> dict:
     return m
 
 
-def outside(cfg, activity) -> str:
-    """Empty when a call may be opened at this activity score; otherwise why not, in plain words.
+def outside(cfg, call: dict) -> str:
+    """Empty when a call may be opened at the activity score and the confidence it opened at; otherwise why not, in
+    plain words. A slow call has neither an activity nor a measured confidence: always empty.
 
     The whole range, 0 to 100, allows every activity, known or not. With a narrower range an activity the signal does
-    not carry counts as outside: opening nothing is the careful side."""
-    lo, hi = cfg["activity_min"], cfg["activity_max"]
-    if (lo, hi) == (0, 100):
+    not carry counts as outside: opening nothing is the careful side. The confidence is compared as it is shown, to two
+    decimals."""
+    if "stop" in call:
         return ""
-    if activity is None:
-        return f"activity not known, and you allow only {lo} to {hi}"
-    if activity < lo:
-        return f"activity {activity}, under your lowest of {lo}"
-    if activity > hi:
-        return f"activity {activity}, above your highest of {hi}"
-    return ""
+    lo, hi, activity = cfg["activity_min"], cfg["activity_max"], call.get("activity")
+    if (lo, hi) != (0, 100):
+        if activity is None:
+            return f"activity not known, and you allow only {lo} to {hi}"
+        if activity < lo:
+            return f"activity {activity}, under your lowest of {lo}"
+        if activity > hi:
+            return f"activity {activity}, above your highest of {hi}"
+    conf, least = round(call.get("confidence") or 0.5, 2), cfg["confidence_min"]
+    return f"confidence {conf:.2f}, under your lowest of {least:.2f}" if conf < least else ""
 
 
 def for_horizon(signal, cfg) -> dict:
@@ -217,11 +226,11 @@ def followed(signal, cfg, absent=(), held=None, opened=None) -> tuple:
     """The calls of a live signal this agent follows: ({coin: call}, notes).
 
     Per coin: not in the user's `coins` (or no market for it on this exchange): wanted at 0, and its call is ignored;
-    otherwise its call, unless it would be opened now while the activity it opened at is outside the user's range
-    (outside()). The notes say each skip in plain words.
+    otherwise its call, unless it would be opened now while the activity or the confidence it opened at is outside what
+    the user allows (outside()). The notes say each skip in plain words.
 
-    opened: {coin: id} of the calls this agent holds under their own pair. Activity decides only whether a call is
-    opened, so one already held is kept when the user narrows the range: nothing closes because of it."""
+    opened: {coin: id} of the calls this agent has taken. Activity and confidence decide only whether a call is opened,
+    so one already taken is kept when the user narrows them: nothing closes because of it."""
     calls, notes, held = {}, [], held or {}
     mine = cfg["coins"]
     for c in signal["prices"]:
@@ -235,9 +244,9 @@ def followed(signal, cfg, absent=(), held=None, opened=None) -> tuple:
             if k:
                 notes.append(f"The exchange lists no {c} market here: {name} is not traded.")
             continue
-        quiet = outside(cfg, k.get("activity")) if k and "stop" not in k and (opened or {}).get(c) != k["id"] else ""
-        if k and quiet:
-            notes.append(f"The {name} call opened at {quiet}: not followed.")
+        why = outside(cfg, k) if k and (opened or {}).get(c) != k["id"] else ""
+        if why:
+            notes.append(f"The {name} call opened at {why}: not followed.")
         elif k:
             calls[c] = k
     return calls, notes
@@ -447,7 +456,9 @@ def decide(signal, received_at, now, account, cfg, flags, memory) -> Decision:
              if abs(held.get(c, 0.0) - last.get(c, 0.0)) * px.get(c, 1.0) > (tol if c in px else 1e-9)}
     limits = {k: cfg.get(k) for k in LIMITS}
     same = m.get("rev") == rev
-    changed = same and m.get("limits") not in (None, limits)  # `fuze limits` or the MCP tool changed them
+    old = m.get("limits")
+    changed = old not in (None, limits)  # `fuze limits` or the MCP tool changed them, also while the agent was stopped
+    recut = changed and any(limits[k] != old.get(k) for k in LIMITS if k not in OPENS)  # more than which calls it opens
     opened = {c: p["id"] for c, p in prots.items() if shown.get(c) == p["id"]}  # the calls held under their pair now
     pending, reached = wait_check(signal, cfg, m, opened, px)
     entries = account.get("entries") or {}  # each held coin's average entry, as the exchange shows it
@@ -484,7 +495,12 @@ def decide(signal, received_at, now, account, cfg, flags, memory) -> Decision:
         notes.append("Your limits changed: the caps apply now, the rest to the next entry.")
     elif same and drift - fired:
         notes.append("Resync: the held position no longer matched what we last set.")
-    calls, skipped = followed(signal, cfg, account.get("absent") or (), held, opened)
+    # the calls it has taken, by the pairs resting on what is held (a memory that was lost, or not written before a stop,
+    # knows nothing of them) and by its memory: until the exchange shows a new position and its pair, only the memory
+    # knows an order was sent for it
+    has = {**{c: i for c, i in shown.items() if held.get(c)},
+           **{c: cur["id"] for c, cur in (m.get("calls") or {}).items() if last.get(c) or held.get(c)}}
+    calls, skipped = followed(signal, cfg, account.get("absent") or (), held, has)
     notes += skipped
     before = dict(m.get("calls") or {})
     mine, units, wait, avg = dict(before), {}, {}, {}  # avg: the average entry expected after this step's order
@@ -568,7 +584,7 @@ def decide(signal, received_at, now, account, cfg, flags, memory) -> Decision:
     keep = {c: min(abs(last[c]), abs(units[c] - added.get(c, 0.0))) for c in kept}
     lev = account.get("leverage")  # each market's leverage as the exchange gives it
     taken = {c: abs(units[c]) * px[c] for c in wide}  # what is held takes its part of max_x and of the margin first
-    if changed:  # you lowered a cap: what is held is cut to it, every coin in proportion
+    if recut:  # you lowered a cap: what is held is cut to it, every coin in proportion
         g, cut = fit({c: u * px[c] for c, u in keep.items()}, cfg, bal, taken, lev)
         notes += cut
         keep = {c: u * g[c] for c, u in keep.items()}
@@ -606,7 +622,7 @@ def decide(signal, received_at, now, account, cfg, flags, memory) -> Decision:
     targets = {}
     for c in COINS:
         want, h = wanted[c], held.get(c, 0.0)
-        shrink = changed and want * h >= 0 and abs(want) < abs(h)  # lowered caps: every coin shrinks, however little
+        shrink = recut and want * h >= 0 and abs(want) < abs(h)  # lowered caps: every coin shrinks, however little
         targets[c] = want if want == 0 or shrink or abs(want - h) * px.get(c, 0.0) >= tol else h
     m["wanted"] = wanted
     brackets, parts = {}, {}

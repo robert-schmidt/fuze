@@ -18,8 +18,9 @@ On each busy 5-minute candle our algorithm answers long, short or skip for that 
 
 - **Open.** A call opens when our algorithm calls a side on a coin that has no open call, at Lighter's mid price then
   (the call's price, `px`). It is not opened when another coin opened a call on the same side less than 15 minutes
-  earlier: one bet per call. Its take profit and stop loss are set from that price and fixed for its whole life: both
-  200 bps away, on every coin (until 27 December 2026: 150 and 100 bps). See [The bracket](short-term/bracket.md).
+  earlier: one bet per call. And it opens only when our model puts its chance of winning at 0.52 or more (since
+  31 December 2026), about two calls a day over the six coins. That number is the call's confidence. Its take profit and
+  stop loss are set from that price and fixed for its whole life: both 200 bps away, on every coin (until 27 December 2026: 150 and 100 bps). See [The bracket](short-term/bracket.md).
 - **Repeat.** Each later call on the same side adds 1 to the call's `repeats`, and changes neither its levels nor its
   end. A call on the other side is ignored: a call is never reversed. See [Repeats and adding](short-term/adding.md).
 - **End.** At the first of: Lighter's mid price touching its take profit or stop loss; 24 hours after it opened;
@@ -28,6 +29,8 @@ On each busy 5-minute candle our algorithm answers long, short or skip for that 
 Each call's opening and end are time-stamped in a Bitcoin block with OpenTimestamps. Its result is its own, in percent
 from its price to where it ended: it won when it ended above its price for a long, below it for a short. The public
 record and the real-money lock count these results from 12 December 2026 (see [The public record](../record/README.md)).
+The public win rate counts the calls whose chance of winning our model measured at 0.52 or more when they opened, so
+none from before 31 December 2026; older calls stay listed with their own total. The lock judges every proven call, old and new.
 
 Since 18 December 2026 the signal also carries our **slow calls**: per coin, the side our slow trend rule holds, for
 days to weeks, ended by the trend turning or by a 15% trailing stop. An agent follows them at horizon 10, instead of
@@ -40,7 +43,7 @@ FUZE. They have no page or figures of their own anywhere else: what you see of t
 shows, plus their balance in practice dollars, which no other agent reports.
 They run on the server that signs the signal, so each message reaches them a few milliseconds sooner than it reaches you.
 
-- **[FUZE standard](https://fuze.trade/fellowship/db43d9fdd2eb5c41)** trades what these docs call *our own account*. It runs the agent, version 0.22.0, with
+- **[FUZE standard](https://fuze.trade/fellowship/db43d9fdd2eb5c41)** trades what these docs call *our own account*. It runs the agent, version 0.23.0, with
   exactly the standard settings below: $1,000 simulated from 12 December 2026, at the signal's prices.
 - **FUZE test 1 to 10** (since 25 December 2026) run the same agent with something set differently: a lower or a higher
   risk, fewer coins, no adds, no moving stop, only busy or only quiet markets, a wait for a better price, the slow calls.
@@ -48,6 +51,8 @@ They run on the server that signs the signal, so each message reaches them a few
 - **FUZE test 11: calls only** (since 29 December 2026) opens each short-term call once and holds it to the call's take
   profit, stop loss or end: no adds, no moving stop. It risks 1% a trade, so each position is half its balance, which is 10% margin at 5x, and it
   holds at most five times its balance. To set yours the same way: `fuze limits --risk-per-trade 1 --max-adds 0 --trail off --max-x 5`.
+- **FUZE test 12: surer calls only** (since 31 December 2026) opens a short-term call only at a confidence of 0.53 or more, about one a day.
+  To set yours the same way: `fuze limits --confidence-min 0.53`.
 - **The short-term calls they follow changed on 27 December 2026**: take profit and stop loss 2% away, before 1.5% and
   1%. No balance was reset, so each result spans both rules (test 10 follows the slow calls, which did not change).
 - **Their risk per trade went up on 29 December 2026**: 2% for FUZE standard and tests 3 to 10 (1% before), and 10%
@@ -68,6 +73,7 @@ The standard settings, which FUZE standard runs:
 | Exposure cap | 3 times the balance |
 | Daily loss stop | 10% of the balance in a UTC day |
 | Horizon | 1, the scalper: our short-term calls |
+| Lowest confidence | 0.50: every call |
 | Coins | all six |
 
 How it sizes each entry, when it adds, where it rests its own take profit and stop loss and how its moving stop climbs
@@ -77,9 +83,9 @@ adds by its add rule, moves its own stop, and closes when a call ends.
 
 ## A picture with numbers
 
-Our algorithm calls a short on Bitcoin at 60,000, confidence 0.50: take profit 58,800, stop loss 61,200. Our account,
-with $1,000 and the standard settings, opens one entry of $1,000 short (2% of $1,000 over the 2% stop distance, times
-1 for confidence 0.50): a full stop loss would cost it $20. If our algorithm makes the call again while that short is
+Our algorithm calls a short on Bitcoin at 60,000, confidence 0.52: take profit 58,800, stop loss 61,200. Our account,
+with $1,000 and the standard settings, opens one entry of $1,200 short (2% of $1,000 over the 2% stop distance, times
+1.2 for confidence 0.52): a full stop loss would cost it $24. If our algorithm makes the call again while that short is
 at a loss, it adds one more entry (never in profit); its own take profit and stop loss are then measured
 from its new average entry, while the call's stay where they are. When the call ends, it closes what it still holds. The signal carries
 the call, never the $1,000. A follower at another balance or risk holds the same call at its own size.

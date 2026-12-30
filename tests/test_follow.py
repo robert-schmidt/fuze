@@ -1,3 +1,5 @@
+import json
+
 import pytest
 
 from conftest import call, payload
@@ -6,7 +8,8 @@ from fuze.protocol import clean
 
 CFG = {"risk_per_trade": 1.0, "max_adds": 4, "max_position_usd": None, "max_x": 3.0, "max_balance_usd": None,
        "daily_loss_frac": 0.1, "stale_flat_min": None, "coins": ["BTC", "ETH", "HYPE", "LIT", "SOL", "ZEC"],
-       "activity_min": 0, "activity_max": 100, "horizon": 1, "add_at_loss": True, "add_from_bps": 50.0, "trail": True}
+       "activity_min": 0, "activity_max": 100, "confidence_min": 0.5, "horizon": 1, "add_at_loss": True,
+       "add_from_bps": 50.0, "trail": True}
 ZERO = {"BTC": 0.0, "ETH": 0.0, "HYPE": 0.0, "LIT": 0.0, "SOL": 0.0, "ZEC": 0.0}
 DAY = 86400.0 * 20000  # a UTC midnight
 PX = {"BTC": 60000.0, "ETH": 2000.0}
@@ -466,6 +469,22 @@ def test_lowered_caps_cut_the_held_position_on_the_same_revision():
     assert not d3.act  # once cut, nothing more to do
 
 
+def test_caps_lowered_while_the_agent_was_stopped_cut_what_is_held_too():
+    """The signal has moved on to a new revision when the agent starts again: the lowered cap still applies at once.
+    A new revision alone cuts nothing, also when the price has carried what is held over the cap."""
+    d = run(sig())
+    held = dict(d.targets)
+    d2 = run(sig(seq=2, rev=2), now=DAY + 1015.0, pos=held, brackets={"BTC": 7}, memory=placed(d),
+             cfg={"max_position_usd": 1000.0})
+    assert d2.act and "limits changed: the caps apply now" in d2.reason
+    assert usd(d2, "BTC", 60000) == pytest.approx(-1000) and d2.brackets["BTC"]["units"] * 60000 == pytest.approx(-1000)
+    tight = {"max_position_usd": 2150.0}
+    d = run(sig(), cfg=tight)  # -$2,143: under the cap now, over it once the price is up
+    d3 = run(sig(seq=2, rev=2, prices={"BTC": 60300.0, "ETH": 2000.0}), pos=dict(d.targets), brackets={"BTC": 7},
+             memory=placed(d), cfg=tight)
+    assert abs(d.targets["BTC"]) * 60300 > 2150 and d3.targets["BTC"] == pytest.approx(d.targets["BTC"])
+
+
 def test_lowered_caps_shrink_a_coin_even_by_less_than_the_dead_band():
     d = run(sig())  # BTC -$2,143
     d2 = run(sig(seq=2), pos=dict(d.targets), brackets={"BTC": 7}, memory=placed(d), cfg={"max_position_usd": 2130.0})
@@ -686,6 +705,77 @@ def test_outside_the_range_a_held_call_is_kept_whatever_it_opened_at():
     d = run(busy(10, 10, 5), pos=pos, memory=m, **kw)  # ... not the held call either, whatever it opened at
     assert d.targets == {**ZERO, **pos} and set(d.brackets) == {"BTC"} and "not followed" not in d.reason
     assert d.memory["waiting"] == {}
+
+
+# --- the lowest confidence ------------------------------------------------------------------------------------------
+
+@pytest.mark.parametrize("conf,least,opens", [
+    (0.5, 0.5, True), (0.52, 0.5, True), (0.54, 0.54, True), (0.53, 0.54, False), (0.52, 0.55, False), (0.6, 0.55, True),
+    (0.5399999999, 0.54, True), (0.5449, 0.55, False), (0.5451, 0.55, True)])  # compared as shown, to two decimals
+def test_a_call_is_opened_from_the_lowest_confidence_up(conf, least, opens):
+    d = run(sig(call=call(confidence=conf)), cfg={"confidence_min": least})
+    assert set(d.brackets) == ({"BTC"} if opens else set()) and bool(d.targets["BTC"]) == opens
+    said = f"The Bitcoin call opened at confidence {conf:.2f}, under your lowest of {least:.2f}: not followed."
+    assert (said in d.reason) == (not opens) and d.memory["waiting"] == {}
+    if opens:  # its size is the confidence's, as before
+        assert d.targets["BTC"] == pytest.approx(-entry(conf))
+
+
+def test_a_held_call_is_kept_and_added_to_when_the_lowest_confidence_is_raised():
+    d = run(sig(), cfg=WIDE)
+    pos, high = dict(d.targets), {**WIDE, "confidence_min": 0.6}  # the call carries 0.55
+    d2 = run(sig(seq=2), pos=pos, brackets={"BTC": 7}, memory=placed(d), cfg=high, entries=AT)
+    assert d2.act and d2.targets == pos and d2.brackets["BTC"]["units"] == pos["BTC"] and "not followed" not in d2.reason
+    again = sig(seq=3, rev=2, call=call(repeats=2), prices=LOSS)  # made again, the position at a loss: it adds
+    d3 = run(again, pos=pos, brackets={"BTC": 7}, memory=placed(d2), cfg=high, entries=AT)
+    assert d3.targets["BTC"] == pytest.approx(-U - entry(px=60300.0)) and d3.memory["calls"]["BTC"]["adds"] == 1
+    new = sig(seq=4, rev=3, call=call(id=8))  # the call it holds ended: closed as ever, and the next one is not opened
+    d4 = run(new, pos=pos, brackets={"BTC": 7}, memory=placed(d2), cfg=high, entries=AT)
+    assert d4.targets["BTC"] == 0.0 and "opened at confidence 0.55, under your lowest of 0.60: not followed." in d4.reason
+
+
+@pytest.mark.parametrize("change", [{"confidence_min": 0.6}, {"activity_min": 30}])
+def test_a_call_just_taken_is_kept_before_the_exchange_shows_its_position_or_its_pair(change):
+    """The order is sent, the setting raised, and the exchange shows no position yet, or the position without its pair:
+    only the memory knows the call was taken."""
+    d = run(sig())
+    assert d.memory["set"]["BTC"] and "prots" in d.memory and not d.memory["prots"]
+    for s in (sig(seq=2), sig(seq=2, rev=2)):  # on the same revision, and on the next one
+        for pos in ({}, dict(d.targets)):
+            d2 = run(s, pos=pos, memory=json.loads(json.dumps(d.memory)), cfg=change)
+            assert "not followed" not in d2.reason
+            if d2.act:
+                assert d2.targets["BTC"] == pytest.approx(-U) and d2.brackets["BTC"]["id"] == 7
+            assert d2.memory["calls"]["BTC"]["id"] == 7
+
+
+@pytest.mark.parametrize("change", [{"confidence_min": 0.6}, {"activity_min": 30}])
+def test_a_held_call_is_kept_when_the_memory_of_it_is_gone(change):
+    """The agent was stopped before it wrote its memory (or the memory was dropped with a change of mode), and the setting
+    raised before it started again: the pair resting on the position says which call it is."""
+    pos = dict(run(sig()).targets)
+    d = run(sig(seq=2), pos=pos, brackets={"BTC": 7}, cfg=change, entries=AT)
+    assert d.targets == pos and d.brackets["BTC"]["id"] == 7 and "not followed" not in d.reason
+    assert not run(sig(seq=2), brackets={"BTC": 7}, cfg=change).targets["BTC"]  # nothing held: it is not opened
+
+
+def test_a_call_no_order_was_sent_for_is_not_a_held_one():
+    d = run(sig(), cfg={"max_position_usd": 12.0})  # under the smallest change: nothing is opened
+    assert d.targets["BTC"] == 0.0 and d.memory["calls"]["BTC"]["id"] == 7
+    d2 = run(sig(seq=2), memory=d.memory, cfg={"confidence_min": 0.6})
+    assert d2.targets["BTC"] == 0.0 and "under your lowest of 0.60: not followed." in d2.reason
+
+
+@pytest.mark.parametrize("change", [{"confidence_min": 0.6}, {"activity_min": 30}])
+def test_a_setting_that_only_says_which_calls_are_opened_never_cuts_what_is_held(change):
+    """The price moved: what is held is a little over the exposure cap now. Only a lowered cap cuts it."""
+    cap = {"max_x": 2.0}
+    d = run(sig(), cfg=cap)
+    pos, up = dict(d.targets), sig(seq=2, prices={"BTC": 60300.0, "ETH": 2000.0})
+    assert abs(pos["BTC"]) * 60300 > 2000
+    kw = {"pos": pos, "brackets": {"BTC": 7}, "memory": placed(d), "entries": AT}
+    assert run(up, cfg={**cap, **change}, **kw).targets == pos
+    assert abs(run(up, cfg={**cap, "max_x": 1.9}, **kw).targets["BTC"]) * 60300 == pytest.approx(1900)
 
 
 def test_scalp_wait_opens_the_short_only_after_the_bounce():

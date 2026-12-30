@@ -204,9 +204,9 @@ def _verdict(k: dict, cfg: dict, state: str, fresh: bool, held: dict, mine: dict
     if passed.get(c) == cid:
         return {"do": "skipped", "why": "does not open it: less than half of its entry fit under your caps beside "
                                         "what you held when it was called."}
-    quiet = "" if slow else outside(cfg, k["activity"])  # a slow call has no activity range
-    if quiet:
-        return {"do": "skipped", "why": f"does not open it: it opened at {quiet}."}
+    out = outside(cfg, k) if cur.get("id") != cid else ""  # one it has taken is kept, also before its position shows
+    if out:
+        return {"do": "skipped", "why": f"does not open it: it opened at {out}."}
     off = {"never": "it is not running", "stopped": "it is not running", "paused": "PAUSE is on",
            "flatten": "FLATTEN is on", "daily_stop": "your daily loss stop has closed everything for today"}.get(state)
     if off:
@@ -435,7 +435,8 @@ def snapshot(now: float | None = None, peeker: Peeker | None = None) -> dict:
         "limits": {"balance": sizing_bal, "counted": counted(cfg, sizing_bal), "risk_per_trade": cfg["risk_per_trade"],
                    "max_adds": cfg["max_adds"], "add_at_loss": cfg["add_at_loss"], "add_from_bps": cfg["add_from_bps"],
                    "trail": cfg["trail"], "coins": list(cfg["coins"]), "activity_min": cfg["activity_min"],
-                   "activity_max": cfg["activity_max"], "horizon": cfg["horizon"],
+                   "activity_max": cfg["activity_max"], "confidence_min": cfg["confidence_min"],
+                   "horizon": cfg["horizon"],
                    "max_x": cfg["max_x"], "exposure_usd": cfg["max_x"] * counted(cfg, sizing_bal),
                    "max_position_usd": cfg["max_position_usd"], "max_balance_usd": cfg["max_balance_usd"],
                    "stale_flat_min": cfg["stale_flat_min"], "scalp_wait": cfg["scalp_wait"],

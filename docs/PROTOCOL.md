@@ -4,7 +4,7 @@ This page is the authoritative specification of the signal. For the same thing i
 [The signal](signal/README.md); to check a message yourself, see [Verifying a message yourself](signal/verify.md).
 
 FUZE publishes **signed trading calls** made by our algorithm: per coin, long or short, a confidence
-(0.5 on every call since 18 December 2026), the price the call opened at, the take profit and stop loss it set then, how many times our algorithm has
+(the chance that the call wins, as our model measured it when the call opened), the price the call opened at, the take profit and stop loss it set then, how many times our algorithm has
 made the call, and each coin's price. Since 18 December 2026 it also carries our **slow calls**: per coin, the side our
 slow trend rule holds, for days to weeks (see [Slow calls](#slow-calls)). The signal carries **nothing of any
 account**: no size, no amount, no multiple of a balance, no leverage, no entry of ours. Each agent decides everything
@@ -60,13 +60,13 @@ calls:
 {"v": 5, "seq": 812, "rev": 57, "ts": 1795860000.123, "expires": 1795860060.123, "source": "paper", "state": "live",
  "prices": {"BTC": 90850.0, "ETH": 3010.5, "HYPE": 34.12, "LIT": 2.59, "SOL": 59.01, "ZEC": 819.31},
  "activity": {"BTC": 58, "ETH": 41, "HYPE": 23, "LIT": 9, "SOL": 64, "ZEC": 37},
- "calls": [{"coin": "BTC", "id": 4411, "side": "short", "confidence": 0.5, "px": 90950.0,
+ "calls": [{"coin": "BTC", "id": 4411, "side": "short", "confidence": 0.54, "px": 90950.0,
             "tp": 89131.0, "sl": 92769.0, "repeats": 2, "opened": 1795859100, "activity": 71, "speed": 88},
-           {"coin": "LIT", "id": 4412, "side": "long", "confidence": 0.5, "px": 2.59,
+           {"coin": "LIT", "id": 4412, "side": "long", "confidence": 0.52, "px": 2.59,
             "tp": 2.6418, "sl": 2.5382, "repeats": 1, "opened": 1795859700, "activity": 9, "speed": 14}],
  "slow": [{"coin": "SOL", "id": 1795420800, "side": "short", "confidence": 0.5, "px": 61.4, "stop": 0.15,
            "opened": 1795420800}],
- "why": "Our algorithm calls a short on Bitcoin (call 4411, confidence 0.50, made twice): take profit 89,131, stop loss 92,769; a long on LIT (call 4412, confidence 0.50, made once): take profit 2.642, stop loss 2.538. Our slow calls: short on Solana."}
+ "why": "Our algorithm calls a short on Bitcoin (call 4411, confidence 0.54, made twice): take profit 89,131, stop loss 92,769; a long on LIT (call 4412, confidence 0.52, made once): take profit 2.642, stop loss 2.538. Our slow calls: short on Solana."}
 ```
 
 | Field | Meaning |
@@ -83,7 +83,7 @@ calls:
 | `calls[i].coin` | the coin's symbol, one that has a price in `prices` |
 | `calls[i].id` | a whole number, new for every call. The same `id` with a higher `repeats` is the same call made again |
 | `calls[i].side` | `long` or `short` |
-| `calls[i].confidence` | from 0.5 to 1: a number that sets the size of an entry. Since 18 December 2026 every call carries 0.5. It is not a probability of winning |
+| `calls[i].confidence` | from 0.5 to 1: the chance that the call wins (ends in its own direction), as our model measured it when the call opened. Fixed for its `id`. A short-term call is made only at 0.52 or more; 0.5 means not measured (calls opened before 31 December 2026). It sets the size of an entry |
 | `calls[i].px` | the price when the call opened. Fixed for its `id` |
 | `calls[i].tp`, `calls[i].sl` | the take profit and stop loss the call set when it opened, as prices measured from `px`. Fixed for its `id`: they never move. An agent rests its own at the same distances from its own average entry |
 | `calls[i].repeats` | how many times our algorithm has made the call: 1 when it opens, one more each time it makes the same call again while it is open |
@@ -94,14 +94,16 @@ calls:
 | `slow[i].coin` | the coin's symbol, one that has a price in `prices` |
 | `slow[i].id` | a whole number, new for every slow call of a coin |
 | `slow[i].side` | `long` or `short` |
-| `slow[i].confidence` | from 0.5 to 1; every slow call carries 0.5. It is not a probability of winning |
+| `slow[i].confidence` | from 0.5 to 1; slow calls are not measured and every one carries 0.5 |
 | `slow[i].px` | the price when the slow call opened. Fixed for its `id` |
 | `slow[i].stop` | from 0.01 to 0.5: how far its trailing stop follows behind the best price since it opened, as a share of that price (0.15 is 15%). An agent sizes its entry on it |
 | `slow[i].opened` | unix seconds, when the slow call opened |
 | `why` | the same thing in plain words |
 
 A call opens when our algorithm calls a side on a coin that has no open call, at Lighter's mid price then (`px`). It is
-not opened when another coin opened a call on the same side less than 15 minutes earlier: one bet per call. Its
+not opened when another coin opened a call on the same side less than 15 minutes earlier: one bet per call. Since
+31 December 2026 it opens only when our model puts its chance of winning at 0.52 or more; the model learned that chance
+from six years of our algorithm's calls. The number is the call's `confidence` and part of its time-stamped opening. Its
 take profit and stop loss are set from `px` and fixed for its whole life: both 200 bps from `px` (until 27 December
 2026: take profit 150 bps, stop loss 100 bps, and 80 bps for a burst, a call against the slow trend). Each later call on the same side adds 1 to `repeats` and changes neither its levels nor its end. A call on
 the other side is ignored: a call is never reversed. A call ends at the first of:
@@ -185,8 +187,7 @@ coin's futures market.
 - The server leaves the field out when it does not know the value: a coin with under three days of hourly history, a
   coin whose last measurement is more than 15 minutes old, or a call that opened before the score existed.
 
-**The activity score says how busy a market is. It does not say how likely a trade is to win; nothing we measured
-does.** Nothing we measured says that trading in busy hours or in quiet hours does better. Choosing when the agent
+**The activity score says how busy a market is. It does not say how likely a trade is to win.** Nothing we measured says that trading in busy hours or in quiet hours does better. Choosing when the agent
 opens is the user's choice.
 
 ## What the speed score means
@@ -206,12 +207,12 @@ fast market, gets no moving stop. Like activity, it does not say how likely a tr
 
 ## How an agent uses it
 
-This is how agent 0.22.0 uses it. Everything about the follower's money is decided in the agent, from its own settings:
+This is how agent 0.23.0 uses it. Everything about the follower's money is decided in the agent, from its own settings:
 `risk_per_trade` (0.1 to 10, in percent of its balance, standard 2), `max_adds` (0 to 10, standard 3, so at most 4 entries), the add rule
 (`add_at_loss`, standard on, and `add_from_bps`, 0 to 1,000, standard 1,000: never in profit), the moving stop (`trail`, standard on),
 `horizon` (1, the scalper, follows `calls`; 10, slow, follows `slow`; standard 1; a 2 to 9 saved by an earlier agent
 counts as 10), `coins` (among BTC, ETH, HYPE, LIT, SOL, ZEC, standard all six), the
-activity allowed (`activity_min` and `activity_max`, 0 to 100, standard 0 and 100) and its caps. The standard settings
+activity allowed (`activity_min` and `activity_max`, 0 to 100, standard 0 and 100), the lowest confidence (`confidence_min`, 0.50 to 1, standard 0.50) and its caps. The standard settings
 are the rules our own account runs.
 
 At horizon 1, for each coin:
@@ -219,7 +220,7 @@ At horizon 1, for each coin:
 - **not known to the agent:** ignored, as above; the agent wants 0 of it and never opens it.
 - **not in `coins`:** the agent wants 0 of it: it never opens it, closes what it holds of it, and ignores its call.
 - **a call the agent does not hold:** opened with one entry, when its activity is inside the activity allowed (with the
-  standard range, always), the price is still between its `tp` and `sl`, and its `sl` is at most 2.5% from its `px` (1.5% before agent 0.21.0).
+  standard range, always), its `confidence`, to two decimals, is at or over `confidence_min`, the price is still between its `tp` and `sl`, and its `sl` is at most 2.5% from its `px` (1.5% before agent 0.21.0).
   A call that already closed at the agent's own take profit or stop loss is never opened again. An agent that first
   sees a call made several times opens one entry.
 - **the call it holds, with a higher `repeats`:** our algorithm made it again. The agent adds one entry
@@ -234,7 +235,8 @@ At horizon 1, for each coin:
 One entry is sized `risk_per_trade/100 × balance ÷ max(0.005, stop distance) × confidence factor`, where the stop
 distance is the call's own, `|sl / px − 1|` (for a slow call, its `stop`), and the confidence factor rises in a
 straight line from 1 at confidence 0.50 to 2 at 0.60 and above. So a full stop loss on one entry costs
-`risk_per_trade` percent of the balance at confidence 0.50, the confidence every call carries since 18 December 2026.
+`risk_per_trade` percent of the balance at confidence 0.50, 1.2 times that at 0.52 (2.4% of the balance with a risk
+per trade of 2%), and twice at 0.60 or more.
 A position is the sum of its entries, each fixed when taken. Then the agent's caps: cap per position, the highest
 leverage Lighter allows on each coin's market (from Lighter's market list; on 25 December 2026 BTC and ETH 50, HYPE 20,
 LIT 5, SOL 25, ZEC 20), the exposure cap `max_x` across coins, the margin of all positions together (each one's value over
@@ -265,7 +267,7 @@ from the agent's entry. It rests under no take profit or stop loss of its own; t
 the price, rests on the exchange for it. The agent closes the position when the slow call leaves `slow`, and turns it
 when a slow call on the other side replaces it. A slow position the agent held that is gone from the account (the
 emergency stop filled, or it was closed on the exchange) is not opened again on the same call. It never adds and has
-no moving stop; the activity allowed and the short-term wait do not apply. A live message without `slow` says nothing
+no moving stop; the activity allowed, the lowest confidence and the short-term wait do not apply. A live message without `slow` says nothing
 about the slow calls: the agent holds what it has and opens nothing. Changing the horizon closes, at the signal's next
 revision, what the agent holds on the other kind of call. A position an agent before 0.16.0 opened at a horizon above 1
 keeps the take profit and stop loss it rests under until one of them fills; only then does the agent follow the call

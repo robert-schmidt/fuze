@@ -6,7 +6,7 @@ with `fuze limits`.
 ## The idea
 
 The signal carries no size. It gives, per coin, our algorithm's call if there is one: long or short, its
-confidence (from 0.50 to 1; every call carries 0.50 since 18 December 2026), the price it opened at and where its
+confidence (from 0.50 to 1: the chance that it wins, as our model measured it when the call opened), the price it opened at and where its
 take profit and stop loss are from that price. A slow call, which your agent follows at horizon 10, gives instead how
 far its trailing stop follows the price. Your agent decides how much to put on it from your own settings, so an agent
 on $200 and an agent on $200,000 follow the same calls, each at its own size. [FUZE standard](https://fuze.trade/fellowship/db43d9fdd2eb5c41), an
@@ -24,9 +24,10 @@ entry value = risk_per_trade% × your balance ÷ distance to the stop loss × co
   stop loss rests at that distance from its own entry, so one entry risks your risk per trade at its stop. A stop 2%
   away gives an entry worth 50 times your risk. It is never counted as less than 0.5%, so a stop that rests very close
   never makes a huge entry; the caps below bound the rest.
-- **Confidence factor:** 1 at confidence 0.50, rising in a straight line to 2 at 0.60 and above. Every call our
-  algorithm publishes carries 0.50 since 18 December 2026 (it was 0.55, which sized every entry at 1.5 times your risk
-  per trade): nothing in our tests ranks one call above another, so an entry now risks exactly your risk per trade.
+- **Confidence factor:** 1 at confidence 0.50, rising in a straight line to 2 at 0.60 and above. Our algorithm
+  makes a short-term call only at 0.52 or more, and most carry 0.52 to 0.56, so an entry risks more than your risk per
+  trade: with 2%, an entry at 0.52 loses 2.4% of your balance at its stop loss, at 0.54 2.8%. Slow calls are not
+  measured and carry 0.50.
 - **At horizon 10, a slow call:** the distance counted is the call's `stop`, how far its trailing stop follows the
   price (15%). The position rests under no stop loss of its own; it loses about your risk per trade if the call ends
   15% from your entry. See [Limits: Horizon](limits.md#horizon).
@@ -45,19 +46,19 @@ Risk per trade 2%, horizon 1 unless said, the standard caps (exposure cap 3 time
 
 | Call | Entry | If its stop loss fills |
 |---|---|---|
-| Bitcoin short, confidence 0.50, stop loss 2% away (our calls since 27 December 2026) | $1,000 of Bitcoin | loses $20, 2% of the balance |
-| Bitcoin short, confidence 0.50, stop loss 1% away | $2,000 | loses $20, 2% |
-| Bitcoin short, confidence 0.50, stop loss 0.5% away | $3,000: it asks $4,000 and the exposure cap allows 3 times the balance | loses $15, 1.5% |
+| Bitcoin short, confidence 0.52, stop loss 2% away (our calls) | $1,200 of Bitcoin | loses $24, 2.4% of the balance |
+| Bitcoin short, confidence 0.52, stop loss 1% away | $2,400 | loses $24, 2.4% |
+| Bitcoin short, confidence 0.52, stop loss 0.5% away | $3,000: it asks $4,800 and the exposure cap allows 3 times the balance | loses $15, 1.5% |
 | Bitcoin short, confidence 0.60 or more, stop loss 2% away | $2,000 | loses $40, 4% |
 | A slow Bitcoin short at horizon 10, confidence 0.50, its trailing stop 15% | $133.33, under no stop loss of its own | loses $20, 2%, if the call ends 15% from your entry |
-| Bitcoin and Ether held at $1,000 each; a LIT long, stop loss 1.6% away, asks $1,250 | $1,000, the room left under the exposure cap of $3,000; what is held is not cut | loses $16, 1.6% |
-| Then a Solana call asks $1,000 | nothing: no room is left, under half of what it would get with nothing held, and it is not opened later | |
-| A Bitcoin and an Ether call, confidence 0.50, stop loss 1% away, arrive in the same step with nothing held | $2,000 each asks $4,000; they share the $3,000 in proportion: $1,500 each | each loses $15, three quarters of what it would uncut |
+| Bitcoin and Ether held at $1,000 each; a LIT long, stop loss 1.6% away, asks $1,500 | $1,000, the room left under the exposure cap of $3,000; what is held is not cut | loses $16, 1.6% |
+| Then a Solana call asks $1,200 | nothing: no room is left, under half of what it would get with nothing held, and it is not opened later | |
+| A Bitcoin and an Ether call, confidence 0.52, stop loss 1% away, arrive in the same step with nothing held | $2,400 each asks $4,800; they share the $3,000 in proportion: $1,500 each | each loses $15, five eighths of what it would uncut |
 
 At 1% risk per trade every entry asks half these sizes; at 10%, five times, and the caps then decide most of them.
 
-With our calls' stop loss 2% away, an entry at the standard 2% is as large as your balance, so the standard exposure cap
-of 3 holds three full entries: when more coins have a call, or a call is made again, those that find less than half of
+With our calls' stop loss 2% away, an entry at the standard 2% and a confidence of 0.52 is 1.2 times your balance (1.4 times at
+0.54), so the standard exposure cap of 3 holds about two entries: when more coins have a call, or a call is made again, those that find less than half of
 their room are not taken. Raising `max_x` makes room for them and lets everything lose more at once.
 
 ## Adds

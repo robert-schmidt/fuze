@@ -98,6 +98,9 @@ ran:
 - Of about 70 exit variants tested before on 70,000 busy candles, none beat a fixed bracket; stops and targets at chart
   levels did not either. See [What the tests found](../../research/findings.md).
 
+These runs took every call. Since 31 December 2026 a call is made only when its chance of winning is 0.52 or more
+(see [The chance of winning](algorithm.md#the-chance-of-winning)).
+
 An entry loses the same at a stop 2% away as at one 1% away: the agent sizes it on that distance, so it is half as large.
 An agent does not open a call whose stop loss is more than 2.5% from its price; before agent 0.21.0 the limit was 1.5%,
 so an older agent opens none of the calls made since the change.

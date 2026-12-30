@@ -4,6 +4,56 @@ What changed in each version of the FUZE agent. Every new version asks for a new
 before mainnet unlocks on a computer again; the entries say whether it changes how orders are sent. A change to our calls
 themselves is listed too, by its date: it reaches every agent through the signal.
 
+## Our calls (31 December 2026)
+
+**Each short-term call now carries a measured confidence, and our algorithm makes a call only when it is 0.52 or
+more.** The confidence is the chance that the call wins, as our model measures it when the call opens, learned from six
+years of our algorithm's calls. A call wins when it ends in its own direction: with take profit and stop loss both 2%
+away that is close to a coin flip, so most calls carry 0.52 to 0.56 and 0.60 almost never appears. Before, every call
+carried 0.50, which said nothing.
+
+- **Far fewer calls:** about two a day over the six coins, where there were about fifteen to twenty.
+- **Entries are larger.** Your agent already sizes an entry by confidence, so with no change on your side an entry at
+  0.52 is 1.2 times what it was at 0.50: with a risk per trade of 2% it loses 2.4% of the balance at its stop loss, and
+  at 0.54 it loses 2.8%. To risk less on each entry, lower your risk per trade with
+  `fuze limits --risk-per-trade`.
+- **No update is needed to follow them:** the signal's format did not change. Agent 0.23.0 adds a lowest confidence of
+  your own.
+- **The public win rate counts the calls that our model measured at 0.52 or more when they opened.** Older calls were
+  not measured, whatever confidence they carried: they stay listed with their own total and are not counted in it. The
+  real-money lock still judges every proven call, old and new: unchanged.
+- A call's confidence is fixed for its `id` and is part of its time-stamped opening. Slow calls are not measured and
+  keep 0.50.
+- **What the history says:** in a test on history since 2022, on five of our coins, calls at 0.52 or more won 52.0%
+  and all calls 50.2%, and the standard agent's deepest fall was 32% instead of 95%. A test on history is no promise.
+  Over any 100 calls the share won can be anywhere from about 45% to 59%.
+
+## 0.23.0 (31 December 2026)
+
+**New setting: the lowest confidence at which the agent opens a call** (`confidence_min`, `--confidence-min`), from
+0.50 to 1 with at most two decimals. The standard, 0.50, follows every call.
+
+- **Nothing changes when you update:** a saved config without the setting gets 0.50.
+- **It decides only whether a short-term call is opened.** A position or a call the agent holds is never closed, cut or
+  dropped because of it, and adds to a held call go on as before. Slow calls are not measured and are always followed.
+- **A higher setting means far fewer calls, not more wins:** in our test on history calls at 0.53 to 0.55 and more won
+  about as often as those at 0.52 and more. Entries are larger, because size follows confidence: with a risk per trade
+  of 2% an entry at 0.54 risks 2.8%.
+- **Lowering it counts as raising risk** (it asks you to type `RAISE`, or takes `--confirm RAISE`). Raising it applies
+  at once, also through the MCP tool `lower_limits`.
+- It is asked by `fuze init`, shown by `fuze limits`, `fuze status`, the local page and the MCP `status` tool, and is
+  part of the settings your agent reports.
+- The worked example in `fuze init`, `fuze limits` and the status tool is now a call at confidence 0.52, or at your
+  lowest confidence if that is higher: with $1,000 at 2% it opens $1,200 and loses $24 at its stop loss.
+- Narrowing the activity allowed no longer drops a call that was just ordered and not yet shown by the exchange, or a
+  call held under its take profit and stop loss that the agent has no memory of after a start, and no longer cuts what
+  you hold to your caps on its own. The same holds for the new setting.
+- **Fixed: a cap lowered while the agent was stopped** (largest position, exposure or counted balance), or in the moment a
+  new message arrived, was not applied to what the agent held. It now cuts it at the first step, as it does while the
+  agent runs.
+- Once 0.23.0 has saved your settings with the new one in them, an older agent does not load that file.
+- Nothing about how orders are sent changed.
+
 ## 0.22.0 (29 December 2026)
 
 **The standard risk per trade is 2% of the balance, 1% before.** The range stays 0.1% to 10%.

@@ -1,6 +1,6 @@
 # Command reference
 
-This page lists every `fuze` command with its options, as printed by `fuze --help` in version 0.22.0. Commands marked
+This page lists every `fuze` command with its options, as printed by `fuze --help` in version 0.23.0. Commands marked
 "terminal only" refuse to run when input is not a terminal.
 
 | Command | What it does | Terminal only |
@@ -32,14 +32,15 @@ fuze init [--risk-per-trade RISK_PER_TRADE] [--max-adds MAX_ADDS]
           [--max-position-usd MAX_POSITION_USD] [--max-x MAX_X]
           [--max-balance-usd MAX_BALANCE_USD] [--daily-loss DAILY_LOSS]
           [--coins COINS] [--activity-min ACTIVITY_MIN]
-          [--activity-max ACTIVITY_MAX] [--horizon HORIZON]
+          [--activity-max ACTIVITY_MAX]
+          [--confidence-min CONFIDENCE_MIN] [--horizon HORIZON]
           [--scalp-wait SCALP_WAIT] [--yes] [--confirm RAISE] [--force]
           [--mode {simulation,testnet,mainnet}]
 ```
 
 | Option | Meaning |
 |---|---|
-| `--risk-per-trade` | 0.1 to 10 percent, standard 2: what one entry loses if its stop loss fills, at confidence 0.50 (twice that at 0.60 or more); the agent sizes each entry from it (see [Sizing](sizing.md)) |
+| `--risk-per-trade` | 0.1 to 10 percent, standard 2: what one entry loses if its stop loss fills, at confidence 0.50 (1.2 times that at 0.52, twice at 0.60 or more); the agent sizes each entry from it (see [Sizing](sizing.md)) |
 | `--max-adds` | 0 to 10, standard 3 (at most 4 entries): when our algorithm makes a call again, the agent may add one entry, by the add rule below, up to this many (horizon 1 only); 0 never adds |
 | `--add-at-loss` | on or off, standard on: an add may go into a position below its own average entry |
 | `--add-from-bps` | 0 to 1,000, standard 1,000 (never in profit): an add goes into a position in profit only from this many bps from its own average entry; nothing in between |
@@ -51,6 +52,7 @@ fuze init [--risk-per-trade RISK_PER_TRADE] [--max-adds MAX_ADDS]
 | `--coins` | The coins to follow, among BTC, ETH, HYPE, LIT, SOL, ZEC: `BTC,ETH`, or `all` (standard) |
 | `--activity-min` | 0 to 100, standard 0: the agent opens a call only when its coin's activity score was at or above this when we opened it (see [Limits](limits.md#activity-allowed)) |
 | `--activity-max` | 0 to 100, standard 100: ... and at or under this; not under `--activity-min` |
+| `--confidence-min` | 0.50 to 1, at most two decimals, standard 0.50 (every call): the agent opens a short-term call only when its confidence is this or more (see [Limits](limits.md#lowest-confidence)) |
 | `--scalp-wait` | 0 to 10 percent, standard 0: open a call only once the price has moved this far against it from the call's price (see [Limits](limits.md#the-short-term-wait)) |
 | `--horizon` | 1 or 10, standard 1: 1 is the scalper, following our short-term calls (each held at its distances from your own average entry, added to by your add rule, turned and closed with the call); 10 is slow, following our slow calls instead (one entry each, sized on the call's trailing stop, under the emergency stop alone, closed when the call ends). 2 to 9 count as 10 (see [Limits](limits.md#horizon)) |
 | `--yes` | Ask no questions; use the flags and the safe defaults |
@@ -61,8 +63,9 @@ fuze init [--risk-per-trade RISK_PER_TRADE] [--max-adds MAX_ADDS]
 At a terminal it first asks "Scalper or slow? Horizon 1 or 10." with what 1 and 10 mean (Enter keeps 1), then "Risk
 per trade: how much of your balance may one entry lose if its stop loss fills, in percent (0.1 to 10, standard 2)?",
 the adds per call, the cap per position, the exposure cap, the daily loss stop, "Which coins? BTC, ETH, HYPE, LIT,
-SOL, ZEC, standard all six", and two questions for the activity allowed: "Lowest activity at which the agent opens" and
-"Highest activity at which the agent opens". Enter keeps 0 and 100: the agent opens at any activity.
+SOL, ZEC, standard all six", two questions for the activity allowed: "Lowest activity at which the agent opens" and
+"Highest activity at which the agent opens" (Enter keeps 0 and 100: the agent opens at any activity), and "Lowest
+confidence at which the agent opens a call?" (Enter keeps 0.50: every call).
 
 It never replaces an existing config without `--force`, and without a terminal it always saves `simulation`. It says
 what the agent reports to the FUZE server and, at a terminal, asks "Show this agent publicly in the FUZE Fellowship?
@@ -89,15 +92,16 @@ fuze limits [--risk-per-trade RISK_PER_TRADE] [--max-adds MAX_ADDS]
             [--max-position-usd MAX_POSITION_USD] [--max-x MAX_X]
             [--max-balance-usd MAX_BALANCE_USD] [--daily-loss DAILY_LOSS]
             [--coins COINS] [--activity-min ACTIVITY_MIN]
-            [--activity-max ACTIVITY_MAX] [--horizon HORIZON]
+            [--activity-max ACTIVITY_MAX]
+            [--confidence-min CONFIDENCE_MIN] [--horizon HORIZON]
             [--scalp-wait SCALP_WAIT] [--confirm RAISE]
             [--stale-flat-min STALE_FLAT_MIN]
 ```
 
 With no options it shows your sizing with the worked example at your current balance. `--stale-flat-min` takes minutes
 or `off`. Raising `--risk-per-trade`, `--max-adds` or `--horizon`, adding a coin to `--coins`, lowering
-`--activity-min` or raising `--activity-max` counts as raising. Narrowing the activity allowed applies at once:
-`fuze limits --activity-min 30` keeps the agent out of quiet hours, `fuze limits --activity-max 40` opens only in quiet
+`--activity-min`, raising `--activity-max` or lowering `--confidence-min` counts as raising. Narrowing the activity allowed applies at once:
+`fuze limits --confidence-min 0.54` follows only calls at 0.54 or more, `fuze limits --activity-min 30` keeps the agent out of quiet hours, `fuze limits --activity-max 40` opens only in quiet
 hours. `fuze limits --horizon 10` makes the agent follow our slow calls instead of the short-term ones (it asks you to
 type `RAISE`; `fuze limits --horizon 1` goes back and does not): from the signal's next revision, what it holds on the
 calls it no longer follows is closed. A running agent cuts what you hold to a lowered cap within seconds (a position

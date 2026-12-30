@@ -1,12 +1,13 @@
 """How big the agent's positions are. Pure functions, no I/O; used by follow, the CLI and the MCP server.
 
-The signal carries no size (protocol v5, owner 2026-12-06 and 2026-12-11): a call says which coin, which side, how sure
-our algorithm is, the price it opened at and its take profit and stop loss (a slow call: how far its trailing stop
-follows instead). The agent sizes each entry itself (follow.entry_units):
+The signal carries no size (protocol v5, owner 2026-12-06 and 2026-12-11): a call says which coin, which side, its
+confidence (the chance that it wins, as our model measured it when it opened), the price it opened at and its take
+profit and stop loss (a slow call: how far its trailing stop follows instead). The agent sizes each entry itself
+(follow.entry_units):
   risk_per_trade% of the counted balance is what one entry loses over the call's stop distance (a short-term call's
   stop loss from its price, the distance the agent's own stop rests from its own entry; a slow call's `stop`, how far
   its trailing stop follows the price),
-  times the confidence factor (1 at confidence 0.50, rising to 2 at 0.60 and above, as our own leverage does).
+  times the confidence factor (1 at confidence 0.50, 1.2 at 0.52, rising to 2 at 0.60 and above).
 Then the caps (fit): `max_position_usd` on any one coin, the highest leverage Lighter allows on that coin's market ×
 the counted balance, `max_x` × the counted balance across coins, and the margin: Lighter's cross margin holds each
 position's value over its market's leverage, and all of it together must stay within MARGIN_USE of the counted balance.
@@ -14,7 +15,8 @@ On Lighter the agent sets every market it opens on to the highest leverage Light
 position's margin is its value over that leverage.
 
 Which calls are followed at all is decided before (follow.decide): a coin not in `coins` is wanted at 0, and a call is
-not opened while the activity it opened at is outside `activity_min` to `activity_max`.
+not opened while the activity it opened at is outside `activity_min` to `activity_max` or its confidence is under
+`confidence_min`.
 """
 
 from __future__ import annotations
@@ -24,7 +26,9 @@ from fuze.config import ADD_NEVER
 STOP_FLOOR = 0.005  # ponytail: an entry is sized as if its stop were at least 0.5% away, so a stop moved close to the
 #                     price (our stop ladder) never makes a huge entry; the caps bound the rest
 CONF_FULL = 0.60  # the confidence at which the size doubles (our account: leverage from 20x at 0.50 to 40x at 0.60)
-EXAMPLE = {"confidence": 0.50, "stop": 0.02}  # the worked example: a call at confidence 0.50 with its stop 2% away, as our calls have
+# The worked example: a call at the lowest confidence our algorithm makes one at (since 31 December 2026), its stop 2%
+# away as our calls have
+EXAMPLE = {"confidence": 0.52, "stop": 0.02}
 EXAMPLE_SLOW = 0.15  # ... and at a horizon above 1 a slow call whose trailing stop follows 15% behind the price
 # The highest leverage Lighter allows on each market, 10,000 over its min_initial_margin_fraction, as Lighter's mainnet
 # market list (orderBookDetails) showed it on 25 December 2026: 200, 200, 500, 2000, 400 and 500 ten-thousandths.
@@ -40,6 +44,7 @@ LABELS = {"risk_per_trade": "risk per trade", "max_adds": "adds per call", "add_
           "daily_loss_frac": "daily loss stop",
           "stale_flat_min": "close after no signal for", "coins": "coins",
           "activity_min": "lowest activity allowed", "activity_max": "highest activity allowed",
+          "confidence_min": "lowest confidence",
           "scalp_wait": "short-term wait", "horizon": "horizon"}
 
 
@@ -104,7 +109,9 @@ def fit(usd: dict, cfg, bal: float, taken: dict | None = None, lev: dict | None 
 
 def example(cfg, bal: float) -> str:
     """The worked example: one Bitcoin entry at this balance, caps included."""
-    slow, conf = cfg.get("horizon", 1) > 1, EXAMPLE["confidence"]
+    slow = cfg.get("horizon", 1) > 1
+    # a call the agent would open; every slow call carries 0.50
+    conf = 0.5 if slow else max(EXAMPLE["confidence"], cfg["confidence_min"])
     stop = EXAMPLE_SLOW if slow else EXAMPLE["stop"]
     raw = entry_usd(cfg, bal, conf, stop)
     got = raw * fit({"BTC": raw}, cfg, bal)[0]["BTC"]
@@ -140,6 +147,8 @@ def fmt(name: str, value) -> str:
         return "off" if value is None else f"{value:g} minutes"
     if name == "coins":
         return ", ".join(value)
+    if name == "confidence_min":
+        return f"{value:.2f}"
     if name == "horizon":
         return f"{value} ({'scalper: our short-term calls' if value == 1 else 'slow: our slow calls'})"
     return str(value)
@@ -159,7 +168,7 @@ def horizon_words(cfg) -> str:
             "loses about your risk per trade if the call ends its trailing stop's distance from your entry, and "
             "closes it when the call ends. The position rests under no take profit or stop loss of its own: the "
             f"emergency stop, {GUARD_FRAC:.0%} from the price, rests on the exchange for it. It does not add, and "
-            "it has no moving stop, activity range or wait.")
+            "it has no moving stop, activity range, lowest confidence or wait.")
 
 
 def add_words(cfg) -> str:
@@ -204,14 +213,30 @@ def activity_words(cfg) -> str:
             + (" Horizon 1 only: our slow calls are opened at any activity." if cfg.get("horizon", 1) > 1 else ""))
 
 
+def confidence_words(cfg) -> str:
+    """The lowest confidence in plain words: which of our short-term calls the agent opens."""
+    lo = cfg["confidence_min"]
+    if lo <= 0.5:
+        return "Lowest confidence: 0.50. The agent opens our calls whatever their confidence."
+    return (f"Lowest confidence: {lo:.2f}. A call's confidence is the chance that it wins, as our model measured it when "
+            f"the call opened. The agent opens a call only at {lo:.2f} or more; what it holds is kept. Our algorithm "
+            "makes no call under 0.52; most carry 0.52 to 0.56 and almost none 0.60, so a higher setting opens far "
+            "fewer. In our test on history these did not win more often."
+            + (" Horizon 1 only: our slow calls are not measured." if cfg.get("horizon", 1) > 1 else ""))
+
+
 def describe(cfg, bal: float) -> list:
     """The sizing and its limits in plain words, with the worked example at this balance."""
     r, cap, top = cfg["risk_per_trade"], cfg.get("max_position_usd"), cfg.get("max_balance_usd")
     slow = cfg.get("horizon", 1) > 1  # our slow calls: no stop loss, a trailing stop distance instead
+    low = EXAMPLE["confidence"]
     return [f"Risk per trade: {r:g}%. An entry loses about {r:g}% of your balance "
             + ("if the call ends its trailing stop's distance from your entry" if slow else "if its stop loss fills")
-            + f", at confidence 0.50; at 0.60 or more twice that, {2 * r:g}%. The signal carries no size: the agent "
-            f"sizes each entry from this, the call's {'trailing stop' if slow else 'stop loss'} and your balance.",
+            + ", at confidence 0.50" + (", which every slow call carries" if slow else
+                                        f"; {r * conf_factor(low):g}% at {low:.2f} (the lowest our algorithm makes a "
+                                        f"call at) and {2 * r:g}% at 0.60 or more")
+            + ". The signal carries no size: the agent sizes each entry from this, the call's "
+            f"{'trailing stop' if slow else 'stop loss'} and your balance.",
             f"Adds per call: {fmt('max_adds', cfg['max_adds'])}. {add_words(cfg)}",
             trail_words(cfg),
             f"Largest position on one coin: {fmt('max_position_usd', cap)}.",
@@ -222,6 +247,7 @@ def describe(cfg, bal: float) -> list:
             horizon_words(cfg),
             f"Coins: {', '.join(cfg['coins'])}. Any other coin is not opened, and what is held of it is closed.",
             activity_words(cfg),
+            confidence_words(cfg),
             *([f"Short-term wait: {cfg['scalp_wait']:g}%. A call is opened only once the price has moved "
                f"{cfg['scalp_wait']:g}% against it from the call's price (a short after a bounce up, a long after a "
                "dip). A call that reaches its take profit or stop loss first is never opened. Horizon 1 only."]
@@ -248,6 +274,8 @@ def raised(cur, new, bal: float) -> list:
         up.append("activity_min")
     if new["activity_max"] > cur["activity_max"]:  # ... and in busier ones
         up.append("activity_max")
+    if new["confidence_min"] < cur["confidence_min"]:  # ... and calls less likely to win
+        up.append("confidence_min")
     if new.get("horizon", 1) > cur.get("horizon", 1):  # slow calls: held for days, under the emergency stop alone
         up.append("horizon")
     return up

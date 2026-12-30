@@ -78,7 +78,7 @@ def test_mainnet_running_snapshot(fuze_home):
     assert (d["limits"]["risk_per_trade"], d["limits"]["max_adds"], d["limits"]["horizon"]) == (0.5, 3, 1)
     assert d["limits"]["values"]["coins"] == "BTC, ETH, HYPE, LIT, SOL, ZEC"
     assert d["limits"]["exposure_usd"] == pytest.approx(3 * 2431.8)
-    assert d["limits"]["example"].startswith("With $2,432, a call at confidence 0.50 with its stop loss 2% away opens")
+    assert d["limits"]["example"].startswith("With $2,432, a call at confidence 0.52 with its stop loss 2% away opens")
     assert (d["signal"]["follows"], d["signal"]["no_slow"]) == ("short-term", False)  # horizon 1: our short-term calls
     assert "REAL money" in d["signal"]["note"] and d["signal"]["fresh"] and d["signal"]["origin"] == "agent"
     assert d["keys"]["mainnet"]["key"] == "set" and d["rehearsal"] == "passed"
@@ -121,6 +121,14 @@ def test_what_the_agent_does_with_each_call(fuze_home):
         "does not follow it: HYPE is not among your coins."
     assert verdicts(coins=["BTC", "ETH", "HYPE", "LIT", "SOL", "ZEC"])["HYPE"] == {
         "do": "", "why": "does not hold it right now; its last step, at the top of this page, says why."}
+    assert verdicts(confidence_min=0.53)["HYPE"] == {  # the call carries 0.52
+        "do": "skipped", "why": "does not open it: it opened at confidence 0.52, under your lowest of 0.53."}
+    assert verdicts()["ETH"]["do"] == "held" and ui.snapshot()["limits"]["confidence_min"] == 0.53  # it carries 0.51
+    mem = config.read_json(fuze_home / "state.json")
+    config.write_json(fuze_home / "state.json", {**mem, "calls": {**mem["calls"], "HYPE": {"id": 797, "h": 1}}})
+    assert verdicts()["HYPE"]["do"] == ""  # taken a moment ago, its position not shown yet
+    config.write_json(fuze_home / "state.json", mem)
+    assert verdicts(confidence_min=0.52)["HYPE"]["do"] == ""
     st = config.read_json(fuze_home / "status.json")
     st["waiting"] = {"HYPE call": "HYPE: call 797 waits for the price to reach 34.22 (your wait of 0.3%)."}
     config.write_json(fuze_home / "status.json", st)
@@ -389,7 +397,7 @@ def test_the_page_has_each_activity_score_the_range_and_what_waits_for_it(fuze_h
     w = ui.snapshot()["asked"]["waiting"]
     assert set(w) == {"BTC"} and len(w["BTC"]) == 400
     js = (ui.resources.files("fuze") / "static" / "app.js").read_text()
-    assert '"Activity"' in js and "Activity allowed" in js
+    assert '"Activity"' in js and "Activity allowed" in js and "Lowest confidence" in js
 
 
 def test_every_term_has_its_help(fuze_home):
@@ -400,7 +408,7 @@ def test_every_term_has_its_help(fuze_home):
     for k in ("conf", "act", "speed", "risk", "adds", "horizon", "size", "margin", "entry", "tpsl", "entries", "repeats",
               "callpx", "calltpsl", "addrule", "trail",
               "res", "riskstop", "maxx", "daily", "ceiling", "cap", "coins", "actrange", "stale", "wait", "held",
-              "margins", "rev", "guard", "aim"):
+              "margins", "rev", "guard", "aim", "confmin"):
         assert len(tips.get(k, "")) > 60, k
         assert re.search(rf'(?:help\("{k}"|"{k}"[,\]])', js), f"{k} is never shown"
     words = " ".join(tips.values()).lower()
