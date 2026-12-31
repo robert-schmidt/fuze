@@ -24,8 +24,8 @@ entry value = risk_per_trade% × your balance ÷ distance to the stop loss × co
   stop loss rests at that distance from its own entry, so one entry risks your risk per trade at its stop. A stop 2%
   away gives an entry worth 50 times your risk. It is never counted as less than 0.5%, so a stop that rests very close
   never makes a huge entry; the caps below bound the rest.
-- **Confidence factor:** 1 at confidence 0.50, rising in a straight line to 2 at 0.60 and above. Our algorithm
-  makes a short-term call only at 0.52 or more, and most carry 0.52 to 0.56, so an entry risks more than your risk per
+- **Confidence factor:** 1 at confidence 0.50, rising in a straight line to 2 at 0.60 and above. The calls
+  the standard agent opens carry 0.52 or more, few over 0.56, so an entry risks more than your risk per
   trade: with 2%, an entry at 0.52 loses 2.4% of your balance at its stop loss, at 0.54 2.8%. Slow calls are not
   measured and carry 0.50.
 - **At horizon 10, a slow call:** the distance counted is the call's `stop`, how far its trailing stop follows the

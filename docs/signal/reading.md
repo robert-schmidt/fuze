@@ -48,7 +48,7 @@ You verify the signature over the text first, and only then parse the text. See
 | `activity.BTC` | 58 | Bitcoin's last hour traded more dollars than 58% of its closed hours in about the last six days. Optional; it moves with the hour and makes no new `rev` |
 | `calls[0].coin`, `side` | BTC, short | Our algorithm calls a short on Bitcoin |
 | `calls[0].id` | 4411 | New for every call; the same `id` with a higher `repeats` is the same call made again |
-| `calls[0].confidence` | 0.54 | The chance that the call wins, as our model measured it when the call opened, from 0.50 to 1. Fixed for this `id`. Short-term calls are made at 0.52 or more; 0.50 means not measured |
+| `calls[0].confidence` | 0.54 | The chance that the call wins, as our model measured it when the call opened, from 0.50 to 1. Fixed for this `id`. 0.50 means measured at 0.50 or under, or not measured |
 | `calls[0].px` | 90,950 | The price when the call opened |
 | `calls[0].tp`, `calls[0].sl` | 89,131 / 92,769 | The take profit and stop loss the call set when it opened, from its price. They never move; your agent rests its own at the same distances from its own average entry |
 | `calls[0].repeats` | 2 | Our algorithm made the call, then made it again once |

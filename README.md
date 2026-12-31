@@ -10,14 +10,17 @@ FUZE publishes signed trading calls on Bitcoin, Ether, HYPE, LIT, Solana (SOL) a
 list of coins changes over time: some are added, some removed. Each call is one coin, long or short, with a confidence
 from 0.50 to 1, the price it opened at, the take profit and stop loss it set then, and how many times our algorithm has
 made it; never an amount, and nothing of any account. A short-term call's confidence is the chance that it wins, as
-our model measured it when the call opened; our algorithm makes a call only at 0.52 or more, about two a day over the
-six coins. Since 18 December 2026 the signal also carries our slow calls: per coin, the side our slow trend rule holds,
-for days to weeks.
+our model measured it when the call opened. Our algorithm makes every call its rules find, about fifteen to twenty a
+day over the six coins, and your agent decides which it takes: with the standard lowest confidence of 0.52 that is
+about two a day. Since 18 December 2026 the signal also carries our slow calls: per coin, the side our slow trend rule
+holds, for days to weeks.
 
 Our algorithm makes the calls. Each call opens at Lighter's mid price with a take profit and stop loss fixed for its
-whole life, both 2% away since 27 December 2026, and ends at one of them or after 24 hours; its opening and end are time-stamped in a Bitcoin block, and its own result is the public record. We also run agents of our own in
-public, on practice money, marked as run by FUZE in the [Fellowship](https://fuze.trade/fellowship): one with the standard settings since
-12 December 2026, and twelve tests that each have something set differently.
+whole life, both 2% away since 27 December 2026, and ends at one of them, after 24 hours, or, when it is under 0.52,
+when a call at 0.52 or more takes its place; its opening and end are time-stamped in a Bitcoin block, and its own result
+is the public record. We also run agents of our own in public, on practice money, marked as run by FUZE in the
+[Fellowship](https://fuze.trade/fellowship): one with the standard settings since 12 December 2026, and twelve tests
+that each have something set differently.
 
 This agent checks every message against a key built into its code, reads each call, and decides on **your** account,
 by **your** settings, whether to open, add, turn or close, how big, and where its own take profit and stop loss rest:
@@ -44,8 +47,8 @@ The first three are on [fuze.trade](https://fuze.trade), updated every few secon
 
 **How our calls ended.** How many of them won, what a call made on average after costs, and the last ones to end, each
 with its result and its two time stamps, which a Bitcoin block confirms within a few hours. The win rate counts the calls whose chance of
-winning our model measured at 0.52 or more when they opened, so none from before 31 December 2026; older calls stay
-listed with their own total.
+winning our model measured at 0.52 or more when they opened, so none from before 31 December 2026; the other calls stay
+listed and are counted apart.
 
 <p align="center"><a href="https://fuze.trade/calls"><img src=".github/readme/site-calls.png" alt="The calls that ended: how many won, the average result, and each of the last calls drawn from the price it was called at to where it ended" width="100%"></a></p>
 
@@ -304,11 +307,12 @@ where a key is stored. Links lead to [fuze.trade](https://fuze.trade) (our publi
      reduce-only order, then open the new side;
    - **close** when the call ends (horizon 1).
 
-   A coin not among your coins is closed and never opened. With a lowest confidence above the standard 0.50
-   (`confidence_min`), a short-term call under it is not opened; what you hold is kept. With an activity allowed narrower than the standard 0 to
-   100 (`activity_min`, `activity_max`), a call opened at an activity outside it is skipped whole; nothing is closed
-   because of activity. If the price is already past the call's stop loss or take profit, or the call's stop loss is
-   more than 2.5% from its price, a call is not opened and a repeat adds nothing. `fuze status` says each skip in plain words.
+   A coin not among your coins is closed and never opened. A short-term call under your lowest confidence
+   (`confidence_min`, standard 0.52) is not opened; what you hold is kept. With an activity allowed narrower than the
+   standard 0 to 100 (`activity_min`, `activity_max`), a call opened at an activity outside it is skipped whole; nothing
+   is closed because of activity. If the price is already past the call's stop loss or take profit, or the call's stop
+   loss is more than 2.5% from its price, a call is not opened and a repeat adds nothing. `fuze status` says each skip
+   in plain words.
 4. Each entry is sized from your **risk per trade** (see [How big are my positions](#how-big-are-my-positions)). Your
    caps bound what the agent opens and adds, never what it holds: a new call or an add takes the room left beside what
    you hold under your cap per position, the highest leverage Lighter allows on its coin times your balance (BTC and
@@ -352,10 +356,10 @@ the default) and later with `fuze limits`:
 entry value = risk per trade × your balance ÷ distance to the stop loss × confidence factor
 ```
 
-The distance to the stop loss is the call's, from its price, never counted under 0.5% (for a slow call, its 15%
-trailing stop). The confidence factor is 1 at confidence 0.50, 1.2 at 0.52, 1.4 at 0.54, and 2 at 0.60 and above. Most
-short-term calls carry 0.52 to 0.56, so an entry risks more than your risk per trade: with 2%, an entry at 0.52 loses
-2.4% of your balance at its stop loss. Slow calls are not measured and carry 0.50.
+The distance to the stop loss is the call's, from its price, never counted under 0.5% (for a slow call, its 15% trailing
+stop). The confidence factor is 1 at confidence 0.50, 1.2 at 0.52, 1.4 at 0.54, and 2 at 0.60 and above. The calls the
+standard agent opens carry 0.52 or more, so an entry risks more than your risk per trade: with 2%, an entry at 0.52
+loses 2.4% of your balance at its stop loss. Slow calls are not measured and carry 0.50.
 
 | Setting | Flag | What it does | With $1,000, a Bitcoin call at confidence 0.52, stop loss 2% away |
 |---|---|---|---|
@@ -369,7 +373,7 @@ short-term calls carry 0.52 to 0.56, so an entry risks more than your risk per t
 | Horizon | `--horizon 1` (1 or 10, standard 1) | 1, the scalper: our short-term calls, each held at its distances from your own entry. 10, slow: our slow calls, held for days to weeks under the emergency stop alone | at horizon 10, a slow call: $133.33, which loses $20 if the call ends 15% from your entry |
 | Coins | `--coins BTC,ETH` (or `all`, standard) | only these coins are followed; any other is closed | |
 | Activity allowed | `--activity-min 30`, `--activity-max 100` (0 to 100, standard 0 and 100) | the agent opens a call only when the activity its coin had when it opened is in this range | |
-| Lowest confidence | `--confidence-min 0.54` (0.50 to 1, standard 0.50) | the agent opens a short-term call only when its confidence is this or more; what it holds is kept | a call at 0.52 is not opened |
+| Lowest confidence | `--confidence-min 0.54` (0.50 to 1, standard 0.52) | the agent opens a short-term call only when its confidence is this or more; what it holds is kept | a call at 0.52 is not opened |
 | Short-term wait | `--scalp-wait 0.3` (0 to 10 percent, standard 0) | a call opens only once the price has moved this far against it from the call's price | |
 
 A position is the sum of its entries, each fixed when taken. When a cap cuts an entry or a position, its take profit and
@@ -392,7 +396,7 @@ stop loss are sized to what is held. More in [docs/agent/sizing.md](docs/agent/s
 | `horizon` | 1 or 10 | 1 | 1, the scalper: our short-term calls, each held at its distances from your own average entry. 10, slow: our slow calls, one entry each, under the emergency stop alone, closed when the call ends. 2 to 9 count as 10. A change closes, at the signal's next revision, what was opened on the other kind of call |
 | `coins` | among BTC, ETH, HYPE, LIT, SOL, ZEC | all six | the coins followed; any other is wanted at 0 |
 | `activity_min`, `activity_max` | 0 – 100, the lowest not above the highest | 0 and 100 | the activity allowed: a coin's activity score (how busy its market is now against its own last six days) when a call opened must be in this range for the agent to open it. Nothing held is closed because of it. The standard opens at any activity |
-| `confidence_min` | 0.50 – 1, at most two decimals | 0.50 | the lowest confidence: a short-term call is opened only at this or more. Nothing held is closed because of it; slow calls are not measured. 0.50 follows every call |
+| `confidence_min` | 0.50 – 1, at most two decimals | 0.52 | the lowest confidence: a short-term call is opened only at this or more. Nothing held is closed because of it; slow calls are not measured. 0.50 follows every call, 0.52 about two a day |
 | `scalp_wait` | 0 – 10 percent | 0 | open a call only once the price has moved this far against it from the call's price |
 
 `fuze limits` shows them with the worked example at your current balance. Lower any time: `fuze limits

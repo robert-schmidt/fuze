@@ -18,19 +18,23 @@ On each busy 5-minute candle our algorithm answers long, short or skip for that 
 
 - **Open.** A call opens when our algorithm calls a side on a coin that has no open call, at Lighter's mid price then
   (the call's price, `px`). It is not opened when another coin opened a call on the same side less than 15 minutes
-  earlier: one bet per call. And it opens only when our model puts its chance of winning at 0.52 or more (since
-  31 December 2026), about two calls a day over the six coins. That number is the call's confidence. Its take profit and
+  earlier: one bet per call (a call at 0.52 or more is held back only by another such call). Our algorithm makes every
+  call its rules find, about fifteen to twenty a day over the six coins. Since 31 December 2026 the chance that it wins, as our model measures it, is the call's confidence, and each
+  agent takes the calls at its lowest confidence or more. Its take profit and
   stop loss are set from that price and fixed for its whole life: both 200 bps away, on every coin (until 27 December 2026: 150 and 100 bps). See [The bracket](short-term/bracket.md).
 - **Repeat.** Each later call on the same side adds 1 to the call's `repeats`, and changes neither its levels nor its
-  end. A call on the other side is ignored: a call is never reversed. See [Repeats and adding](short-term/adding.md).
+  end; on an open call at 0.52 or more, a less sure answer does not count. A call on the other side is ignored. See
+  [Repeats and adding](short-term/adding.md).
 - **End.** At the first of: Lighter's mid price touching its take profit or stop loss; 24 hours after it opened;
-  our manual stop.
+  our manual stop. And one call is open per coin: a call at 0.52 or more ends an open call under 0.52 at the price of
+  that moment and takes its place, on the same or the other side.
 
 Each call's opening and end are time-stamped in a Bitcoin block with OpenTimestamps. Its result is its own, in percent
 from its price to where it ended: it won when it ended above its price for a long, below it for a short. The public
 record and the real-money lock count these results from 12 December 2026 (see [The public record](../record/README.md)).
 The public win rate counts the calls whose chance of winning our model measured at 0.52 or more when they opened, so
-none from before 31 December 2026; older calls stay listed with their own total. The lock judges every proven call, old and new.
+none from before 31 December 2026; the other calls stay listed and are counted apart. The lock judges every proven call,
+old and new.
 
 Since 18 December 2026 the signal also carries our **slow calls**: per coin, the side our slow trend rule holds, for
 days to weeks, ended by the trend turning or by a 15% trailing stop. An agent follows them at horizon 10, instead of
@@ -43,8 +47,9 @@ FUZE. They have no page or figures of their own anywhere else: what you see of t
 shows, plus their balance in practice dollars, which no other agent reports.
 They run on the server that signs the signal, so each message reaches them a few milliseconds sooner than it reaches you.
 
-- **[FUZE standard](https://fuze.trade/fellowship/db43d9fdd2eb5c41)** trades what these docs call *our own account*. It runs the agent, version 0.23.0, with
-  exactly the standard settings below: $1,000 simulated from 12 December 2026, at the signal's prices.
+- **[FUZE standard](https://fuze.trade/fellowship/db43d9fdd2eb5c41)** trades what these docs call *our own account*. It
+  runs the agent, version 0.24.0, with exactly the standard settings below: $1,000 simulated from 12 December 2026, at
+  the signal's prices.
 - **FUZE test 1 to 10** (since 25 December 2026) run the same agent with something set differently: a lower or a higher
   risk, fewer coins, no adds, no moving stop, only busy or only quiet markets, a wait for a better price, the slow calls.
   Their results are there to be compared with FUZE standard's.
@@ -73,7 +78,7 @@ The standard settings, which FUZE standard runs:
 | Exposure cap | 3 times the balance |
 | Daily loss stop | 10% of the balance in a UTC day |
 | Horizon | 1, the scalper: our short-term calls |
-| Lowest confidence | 0.50: every call |
+| Lowest confidence | 0.52: about two calls a day |
 | Coins | all six |
 
 How it sizes each entry, when it adds, where it rests its own take profit and stop loss and how its moving stop climbs

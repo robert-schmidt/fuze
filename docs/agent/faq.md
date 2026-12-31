@@ -39,27 +39,28 @@ opened. See [Limits: Coins](limits.md#coins).
 **How big are my trades?**
 You choose your risk per trade: how much of your balance one entry loses if its stop loss fills (standard 2%, from 0.1
 to 10). The agent sizes each entry from it and the call's stop loss: with $1,000 at 2% and a stop loss 2% away, an
-entry is $1,200 of the coin at confidence 0.52, the lowest our algorithm makes a call at, and loses $24, 2.4% of the
+entry is $1,200 of the coin at confidence 0.52, the standard lowest confidence, and loses $24, 2.4% of the
 balance, at its stop loss ($1,400 at 0.54, $2,000 at 0.60 or more). When our algorithm makes a call again, your
 agent adds one entry if its position is at a loss from its own average entry (never in profit, the standard), up to your
 adds per call (standard 3, so at most 4 entries). See [Sizing](sizing.md).
 
 **What is the confidence?** On a short-term call it is the chance that the call wins, as our model measures it when the
 call opens, learned from six years of our algorithm's calls. A call wins when it ends in its own direction: with take
-profit and stop loss both 2% away that is close to a coin flip, so most calls carry 0.52 to 0.56, and 0.60 almost never
-appears. It is an estimate, not a promise: over any 100 calls the share won can be anywhere from about 45% to 59%. Your
-agent sizes each entry from it: at the same risk per trade, 1.2 times at 0.52, 1.4 times at 0.54 and twice at 0.60 or
-more, against 0.50. Slow calls are not measured and carry 0.50.
+profit and stop loss both 2% away that is close to a coin flip: few calls are over 0.56 and almost none reach 0.60. It
+is an estimate, not a promise: over any 100 calls the share won can be anywhere from about 45% to 59%. Your agent sizes
+each entry from it: at the same risk per trade, 1.2 times at 0.52, 1.4 times at 0.54 and twice at 0.60 or more, against
+0.50. Slow calls are not measured and carry 0.50.
 
-**Why are there so few calls?** Since 31 December 2026 our algorithm makes a call only when its chance of winning is
-0.52 or more: about two a day over the six coins, where there were about fifteen to twenty.
+**Why does my agent open so few calls?** Our algorithm makes every call its rules find, about fifteen to twenty a day
+over the six coins. Your agent opens those at its lowest confidence or more: the standard, 0.52, is about two a day.
 
-**Can I follow only calls with a higher confidence?** Yes, since agent 0.23.0: `fuze limits --confidence-min 0.54`.
-The standard, 0.50, follows every call. A higher setting opens far fewer, and each entry is larger. Nothing you hold is
-closed because of it. See [Limits: Lowest confidence](limits.md#lowest-confidence).
+**Can I follow only calls with a higher confidence?** Yes, since agent 0.23.0: `fuze limits --confidence-min 0.54`. The
+standard is 0.52, and 0.50 follows every call. A higher setting opens far fewer, and each entry is larger. Nothing you
+hold is closed because of it. See [Limits: Lowest confidence](limits.md#lowest-confidence).
 
 **What happens when the calls turn from short to long?**
-A call is never reversed: while a short call is open, a long answer on that coin is ignored. Once it has ended, the next
+While a short call is open, a long answer on that coin is ignored, with one exception: a call at 0.52 or more ends an
+open call under 0.52 and takes its place. Once it has ended, the next
 call may be a long. At horizon 1 your agent closes when the call ends; if it sees the new long call before it has
 closed, it turns: it cancels the take profit and stop loss, closes the short with a reduce-only order, then opens one
 long entry. At horizon 10 your agent follows our slow calls instead, which turn only when the trend turns: it closes

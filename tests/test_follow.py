@@ -3,6 +3,7 @@ import json
 import pytest
 
 from conftest import call, payload
+from fuze.config import DEFAULTS
 from fuze.follow import GUARD_AGE_S, compare, decide, guard_plan, lock_bps, migrate, own_levels
 from fuze.protocol import clean
 
@@ -719,6 +720,13 @@ def test_a_call_is_opened_from_the_lowest_confidence_up(conf, least, opens):
     assert (said in d.reason) == (not opens) and d.memory["waiting"] == {}
     if opens:  # its size is the confidence's, as before
         assert d.targets["BTC"] == pytest.approx(-entry(conf))
+
+
+@pytest.mark.parametrize("conf,least,opens", [(0.50, None, False), (0.52, None, True), (0.50, 0.5, True),
+                                              (0.52, 0.5, True)])
+def test_the_standard_lowest_confidence_is_052_and_050_opens_every_call(conf, least, opens):
+    d = run(sig(call=call(confidence=conf)), cfg={"confidence_min": least or DEFAULTS["confidence_min"]})
+    assert bool(d.targets["BTC"]) == opens == ("BTC" in d.brackets)
 
 
 def test_a_held_call_is_kept_and_added_to_when_the_lowest_confidence_is_raised():

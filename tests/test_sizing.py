@@ -54,7 +54,7 @@ def test_worked_example():
 def test_describe_in_plain_words():
     text = " ".join(describe(cfg(risk_per_trade=0.5, max_adds=2, max_position_usd=300), 1000))
     assert "Risk per trade: 0.5%." in text and "carries no size" in text
-    assert "at confidence 0.50; 0.6% at 0.52 (the lowest our algorithm makes a call at) and 1% at 0.60 or more." in text
+    assert "at confidence 0.50; 0.6% at 0.52 (the standard lowest confidence) and 1% at 0.60 or more." in text
     assert "2.4% at 0.52" in describe(BASE, 1000)[0] and "4% at 0.60 or more" in describe(BASE, 1000)[0]
     assert "at confidence 0.50, which every slow call carries." in describe(cfg(horizon=10), 1000)[0]
     assert "up to 2 adds per call" in text and "$300" in text and "3 times" in text
@@ -201,7 +201,9 @@ def test_a_lower_confidence_raises_risk_and_a_higher_one_does_not():
     assert raised(cur, cfg(confidence_min=0.53), 1000.0) == ["confidence_min"] == raised(cur, BASE, 1000.0)
     assert raised(cur, cfg(confidence_min=0.55), 1000.0) == raised(cur, cur, 1000.0) == []
     from fuze.sizing import confidence_words
-    assert confidence_words(BASE) == "Lowest confidence: 0.50. The agent opens our calls whatever their confidence."
+    assert confidence_words(cfg(confidence_min=0.5)) == (
+        "Lowest confidence: 0.50. The agent opens our calls whatever their confidence.")
+    assert confidence_words(BASE).startswith("Lowest confidence: 0.52.")
     assert confidence_words(cur).startswith("Lowest confidence: 0.54.") and confidence_words(cur) in describe(cur, 1000.0)
     assert fmt("confidence_min", 0.5) == "0.50" and "slow calls are not measured" in confidence_words(cfg(
         confidence_min=0.54, horizon=10))

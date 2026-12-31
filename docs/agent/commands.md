@@ -1,6 +1,6 @@
 # Command reference
 
-This page lists every `fuze` command with its options, as printed by `fuze --help` in version 0.23.0. Commands marked
+This page lists every `fuze` command with its options, as printed by `fuze --help` in version 0.24.0. Commands marked
 "terminal only" refuse to run when input is not a terminal.
 
 | Command | What it does | Terminal only |
@@ -52,7 +52,7 @@ fuze init [--risk-per-trade RISK_PER_TRADE] [--max-adds MAX_ADDS]
 | `--coins` | The coins to follow, among BTC, ETH, HYPE, LIT, SOL, ZEC: `BTC,ETH`, or `all` (standard) |
 | `--activity-min` | 0 to 100, standard 0: the agent opens a call only when its coin's activity score was at or above this when we opened it (see [Limits](limits.md#activity-allowed)) |
 | `--activity-max` | 0 to 100, standard 100: ... and at or under this; not under `--activity-min` |
-| `--confidence-min` | 0.50 to 1, at most two decimals, standard 0.50 (every call): the agent opens a short-term call only when its confidence is this or more (see [Limits](limits.md#lowest-confidence)) |
+| `--confidence-min` | 0.50 to 1, at most two decimals, standard 0.52 (0.50: every call): the agent opens a short-term call only when its confidence is this or more (see [Limits](limits.md#lowest-confidence)) |
 | `--scalp-wait` | 0 to 10 percent, standard 0: open a call only once the price has moved this far against it from the call's price (see [Limits](limits.md#the-short-term-wait)) |
 | `--horizon` | 1 or 10, standard 1: 1 is the scalper, following our short-term calls (each held at its distances from your own average entry, added to by your add rule, turned and closed with the call); 10 is slow, following our slow calls instead (one entry each, sized on the call's trailing stop, under the emergency stop alone, closed when the call ends). 2 to 9 count as 10 (see [Limits](limits.md#horizon)) |
 | `--yes` | Ask no questions; use the flags and the safe defaults |
@@ -65,7 +65,7 @@ per trade: how much of your balance may one entry lose if its stop loss fills, i
 the adds per call, the cap per position, the exposure cap, the daily loss stop, "Which coins? BTC, ETH, HYPE, LIT,
 SOL, ZEC, standard all six", two questions for the activity allowed: "Lowest activity at which the agent opens" and
 "Highest activity at which the agent opens" (Enter keeps 0 and 100: the agent opens at any activity), and "Lowest
-confidence at which the agent opens a call?" (Enter keeps 0.50: every call).
+confidence at which the agent opens a call?" (Enter keeps 0.52, about two calls a day; 0.50 opens every call).
 
 It never replaces an existing config without `--force`, and without a terminal it always saves `simulation`. It says
 what the agent reports to the FUZE server and, at a terminal, asks "Show this agent publicly in the FUZE Fellowship?

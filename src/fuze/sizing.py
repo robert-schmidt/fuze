@@ -26,8 +26,7 @@ from fuze.config import ADD_NEVER
 STOP_FLOOR = 0.005  # ponytail: an entry is sized as if its stop were at least 0.5% away, so a stop moved close to the
 #                     price (our stop ladder) never makes a huge entry; the caps bound the rest
 CONF_FULL = 0.60  # the confidence at which the size doubles (our account: leverage from 20x at 0.50 to 40x at 0.60)
-# The worked example: a call at the lowest confidence our algorithm makes one at (since 31 December 2026), its stop 2%
-# away as our calls have
+# The worked example: a call at the standard lowest confidence (config.DEFAULTS), its stop 2% away as our calls have
 EXAMPLE = {"confidence": 0.52, "stop": 0.02}
 EXAMPLE_SLOW = 0.15  # ... and at a horizon above 1 a slow call whose trailing stop follows 15% behind the price
 # The highest leverage Lighter allows on each market, 10,000 over its min_initial_margin_fraction, as Lighter's mainnet
@@ -219,9 +218,9 @@ def confidence_words(cfg) -> str:
     if lo <= 0.5:
         return "Lowest confidence: 0.50. The agent opens our calls whatever their confidence."
     return (f"Lowest confidence: {lo:.2f}. A call's confidence is the chance that it wins, as our model measured it when "
-            f"the call opened. The agent opens a call only at {lo:.2f} or more; what it holds is kept. Our algorithm "
-            "makes no call under 0.52; most carry 0.52 to 0.56 and almost none 0.60, so a higher setting opens far "
-            "fewer. In our test on history these did not win more often."
+            f"the call opened. The agent opens a call only at {lo:.2f} or more; what it holds is kept. The standard is "
+            "0.52, about two calls a day; 0.50 opens every call. Few calls are over 0.56 and almost none reach 0.60. "
+            "In our test on history calls at 0.53 or more did not win more often than those at 0.52."
             + (" Horizon 1 only: our slow calls are not measured." if cfg.get("horizon", 1) > 1 else ""))
 
 
@@ -233,8 +232,8 @@ def describe(cfg, bal: float) -> list:
     return [f"Risk per trade: {r:g}%. An entry loses about {r:g}% of your balance "
             + ("if the call ends its trailing stop's distance from your entry" if slow else "if its stop loss fills")
             + ", at confidence 0.50" + (", which every slow call carries" if slow else
-                                        f"; {r * conf_factor(low):g}% at {low:.2f} (the lowest our algorithm makes a "
-                                        f"call at) and {2 * r:g}% at 0.60 or more")
+                                        f"; {r * conf_factor(low):g}% at {low:.2f} (the standard lowest "
+                                        f"confidence) and {2 * r:g}% at 0.60 or more")
             + ". The signal carries no size: the agent sizes each entry from this, the call's "
             f"{'trailing stop' if slow else 'stop loss'} and your balance.",
             f"Adds per call: {fmt('max_adds', cfg['max_adds'])}. {add_words(cfg)}",

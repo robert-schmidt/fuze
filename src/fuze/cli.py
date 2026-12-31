@@ -925,7 +925,7 @@ def _interview(cfg) -> dict:
         lambda t: {"horizon": _whole(t, "horizon")})
     ask("Risk per trade: how much of your balance may one entry lose if its stop loss fills, in percent (0.1 to 10, "
         "standard 2)? The signal carries no size: the agent sizes each entry from this and the call's stop loss. A "
-        "call at confidence 0.52, the lowest our algorithm makes, risks 1.2 times this, one at 0.60 or more twice.",
+        "call at confidence 0.52, the standard lowest confidence, risks 1.2 times this, one at 0.60 or more twice.",
         f"{cfg['risk_per_trade']:g}",
         lambda t: {"risk_per_trade": _num(t)})
     ask("Adds per call: when our algorithm makes a call again, the agent adds one entry to its position, up to this "
@@ -947,9 +947,10 @@ def _interview(cfg) -> dict:
         lambda t: {"activity_min": _whole(t, "activity")})
     ask("Highest activity at which the agent opens? 0 to 100, standard 100 (any hour)", f"{cfg['activity_max']}",
         lambda t: {"activity_max": _whole(t, "activity")})
-    ask("Lowest confidence at which the agent opens a call? 0.50 to 1, standard 0.50 (every call). A call's confidence is "
-        "the chance that it wins, as our model measured it when the call opened. Most calls carry 0.52 to 0.56 and "
-        "almost none 0.60, so a higher setting opens far fewer; in our test on history these did not win more often.", fmt("confidence_min", cfg["confidence_min"]),
+    ask("Lowest confidence at which the agent opens a call? 0.50 to 1, standard 0.52 (about two calls a day); 0.50 "
+        "opens every call. A call's confidence is the chance that it wins, as our model measured it when the call "
+        "opened. Few calls are over 0.56 and almost none reach 0.60; in our test on history calls at 0.53 or more did "
+        "not win more often than those at 0.52.", fmt("confidence_min", cfg["confidence_min"]),
         lambda t: {"confidence_min": _num(t)})
     return cfg
 
@@ -1149,9 +1150,10 @@ def _sizing_args(p) -> None:
     p.add_argument("--activity-max", dest="activity_max", type=int,
                    help="0 to 100 (standard 100): ... and at or under this")
     p.add_argument("--confidence-min", dest="confidence_min", type=float,
-                   help="0.50 to 1, at most two decimals (standard 0.50: every call): the agent opens a call only when "
+                   help="0.50 to 1, at most two decimals (standard 0.52; 0.50: every call): the agent opens a call "
+                        "only when "
                         "its confidence, the chance that it wins as our model measured it when it opened, is this or "
-                        "more; most calls carry 0.52 to 0.56 (horizon 1 only)")
+                        "more; few calls are over 0.56 (horizon 1 only)")
     p.add_argument("--horizon", type=int,
                    help="1 or 10 (standard 1): 1 is the scalper, following our short-term calls (each held under its "
                         "own take profit and stop loss from your average entry, added to by your add rule, turned and "

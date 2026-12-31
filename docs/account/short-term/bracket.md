@@ -11,7 +11,8 @@ a take profit above (for a long) and a stop loss below, or the other way round f
 | **Stop loss** | Lighter's mid price touches a level against it | 2% (200 bps) from the call's price |
 | **Time limit** | Neither has been touched | 24 hours after the call opened |
 
-Whichever comes first ends the call, as does our manual stop. The **call's price** (`px`) is Lighter's mid price when
+Whichever comes first ends the call, as does our manual stop. A call under 0.52 also ends when a call at 0.52 or more
+takes its place on the coin. The **call's price** (`px`) is Lighter's mid price when
 it opened. The take profit and stop loss are fixed from it for the call's whole life: a repeat of the call changes
 neither them nor its end, and they never move.
 
@@ -98,7 +99,7 @@ ran:
 - Of about 70 exit variants tested before on 70,000 busy candles, none beat a fixed bracket; stops and targets at chart
   levels did not either. See [What the tests found](../../research/findings.md).
 
-These runs took every call. Since 31 December 2026 a call is made only when its chance of winning is 0.52 or more
+These runs took every call. The standard agent opens those whose chance of winning is 0.52 or more
 (see [The chance of winning](algorithm.md#the-chance-of-winning)).
 
 An entry loses the same at a stop 2% away as at one 1% away: the agent sizes it on that distance, so it is half as large.

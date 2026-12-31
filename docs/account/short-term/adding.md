@@ -1,7 +1,7 @@
 # Repeats and adding
 
 This page explains what happens when our algorithm calls the same side again while a call is open, what an agent does
-with it, and why an opposite call never reverses a call.
+with it, and when an opposite call ends a call.
 
 ## Same side: the call is made again
 
@@ -71,5 +71,6 @@ standard now. Not adding at all did slightly better again, but not by a clear ma
 ## Opposite side: no reversal
 
 An opposite answer does not end the call and does not open the other side: it is ignored, and the call keeps its levels
-and its end. Over 2023 to 2026, reversing on an opposite signal lost about 13 bps more than holding, and closing early
-made no measurable difference. See [What the tests found](../../research/findings.md).
+and its end. The one exception is a surer call: a call at 0.52 or more ends an open call under 0.52 on its coin and
+takes its place, on either side. Over 2023 to 2026, reversing on an opposite signal lost about 13 bps more than holding,
+and closing early made no measurable difference. See [What the tests found](../../research/findings.md).

@@ -308,7 +308,7 @@ def test_status_is_plain_words_not_python_dicts(fuze_home, capsys):
     out = capsys.readouterr().out
     assert "{" not in out and "['" not in out and "': " not in out  # no Python dict or list printed
     assert "BTC: the agent aims for short $17, you hold none" in out and "under $20" in out
-    assert "Our calls: BTC short (call 3, confidence 0.55, made 2 times). You allow confidence 0.50 or more." in out
+    assert "Our calls: BTC short (call 3, confidence 0.55, made 2 times). You allow confidence 0.52 or more." in out
     assert "signal asks" not in out
     assert "Flatten: ON (undo with `fuze unflatten`)" in out and "Pause: off" in out
     assert "practice money (paper)" in out

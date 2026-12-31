@@ -24,12 +24,13 @@ account's history, and the time-stamped proofs that the record was not changed a
 | `https://fuze.trade/v1/record` | The record as JSON: the latest calls with their results and proofs, the lock's figures, the balance figures (see [Balance and test periods](balance.md)) |
 
 **Which calls the win rate counts:** the calls whose chance of winning, measured by our model as they opened, was 0.52 or
-more. Since 31 December 2026 we make no other short-term call: about two a day, so the count grows slowly. The number is
-in the time-stamped opening, so whether a call counts is settled before anyone knows how it ends. A call counts from the
-minute it ends; the page says how many of them still wait for a Bitcoin block to confirm their stamp, which takes a few
-hours. Older calls were not measured and keep a total of their own beside it. The real-money lock judges every proven
-call, old and new, and only once both its stamps are in a block. In `/v1/record`, `sure` is the win rate (`waiting`:
-stamps on their way; `uncounted`: the older calls) and `proven` the lock.
+more: about two a day, so the count grows slowly. Our algorithm makes every call its rules find, and the others are
+listed too and counted apart. The number is in the time-stamped opening, so whether a call counts is settled before
+anyone knows how it ends. A call counts from the minute it ends; the page says how many of them still wait for a Bitcoin
+block to confirm their stamp, which takes a few hours. The real-money lock judges every proven call, old and new, and
+only once both its stamps are in a block. In `/v1/record`, `sure` is the win rate (`won`, `n`, `avg`; `waiting`: stamps
+not yet in a block; `under`: ended calls measured under 0.52; `unmeasured`: ended calls never measured, almost all from
+before 31 December 2026) and `proven` the lock.
 
 ## The record is shown as it is
 

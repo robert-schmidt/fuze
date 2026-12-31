@@ -24,6 +24,9 @@ here, from the user's settings alone (followed(), decide()); the standard settin
   profit from its own average entry; in between nothing is added (add_problem). Horizon 1 only.
 - turn: a new call on the other side of a coin held at horizon 1 closes what is held and opens the new side; the agent
   cancels the old take profit and stop loss, closes with a reduce-only order, then opens (agent.trade).
+- new id: a call may also give way to a new one on the same coin while still open (our side ends a call under 0.52
+  when a surer one comes). On the same side the position is brought to one entry of the new call, under the new call's
+  distances from the agent's own average entry; if the settings do not open the new call, what is held is closed.
 - close: at horizon 1, when the call leaves the signal, or when its own pair fills first.
 Sizes are fixed when an entry is taken: the price moving does not resize a position. One position per coin, as the
 exchange holds it.

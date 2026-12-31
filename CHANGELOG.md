@@ -4,29 +4,45 @@ What changed in each version of the FUZE agent. Every new version asks for a new
 before mainnet unlocks on a computer again; the entries say whether it changes how orders are sent. A change to our calls
 themselves is listed too, by its date: it reaches every agent through the signal.
 
+## 0.24.0 (31 December 2026)
+
+**The standard lowest confidence is now 0.52** (`confidence_min`, `--confidence-min`), 0.50 before. Our algorithm makes
+every call its rules find, and your agent decides which it takes: at 0.52 about two a day, at 0.50 every call.
+
+- **A saved setting is kept.** A settings file without `confidence_min` (every agent set up before 0.23.0) takes 0.52. A
+  file that has it saved keeps its value: one that 0.23.0 saved holds 0.50 unless you chose another, and so opens every
+  call. To take the standard there: `fuze limits --confidence-min 0.52`.
+- **Nothing you hold is closed by the update.** The setting decides only whether a short-term call is opened.
+- Lowering it, to 0.50 too, still asks you to type `RAISE`.
+- **Orders are sent as before.**
+
 ## Our calls (31 December 2026)
 
-**Each short-term call now carries a measured confidence, and our algorithm makes a call only when it is 0.52 or
-more.** The confidence is the chance that the call wins, as our model measures it when the call opens, learned from six
-years of our algorithm's calls. A call wins when it ends in its own direction: with take profit and stop loss both 2%
-away that is close to a coin flip, so most calls carry 0.52 to 0.56 and 0.60 almost never appears. Before, every call
-carried 0.50, which said nothing.
+**Each short-term call now carries a measured confidence, our algorithm makes every call its rules find, and your agent
+decides which it takes.** The confidence is the chance that the call wins, as our model measures it when the call opens,
+learned from six years of our algorithm's calls. A call wins when it ends in its own direction: with take profit and
+stop loss both 2% away that is close to a coin flip. It runs from 0.50 to 1; a call measured at 0.50 or under, or not
+measured, carries 0.50. Few calls are over 0.56 and almost none reach 0.60. Before, every call carried 0.50, which said
+nothing.
 
-- **Far fewer calls:** about two a day over the six coins, where there were about fifteen to twenty.
-- **Entries are larger.** Your agent already sizes an entry by confidence, so with no change on your side an entry at
-  0.52 is 1.2 times what it was at 0.50: with a risk per trade of 2% it loses 2.4% of the balance at its stop loss, and
-  at 0.54 it loses 2.8%. To risk less on each entry, lower your risk per trade with
-  `fuze limits --risk-per-trade`.
-- **No update is needed to follow them:** the signal's format did not change. Agent 0.23.0 adds a lowest confidence of
-  your own.
-- **The public win rate counts the calls that our model measured at 0.52 or more when they opened.** Older calls were
-  not measured, whatever confidence they carried: they stay listed with their own total and are not counted in it. The
-  real-money lock still judges every proven call, old and new: unchanged.
+- **How many:** about fifteen to twenty calls a day over the six coins. An agent at a lowest confidence of 0.52 opens
+  about two a day. An agent at 0.50, and every agent before 0.23.0, which has no such setting, opens every call.
+- **From 30 December 2026 22:47 UTC until 0.24.0** our side made only calls at 0.52 or more.
+- **A surer call takes the place of a less sure one.** One call is open per coin. A call at 0.52 or more ends an open
+  call under 0.52 at the price of that moment (`how` is `replaced` in the record) and opens with a new `id`, on the same
+  or the other side. A call at 0.52 or more is never ended that way. An agent holding the ended call treats the new one
+  as any new call.
+- **Entries are larger on surer calls.** Your agent already sizes an entry by confidence: an entry at 0.52 is 1.2 times
+  one at 0.50, so with a risk per trade of 2% it loses 2.4% of the balance at its stop loss, and at 0.54 it loses 2.8%.
+  To risk less on each entry, lower your risk per trade with `fuze limits --risk-per-trade`.
+- **The signal's format did not change.**
+- **The public win rate counts the calls that our model measured at 0.52 or more when they opened.** The other calls
+  stay listed and are counted apart. The real-money lock still judges every proven call: unchanged.
 - A call's confidence is fixed for its `id` and is part of its time-stamped opening. Slow calls are not measured and
   keep 0.50.
-- **What the history says:** in a test on history since 2022, on five of our coins, calls at 0.52 or more won 52.0%
-  and all calls 50.2%, and the standard agent's deepest fall was 32% instead of 95%. A test on history is no promise.
-  Over any 100 calls the share won can be anywhere from about 45% to 59%.
+- **What the history says:** in a test on history since 2022, on five of our coins, calls at 0.52 or more won 52.0% and
+  all calls 50.2%, and the standard agent's deepest fall was 32% with the surer calls alone against 95% with every call.
+  A test on history is no promise. Over any 100 calls the share won can be anywhere from about 45% to 59%.
 
 ## 0.23.0 (31 December 2026)
 

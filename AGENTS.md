@@ -74,20 +74,25 @@ mainnet comes from the running agent or from `fuze rehearse` that the user start
    (`~/.local/bin/fuze`; `uv tool update-shell` when the shell does not find it).
    When the user wants to read the code first: `git clone https://github.com/robert-schmidt/fuze`, then in the clone
    `python3 -m venv ~/.fuze-venv && ~/.fuze-venv/bin/pip install '.[mcp]'`, or hash-pinned as `SECURITY.md` shows.
-2. `fuze init` creates `~/.fuze` and sets how big the user's positions are. The signal carries no size: the agent sizes each entry from the user's
-   **risk per trade**, the share of their balance one entry loses if its stop loss fills (default 2%, from 0.1 to 10, at confidence 0.50; a
-   short-term call carries at least 0.52, where an entry risks 1.2 times that, 2.4% at the default, and twice at 0.60 or more). Ask the user, in plain words, their risk per trade, how many times the agent may add to a call when FUZE's algorithm
-   makes it again (default 3, so at most 4 entries; 0 never; an add goes in only while the position is at a loss from the user's own average entry,
-   never in profit, unless they set `--add-from-bps`), an optional cap per position in dollars, the exposure cap (default 3 times the balance) and the
-   daily loss stop (default 10%). Then run it with exactly what they said, for example `fuze init --yes --risk-per-trade 0.5 --max-position-usd 300
-   --max-x 2 --daily-loss 5`, and show them the worked example it prints. Do not pick larger values than they asked for. Leave out `--activity-min`
-   and `--activity-max` unless the user asks when the agent should open (the standard, 0 to 100, opens at any activity); "stay out of quiet hours" is
-   `--activity-min 30`. Leave out `--confidence-min` too unless the user asks to follow only calls with a higher confidence (the standard, 0.50,
-   follows every call). If they have no preference, run `fuze init --yes` (the safe defaults). `fuze init` never replaces an existing config; do not
-   add `--force` for them. `fuze check` must show everything ok except "Agent is running". Tell the user plainly that every agent reports its trades
-   and results to the FUZE server (sizes as multiples of the balance, results in percent, no dollar amounts, no balance, no key), that there is no off
-   switch, and that it stays private (only FUZE sees it) unless they choose public themselves with `fuze share public` in their own terminal. `fuze
-   share` prints the exact list (docs/agent/sharing.md). Never make them public.
+2. `fuze init` creates `~/.fuze` and sets how big the user's positions are. The signal carries no size: the agent sizes
+   each entry from the user's **risk per trade**, the share of their balance one entry loses if its stop loss fills
+   (default 2%, from 0.1 to 10, at confidence 0.50; a short-term call the standard agent opens carries at least 0.52,
+   where an entry risks 1.2 times that, 2.4% at the default, and twice at 0.60 or more). Ask the user, in plain words,
+   their risk per trade, how many times the agent may add to a call when FUZE's algorithm makes it again (default 3, so
+   at most 4 entries; 0 never; an add goes in only while the position is at a loss from the user's own average entry,
+   never in profit, unless they set `--add-from-bps`), an optional cap per position in dollars, the exposure cap
+   (default 3 times the balance) and the daily loss stop (default 10%). Then run it with exactly what they said, for
+   example `fuze init --yes --risk-per-trade 0.5 --max-position-usd 300 --max-x 2 --daily-loss 5`, and show them the
+   worked example it prints. Do not pick larger values than they asked for. Leave out `--activity-min` and
+   `--activity-max` unless the user asks when the agent should open (the standard, 0 to 100, opens at any activity);
+   "stay out of quiet hours" is `--activity-min 30`. Leave out `--confidence-min` too unless the user asks for other
+   calls (the standard, 0.52, is about two a day; 0.50 follows every call; higher, fewer). If they have no preference,
+   run `fuze init --yes` (the safe defaults). `fuze init` never replaces an existing config; do not add `--force` for
+   them. `fuze check` must show everything ok except "Agent is running". Tell the user plainly that every agent reports
+   its trades and results to the FUZE server (sizes as multiples of the balance, results in percent, no dollar amounts,
+   no balance, no key), that there is no off switch, and that it stays private (only FUZE sees it) unless they choose
+   public themselves with `fuze share public` in their own terminal. `fuze share` prints the exact list
+   (docs/agent/sharing.md). Never make them public.
 3. The user starts `fuze run` in its own terminal (or a service they control). You may read `fuze status`.
 4. Add the MCP server to their tool: run `fuze mcp-config` (or `fuze mcp-config --tool NAME` for one: claude-code, codex, copilot, vscode, cursor,
    opencode, zed, gemini, antigravity, devin, cline, claude-desktop, jetbrains, kiro)
@@ -135,16 +140,17 @@ mainnet comes from the running agent or from `fuze rehearse` that the user start
   opened at a horizon above 1 keeps its own take profit and stop loss until one fills. Do not present a horizon as
   better or as likely to make money: FUZE's own account stays at horizon 1, and a test on history is not a promise.
 - A very small size can mean nothing is held (each change under the larger of $10 and 2% of the balance is skipped).
-  `status` shows per coin what the agent aims for and what is held, in dollars: report both, not the sizing example.
-  It also lists FUZE's calls (`calls`: coin, side, confidence, price, take profit, stop loss, repeats) and each one
-  skipped (a call opened at an activity outside the activity allowed or a confidence under the lowest confidence, a stop loss too far from its price, an add past
-  `max_adds` or between a loss and `add_from_bps`,
-  a coin not in `coins`, a coin the exchange does not list, a call with too little room left under the caps beside
-  what is held, a coin held by an agent before 0.16.0 at a horizon above 1 until its own take profit or stop loss) and, in `waiting`, each call waiting for its price (`scalp_wait`): repeat those notes as they are. A
-  call's confidence is the chance that it wins, as FUZE's model measured it when the call opened (0.50: not measured). Most
-  calls carry 0.52 to 0.56, close to a coin flip: it is an estimate and no promise, so never present a high confidence as a
-  sure trade. The activity score says how busy a market is, never how likely a trade is to win; do not present busy or
-  quiet hours as better.
+  `status` shows per coin what the agent aims for and what is held, in dollars: report both, not the sizing example. It
+  also lists FUZE's calls (`calls`: coin, side, confidence, price, take profit, stop loss, repeats) and each one skipped
+  (a call opened at an activity outside the activity allowed or a confidence under the lowest confidence, a stop loss
+  too far from its price, an add past `max_adds` or between a loss and `add_from_bps`, a coin not in `coins`, a coin the
+  exchange does not list, a call with too little room left under the caps beside what is held, a coin held by an agent
+  before 0.16.0 at a horizon above 1 until its own take profit or stop loss) and, in `waiting`, each call waiting for
+  its price (`scalp_wait`): repeat those notes as they are. A call's confidence is the chance that it wins, as FUZE's
+  model measured it when the call opened (0.50: at 0.50 or under, or not measured). The calls the standard agent opens
+  carry 0.52 or more, few over 0.56, close to a coin flip: it is an estimate and no promise, so never present a high
+  confidence as a sure trade. The activity score says how busy a market is, never how likely a trade is to win; do not
+  present busy or quiet hours as better.
 - When something looks wrong, call `pause` (holds) or `flatten` (closes all), then explain to the user how to undo it
   themselves in a terminal. On Lighter, `pause` leaves each position's take profit and stop loss resting on the
   exchange; `flatten` cancels them and closes everything.

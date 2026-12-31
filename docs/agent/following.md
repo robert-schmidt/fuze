@@ -72,6 +72,10 @@ At horizon 1 (the standard) the agent follows our short-term calls. For each coi
 | No call | A call | **Closes** it: the call ended |
 | A call on a coin not among your `coins` | Anything | Wants 0 of the coin: closes what it holds of it and never opens it |
 
+A new call can also arrive while the old one is still open: a call at 0.52 or more ends an open call under 0.52 on its
+coin and takes its place. If you hold the ended one, your agent follows the two "new call" rows above: what is added to
+it goes, and if your settings do not open the new call, what you hold of the old one is closed.
+
 At horizon 10 the agent follows our slow calls instead, and the short-term calls are not followed. For each coin:
 
 | The signal | You hold | Your agent |
@@ -94,8 +98,8 @@ when the call opened is inside your range, and skipped whole otherwise (or when 
 This never flips while the call is open, and nothing is closed because of activity. The activity allowed applies to
 our short-term calls only: a slow call is opened at any activity.
 
-Your [lowest confidence](limits.md#lowest-confidence) decides too (standard 0.50: every call). A short-term call whose
-confidence is under it is not opened; one you hold is kept and added to as before. Slow calls are exempt.
+Your [lowest confidence](limits.md#lowest-confidence) decides too (standard 0.52; 0.50: every call). A short-term call
+whose confidence is under it is not opened; one you hold is kept and added to as before. Slow calls are exempt.
 
 A short-term call is **not opened**, and a repeat of it **adds nothing**, if:
 
@@ -121,10 +125,10 @@ it, and is no promise.
 ## 4. Size each entry
 
 One entry's value is your risk per trade, in percent of your balance, divided by the call's stop distance, times the
-confidence factor (1 at confidence 0.50, 1.2 at 0.52, rising to 2 at 0.60 and above; a short-term call carries 0.52 or
-more, a slow call 0.50). The stop distance of a short-term call is its stop loss from its price, never counted under 0.5%; that of a
-slow call is how far its trailing stop follows the price, 15%. See [Sizing](sizing.md) for worked examples. A position
-is the sum of its entries.
+confidence factor (1 at confidence 0.50, 1.2 at 0.52, rising to 2 at 0.60 and above; a short-term call the standard
+agent opens carries 0.52 or more, a slow call 0.50). The stop distance of a short-term call is its stop loss from its
+price, never counted under 0.5%; that of a slow call is how far its trailing stop follows the price, 15%. See
+[Sizing](sizing.md) for worked examples. A position is the sum of its entries.
 
 Your caps bound what the agent opens and adds, **never what it holds**. What you hold is never cut to make room:
 

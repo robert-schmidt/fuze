@@ -28,15 +28,21 @@ Separately, the agent reports its trades and results to our server, as multiples
 
 Each short-term call carries a confidence from 0.50 to 1: the chance that the call wins, as our model measures it when
 the call opens, learned from six years of our algorithm's calls. A call wins when it ends in its own direction. With
-take profit and stop loss both 2% away that is close to a coin flip, so most calls carry 0.52 to 0.56, and 0.60 almost
-never appears. Our algorithm makes a call only when the chance is 0.52 or more, about two a day over the six coins. The
-number is fixed for the call's `id` and is part of its time-stamped opening. Slow calls are not measured and carry
-0.50, as did the short-term calls opened from 18 to 30 December 2026.
+take profit and stop loss both 2% away that is close to a coin flip: few calls are over 0.56 and almost none reach 0.60.
+Our algorithm makes every call its rules find, about fifteen to twenty a day over the six coins; a call measured at 0.50
+or under carries 0.50. The number is fixed for the call's `id` and is part of its time-stamped opening. Slow calls are
+not measured and carry 0.50, as did the short-term calls opened from 18 to 30 December 2026.
+
+Your agent decides which calls it takes: it opens a short-term call only at its lowest confidence or more, standard
+0.52, about two a day.
+
+One call is open per coin. A call at 0.52 or more ends an open call under 0.52 on its coin and takes its place with a
+new `id`, on the same or the other side.
 
 It is an estimate, not a promise: over any 100 calls the share won can be anywhere from about 45% to 59%.
 
 Your agent sizes each entry from it: at the same risk per trade an entry at 0.52 is 1.2 times an entry at 0.50, at
-0.54 1.4 times, and at 0.60 or more twice. You can also choose a
+0.54 1.4 times, and at 0.60 or more twice. You set your
 [lowest confidence](../agent/limits.md#lowest-confidence).
 
 ## The activity score
