@@ -43,7 +43,7 @@ The first three are on [fuze.trade](https://fuze.trade), updated every few secon
 <p align="center"><a href="https://fuze.trade"><img src=".github/readme/site-home.png" alt="The fuze.trade homepage: the calls open now, each a line that burns from the price it was called at towards its take profit or its stop loss" width="100%"></a></p>
 
 **How our calls ended.** How many of them won, what a call made on average after costs, and the last ones to end, each
-with its result and its two time stamps in a Bitcoin block. The win rate counts the calls whose chance of
+with its result and its two time stamps, which a Bitcoin block confirms within a few hours. The win rate counts the calls whose chance of
 winning our model measured at 0.52 or more when they opened, so none from before 31 December 2026; older calls stay
 listed with their own total.
 
