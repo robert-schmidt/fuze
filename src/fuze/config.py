@@ -44,8 +44,9 @@ DEFAULTS = {
     "activity_max": 100,
     # The lowest confidence at which the agent opens a short-term call: since 31 December 2026 a call carries the chance
     # that it wins, as our model measured it when it opened. Our algorithm makes every call its rules find (0.50 to 1)
-    # and the agent takes those at this or more: 0.52 is about two a day, 0.50 every call. What is held is kept and
-    # added to whatever it carries; our slow calls are not measured and always pass.
+    # and the agent takes those at this or more: 0.52 is about two a day, 0.50 every call. For a new setup: a saved
+    # config that names none keeps opening every call (EVERY_CALL, in load). What is held is kept and added to whatever
+    # it carries; our slow calls are not measured and always pass.
     "confidence_min": 0.52,
     # A short-term trade is opened only once the price has moved this many percent against it from the signal's entry
     # (a short waits for a bounce up, a long for a dip): a better price, fewer trades (follow.wait_check). 0: at once.
@@ -317,6 +318,7 @@ def validate(cfg) -> dict:
 
 
 OLD_RISK = 1.0  # the standard risk per trade before 0.22.0: a saved config that names none keeps it, never the new one
+EVERY_CALL = 0.5  # a saved config that names no lowest confidence (before 0.23.0) opened every call and keeps doing so
 FOUR_COINS = ["BTC", "ETH", "HYPE", "LIT"]  # what 0.6.x followed when config.json named no coins
 REPLACED = {"XMR": "SOL"}  # 0.13.0: FUZE no longer calls Monero; Solana takes its place (owner, 6 December 2026)
 
@@ -329,8 +331,8 @@ def load() -> dict:
     cfg = read_json(home() / "config.json")
     if cfg is None:
         return validate({})
-    if isinstance(cfg, dict):  # an update never raises a user's risk: a file that names none keeps the old standard
-        cfg = {"risk_per_trade": OLD_RISK, **migrate(cfg)}
+    if isinstance(cfg, dict):  # an update never raises a user's risk, nor drops calls the agent opened before: a file
+        cfg = {"risk_per_trade": OLD_RISK, "confidence_min": EVERY_CALL, **migrate(cfg)}  # that names none keeps the old
     if isinstance(cfg, dict) and "coins" not in cfg:
         cfg = {**cfg, "coins": FOUR_COINS}
     if isinstance(cfg, dict) and isinstance(cfg.get("coins"), list):

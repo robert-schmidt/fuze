@@ -29,7 +29,7 @@ This page defines the terms used in these docs, in alphabetical order.
 | Lighter | A decentralized exchange for perpetual futures, built as a zero-knowledge rollup on Ethereum. A standard account pays no trading fee on regular orders; TWAP, advanced orders and RFQ cost 1 bp, and funding and the spread are paid as anywhere (https://docs.lighter.xyz/trading/trading-fees.md). The calls are priced at its mid price, and the agent trades there in its testnet and mainnet modes |
 | Liquidation | The exchange closing positions by force because the account's margin ran out. Lighter does it in stages on the mark price: below the maintenance margin it cancels the account's open orders and closes its positions at any price, taking up to 1% as a fee for its insurance fund; below the lower close-out margin the fund takes the positions over; when the fund cannot, positions on the other side are cut (auto-deleveraging) (https://docs.lighter.xyz/trading/liquidations-and-llp-insurance-fund.md) |
 | Long / short | A position that gains when the price rises / falls |
-| Lowest confidence (`confidence_min`) | Your agent's setting: it opens a short-term call only at this confidence or more (standard 0.52, about two a day; 0.50: every call) |
+| Lowest confidence (`confidence_min`) | Your agent's setting: it opens a short-term call only at this confidence or more (standard 0.52 for a new agent, about two a day; 0.50: every call, which an agent set up before 0.24.0 keeps) |
 | Mainnet | The real exchange, with real money |
 | Maker / taker | A maker order waits in the book; a taker order trades at once. Many exchanges charge the taker more; on Lighter's standard account neither pays a fee |
 | Margin | The part of the balance set aside to hold a position |

@@ -22,7 +22,7 @@ typed at a terminal, or `--confirm RAISE` when you ask your AI tool to do it.
 | Daily loss stop | `--daily-loss` | 1 to 50 (percent) | 10 | If the balance falls this much in a UTC day, everything closes until the next UTC day |
 | Close after no signal | `--stale-flat-min` | off, or minutes | off | Close everything after this long without a live signal (`fuze limits` only) |
 | Activity allowed | `--activity-min`, `--activity-max` | 0 to 100, whole numbers, lowest not above highest | 0 and 100 | The agent opens a call only when the activity its coin had when the call opened is in this range (below) |
-| Lowest confidence | `--confidence-min` | 0.50 to 1, at most two decimals | 0.52 | The agent opens a short-term call only when its confidence is this or more (below) |
+| Lowest confidence | `--confidence-min` | 0.50 to 1, at most two decimals | 0.52 (0.50 on an agent set up before 0.24.0) | The agent opens a short-term call only when its confidence is this or more (below) |
 | Short-term wait | `--scalp-wait` | 0 to 10 (percent) | 0 | A call is opened only once the price has moved this far against it from the call's price (below) |
 | Coins | `--coins` | among BTC, ETH, HYPE, LIT, SOL, ZEC, or `all` | all six | The coins the agent follows; any other is closed and never opened (below) |
 
@@ -131,8 +131,9 @@ six years of our algorithm's calls. A call wins when it ends in its own directio
 rules find, about fifteen to twenty a day over the six coins; few are over 0.56 and almost none reach 0.60.
 
 `confidence_min` is the lowest confidence at which your agent opens a call: from 0.50 to 1 with at most two decimals.
-The standard, 0.52, is about two calls a day, and our own account runs it; 0.50 follows every call. Set it with
-`fuze limits --confidence-min 0.54`. A settings file that has the setting saved keeps its value.
+The standard for a new agent, 0.52, is about two calls a day; 0.50 follows every call. Set it with
+`fuze limits --confidence-min 0.54`. An agent set up before version 0.24.0 keeps opening every call unless you chose a
+value yourself, and so does our own account.
 
 - **A call** under your setting is not opened: "The Bitcoin call opened at confidence 0.52, under your lowest of 0.54:
   not followed." The number is fixed for the call, so this does not change while it is open. A call that carries exactly

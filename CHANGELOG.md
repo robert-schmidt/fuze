@@ -4,6 +4,16 @@ What changed in each version of the FUZE agent. Every new version asks for a new
 before mainnet unlocks on a computer again; the entries say whether it changes how orders are sent. A change to our calls
 themselves is listed too, by its date: it reaches every agent through the signal.
 
+## 0.24.1 (31 December 2026)
+
+**An agent set up before 0.24.0 keeps opening every call.** The standard lowest confidence of 0.52 is for new setups.
+
+- A settings file without `confidence_min` (every agent set up before 0.23.0) now gets 0.50, every call, as it had
+  before. 0.24.0 gave it 0.52, so it would have opened about two calls a day where it opened all of them.
+- To open only the surer calls: `fuze limits --confidence-min 0.52`. If you chose a value yourself, it is kept.
+- **FUZE standard and our tests 1 to 11 open every call again.** Test 12 stays at 0.53.
+- **Orders are sent as before.**
+
 ## 0.24.0 (31 December 2026)
 
 **The standard lowest confidence is now 0.52** (`confidence_min`, `--confidence-min`), 0.50 before. Our algorithm makes
@@ -25,8 +35,9 @@ stop loss both 2% away that is close to a coin flip. It runs from 0.50 to 1; a c
 measured, carries 0.50. Few calls are over 0.56 and almost none reach 0.60. Before, every call carried 0.50, which said
 nothing.
 
-- **How many:** about fifteen to twenty calls a day over the six coins. An agent at a lowest confidence of 0.52 opens
-  about two a day. An agent at 0.50, and every agent before 0.23.0, which has no such setting, opens every call.
+- **How many:** about fifteen to twenty calls a day over the six coins. A new agent, at a lowest confidence of 0.52,
+  opens about two a day. An agent at 0.50, and every agent set up before 0.24.0 unless its user chose a lowest
+  confidence, opens every call.
 - **From 30 December 2026 22:47 UTC until 0.24.0** our side made only calls at 0.52 or more.
 - **A surer call takes the place of a less sure one.** One call is open per coin. A call at 0.52 or more ends an open
   call under 0.52 at the price of that moment (`how` is `replaced` in the record) and opens with a new `id`, on the same

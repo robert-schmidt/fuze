@@ -48,8 +48,8 @@ shows, plus their balance in practice dollars, which no other agent reports.
 They run on the server that signs the signal, so each message reaches them a few milliseconds sooner than it reaches you.
 
 - **[FUZE standard](https://fuze.trade/fellowship/db43d9fdd2eb5c41)** trades what these docs call *our own account*. It
-  runs the agent, version 0.24.0, with exactly the standard settings below: $1,000 simulated from 12 December 2026, at
-  the signal's prices.
+  runs the agent, version 0.24.1, with the standard settings below, except its lowest confidence: it was set up before
+  that setting existed and opens every call. $1,000 simulated from 12 December 2026, at the signal's prices.
 - **FUZE test 1 to 10** (since 25 December 2026) run the same agent with something set differently: a lower or a higher
   risk, fewer coins, no adds, no moving stop, only busy or only quiet markets, a wait for a better price, the slow calls.
   Their results are there to be compared with FUZE standard's.
@@ -67,7 +67,7 @@ They run on the server that signs the signal, so each message reaches them a few
 Their trades are reported and time-stamped like any agent's (see [What your agent reports](../agent/sharing.md) and
 [Proof of results](../record/proofs.md#an-agents-simulation-trades)).
 
-The standard settings, which FUZE standard runs:
+The standard settings, which FUZE standard runs with one exception, the lowest confidence:
 
 | Setting | Standard value |
 |---|---|
@@ -78,7 +78,7 @@ The standard settings, which FUZE standard runs:
 | Exposure cap | 3 times the balance |
 | Daily loss stop | 10% of the balance in a UTC day |
 | Horizon | 1, the scalper: our short-term calls |
-| Lowest confidence | 0.52: about two calls a day |
+| Lowest confidence | 0.52 for a new agent: about two calls a day. FUZE standard and tests 1 to 11 are at 0.50: every call, as every agent set up before version 0.24.0 |
 | Coins | all six |
 
 How it sizes each entry, when it adds, where it rests its own take profit and stop loss and how its moving stop climbs

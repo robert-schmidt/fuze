@@ -52,10 +52,10 @@ each entry from it: at the same risk per trade, 1.2 times at 0.52, 1.4 times at 
 0.50. Slow calls are not measured and carry 0.50.
 
 **Why does my agent open so few calls?** Our algorithm makes every call its rules find, about fifteen to twenty a day
-over the six coins. Your agent opens those at its lowest confidence or more: the standard, 0.52, is about two a day.
+over the six coins. Your agent opens those at its lowest confidence or more: the standard for a new agent, 0.52, is about two a day.
 
 **Can I follow only calls with a higher confidence?** Yes, since agent 0.23.0: `fuze limits --confidence-min 0.54`. The
-standard is 0.52, and 0.50 follows every call. A higher setting opens far fewer, and each entry is larger. Nothing you
+standard for a new agent is 0.52, and 0.50 follows every call; an agent set up before 0.24.0 keeps 0.50. A higher setting opens far fewer, and each entry is larger. Nothing you
 hold is closed because of it. See [Limits: Lowest confidence](limits.md#lowest-confidence).
 
 **What happens when the calls turn from short to long?**

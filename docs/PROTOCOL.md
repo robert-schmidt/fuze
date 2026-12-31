@@ -213,13 +213,14 @@ fast market, gets no moving stop. Like activity, it does not say how likely a tr
 
 ## How an agent uses it
 
-This is how agent 0.24.0 uses it. Everything about the follower's money is decided in the agent, from its own settings:
+This is how agent 0.24.1 uses it. Everything about the follower's money is decided in the agent, from its own settings:
 `risk_per_trade` (0.1 to 10, in percent of its balance, standard 2), `max_adds` (0 to 10, standard 3, so at most 4
 entries), the add rule (`add_at_loss`, standard on, and `add_from_bps`, 0 to 1,000, standard 1,000: never in profit),
 the moving stop (`trail`, standard on), `horizon` (1, the scalper, follows `calls`; 10, slow, follows `slow`; standard
 1; a 2 to 9 saved by an earlier agent counts as 10), `coins` (among BTC, ETH, HYPE, LIT, SOL, ZEC, standard all six),
 the activity allowed (`activity_min` and `activity_max`, 0 to 100, standard 0 and 100), the lowest confidence
-(`confidence_min`, 0.50 to 1, standard 0.52) and its caps. The standard settings are the rules our own account runs.
+(`confidence_min`, 0.50 to 1, standard 0.52) and its caps. The standard settings are the rules our own account
+runs, except that it opens every call (`confidence_min` 0.50), as every agent set up before 0.24.0 does.
 
 At horizon 1, for each coin:
 

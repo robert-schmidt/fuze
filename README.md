@@ -396,7 +396,7 @@ stop loss are sized to what is held. More in [docs/agent/sizing.md](docs/agent/s
 | `horizon` | 1 or 10 | 1 | 1, the scalper: our short-term calls, each held at its distances from your own average entry. 10, slow: our slow calls, one entry each, under the emergency stop alone, closed when the call ends. 2 to 9 count as 10. A change closes, at the signal's next revision, what was opened on the other kind of call |
 | `coins` | among BTC, ETH, HYPE, LIT, SOL, ZEC | all six | the coins followed; any other is wanted at 0 |
 | `activity_min`, `activity_max` | 0 – 100, the lowest not above the highest | 0 and 100 | the activity allowed: a coin's activity score (how busy its market is now against its own last six days) when a call opened must be in this range for the agent to open it. Nothing held is closed because of it. The standard opens at any activity |
-| `confidence_min` | 0.50 – 1, at most two decimals | 0.52 | the lowest confidence: a short-term call is opened only at this or more. Nothing held is closed because of it; slow calls are not measured. 0.50 follows every call, 0.52 about two a day |
+| `confidence_min` | 0.50 – 1, at most two decimals | 0.52 | the lowest confidence: a short-term call is opened only at this or more. Nothing held is closed because of it; slow calls are not measured. 0.50 follows every call, 0.52 about two a day. An agent set up before 0.24.0 keeps 0.50 unless you chose a value |
 | `scalp_wait` | 0 – 10 percent | 0 | open a call only once the price has moved this far against it from the call's price |
 
 `fuze limits` shows them with the worked example at your current balance. Lower any time: `fuze limits
