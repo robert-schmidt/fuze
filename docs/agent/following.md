@@ -125,8 +125,8 @@ it, and is no promise.
 ## 4. Size each entry
 
 One entry's value is your risk per trade, in percent of your balance, divided by the call's stop distance, times the
-confidence factor (1 at confidence 0.50, 1.2 at 0.52, rising to 2 at 0.60 and above; a short-term call the standard
-agent opens carries 0.52 or more, a slow call 0.50). The stop distance of a short-term call is its stop loss from its
+confidence factor (0.25 at confidence 0.50, 0.6 at 0.51, 1.2 at 0.52, rising to 2 at 0.60 and above; a slow call is not
+measured, its factor is 1). The stop distance of a short-term call is its stop loss from its
 price, never counted under 0.5%; that of a slow call is how far its trailing stop follows the price, 15%. See
 [Sizing](sizing.md) for worked examples. A position is the sum of its entries.
 

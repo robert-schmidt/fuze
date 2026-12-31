@@ -48,7 +48,7 @@ shows, plus their balance in practice dollars, which no other agent reports.
 They run on the server that signs the signal, so each message reaches them a few milliseconds sooner than it reaches you.
 
 - **[FUZE standard](https://fuze.trade/fellowship/db43d9fdd2eb5c41)** trades what these docs call *our own account*. It
-  runs the agent, version 0.24.1, with the standard settings below, except its lowest confidence: it was set up before
+  runs the agent, version 0.25.0, with the standard settings below, except its lowest confidence: it was set up before
   that setting existed and opens every call. $1,000 simulated from 12 December 2026, at the signal's prices.
 - **FUZE test 1 to 10** (since 25 December 2026) run the same agent with something set differently: a lower or a higher
   risk, fewer coins, no adds, no moving stop, only busy or only quiet markets, a wait for a better price, the slow calls.
@@ -57,6 +57,8 @@ They run on the server that signs the signal, so each message reaches them a few
   profit, stop loss or end: no adds, no moving stop. It risks 1% a trade, so each position is half its balance, which is 10% margin at 5x, and it
   holds at most five times its balance. To set yours the same way: `fuze limits --risk-per-trade 1 --max-adds 0 --trail off --max-x 5`.
 - **FUZE test 12: surer calls only** (since 31 December 2026) opens a short-term call only at a confidence of 0.53 or more, about one a day.
+- **FUZE test 13: new agent settings** (since 31 December 2026) has every setting a new agent starts with, so it opens the
+  calls at a confidence of 0.52 or more, about two a day. It shows what an agent set up today does.
   To set yours the same way: `fuze limits --confidence-min 0.53`.
 - **The short-term calls they follow changed on 27 December 2026**: take profit and stop loss 2% away, before 1.5% and
   1%. No balance was reset, so each result spans both rules (test 10 follows the slow calls, which did not change).
@@ -78,7 +80,7 @@ The standard settings, which FUZE standard runs with one exception, the lowest c
 | Exposure cap | 3 times the balance |
 | Daily loss stop | 10% of the balance in a UTC day |
 | Horizon | 1, the scalper: our short-term calls |
-| Lowest confidence | 0.52 for a new agent: about two calls a day. FUZE standard and tests 1 to 11 are at 0.50: every call, as every agent set up before version 0.24.0 |
+| Lowest confidence | 0.52 for a new agent: about two calls a day. FUZE standard and tests 1 to 11 are at 0.50: every call, as every agent set up before version 0.24.0. Test 12 is at 0.53, test 13 at 0.52 |
 | Coins | all six |
 
 How it sizes each entry, when it adds, where it rests its own take profit and stop loss and how its moving stop climbs

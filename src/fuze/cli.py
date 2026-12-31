@@ -925,7 +925,8 @@ def _interview(cfg) -> dict:
         lambda t: {"horizon": _whole(t, "horizon")})
     ask("Risk per trade: how much of your balance may one entry lose if its stop loss fills, in percent (0.1 to 10, "
         "standard 2)? The signal carries no size: the agent sizes each entry from this and the call's stop loss. A "
-        "call at confidence 0.52, the standard lowest confidence, risks 1.2 times this, one at 0.60 or more twice.",
+        "call at confidence 0.52, the standard lowest confidence, risks 1.2 times this, one at 0.60 or more twice, one "
+        "at 0.50 a quarter.",
         f"{cfg['risk_per_trade']:g}",
         lambda t: {"risk_per_trade": _num(t)})
     ask("Adds per call: when our algorithm makes a call again, the agent adds one entry to its position, up to this "
@@ -1121,8 +1122,9 @@ def cmd_mcp_config(args) -> int:
 
 def _sizing_args(p) -> None:
     p.add_argument("--risk-per-trade", dest="risk_per_trade", type=float,
-                   help="0.1 to 10 (standard 2), in percent: what one entry loses if its stop loss fills, at "
-                        "confidence 0.50 (1.2 times that at 0.52, twice at 0.60 or more); the agent sizes each entry from it")
+                   help="0.1 to 10 (standard 2), in percent: what one entry loses if its stop loss fills, times "
+                        "a factor by the call's confidence (0.25 at 0.50, 1.2 at 0.52, 2 at 0.60 or more); the agent sizes each "
+                        "entry from it")
     p.add_argument("--max-adds", dest="max_adds", type=int,
                    help="0 to 10 (standard 3, so at most 4 entries): when our algorithm makes a call again, the agent adds one entry to its "
                         "position, by the add rule below, up to this many (horizon 1 only); 0 never adds")

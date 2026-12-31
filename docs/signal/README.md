@@ -41,8 +41,8 @@ new `id`, on the same or the other side.
 
 It is an estimate, not a promise: over any 100 calls the share won can be anywhere from about 45% to 59%.
 
-Your agent sizes each entry from it: at the same risk per trade an entry at 0.52 is 1.2 times an entry at 0.50, at
-0.54 1.4 times, and at 0.60 or more twice. You set your
+Your agent sizes each entry from it: your risk per trade times 0.25 at 0.50, 0.6 at 0.51, 1.2 at 0.52, 1.4 at 0.54 and 2
+at 0.60 or more, so an unsure call is a small trade. You set your
 [lowest confidence](../agent/limits.md#lowest-confidence).
 
 ## The activity score

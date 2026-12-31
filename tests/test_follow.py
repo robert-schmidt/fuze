@@ -27,7 +27,7 @@ def entry(conf=0.55, sl=60420.0, px=60000.0, bal=1000.0, risk=1.0, at=60000.0):
     """One entry in coin units (unsigned) bought at px: risk% of the balance lost over the call's stop distance (its
     stop loss from its price `at`), times the confidence factor."""
     stop = max(abs(sl / at - 1), 0.005)
-    return risk / 100 * bal / stop * (1 + min(1.0, max(0.0, (conf - 0.5) / 0.1))) / px
+    return risk / 100 * bal / stop * min(2.0, max(0.25, min(60 * (conf - 0.5), 1 + 10 * (conf - 0.5)))) / px
 
 
 U = entry()  # the usual call: $2,142.86 of Bitcoin short, 1.5% of the balance at its stop loss 0.7% away
@@ -58,8 +58,8 @@ def test_a_new_call_opens_one_entry_sized_from_the_risk_per_trade():
                                         "units": pytest.approx(-U), "risk": 1.5, "be": False, "stop": None}
 
 
-@pytest.mark.parametrize("conf,risk", [(0.5, 1.0), (0.55, 1.5), (0.6, 2.0), (0.9, 2.0)])
-def test_the_confidence_scales_the_entry_from_1_to_2_times(conf, risk):
+@pytest.mark.parametrize("conf,risk", [(0.5, 0.25), (0.51, 0.6), (0.52, 1.2), (0.55, 1.5), (0.6, 2.0), (0.9, 2.0)])
+def test_the_confidence_scales_the_entry_from_a_quarter_to_2_times(conf, risk):
     d = run(sig(call=call(confidence=conf)))
     assert d.targets["BTC"] == pytest.approx(-entry(conf)) and d.brackets["BTC"]["risk"] == risk
 
@@ -718,7 +718,7 @@ def test_a_call_is_opened_from_the_lowest_confidence_up(conf, least, opens):
     assert set(d.brackets) == ({"BTC"} if opens else set()) and bool(d.targets["BTC"]) == opens
     said = f"The Bitcoin call opened at confidence {conf:.2f}, under your lowest of {least:.2f}: not followed."
     assert (said in d.reason) == (not opens) and d.memory["waiting"] == {}
-    if opens:  # its size is the confidence's, as before
+    if opens:  # its size is the confidence's
         assert d.targets["BTC"] == pytest.approx(-entry(conf))
 
 

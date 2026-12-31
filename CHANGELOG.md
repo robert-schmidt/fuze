@@ -4,6 +4,28 @@ What changed in each version of the FUZE agent. Every new version asks for a new
 before mainnet unlocks on a computer again; the entries say whether it changes how orders are sent. A change to our calls
 themselves is listed too, by its date: it reaches every agent through the signal.
 
+## 0.25.0 (31 December 2026)
+
+**The lower a call's confidence, the smaller the trade.** An entry risks your risk per trade times a factor by the call's
+confidence, and that factor now falls steeply under 0.52:
+
+| Confidence | 0.50 | 0.51 | 0.52 | 0.54 | 0.60 or more |
+|---|---|---|---|---|---|
+| Factor now | 0.25 | 0.6 | 1.2 | 1.4 | 2 |
+| Factor before | 1 | 1.1 | 1.2 | 1.4 | 2 |
+
+- **Nothing changes at 0.52 and over,** so an agent at the standard lowest confidence trades as before. An agent that opens
+  every call still opens every call, the unsure ones small. No entry is bigger than before.
+- **Why:** what a call earns on average grows with its confidence and is about nothing at 0.50. We measured it on 1.4 million answers of
+  our algorithm on 36 coins our model never learned from. A replay of the standard rules opening every call since 2022 fell 52%
+  at its worst, against 86% with the sizes before. In 2025 and 2026 alone the bigger sizes earned more, with a deeper fall.
+- **Slow calls keep their size** (horizon 10): they are not measured, and each risks your risk per trade.
+- **What you hold is not resized.** The new sizes count from the next entry. On a small balance or at a low risk per
+  trade an entry at 0.50 can fall under the smallest change the agent makes, the larger of $10 and 2% of the balance: it
+  is then not opened, and `fuze status` says so.
+- The formula is in [Sizing](docs/agent/sizing.md).
+- **Orders are sent as before.**
+
 ## 0.24.1 (31 December 2026)
 
 **An agent set up before 0.24.0 keeps opening every call.** The standard lowest confidence of 0.52 is for new setups.

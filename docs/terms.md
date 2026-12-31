@@ -12,7 +12,7 @@ This page defines the terms used in these docs, in alphabetical order.
 | Bracket | The take profit and stop loss set around a trade |
 | Burst | A call against the slow trend, made when the last 24 hours, the last hour and the last 15 minutes all moved its way. Since 27 December 2026 it has the same take profit, stop loss and end as any other call; before, a nearer stop loss, and it ended after 60 minutes if it was losing then |
 | Call | What the signal publishes per coin: the side our algorithm calls (long or short), its confidence, the price it opened at, the take profit and stop loss it set then, and how many times it has been made (`repeats`). Never a size, nothing of any account. See also Slow call |
-| Confidence | A number each call carries, from 0.50 to 1. On a short-term call it is the chance that the call wins, as our model measured it when the call opened (since 31 December 2026; 0.50: at 0.50 or under, or not measured). It also sets the size of an entry: 1.2 times at 0.52, twice at 0.60 and above, against 0.50. Slow calls are not measured and carry 0.50 |
+| Confidence | A number each call carries, from 0.50 to 1. On a short-term call it is the chance that the call wins, as our model measured it when the call opened (since 31 December 2026; 0.50: at 0.50 or under, or not measured). It also sets the size of an entry: your risk per trade times 0.25 at 0.50, 0.6 at 0.51, 1.2 at 0.52 and 2 at 0.60 and above. Slow calls are not measured and carry 0.50; their factor is 1 |
 | Candle | A summary of the price over a fixed period: open, high, low, close and volume |
 | Cross margin | All positions share one margin pool, the whole balance |
 | Drawdown | A fall from a previous high in the balance |

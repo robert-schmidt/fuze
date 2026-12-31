@@ -19,7 +19,7 @@ Our algorithm makes the calls. Each call opens at Lighter's mid price with a tak
 whole life, both 2% away since 27 December 2026, and ends at one of them, after 24 hours, or, when it is under 0.52,
 when a call at 0.52 or more takes its place; its opening and end are time-stamped in a Bitcoin block, and its own result
 is the public record. We also run agents of our own in public, on practice money, marked as run by FUZE in the
-[Fellowship](https://fuze.trade/fellowship): one with the standard settings since 12 December 2026, and twelve tests
+[Fellowship](https://fuze.trade/fellowship): one with the standard settings since 12 December 2026, and thirteen tests
 that each have something set differently.
 
 This agent checks every message against a key built into its code, reads each call, and decides on **your** account,
@@ -357,13 +357,13 @@ entry value = risk per trade × your balance ÷ distance to the stop loss × con
 ```
 
 The distance to the stop loss is the call's, from its price, never counted under 0.5% (for a slow call, its 15% trailing
-stop). The confidence factor is 1 at confidence 0.50, 1.2 at 0.52, 1.4 at 0.54, and 2 at 0.60 and above. The calls the
-standard agent opens carry 0.52 or more, so an entry risks more than your risk per trade: with 2%, an entry at 0.52
-loses 2.4% of your balance at its stop loss. Slow calls are not measured and carry 0.50.
+stop). The confidence factor makes an unsure call small: 0.25 at confidence 0.50, 0.6 at 0.51, 1.2 at 0.52, 1.4 at 0.54,
+and 2 at 0.60 and above. With 2%, an entry loses 0.5% of your balance at its stop loss at 0.50 and 2.4% at 0.52, the
+least a call the standard agent opens carries. Slow calls are not measured: their factor is 1.
 
 | Setting | Flag | What it does | With $1,000, a Bitcoin call at confidence 0.52, stop loss 2% away |
 |---|---|---|---|
-| Risk per trade | `--risk-per-trade 2` (0.1 to 10 percent, standard 2) | what one entry loses at its stop loss, at confidence 0.50 | $1,200 of Bitcoin; a full stop loss loses $24. At 0.5%: $300 |
+| Risk per trade | `--risk-per-trade 2` (0.1 to 10 percent, standard 2) | what one entry loses at its stop loss, times the confidence factor | $1,200 of Bitcoin; a full stop loss loses $24. At 0.5%: $300 |
 | Adds per call | `--max-adds 3` (0 to 10, standard 3) | one entry more when our algorithm makes the call again, by your add rule, up to this many; 0 never adds | up to four entries |
 | Add rule | `--add-at-loss on`, `--add-from-bps 1000` (0 to 1,000) | add at a loss, or once at least this many bps in profit from your own average entry (1,000: never in profit); nothing in between | |
 | Moving stop | `--trail on` (or `off`) | once 50 bps in profit the stop loss keeps 25, at 80 keeps 50, then 30 more every 30 bps. Not on a call opened in a busy, fast market (its activity and speed both 50 or more) | |
@@ -383,7 +383,7 @@ stop loss are sized to what is held. More in [docs/agent/sizing.md](docs/agent/s
 
 | Setting | Range | Default | Meaning |
 |---|---|---|---|
-| `risk_per_trade` | 0.1 – 10 percent | 2 | what one entry loses if its stop loss fills, at confidence 0.50 (1.2 times that at 0.52, twice at 0.60 and above) |
+| `risk_per_trade` | 0.1 – 10 percent | 2 | what one entry loses if its stop loss fills, times the confidence factor (0.25 at 0.50, 1.2 at 0.52, 2 at 0.60 and above) |
 | `max_adds` | 0 – 10 | 3 | entries added when our algorithm makes a call again, horizon 1 only; 0 never adds |
 | `add_at_loss` | true or false | true | an add may go into a position below its own average entry |
 | `add_from_bps` | 0 – 1,000 | 1,000 | an add goes into a position in profit only from this many bps from its own average entry; 1,000 never adds in profit |

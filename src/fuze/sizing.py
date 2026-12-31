@@ -7,7 +7,8 @@ profit and stop loss (a slow call: how far its trailing stop follows instead). T
   risk_per_trade% of the counted balance is what one entry loses over the call's stop distance (a short-term call's
   stop loss from its price, the distance the agent's own stop rests from its own entry; a slow call's `stop`, how far
   its trailing stop follows the price),
-  times the confidence factor (1 at confidence 0.50, 1.2 at 0.52, rising to 2 at 0.60 and above).
+  times the confidence factor (conf_factor: a quarter at confidence 0.50, 0.6 at 0.51, 1.2 at 0.52, rising to 2 at 0.60
+  and above; 1 on a slow call, which is not measured).
 Then the caps (fit): `max_position_usd` on any one coin, the highest leverage Lighter allows on that coin's market ×
 the counted balance, `max_x` × the counted balance across coins, and the margin: Lighter's cross margin holds each
 position's value over its market's leverage, and all of it together must stay within MARGIN_USE of the counted balance.
@@ -25,7 +26,7 @@ from fuze.config import ADD_NEVER
 
 STOP_FLOOR = 0.005  # ponytail: an entry is sized as if its stop were at least 0.5% away, so a stop moved close to the
 #                     price (our stop ladder) never makes a huge entry; the caps bound the rest
-CONF_FULL = 0.60  # the confidence at which the size doubles (our account: leverage from 20x at 0.50 to 40x at 0.60)
+CONF_LEAST = 0.25  # the least of risk_per_trade an entry takes: an agent that follows every call opens an unsure one small
 # The worked example: a call at the standard lowest confidence (config.DEFAULTS), its stop 2% away as our calls have
 EXAMPLE = {"confidence": 0.52, "stop": 0.02}
 EXAMPLE_SLOW = 0.15  # ... and at a horizon above 1 a slow call whose trailing stop follows 15% behind the price
@@ -54,12 +55,21 @@ def counted(cfg, bal: float) -> float:
     return min(bal, cap) if cap else bal
 
 
-def conf_factor(confidence: float) -> float:
-    """1 at confidence 0.50, rising in a straight line to 2 at CONF_FULL and above."""
-    return 1.0 + min(1.0, max(0.0, (confidence - 0.5) / (CONF_FULL - 0.5)))
+def conf_factor(confidence: float | None) -> float:
+    """How many times risk_per_trade an entry risks, by the call's confidence: 0.25 at 0.50, 0.6 at 0.51, 1.2 at 0.52,
+    1.4 at 0.54, 2 at 0.60 and above. None (a slow call: not measured): 1.
+
+    What a call earns on average grows with its confidence and is nothing at 0.50, so the size does too: 60 times what
+    is over 0.50, until that meets the gentler line 1 + 10 times it at 0.52 (owner 2026-12-31: a lower score, a lower
+    size. Before 0.25.0 the gentler line alone, 1 at 0.50. Replay of the standard rules on every call since 2022: the
+    worst fall 52% instead of 86%)."""
+    if confidence is None:
+        return 1.0
+    over = confidence - 0.5
+    return min(2.0, max(CONF_LEAST, min(60 * over, 1 + 10 * over)))
 
 
-def entry_usd(cfg, bal: float, confidence: float, stop: float) -> float:
+def entry_usd(cfg, bal: float, confidence: float | None, stop: float) -> float:
     """One entry's value in dollars, before the caps: risk_per_trade% of the counted balance lost over `stop` (the
     fraction from the price to the call's stop loss, or a slow call's trailing stop distance, never under
     STOP_FLOOR), times the confidence factor."""
@@ -109,12 +119,12 @@ def fit(usd: dict, cfg, bal: float, taken: dict | None = None, lev: dict | None 
 def example(cfg, bal: float) -> str:
     """The worked example: one Bitcoin entry at this balance, caps included."""
     slow = cfg.get("horizon", 1) > 1
-    # a call the agent would open; every slow call carries 0.50
-    conf = 0.5 if slow else max(EXAMPLE["confidence"], cfg["confidence_min"])
+    # a call the agent would open; a slow call is not measured
+    conf = None if slow else max(EXAMPLE["confidence"], cfg["confidence_min"])
     stop = EXAMPLE_SLOW if slow else EXAMPLE["stop"]
     raw = entry_usd(cfg, bal, conf, stop)
     got = raw * fit({"BTC": raw}, cfg, bal)[0]["BTC"]
-    what = (f"a slow call at confidence {conf:.2f} whose trailing stop follows {stop:.0%} behind the price" if slow
+    what = (f"a slow call whose trailing stop follows {stop:.0%} behind the price" if slow
             else f"a call at confidence {conf:.2f} with its stop loss {stop:.0%} away")
     return (f"With ${bal:,.0f}, {what} opens ${got:,.0f} of Bitcoin"
             + (f" (${raw:,.0f} before your caps)" if got < raw - 0.005 else "")
@@ -231,9 +241,9 @@ def describe(cfg, bal: float) -> list:
     low = EXAMPLE["confidence"]
     return [f"Risk per trade: {r:g}%. An entry loses about {r:g}% of your balance "
             + ("if the call ends its trailing stop's distance from your entry" if slow else "if its stop loss fills")
-            + ", at confidence 0.50" + (", which every slow call carries" if slow else
-                                        f"; {r * conf_factor(low):g}% at {low:.2f} (the standard lowest "
-                                        f"confidence) and {2 * r:g}% at 0.60 or more")
+            + ("" if slow else f", times a factor by the call's confidence: {r * conf_factor(low):g}% at {low:.2f} (the "
+                               f"standard lowest confidence), {2 * r:g}% at 0.60 or more, and much less on an unsure "
+                               f"call: {r * conf_factor(0.51):g}% at 0.51 and {r * conf_factor(0.5):g}% at 0.50")
             + ". The signal carries no size: the agent sizes each entry from this, the call's "
             f"{'trailing stop' if slow else 'stop loss'} and your balance.",
             f"Adds per call: {fmt('max_adds', cfg['max_adds'])}. {add_words(cfg)}",

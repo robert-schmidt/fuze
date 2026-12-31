@@ -16,20 +16,21 @@ entry value = risk per trade × balance ÷ distance to the stop loss × confiden
 ```
 
 The distance to the stop loss is the call's, from its price to its stop loss (never counted under 0.5%). The confidence
-factor is 1 at confidence 0.50, rising in a straight line to 2 at 0.60 and above. So a full stop loss on one entry
-costs the risk per trade at confidence 0.50, 1.2 times that at 0.52, and up to twice that on a surer call.
+factor makes an unsure call small: 0.25 at confidence 0.50, 0.6 at 0.51, 1.2 at 0.52, then slowly up to 2 at 0.60. A full
+stop loss on one entry costs the risk per trade times that factor.
 
 With the standard settings (risk per trade 2%, horizon 1) on a $1,000 balance, a call with its stop loss 2% away, as our calls have since 27 December 2026:
 
 | Confidence | Entry | If its stop loss fills |
 |---|---|---|
-| 0.50 (slow calls, and calls not measured or at 0.50 or under) | $1,000 (x = 1.0) | loses $20, 2% of the balance |
+| 0.50 (measured at 0.50 or under, or not measured) | $250 (x = 0.25) | loses $5, 0.5% of the balance |
+| 0.51 | $600 (x = 0.6) | loses $12, 1.2% |
 | 0.52 (the standard lowest confidence) | $1,200 (x = 1.2) | loses $24, 2.4% |
 | 0.54 | $1,400 (x = 1.4) | loses $28, 2.8% |
 | 0.60 or more | $2,000 (x = 2.0) | loses $40, 4% |
 
 A stop loss 1% away, as our calls had before, gives twice the entry ($2,400 at 0.52) and loses the same at its stop. An agent at horizon 10
-sizes an entry on one of our slow calls the same way, on the call's 15% trailing stop: $133.33 (x = 0.13), which loses
+sizes an entry on one of our slow calls, which are not measured (factor 1), on the call's 15% trailing stop: $133.33 (x = 0.13), which loses
 $20 if the call ends 15% from its entry.
 
 With all 3 standard adds a position on one call would hold 4 entries, but all coins together stay within the exposure

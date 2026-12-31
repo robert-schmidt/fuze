@@ -213,7 +213,7 @@ fast market, gets no moving stop. Like activity, it does not say how likely a tr
 
 ## How an agent uses it
 
-This is how agent 0.24.1 uses it. Everything about the follower's money is decided in the agent, from its own settings:
+This is how agent 0.25.0 uses it. Everything about the follower's money is decided in the agent, from its own settings:
 `risk_per_trade` (0.1 to 10, in percent of its balance, standard 2), `max_adds` (0 to 10, standard 3, so at most 4
 entries), the add rule (`add_at_loss`, standard on, and `add_from_bps`, 0 to 1,000, standard 1,000: never in profit),
 the moving stop (`trail`, standard on), `horizon` (1, the scalper, follows `calls`; 10, slow, follows `slow`; standard
@@ -240,10 +240,11 @@ At horizon 1, for each coin:
 - **no call:** the agent closes what it held of the coin's call.
 
 One entry is sized `risk_per_trade/100 × balance ÷ max(0.005, stop distance) × confidence factor`, where the stop
-distance is the call's own, `|sl / px − 1|` (for a slow call, its `stop`), and the confidence factor rises in a
-straight line from 1 at confidence 0.50 to 2 at 0.60 and above. So a full stop loss on one entry costs
-`risk_per_trade` percent of the balance at confidence 0.50, 1.2 times that at 0.52 (2.4% of the balance with a risk
-per trade of 2%), and twice at 0.60 or more.
+distance is the call's own, `|sl / px − 1|` (for a slow call, its `stop`), and the confidence factor `f` is, with
+`e = confidence − 0.50`: `f = min(60 × e, 1 + 10 × e)`, never under 0.25 and never over 2 (1 for a slow call, which is
+not measured). So a full stop loss on one entry costs `f × risk_per_trade` percent of the balance: with a risk per
+trade of 2%, 0.5% at confidence 0.50, 1.2% at 0.51, 2.4% at 0.52, 2.8% at 0.54 and 4% at 0.60 or more. Before agent
+0.25.0 it was `1 + 10 × e` at every confidence.
 A position is the sum of its entries, each fixed when taken. Then the agent's caps: cap per position, the highest
 leverage Lighter allows on each coin's market (from Lighter's market list; on 25 December 2026 BTC and ETH 50, HYPE 20,
 LIT 5, SOL 25, ZEC 20), the exposure cap `max_x` across coins, the margin of all positions together (each one's value over

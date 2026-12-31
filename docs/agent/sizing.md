@@ -24,10 +24,17 @@ entry value = risk_per_trade% × your balance ÷ distance to the stop loss × co
   stop loss rests at that distance from its own entry, so one entry risks your risk per trade at its stop. A stop 2%
   away gives an entry worth 50 times your risk. It is never counted as less than 0.5%, so a stop that rests very close
   never makes a huge entry; the caps below bound the rest.
-- **Confidence factor:** 1 at confidence 0.50, rising in a straight line to 2 at 0.60 and above. The calls
-  the standard agent opens carry 0.52 or more, few over 0.56, so an entry risks more than your risk per
-  trade: with 2%, an entry at 0.52 loses 2.4% of your balance at its stop loss, at 0.54 2.8%. Slow calls are not
-  measured and carry 0.50.
+- **Confidence factor:** the lower the confidence, the smaller the entry. With `e` = confidence − 0.50 it is the smaller
+  of `60 × e` and `1 + 10 × e`, never under 0.25 and never over 2:
+
+  | Confidence | 0.50 | 0.51 | 0.52 | 0.53 | 0.54 | 0.55 | 0.56 | 0.60 or more |
+  |---|---|---|---|---|---|---|---|---|
+  | Factor | 0.25 | 0.6 | 1.2 | 1.3 | 1.4 | 1.5 | 1.6 | 2 |
+  | Lost at the stop loss with 2% risk per trade | 0.5% | 1.2% | 2.4% | 2.6% | 2.8% | 3% | 3.2% | 4% |
+
+  Why this shape: what a call earns on average grows with its confidence and is about nothing at 0.50 (see
+  [Questions](faq.md)). An agent that opens every call takes the unsure ones small, which also leaves room under its
+  caps for the surer ones. Slow calls are not measured: their factor is 1.
 - **At horizon 10, a slow call:** the distance counted is the call's `stop`, how far its trailing stop follows the
   price (15%). The position rests under no stop loss of its own; it loses about your risk per trade if the call ends
   15% from your entry. See [Limits: Horizon](limits.md#horizon).
@@ -50,8 +57,10 @@ Risk per trade 2%, horizon 1 unless said, the standard caps (exposure cap 3 time
 | Bitcoin short, confidence 0.52, stop loss 1% away | $2,400 | loses $24, 2.4% |
 | Bitcoin short, confidence 0.52, stop loss 0.5% away | $3,000: it asks $4,800 and the exposure cap allows 3 times the balance | loses $15, 1.5% |
 | Bitcoin short, confidence 0.60 or more, stop loss 2% away | $2,000 | loses $40, 4% |
-| A slow Bitcoin short at horizon 10, confidence 0.50, its trailing stop 15% | $133.33, under no stop loss of its own | loses $20, 2%, if the call ends 15% from your entry |
-| Bitcoin and Ether held at $1,000 each; a LIT long, stop loss 1.6% away, asks $1,500 | $1,000, the room left under the exposure cap of $3,000; what is held is not cut | loses $16, 1.6% |
+| Bitcoin short, confidence 0.51, stop loss 2% away (an agent that opens every call) | $600 | loses $12, 1.2% |
+| Bitcoin short, confidence 0.50, stop loss 2% away (an agent that opens every call) | $250 | loses $5, 0.5% |
+| A slow Bitcoin short at horizon 10, its trailing stop 15% | $133.33, under no stop loss of its own | loses $20, 2%, if the call ends 15% from your entry |
+| Bitcoin and Ether held at $1,000 each; a LIT long, confidence 0.52, stop loss 1.6% away, asks $1,500 | $1,000, the room left under the exposure cap of $3,000; what is held is not cut | loses $16, 1.6% |
 | Then a Solana call asks $1,200 | nothing: no room is left, under half of what it would get with nothing held, and it is not opened later | |
 | A Bitcoin and an Ether call, confidence 0.52, stop loss 1% away, arrive in the same step with nothing held | $2,400 each asks $4,800; they share the $3,000 in proportion: $1,500 each | each loses $15, five eighths of what it would uncut |
 

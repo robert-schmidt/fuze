@@ -165,7 +165,8 @@ applies a lowered cap to what you hold within seconds, and a lowered risk per tr
 ```text
 lower_limits(risk_per_trade=0.5)
 -> {"risk_per_trade": 0.5, "sizing": ["Risk per trade: 0.5%. An entry loses about 0.5% of your balance if its stop
-    loss fills, at confidence 0.50; 0.6% at 0.52 (the standard lowest confidence) and 1% at 0.60 or more. ...", ...,
+    loss fills, times a factor by the call's confidence: 0.6% at 0.52 (the standard lowest confidence), 1% at 0.60
+    or more, ...", ...,
     "With $1,000, a call at confidence 0.52 with its stop loss 2% away opens $300 of Bitcoin; if that stop loss fills
     it loses $6.00, 0.60% of the balance."]}
 

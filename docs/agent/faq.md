@@ -40,7 +40,7 @@ opened. See [Limits: Coins](limits.md#coins).
 You choose your risk per trade: how much of your balance one entry loses if its stop loss fills (standard 2%, from 0.1
 to 10). The agent sizes each entry from it and the call's stop loss: with $1,000 at 2% and a stop loss 2% away, an
 entry is $1,200 of the coin at confidence 0.52, the standard lowest confidence, and loses $24, 2.4% of the
-balance, at its stop loss ($1,400 at 0.54, $2,000 at 0.60 or more). When our algorithm makes a call again, your
+balance, at its stop loss ($250 at 0.50, $600 at 0.51, $1,400 at 0.54, $2,000 at 0.60 or more). When our algorithm makes a call again, your
 agent adds one entry if its position is at a loss from its own average entry (never in profit, the standard), up to your
 adds per call (standard 3, so at most 4 entries). See [Sizing](sizing.md).
 
@@ -48,8 +48,14 @@ adds per call (standard 3, so at most 4 entries). See [Sizing](sizing.md).
 call opens, learned from six years of our algorithm's calls. A call wins when it ends in its own direction: with take
 profit and stop loss both 2% away that is close to a coin flip: few calls are over 0.56 and almost none reach 0.60. It
 is an estimate, not a promise: over any 100 calls the share won can be anywhere from about 45% to 59%. Your agent sizes
-each entry from it: at the same risk per trade, 1.2 times at 0.52, 1.4 times at 0.54 and twice at 0.60 or more, against
-0.50. Slow calls are not measured and carry 0.50.
+each entry from it: your risk per trade times 0.25 at 0.50, 0.6 at 0.51, 1.2 at 0.52, 1.4 at 0.54 and 2 at 0.60 or more.
+Slow calls are not measured and carry 0.50; each risks your risk per trade.
+
+**Why is an unsure call so small?** Because what a call earns on average grows with its confidence and is about nothing
+at 0.50. We measured it on 1.4 million answers of our algorithm on 36 coins our model never learned from, 2022 to 2026: after costs of
+2 bps, -5 bps at 0.48, 0 at 0.50, +2.5 at 0.505, +7 at 0.52, +11 at 0.54. A replay of the standard rules opening every call
+since 2022 fell 52% at its worst with these sizes, against 86% with the sizes before 0.25.0. In 2025 and 2026 alone the
+bigger sizes earned more, with a deeper fall.
 
 **Why does my agent open so few calls?** Our algorithm makes every call its rules find, about fifteen to twenty a day
 over the six coins. Your agent opens those at its lowest confidence or more: the standard for a new agent, 0.52, is about two a day.

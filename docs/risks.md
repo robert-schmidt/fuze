@@ -39,8 +39,8 @@ install anything.
   of all positions together within 90% of the balance. In cross margin every position draws on the same balance: a
   loss on one coin leaves less for the others, and Lighter's liquidation (below) looks at the whole account.
 - You can lose everything you put in, quickly. A stop loss limits a loss; it does not guarantee the price you get.
-- Your risk per trade is what one entry loses if its stop loss fills at its price, at confidence 0.50; a surer call
-  takes more: 1.2 times that at 0.52, the standard lowest confidence, up to twice at 0.60 or more. A call can hold one
+- Your risk per trade is what one entry loses if its stop loss fills at its price, times a factor by the
+  call's confidence: 1.2 at 0.52, the standard lowest confidence, up to 2 at 0.60 or more, and down to a quarter at 0.50. A call can hold one
   entry plus your adds per call (four with the standard 3), and several coins can be open at once, so one bad hour can
   cost several times your risk per trade, and a stop loss can fill past its price.
 - If your account's margin runs out, Lighter liquidates it in stages on the mark price: it cancels the open orders and

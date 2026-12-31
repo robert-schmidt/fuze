@@ -76,8 +76,8 @@ mainnet comes from the running agent or from `fuze rehearse` that the user start
    `python3 -m venv ~/.fuze-venv && ~/.fuze-venv/bin/pip install '.[mcp]'`, or hash-pinned as `SECURITY.md` shows.
 2. `fuze init` creates `~/.fuze` and sets how big the user's positions are. The signal carries no size: the agent sizes
    each entry from the user's **risk per trade**, the share of their balance one entry loses if its stop loss fills
-   (default 2%, from 0.1 to 10, at confidence 0.50; a short-term call the standard agent opens carries at least 0.52,
-   where an entry risks 1.2 times that, 2.4% at the default, and twice at 0.60 or more). Ask the user, in plain words,
+   (default 2%, from 0.1 to 10), times a factor by the call's confidence: 1.2 at 0.52, the least a call the standard
+   agent opens carries (2.4% at the default), 2 at 0.60 or more, and a quarter at 0.50. Ask the user, in plain words,
    their risk per trade, how many times the agent may add to a call when FUZE's algorithm makes it again (default 3, so
    at most 4 entries; 0 never; an add goes in only while the position is at a loss from the user's own average entry,
    never in profit, unless they set `--add-from-bps`), an optional cap per position in dollars, the exposure cap

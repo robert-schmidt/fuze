@@ -10,7 +10,7 @@ typed at a terminal, or `--confirm RAISE` when you ask your AI tool to do it.
 
 | Setting | Flag | Range | Default | What it does |
 |---|---|---|---|---|
-| Risk per trade | `--risk-per-trade` | 0.1 to 10 (percent) | 2 | What one entry loses if its stop loss fills, at confidence 0.50; 1.2 times that at 0.52, twice at 0.60 or more (see [Sizing](sizing.md)) |
+| Risk per trade | `--risk-per-trade` | 0.1 to 10 (percent) | 2 | What one entry loses if its stop loss fills, times a factor by the call's confidence: 0.25 at 0.50, 1.2 at 0.52, 2 at 0.60 or more (see [Sizing](sizing.md)) |
 | Adds per call | `--max-adds` | 0 to 10, whole numbers | 3 | When our algorithm makes a call again, the agent may add one entry, up to this many (horizon 1 only); 0 never adds |
 | Add at a loss | `--add-at-loss` | on or off | on | An add may go into a position below its own average entry |
 | Adds in profit | `--add-from-bps` | 0 to 1,000 (bps) | 1,000 (never in profit) | An add goes into a position in profit only once it is this far from its own average entry; nothing is added in between (see [Sizing: Adds](sizing.md#adds)) |

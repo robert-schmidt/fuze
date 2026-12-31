@@ -166,9 +166,10 @@ def for_horizon(signal, cfg) -> dict:
 def entry_units(call: dict, px: float, cfg, bal: float) -> float:
     """One entry of a call in coin units, signed, bought or sold at `px`, sized on the call's stop distance
     (sizing.entry_usd): a short-term call's stop loss from its price, the distance the agent's own stop rests from
-    its own entry; a slow call's `stop`, how far its trailing stop follows the price."""
+    its own entry; a slow call's `stop`, how far its trailing stop follows the price (not measured: no confidence)."""
     stop = call["stop"] if "stop" in call else abs(call["sl"] / call["px"] - 1)
-    return (1 if call["side"] == "long" else -1) * entry_usd(cfg, bal, call["confidence"], stop) / px
+    return (1 if call["side"] == "long" else -1) * entry_usd(
+        cfg, bal, None if "stop" in call else call["confidence"], stop) / px
 
 
 def lock_bps(g: float) -> float | None:

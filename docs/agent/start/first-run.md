@@ -23,7 +23,7 @@ It prints your sizing in words, with a worked example:
 
 ```text
 Your sizing, shown on a $1,000 balance:
-  Risk per trade: 0.5%. An entry loses about 0.5% of your balance if its stop loss fills, at confidence 0.50; 0.6% at 0.52 (the standard lowest confidence) and 1% at 0.60 or more. The signal carries no size: the agent sizes each entry from this, the call's stop loss and your balance.
+  Risk per trade: 0.5%. An entry loses about 0.5% of your balance if its stop loss fills, times a factor by the call's confidence: 0.6% at 0.52 (the standard lowest confidence), 1% at 0.60 or more, and much less on an unsure call: 0.3% at 0.51 and 0.125% at 0.50. The signal carries no size: the agent sizes each entry from this, the call's stop loss and your balance.
   Adds per call: up to 3 adds per call. When our algorithm makes a call again, the agent adds one entry, sized the same way, only when its position is at a loss from its own average entry, never in profit. Horizon 1 only. After an add at a loss the take profit and stop loss move out with the average.
   Moving stop: on. Once a position is 50 bps in profit from its own average entry, its stop loss keeps 25 bps of profit; at 80 bps it keeps 50; then every 30 bps further it keeps 30 more. It never moves back. A call opened in a busy, fast market (its activity and speed both 50 or more) has none: it keeps its take profit and stop loss. Horizon 1 only.
   Largest position on one coin: $300.

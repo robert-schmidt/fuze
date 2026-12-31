@@ -16,9 +16,9 @@ DEFAULTS = {
     "mode": "simulation",  # "simulation" (no money), "testnet" (Lighter, test money), "mainnet" (Lighter, real money)
     "dry_balance": 1000.0,
     # How big a trade is (follow.entry_units, owner 2026-12-06): the share of the counted balance, in percent, that one
-    # entry loses if its stop loss fills (on a slow call: if the call ends its trailing stop's distance away), at
-    # confidence 0.50. The signal carries no size: each agent sizes its own trades from this. Confidence 0.60 or more
-    # doubles it. 2 since 0.22.0 (owner 2026-12-29), 1 before; a saved config.json keeps its own (OLD_RISK, load).
+    # entry loses if its stop loss fills (on a slow call: if the call ends its trailing stop's distance away), times a
+    # factor by the call's confidence (sizing.conf_factor: 0.25 at 0.50, 1.2 at 0.52, 2 at 0.60 and more). The signal
+    # carries no size: each agent sizes its own trades from this. 2 since 0.22.0 (owner 2026-12-29), 1 before; a saved config.json keeps its own (OLD_RISK, load).
     "risk_per_trade": 2.0,
     # When our algorithm makes a call again (its repeats rise), the agent adds one entry to the position it holds on it,
     # up to this many adds (horizon 1 only): when that position is at a loss (add_at_loss) or at least add_from_bps in

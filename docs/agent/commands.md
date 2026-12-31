@@ -1,6 +1,6 @@
 # Command reference
 
-This page lists every `fuze` command with its options, as printed by `fuze --help` in version 0.24.1. Commands marked
+This page lists every `fuze` command with its options, as printed by `fuze --help` in version 0.25.0. Commands marked
 "terminal only" refuse to run when input is not a terminal.
 
 | Command | What it does | Terminal only |
@@ -40,7 +40,7 @@ fuze init [--risk-per-trade RISK_PER_TRADE] [--max-adds MAX_ADDS]
 
 | Option | Meaning |
 |---|---|
-| `--risk-per-trade` | 0.1 to 10 percent, standard 2: what one entry loses if its stop loss fills, at confidence 0.50 (1.2 times that at 0.52, twice at 0.60 or more); the agent sizes each entry from it (see [Sizing](sizing.md)) |
+| `--risk-per-trade` | 0.1 to 10 percent, standard 2: what one entry loses if its stop loss fills, times a factor by the call's confidence (0.25 at 0.50, 1.2 at 0.52, 2 at 0.60 or more); the agent sizes each entry from it (see [Sizing](sizing.md)) |
 | `--max-adds` | 0 to 10, standard 3 (at most 4 entries): when our algorithm makes a call again, the agent may add one entry, by the add rule below, up to this many (horizon 1 only); 0 never adds |
 | `--add-at-loss` | on or off, standard on: an add may go into a position below its own average entry |
 | `--add-from-bps` | 0 to 1,000, standard 1,000 (never in profit): an add goes into a position in profit only from this many bps from its own average entry; nothing in between |
