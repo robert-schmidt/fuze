@@ -9,7 +9,7 @@ from fuze.protocol import clean
 
 CFG = {"risk_per_trade": 1.0, "max_adds": 4, "max_position_usd": None, "max_x": 3.0, "max_balance_usd": None,
        "daily_loss_frac": 0.1, "stale_flat_min": None, "coins": ["BTC", "ETH", "HYPE", "LIT", "SOL", "ZEC"],
-       "activity_min": 0, "activity_max": 100, "confidence_min": 0.5, "horizon": 1, "add_at_loss": True,
+       "activity_min": 0, "activity_max": 100, "confidence_min": 0.5, "horizon": 1, "add_at_loss": True, "add_by_confidence": False,
        "add_from_bps": 50.0, "trail": True}
 ZERO = {"BTC": 0.0, "ETH": 0.0, "HYPE": 0.0, "LIT": 0.0, "SOL": 0.0, "ZEC": 0.0}
 DAY = 86400.0 * 20000  # a UTC midnight
@@ -291,6 +291,47 @@ def test_the_standard_adds_at_a_loss_only():
     pos, br, m = held_on(cfg)
     d = run(again(), pos=pos, brackets=br, memory=m, cfg=cfg, entries=AT)  # at a loss: one entry more
     assert d.memory["calls"]["BTC"]["adds"] == 1 and "the agent adds one entry" in d.reason
+
+
+SCORED = {**WIDE, "add_from_bps": 1000.0, "add_by_confidence": True}
+
+
+@pytest.mark.parametrize("px", [60300.0, 60000.0, 59640.0])  # 50 bps against it, at its entry, 60 bps for it
+def test_by_confidence_a_likely_repeat_adds_at_its_own_size_and_the_stop_keeps_its_distance(px):
+    pos, br, m = held_on(SCORED)
+    d = run(again(prices={"BTC": px, "ETH": 2000.0}, repeat_confidence=0.51), pos=pos, brackets=br, memory=m, cfg=SCORED,
+            entries=AT)
+    more, cur = entry(conf=0.51, px=px), d.memory["calls"]["BTC"]  # 0.6 times the risk per trade, not the call's 1.5
+    assert d.targets["BTC"] == pytest.approx(-U - more) and cur["adds"] == 1 and cur["be"] is False
+    avg = (U * 60000 + more * px) / (U + more)
+    assert d.brackets["BTC"]["tp"] == pytest.approx(avg * 0.99)
+    ladder = 60000 * (1 - 0.0025) if px == 59640.0 else None  # the moving stop ran on the entry before the add
+    assert d.brackets["BTC"]["sl"] == pytest.approx(ladder or avg * 1.007)
+
+
+@pytest.mark.parametrize("px,extra,why", [
+    (60300.0, {"repeat_confidence": 0.49}, "the repeat was measured at 0.49, and you add from 0.50"),
+    (60300.0, {}, "the signal does not say how likely the repeat is to win"),
+    (59405.0, {"repeat_confidence": 0.6}, "it is +101 bps from your average entry, and you add under +100 bps"),
+])
+def test_by_confidence_nothing_else_is_added(px, extra, why):
+    cfg = {**SCORED, "trail": False}
+    pos, br, m = held_on(cfg)
+    at = {"BTC": 60010.0 if px < 60000 else 60000.0}
+    d = run(again(prices={"BTC": px, "ETH": 2000.0}, **extra), pos=pos, brackets=br, memory=m, cfg=cfg, entries=at)
+    assert d.targets["BTC"] == pytest.approx(-U) and d.memory["calls"]["BTC"]["seen"] == 2
+    assert f"the agent does not add ({why}" in d.reason
+
+
+def test_turning_adds_by_confidence_on_or_updating_to_it_cuts_nothing():
+    cfg = {"max_x": 1.5}  # the usual call wants 2.1 times the balance: it is held at the cap
+    d = run(sig(), cfg=cfg)
+    m = placed(d)
+    m["limits"].pop("add_by_confidence")  # as an agent before 0.26.0 left it
+    low = {"BTC": 60240.0, "ETH": 2000.0}  # worth a little over the cap now
+    for c in (cfg, {**cfg, "add_by_confidence": True}):
+        n = run(sig(seq=2, prices=low), pos=dict(d.targets), brackets={"BTC": 7}, memory=m, cfg=c, entries=AT)
+        assert n.targets["BTC"] == pytest.approx(d.targets["BTC"])
 
 
 def test_adds_stop_at_max_adds():

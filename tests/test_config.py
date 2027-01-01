@@ -145,6 +145,9 @@ def test_the_add_rule_and_the_moving_stop_default_to_our_accounts_rules():
     assert raised(cfg, safer, 1000.0) == [] and raised(safer, cfg, 1000.0) == ["add_at_loss"]
     assert raised(cfg, {**cfg, "add_from_bps": 80.0}, 1000.0) == ["add_from_bps"]  # adds in profit: a raise
     assert config.validate({"add_from_bps": 50.0})["add_from_bps"] == 50.0  # a config saved with the old standard keeps it
+    score = {**cfg, "add_by_confidence": True}  # off unless turned on; each rule adds where the other does not
+    assert cfg["add_by_confidence"] is False and "add_by_confidence" in config.LIMITS
+    assert raised(cfg, score, 1000.0) == raised(score, cfg, 1000.0) == ["add_by_confidence"]
     assert raised(cfg, {**cfg, "trail": False}, 1000.0) == ["trail"] and raised({**cfg, "trail": False}, cfg, 1000.0) == []
 
 

@@ -54,7 +54,8 @@ DOCS = {
                  "at confidence_min or more; 0.50 means measured at 0.50 or under, or not measured), the price it "
                  "opened at (px), the take profit and stop loss it set then (fixed for the call), how many times our "
                  "algorithm has made it (repeats), and each coin's price. Our own account runs this same agent in "
-                 "public with the standard settings, except that it opens every call (confidence_min 0.50). The agent decides everything else from the user's own settings: "
+                 "public with the standard settings, except that it opens every call (confidence_min 0.50) and adds by the repeat's confidence "
+                 "(add_by_confidence). The agent decides everything else from the user's own settings: "
                  "it opens a call with one entry sized from the risk per trade (see the sizing topic) and rests its "
                  "own take profit and stop loss at the call's distances from its own average entry. When the call's "
                  "repeats rise it adds one entry if it has fewer than max_adds adds and its position is at a loss "
@@ -97,9 +98,12 @@ DOCS = {
               "max_adds (0 to 10, standard 3): how many entries the agent adds to a call when our algorithm makes "
               "it again, at horizon 1 only; 0 never adds. add_at_loss (true or false, standard true) and "
               "add_from_bps (0 to 1,000, standard 1,000: never in profit): an add goes in at a loss, or once the "
-              "position is that far in profit from its own average entry; nothing in between. trail (true or false, "
-              "standard true): the moving stop, on every call except one opened in a busy, fast market. These "
-              "standards are our own account's rules. The caps (see the limits topic) then bound "
+              "position is that far in profit from its own average entry; nothing in between. add_by_confidence "
+              "(true or false, standard false; only in a terminal, `fuze limits --add-by-confidence on`) takes the place "
+              "of those two: an add goes in when the repeat itself was measured at 0.50 or more, at a loss or less than "
+              "100 bps in profit, sized by the repeat's own confidence. trail (true or false, "
+              "standard true): the moving stop, on every call except one opened in a busy, fast market. Our "
+              "own account runs these standards with add_by_confidence on. The caps (see the limits topic) then bound "
               "what is opened and added.",
     "limits": "max_position_usd (none, or 10 to 1,000,000): the largest position on one coin, in dollars. max_x (0.1 "
               "to 25): the most you hold across coins, as a multiple of your real balance, in both modes. "
@@ -276,7 +280,7 @@ def build() -> MCPServer:
                 out["calls_followed"] = (("our slow calls" if isinstance(sig.get("slow"), list) else
                                           "our slow calls; this message carries none, so the agent holds what it has "
                                           "and opens nothing new") if slow else "our short-term calls")
-            out["add_at_loss"], out["add_from_bps"], out["trail"] = cfg["add_at_loss"], cfg["add_from_bps"], cfg["trail"]
+            out.update({k: cfg[k] for k in ("add_at_loss", "add_from_bps", "add_by_confidence", "trail")})
             out["coins"] = cfg["coins"]
             out["activity_min"], out["activity_max"] = cfg["activity_min"], cfg["activity_max"]
             out["confidence_min"] = cfg["confidence_min"]
@@ -299,7 +303,13 @@ def build() -> MCPServer:
             raise ToolError("n must be a whole number from 1 to 500")
         path = config.home() / "trades.jsonl"
         lines = path.read_text(encoding="utf-8").splitlines()[-n:] if path.exists() else []
-        return [json.loads(x) for x in lines]
+        out = []
+        for x in lines:  # a hard stop of the computer can leave zero bytes in front of a line, or half a line
+            try:
+                out.append(json.loads(x.replace("\0", "")))
+            except ValueError:
+                continue
+        return out
 
     @app.tool(description="Check the setup: folder permissions, config, mode, and for testnet / mainnet the Lighter "
                           "SDK, account index, whether the API key is set (never the key), and the testnet rehearsal "

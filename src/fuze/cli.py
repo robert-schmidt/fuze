@@ -93,7 +93,7 @@ def _asked(args) -> dict:
     out = {k: getattr(args, k) for k in ("risk_per_trade", "max_adds", "max_x", "activity_min", "activity_max",
                                          "confidence_min", "scalp_wait", "horizon", "add_from_bps")
            if getattr(args, k, None) is not None}
-    for k in ("add_at_loss", "trail"):
+    for k in ("add_at_loss", "add_by_confidence", "trail"):
         if getattr(args, k, None) is not None:
             out[k] = _on(getattr(args, k), k)
     if args.coins is not None:
@@ -1134,6 +1134,10 @@ def _sizing_args(p) -> None:
                    help="0 to 1000 (standard 1000: never in profit): an add goes into a position in profit only once "
                         "it is this many bps (hundredths of a percent) from its own average entry; nothing is added in "
                         "between; 1000 never adds in profit")
+    p.add_argument("--add-by-confidence", dest="add_by_confidence", metavar="on|off",
+                   help="on or off (standard): in place of the two above, an add goes in when the repeat itself was "
+                        "measured at 0.50 or more, at a loss or less than 100 bps in profit, sized by the repeat's own "
+                        "confidence")
     p.add_argument("--trail", metavar="on|off",
                    help="on (standard) or off: the moving stop. Once a position is 50 bps in profit from its own "
                         "average entry its stop loss keeps 25 bps, at 80 it keeps 50, then 30 more every 30 bps; "

@@ -122,7 +122,7 @@ mainnet comes from the running agent or from `fuze rehearse` that the user start
   lower `risk_per_trade` or `max_adds`, `add_at_loss` off, a higher `add_from_bps`, `trail` on, fewer `coins`, and a
   narrower activity allowed: a higher `activity_min` or a lower `activity_max`, and a higher `confidence_min`); a running agent applies a lowered cap
   to what is held within seconds, and a lowered risk per trade or adds per call to its next entry. Raising
-  `risk_per_trade` or `max_adds`, turning `add_at_loss` on, lowering `add_from_bps`, turning `trail` off, adding a
+  `risk_per_trade` or `max_adds`, turning `add_at_loss` on, lowering `add_from_bps`, turning `add_by_confidence` on or off, turning `trail` off, adding a
   coin, widening the activity allowed (a lower `activity_min` or a higher `activity_max`), or lowering `confidence_min` is a raise (rule 2). When the user asks to stay out of quiet hours, that is `fuze limits --activity-min 30` (or
   `lower_limits` with `activity_min`); to open only in quiet hours, `fuze limits --activity-max 40`. Anything that raises risk is the user's decision: run it only
   when they asked for it (rule 2).

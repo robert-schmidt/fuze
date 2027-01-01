@@ -4,6 +4,20 @@ What changed in each version of the FUZE agent. Every new version asks for a new
 before mainnet unlocks on a computer again; the entries say whether it changes how orders are sent. A change to our calls
 themselves is listed too, by its date: it reaches every agent through the signal.
 
+## 0.26.0 (1 January 2027)
+
+**Adds can follow the repeat's own confidence.** When our algorithm makes a call again, the signal now carries how likely
+that repeat is to win (`repeat_confidence`), and a new setting lets it decide the add:
+
+- **`fuze limits --add-by-confidence on`** takes the place of the add rule: one entry is added when the repeat was measured
+  at 0.50 or more and your position is at a loss or less than 100 bps in profit, sized by the repeat's confidence, not the call's.
+- **Off for everyone unless turned on.** An update changes nothing in how your agent adds. Turning it on or off asks for `RAISE`.
+- **Our own account, FUZE standard, runs it** from today. In our test on history it did better than adding at any loss in each
+  year since 2022, and about as well as never adding. [Repeats and adding](docs/account/short-term/adding.md#what-the-tests-found)
+  has the test and where it stayed within luck.
+- **The `trades` tool and the page read a trades file that a hard stop of the computer left with empty bytes in it.**
+- **Orders are sent as before.**
+
 ## 0.25.0 (31 December 2026)
 
 **The lower a call's confidence, the smaller the trade.** An entry risks your risk per trade times a factor by the call's

@@ -60,7 +60,7 @@ status()
 -> {"mode": "simulation", "mode_in_words": "simulation (a simulated account, no money)",
     "account": {"balance": 1000.04, "positions": {"BTC": -0.015393}, "brackets": {"BTC": 4411}},
     "risk_per_trade": 2.0, "max_adds": 3, "horizon": 1, "coins": ["BTC", "ETH", "HYPE", "LIT", "SOL", "ZEC"],
-    "add_at_loss": true, "add_from_bps": 1000.0, "trail": true,
+    "add_at_loss": true, "add_from_bps": 1000.0, "add_by_confidence": false, "trail": true,
     "activity_min": 30, "activity_max": 100, "confidence_min": 0.52,
     "activity": {"BTC": 12, "ETH": 41, "HYPE": 23, "LIT": 9, "SOL": 64, "ZEC": 37},
     "calls": [{"coin": "BTC", "id": 4411, "side": "short", "confidence": 0.54, "px": 90950.0,
@@ -159,7 +159,7 @@ can only go down; `max_position_usd` and `max_balance_usd` (the balance ceiling)
 or raised; `daily_loss_frac` is a fraction (0.05 = 5%); `coins` is a list that can only drop coins (`["BTC", "ETH"]`),
 never add one; `activity_min` can only go up and `activity_max` only down, so the range of activity in which the agent
 opens can only be narrowed; `confidence_min` can only go up. `add_at_loss` can only be turned off, `add_from_bps` only raised (adds later in profit), and
-`trail` (the moving stop) only turned on. Anything that would raise risk, widening that range included, is refused. A running agent
+`trail` (the moving stop) only turned on. `add_by_confidence` is not one of its settings: `fuze limits` changes it. Anything that would raise risk, widening that range included, is refused. A running agent
 applies a lowered cap to what you hold within seconds, and a lowered risk per trade or adds per call to its next entry.
 
 ```text

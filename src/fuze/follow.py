@@ -21,7 +21,8 @@ here, from the user's settings alone (followed(), decide()); the standard settin
   profit and stop loss. The pair is placed again only when one of its levels changes.
 - add: when our algorithm repeats the call (`repeats` rises), one more entry, sized the same way at that moment, if
   the position has fewer than `max_adds` adds and is at a loss (with `add_at_loss`) or at least `add_from_bps` in
-  profit from its own average entry; in between nothing is added (add_problem). Horizon 1 only.
+  profit from its own average entry; in between nothing is added (add_problem). With `add_by_confidence` the repeat's
+  own confidence decides instead, and sizes the add. Horizon 1 only.
 - turn: a new call on the other side of a coin held at horizon 1 closes what is held and opens the new side; the agent
   cancels the old take profit and stop loss, closes with a reduce-only order, then opens (agent.trade).
 - new id: a call may also give way to a new one on the same coin while still open (our side ends a call under 0.52
@@ -84,8 +85,11 @@ ROOM_MIN = 0.5  # a new call or an add is taken only when at least this share of
 # is not a trading rule: while the agent follows a live signal it is kept GUARD_FRAC from the price, on both sides of a
 # move, and it fills only when nobody is moving it (the agent is off, or the signal is gone or paused).
 GUARD_FRAC = 0.20  # how far from the price the stop is set
-# The settings that only say which calls are opened: a change to one never closes, cuts or drops what is held
-OPENS = ("activity_min", "activity_max", "confidence_min")
+# The settings that only say which calls are opened or added to: a change to one never closes, cuts or drops what is held
+OPENS = ("activity_min", "activity_max", "confidence_min", "add_by_confidence")
+# add_by_confidence: the least a repeat is measured at, and how far in profit an add still goes in (1% of a call's 2%
+# is then left to its take profit). Chosen on 2022 to 2024; docs/account/short-term/adding.md has the test
+ADD_LEAST, ADD_TO_BPS = 0.50, 100.0
 BARE_S = 5.0  # a short-term position seen without its pair for this long (a second account read) is acted on ...
 BARE_AGAIN_S = 60.0  # ... and again this often while it stays so: the wait after a refused order
 GUARD_STEP = 0.05  # it is set again once the price is this far from where it was set
@@ -210,7 +214,8 @@ def own_levels(call: dict, cur: dict, entry: float, price: float | None = None, 
 def add_problem(cfg, cur: dict, call: dict, entry: float, price: float) -> str:
     """Empty when a repeat of the call adds one entry to the position the agent holds on it: horizon 1, fewer than
     `max_adds` adds, and the position at a loss (with `add_at_loss`) or at least `add_from_bps` in profit from its
-    own average entry. Otherwise why not, in plain words."""
+    own average entry; with `add_by_confidence` instead, the repeat measured at ADD_LEAST or more and the position less
+    than ADD_TO_BPS in profit. Otherwise why not, in plain words."""
     n, lo = cfg["max_adds"], cfg["add_from_bps"]
     if cur["h"] > 1:
         return f"it is held at horizon {cur['h']}"
@@ -219,6 +224,15 @@ def add_problem(cfg, cur: dict, call: dict, entry: float, price: float) -> str:
     if cur["adds"] >= n:
         return f"it has your {n} add{'s' if n > 1 else ''} already"
     g = (1 if call["side"] == "long" else -1) * (price / entry - 1) * 1e4
+    if cfg["add_by_confidence"]:
+        p = call.get("repeat_confidence")
+        if p is None:
+            return "the signal does not say how likely the repeat is to win, and you add by that"
+        if p < ADD_LEAST:
+            return f"the repeat was measured at {p:.2f}, and you add from {ADD_LEAST:.2f}"
+        if g >= ADD_TO_BPS:
+            return f"it is {round(g):+d} bps from your average entry, and you add under {ADD_TO_BPS:+g} bps"
+        return call_problem(call, price)
     if not ((lo < ADD_NEVER and g >= lo) or (g < 0 and cfg["add_at_loss"])):
         rule = (("only at a loss" if lo >= ADD_NEVER else f"at a loss or from {lo:+g} bps") if cfg["add_at_loss"]
                 else "neither at a loss nor in profit" if lo >= ADD_NEVER else f"from {lo:+g} bps, never at a loss")
@@ -566,10 +580,13 @@ def decide(signal, received_at, now, account, cfg, flags, memory) -> Decision:
             if why:
                 notes.append(f"{NAMES[c]}: our algorithm repeated call {k['id']}; the agent does not add ({why}).")
             else:
-                more, undo[c] = entry_units(k, px[c], cfg, bal), dict(cur)
+                # the add's size follows the repeat's own confidence when that is what let it in
+                again = {**k, "confidence": k["repeat_confidence"]} if cfg["add_by_confidence"] else k
+                more, undo[c] = entry_units(again, px[c], cfg, bal), dict(cur)
                 was = held.get(c, 0.0) if held.get(c, 0.0) * more > 0 else cur["units"]
                 avg[c] = (abs(was) * e + abs(more) * px[c]) / (abs(was) + abs(more))  # about where the average goes
-                cur["be"] = cur.get("be") or (px[c] - e) * (1 if k["side"] == "long" else -1) > 0  # an add in profit
+                cur["be"] = cur.get("be") or (not cfg["add_by_confidence"]  # an add in profit: the stop to the entry
+                                              and (px[c] - e) * (1 if k["side"] == "long" else -1) > 0)
                 cur["units"] += more
                 added[c] = more
                 cur["adds"] += 1

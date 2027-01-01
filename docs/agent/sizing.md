@@ -45,6 +45,7 @@ entry value = risk_per_trade% × your balance ÷ distance to the stop loss × co
 | Adds per call | `--max-adds` | 0 to 10, whole numbers | 3 |
 | Add at a loss | `--add-at-loss` | on or off | on |
 | Adds in profit | `--add-from-bps` | 0 to 1,000 bps from its own average entry | 1,000 (never in profit) |
+| Adds by confidence | `--add-by-confidence` | on or off | off |
 | Moving stop | `--trail` | on or off | on |
 
 ## Worked examples on a $1,000 balance
@@ -80,12 +81,23 @@ may add one entry, sized the same way at that moment, up to your adds per call. 
   entry. The standard, 1,000, never adds in profit: a replay of 50,198 calls over 2023 to 2026 found adds in profit cost
   money, and adds at a loss about broke even (13 December 2026; before agent 0.15.0 the standard was 50).
 
-In between nothing is added. These standards are the rules our own account runs. With the
+In between nothing is added.
+
+Or let the repeat's own confidence decide (`--add-by-confidence on`, off in the standard; our own account runs it since
+1 January 2027). It takes the place of both rules above:
+
+- the repeat itself was measured at **0.50 or more** (the signal gives it as `repeat_confidence`), and
+- your position is at a loss, or less than 100 bps in profit, from its own average entry;
+- the add is sized by the **repeat's** confidence, not the call's: a quarter of your risk per trade at 0.50, 1.2 times at
+  0.52;
+- after an add in profit the stop loss rests at the call's distance from the new average entry, not at that entry.
+
+[Repeats and adding](../account/short-term/adding.md#what-the-tests-found) has what the test on history found. With the
 standard 3 adds, a call can hold four entries where your caps have the room. With 0 the agent never adds. Adds happen at horizon 1 only: a position
 on a slow call is never added to. An add takes only the room left under your caps beside what you hold; if less than
 half of it fits, it is not made and not counted among your adds per call. An agent that first sees a call made
 several times opens one entry, not one for each repeat. After an add at a loss the take profit and stop loss move out
-with the new average entry; after an add in profit (only if you set `--add-from-bps` under 1,000) the stop loss is at
+with the new average entry; after an add in profit with `--add-from-bps` under 1,000 the stop loss is at
 least the new average entry (see
 [How following works](following.md#5-take-profit-stop-loss-and-your-horizon)).
 

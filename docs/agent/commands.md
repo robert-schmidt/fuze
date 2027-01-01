@@ -1,6 +1,6 @@
 # Command reference
 
-This page lists every `fuze` command with its options, as printed by `fuze --help` in version 0.25.0. Commands marked
+This page lists every `fuze` command with its options, as printed by `fuze --help` in version 0.26.0. Commands marked
 "terminal only" refuse to run when input is not a terminal.
 
 | Command | What it does | Terminal only |
@@ -28,7 +28,8 @@ This page lists every `fuze` command with its options, as printed by `fuze --hel
 
 ```text
 fuze init [--risk-per-trade RISK_PER_TRADE] [--max-adds MAX_ADDS]
-          [--add-at-loss on|off] [--add-from-bps ADD_FROM_BPS] [--trail on|off]
+          [--add-at-loss on|off] [--add-from-bps ADD_FROM_BPS]
+          [--add-by-confidence on|off] [--trail on|off]
           [--max-position-usd MAX_POSITION_USD] [--max-x MAX_X]
           [--max-balance-usd MAX_BALANCE_USD] [--daily-loss DAILY_LOSS]
           [--coins COINS] [--activity-min ACTIVITY_MIN]
@@ -44,6 +45,7 @@ fuze init [--risk-per-trade RISK_PER_TRADE] [--max-adds MAX_ADDS]
 | `--max-adds` | 0 to 10, standard 3 (at most 4 entries): when our algorithm makes a call again, the agent may add one entry, by the add rule below, up to this many (horizon 1 only); 0 never adds |
 | `--add-at-loss` | on or off, standard on: an add may go into a position below its own average entry |
 | `--add-from-bps` | 0 to 1,000, standard 1,000 (never in profit): an add goes into a position in profit only from this many bps from its own average entry; nothing in between |
+| `--add-by-confidence` | on or off, standard off: in place of the two above, an add goes in when the repeat itself was measured at 0.50 or more, at a loss or less than 100 bps in profit, sized by the repeat's own confidence (see [Sizing: Adds](sizing.md#adds)) |
 | `--trail` | on or off, standard on: the moving stop. Once 50 bps in profit from its own average entry the stop loss keeps 25 bps, at 80 keeps 50, then 30 more every 30 bps; never back. Not on a call opened in a busy, fast market (its activity and speed both 50 or more) |
 | `--max-position-usd` | Largest position on one coin in dollars, or `off` |
 | `--max-x` | Most you hold across coins, times your balance |
@@ -88,7 +90,8 @@ that it reports its trades and results to the FUZE server, private or public (se
 
 ```text
 fuze limits [--risk-per-trade RISK_PER_TRADE] [--max-adds MAX_ADDS]
-            [--add-at-loss on|off] [--add-from-bps ADD_FROM_BPS] [--trail on|off]
+            [--add-at-loss on|off] [--add-from-bps ADD_FROM_BPS]
+            [--add-by-confidence on|off] [--trail on|off]
             [--max-position-usd MAX_POSITION_USD] [--max-x MAX_X]
             [--max-balance-usd MAX_BALANCE_USD] [--daily-loss DAILY_LOSS]
             [--coins COINS] [--activity-min ACTIVITY_MIN]

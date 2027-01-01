@@ -14,6 +14,7 @@ typed at a terminal, or `--confirm RAISE` when you ask your AI tool to do it.
 | Adds per call | `--max-adds` | 0 to 10, whole numbers | 3 | When our algorithm makes a call again, the agent may add one entry, up to this many (horizon 1 only); 0 never adds |
 | Add at a loss | `--add-at-loss` | on or off | on | An add may go into a position below its own average entry |
 | Adds in profit | `--add-from-bps` | 0 to 1,000 (bps) | 1,000 (never in profit) | An add goes into a position in profit only once it is this far from its own average entry; nothing is added in between (see [Sizing: Adds](sizing.md#adds)) |
+| Adds by confidence | `--add-by-confidence` | on or off | off | In place of the two above: an add goes in when the repeat itself was measured at 0.50 or more, at a loss or less than 100 bps in profit, sized by the repeat's own confidence. Our account's rule. Turning it on or off asks for `RAISE` |
 | Moving stop | `--trail` | on or off | on | Once 50 bps in profit from its own average entry the stop loss keeps 25 bps, at 80 keeps 50, then 30 more every 30 bps; never back (horizon 1 only). Not on a call opened in a busy, fast market (its activity and speed both 50 or more) |
 | Horizon | `--horizon` | 1 or 10 | 1 | Scalper or slow: 1 follows our short-term calls, 10 our slow calls (below) |
 | Cap per position | `--max-position-usd` | off, or 10 to 1,000,000 | off | No coin larger than this, in dollars |

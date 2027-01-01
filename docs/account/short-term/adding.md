@@ -7,12 +7,12 @@ with it, and when an opposite call ends a call.
 
 A long answer while a long call is open (or short while short) adds 1 to the call's `repeats`. Nothing else changes:
 the call keeps its price, its take profit and stop loss, and its end (24 hours after it opened). The signal shows the
-call with its new count and a new revision.
+call with its new count and a new revision, and the repeat's own confidence: how likely our model found that answer, at
+that moment, to win.
 
 ## What an agent does with a repeat
 
-Each agent decides from its own add rule whether to add one entry to its own position on the call. The standard rule,
-which our own account runs:
+Each agent decides from its own add rule whether to add one entry to its own position on the call. The standard rule:
 
 - add only when the position is **at a loss** from its own average entry; **never in profit** (since agent 0.15.0,
   13 December 2026; before, also from 50 bps in profit);
@@ -21,6 +21,14 @@ which our own account runs:
 - the take profit and stop loss are set again for the whole position at the call's distances from the new average
   entry, so after an add at a loss both move out with it.
 
+Our own account, FUZE standard, adds by another rule since 1 January 2027 (`--add-by-confidence on`): the repeat's own
+confidence decides.
+
+- add when that repeat was measured at **0.50 or more**; under it, nothing;
+- at a loss, or up to 1% in profit, where at least half of the way to the take profit is left;
+- sized by the **repeat's** confidence: small at 0.50, full size from 0.52;
+- at most 3 adds, and the take profit and stop loss at the call's distances from the new average entry, as above.
+
 An add at a loss makes the position larger while the trade goes against it: with several entries in, the stop loss closes them all
 at once. With the standard settings the exposure cap of 3 times the balance leaves room for about two entries at a
 confidence of 0.52 to 0.56, on one coin or several. With the stop loss 2% away, everything held under that cap loses at most about 6% of
@@ -28,7 +36,7 @@ the balance at its stops.
 
 ## Worked example
 
-Our account with the standard settings on $1,000. A short call opens at 60,000, confidence 0.52, take profit 58,800,
+The standard settings on $1,000. A short call opens at 60,000, confidence 0.52, take profit 58,800,
 stop loss 61,200, in a calm market (in a busy, fast one the moving stop does not run):
 
 | Step | Price | Entries | Position | Average entry | Its stop loss | Its take profit |
@@ -65,7 +73,23 @@ Over 2023 to 2026, an added entry earned the same per dollar as a first entry. A
 does not make the entries better. A replay of the agent on 50,198 calls of our algorithm over 2023 to 2026
 (13 December 2026) found that adds in profit cost money in every period, and adds at a loss about broke even. Adding
 only at a loss did better than the old standard in all three periods and on all 8 coins tested, which is why it is the
-standard now. Not adding at all did slightly better again, but not by a clear margin. See
+standard now. Not adding at all did slightly better again, but not by a clear margin.
+
+On 1 January 2027 we measured every repeat of 2022 to 2024 as a call of its own. What an add earns follows the repeat's own
+confidence: repeats under 0.49 lost money on average, those at 0.53 or more earned most. How deep the loss was, how old the
+call was and how many repeats came before said nothing steady. So we replayed our account, which opens every call, with 40 add
+rules on 2022 to 2024, picked two, and then looked once at the rest: 2025 and 2026, and 18 coins on three accounts that
+had no part in the choice. This is the better of the two.
+
+| Five of our coins, 2022 to 2026 | Worst fall |
+|---|---|
+| Adds at any loss (the standard rule) | 70% |
+| Adds by the repeat's confidence | 54% |
+| Never adds | 46% |
+
+Against adding at any loss, the new rule did better in each of the five years. In 2025 and 2026 the margin was clear; on the three
+accounts that had no part in the choice it was positive but within what luck gives. Against never adding it was better on
+those five coins and about even on the others. That is a test on history, before you count on it for your own agent. See
 [What the tests found](../../research/findings.md).
 
 ## Opposite side: no reversal

@@ -27,7 +27,8 @@ You verify the signature over the text first, and only then parse the text. See
  "prices": {"BTC": 90950.0, "ETH": 3010.5, "HYPE": 34.12, "LIT": 2.59, "SOL": 59.01, "ZEC": 819.31},
  "activity": {"BTC": 58, "ETH": 41, "HYPE": 23, "LIT": 9, "SOL": 64, "ZEC": 37},
  "calls": [{"coin": "BTC", "id": 4411, "side": "short", "confidence": 0.54, "px": 90950.0,
-            "tp": 89131.0, "sl": 92769.0, "repeats": 2, "opened": 1795859100, "activity": 71, "speed": 88},
+            "tp": 89131.0, "sl": 92769.0, "repeats": 2, "opened": 1795859100, "activity": 71, "speed": 88,
+            "repeat_confidence": 0.51},
            {"coin": "LIT", "id": 4412, "side": "long", "confidence": 0.52, "px": 2.59,
             "tp": 2.6418, "sl": 2.5382, "repeats": 1, "opened": 1795859700, "activity": 9, "speed": 14}],
  "slow": [{"coin": "SOL", "id": 1795420800, "side": "short", "confidence": 0.5, "px": 61.4, "stop": 0.15,
@@ -52,6 +53,7 @@ You verify the signature over the text first, and only then parse the text. See
 | `calls[0].px` | 90,950 | The price when the call opened |
 | `calls[0].tp`, `calls[0].sl` | 89,131 / 92,769 | The take profit and stop loss the call set when it opened, from its price. They never move; your agent rests its own at the same distances from its own average entry |
 | `calls[0].repeats` | 2 | Our algorithm made the call, then made it again once |
+| `calls[0].repeat_confidence` | 0.51 | The chance that the latest repeat wins, measured when our algorithm made the call again. Optional; an agent with `--add-by-confidence on` adds by it |
 | `calls[0].opened` | 1795859100 | When the call opened, in Unix seconds |
 | `calls[0].activity` | 71 | Bitcoin's activity when this call opened. Optional; fixed for this `id` |
 | `calls[0].speed` | 88 | In the hour before this call opened Bitcoin's price moved more than in 88% of its closed hours in about the last six days. Optional; fixed for this `id`. With activity and speed both at 50 or more, an agent runs no moving stop on the call |

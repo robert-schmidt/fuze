@@ -87,6 +87,7 @@ calls:
 | `calls[i].px` | the price when the call opened. Fixed for its `id` |
 | `calls[i].tp`, `calls[i].sl` | the take profit and stop loss the call set when it opened, as prices measured from `px`. Fixed for its `id`: they never move. An agent rests its own at the same distances from its own average entry |
 | `calls[i].repeats` | how many times our algorithm has made the call: 1 when it opens, one more each time it makes the same call again while it is open |
+| `calls[i].repeat_confidence` | optional, since agent 0.26.0: from 0 to 1, the chance that the latest repeat wins if it were a call of its own, as our model measured it when our algorithm made the call again, two decimals rounded down. Under 0.5 it is given as measured. It changes with `repeats`; left out while `repeats` is 1 or when it was not measured. The call's own `confidence` stays |
 | `calls[i].opened` | unix seconds, when the call opened |
 | `calls[i].activity` | optional: the activity its coin had when the call opened, fixed for its `id`. Left out when the server does not know it |
 | `calls[i].speed` | optional, since agent 0.18.0: a whole number from 0 to 100, how far the coin's price moved in the hour before the call opened, against its own last six days (see [What the speed score means](#what-the-speed-score-means)). Fixed for its `id`. Left out when the server does not know it. An agent before 0.18.0 does not read it |
@@ -154,7 +155,8 @@ An agent refuses a message that breaks any of these, as it refuses a message wit
 - `calls`: a list of at most 32, **at most one per coin**, each coin present in `prices`. Each call has `id` (a whole
   number), `side` (`long` or `short`), `confidence` (from 0.5 to 1), `px`, `tp` and `sl` (prices, by the same rule as
   `prices`), `repeats` (a whole number from 1 to 1,000) and `opened` (a finite number from 0); `activity` and `speed` are
-  optional and, when present, whole numbers from 0 to 100.
+  optional and, when present, whole numbers from 0 to 100; `repeat_confidence` is optional and, when present, a number
+  from 0 to 1.
 - A call's take profit is on its winning side of `px` and its stop loss on its losing side: on a long `sl < px < tp`,
   on a short `tp < px < sl`.
 - `slow`: optional; a list of at most 32, **at most one per coin**, each coin present in `prices`. Each slow call has
@@ -213,14 +215,16 @@ fast market, gets no moving stop. Like activity, it does not say how likely a tr
 
 ## How an agent uses it
 
-This is how agent 0.25.0 uses it. Everything about the follower's money is decided in the agent, from its own settings:
+This is how agent 0.26.0 uses it. Everything about the follower's money is decided in the agent, from its own settings:
 `risk_per_trade` (0.1 to 10, in percent of its balance, standard 2), `max_adds` (0 to 10, standard 3, so at most 4
-entries), the add rule (`add_at_loss`, standard on, and `add_from_bps`, 0 to 1,000, standard 1,000: never in profit),
+entries), the add rule (`add_at_loss`, standard on, and `add_from_bps`, 0 to 1,000, standard 1,000: never in profit;
+`add_by_confidence`, standard off, in place of both),
 the moving stop (`trail`, standard on), `horizon` (1, the scalper, follows `calls`; 10, slow, follows `slow`; standard
 1; a 2 to 9 saved by an earlier agent counts as 10), `coins` (among BTC, ETH, HYPE, LIT, SOL, ZEC, standard all six),
 the activity allowed (`activity_min` and `activity_max`, 0 to 100, standard 0 and 100), the lowest confidence
 (`confidence_min`, 0.50 to 1, standard 0.52) and its caps. The standard settings are the rules our own account
-runs, except that it opens every call (`confidence_min` 0.50), as every agent set up before 0.24.0 does.
+runs, except that it opens every call (`confidence_min` 0.50), as every agent set up before 0.24.0 does, and adds by the
+repeat's confidence (`add_by_confidence`).
 
 At horizon 1, for each coin:
 
@@ -233,7 +237,9 @@ At horizon 1, for each coin:
 - **the call it holds, with a higher `repeats`:** our algorithm made it again. The agent adds one entry
   when it has fewer than `max_adds` adds on the call, the price is still between the call's `tp` and `sl`, and its own
   position is at a loss (with `add_at_loss` on) or at least `add_from_bps` in profit from its own average entry. In
-  between it adds nothing. Several repeats between two of its steps count as one.
+  between it adds nothing. With `add_by_confidence` on, instead: the call's `repeat_confidence` is 0.50 or more and its
+  position is at a loss or less than 100 bps in profit; the entry is sized with `repeat_confidence` in place of
+  `confidence`. Several repeats between two of its steps count as one.
 - **a call with a new `id`:** the old call ended. The agent takes the new call as it opens: on the other
   side that is a turn (cancel the take profit and stop loss, close with a reduce-only order, then open one entry of the
   new side).
@@ -307,7 +313,7 @@ Anything that fails is dropped without acting. With no valid message for 60 s th
 
 Agents 0.14.0 to 0.15.1 read version 5 too. They do not read `slow`, and follow the calls as before at every horizon, so
 they keep working unchanged on the same signal. Agents 0.14.0 to 0.17.0 do not read a call's `speed`: with `trail` on
-they run the moving stop on every call. An update to 0.19.0 keeps the coins a settings file already lists: Zcash is
+they run the moving stop on every call. Agents before 0.26.0 do not read `repeat_confidence`. An update to 0.19.0 keeps the coins a settings file already lists: Zcash is
 added with `fuze limits --coins all`, a raise you confirm. Agents before 0.19.0 do not know `ZEC` (Zcash, called since
 25 December 2026): they ignore it, say so once in the log and trade the other coins as before.
 

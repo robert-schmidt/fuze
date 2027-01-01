@@ -25,6 +25,10 @@ DEFAULTS = {
     # profit from its own average entry; in between it adds nothing (follow.add_problem). Our account's rules.
     "max_adds": 3,   # owner 2026-12-11 ("same rules as ours"): 3 adds, so at most 4 entries, as our account
     "add_at_loss": True,
+    # In place of those two (owner 2027-01-01): an add goes in when the repeat itself was measured at 0.50 or more,
+    # at a loss or up to 100 bps in profit, sized by the repeat's own confidence. Our account's rule; off for everyone
+    # else until they turn it on (on history better than adding at any loss, about even with never adding).
+    "add_by_confidence": False,
     "add_from_bps": 1000.0,  # ADD_NEVER: never in profit (owner 2026-12-13, after a 4-year replay of 50,198 calls: adds
     # in profit lost, adds at a loss were about even; "loss adds only" passed its pre-registered test; 50 before 0.15.0)
     # The moving stop (follow.own_levels): once a position held at horizon 1 is 50 bps in profit from its own average
@@ -79,7 +83,7 @@ RETIRED = ("size_mode", "percent", "fixed_usd", "risk_allowed")  # agent 0.10.x 
 # on), but raising it is a raise too.
 LIMITS = ("risk_per_trade", "max_adds", "max_position_usd", "max_x", "max_balance_usd", "daily_loss_frac",
           "stale_flat_min", "coins", "activity_min", "activity_max", "confidence_min", "add_at_loss", "add_from_bps",
-          "trail")
+          "add_by_confidence", "trail")
 LOCAL_HOSTS = ("localhost", "127.0.0.1")
 MODES = ("simulation", "testnet", "mainnet")  # in order of how real the money is
 NETS = ("testnet", "mainnet")
@@ -304,7 +308,7 @@ def validate(cfg) -> dict:
     out["horizon"] = horizon(out["horizon"])
     if out["activity_min"] > out["activity_max"]:
         raise ValueError("activity_min must not be above activity_max")
-    for name in ("public", "add_at_loss", "trail"):
+    for name in ("public", "add_at_loss", "add_by_confidence", "trail"):
         if not isinstance(out[name], bool):
             raise ValueError(f"{name} must be true or false")
     if out["handle"] is not None:

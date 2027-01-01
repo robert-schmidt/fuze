@@ -42,7 +42,8 @@ to 10). The agent sizes each entry from it and the call's stop loss: with $1,000
 entry is $1,200 of the coin at confidence 0.52, the standard lowest confidence, and loses $24, 2.4% of the
 balance, at its stop loss ($250 at 0.50, $600 at 0.51, $1,400 at 0.54, $2,000 at 0.60 or more). When our algorithm makes a call again, your
 agent adds one entry if its position is at a loss from its own average entry (never in profit, the standard), up to your
-adds per call (standard 3, so at most 4 entries). See [Sizing](sizing.md).
+adds per call (standard 3, so at most 4 entries). With `--add-by-confidence on` the repeat's own confidence decides
+instead. See [Sizing](sizing.md).
 
 **What is the confidence?** On a short-term call it is the chance that the call wins, as our model measures it when the
 call opens, learned from six years of our algorithm's calls. A call wins when it ends in its own direction: with take

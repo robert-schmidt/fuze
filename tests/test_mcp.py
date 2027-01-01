@@ -245,3 +245,12 @@ def test_lower_limits_raises_the_lowest_confidence_and_never_lowers_it(fuze_home
     assert config.load()["confidence_min"] == 0.54
     st = call("status")
     assert st["confidence_min"] == 0.54 and any(x.startswith("Lowest confidence: 0.54.") for x in st["sizing"])
+
+
+def test_trades_reads_past_the_zero_bytes_a_hard_stop_left(fuze_home):
+    from fuze.mcp_server import build
+
+    fuze_home.mkdir(exist_ok=True)
+    (fuze_home / "trades.jsonl").write_text('{"coin": "BTC", "px": 1}\n\0\0\0{"coin": "ETH", "px": 2}\n{"coin": "B\n')
+    res = asyncio.run(build().call_tool("trades", {}))
+    assert [json.loads(x.text)["coin"] for x in res.content] == ["BTC", "ETH"]

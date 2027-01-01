@@ -114,7 +114,7 @@ def _tail(path, n: int = 20) -> list:
     out = []
     for line in reversed(lines):
         try:
-            r = json.loads(line)
+            r = json.loads(line.replace("\0", ""))  # zero bytes a hard stop of the computer left
         except ValueError:
             continue
         if not isinstance(r, dict) or r.get("coin") not in COINS:
@@ -434,6 +434,7 @@ def snapshot(now: float | None = None, peeker: Peeker | None = None) -> dict:
         "positions": positions, "asked": asked, "signal": sig,
         "limits": {"balance": sizing_bal, "counted": counted(cfg, sizing_bal), "risk_per_trade": cfg["risk_per_trade"],
                    "max_adds": cfg["max_adds"], "add_at_loss": cfg["add_at_loss"], "add_from_bps": cfg["add_from_bps"],
+                   "add_by_confidence": cfg["add_by_confidence"],
                    "trail": cfg["trail"], "coins": list(cfg["coins"]), "activity_min": cfg["activity_min"],
                    "activity_max": cfg["activity_max"], "confidence_min": cfg["confidence_min"],
                    "horizon": cfg["horizon"],

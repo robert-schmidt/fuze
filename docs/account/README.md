@@ -48,8 +48,8 @@ shows, plus their balance in practice dollars, which no other agent reports.
 They run on the server that signs the signal, so each message reaches them a few milliseconds sooner than it reaches you.
 
 - **[FUZE standard](https://fuze.trade/fellowship/db43d9fdd2eb5c41)** trades what these docs call *our own account*. It
-  runs the agent, version 0.25.0, with the standard settings below, except its lowest confidence: it was set up before
-  that setting existed and opens every call. $1,000 simulated from 12 December 2026, at the signal's prices.
+  runs the agent, version 0.26.0, with the standard settings below, except two: it was set up before the lowest confidence
+  existed and opens every call, and since 1 January 2027 it adds by the repeat's own confidence. $1,000 simulated from 12 December 2026, at the signal's prices.
 - **FUZE test 1 to 10** (since 25 December 2026) run the same agent with something set differently: a lower or a higher
   risk, fewer coins, no adds, no moving stop, only busy or only quiet markets, a wait for a better price, the slow calls.
   Their results are there to be compared with FUZE standard's.
@@ -73,13 +73,13 @@ They run on the server that signs the signal, so each message reaches them a few
 Their trades are reported and time-stamped like any agent's (see [What your agent reports](../agent/sharing.md) and
 [Proof of results](../record/proofs.md#an-agents-simulation-trades)).
 
-The standard settings, which FUZE standard runs with one exception, the lowest confidence:
+The standard settings, which FUZE standard runs with two exceptions, the lowest confidence and the add rule:
 
 | Setting | Standard value |
 |---|---|
 | Risk per trade | 2% of the balance (1% until 29 December 2026) |
 | Adds per call | up to 3, so at most 4 entries |
-| Add rule | only at a loss from its own average entry, never in profit |
+| Add rule | only at a loss from its own average entry, never in profit. FUZE standard since 1 January 2027: when the repeat itself is measured at 0.50 or more, at a loss or less than 100 bps in profit, sized by the repeat's confidence ([Repeats and adding](short-term/adding.md)) |
 | Moving stop | on, except on a call opened in a busy, fast market |
 | Exposure cap | 3 times the balance |
 | Daily loss stop | 10% of the balance in a UTC day |
@@ -96,8 +96,8 @@ adds by its add rule, moves its own stop, and closes when a call ends.
 
 Our algorithm calls a short on Bitcoin at 60,000, confidence 0.52: take profit 58,800, stop loss 61,200. Our account,
 with $1,000 and the standard settings, opens one entry of $1,200 short (2% of $1,000 over the 2% stop distance, times
-1.2 for confidence 0.52): a full stop loss would cost it $24. If our algorithm makes the call again while that short is
-at a loss, it adds one more entry (never in profit); its own take profit and stop loss are then measured
+1.2 for confidence 0.52): a full stop loss would cost it $24. If our algorithm makes the call again, measured at 0.50 or
+more, while that short is at a loss or less than 1% in profit, it adds one more entry, sized by the repeat's confidence; its own take profit and stop loss are then measured
 from its new average entry, while the call's stay where they are. When the call ends, it closes what it still holds. The signal carries
 the call, never the $1,000. A follower at another balance or risk holds the same call at its own size.
 

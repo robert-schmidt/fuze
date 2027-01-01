@@ -144,6 +144,8 @@ MALFORMED = [
     _mut(["calls", 0, "activity"], 101), _mut(["calls", 0, "activity"], 50.0), _mut(["calls", 0, "activity"], None),
     _mut(["calls", 0, "speed"], 101), _mut(["calls", 0, "speed"], 50.0), _mut(["calls", 0, "speed"], None),
     _mut(["calls", 0, "speed"], True), _mut(["calls", 0, "speed"], -1),
+    _mut(["calls", 0, "repeat_confidence"], 1.01), _mut(["calls", 0, "repeat_confidence"], -0.1),
+    _mut(["calls", 0, "repeat_confidence"], None), _mut(["calls", 0, "repeat_confidence"], "0.5"),
     *[_drop(f) for f in ("coin", "id", "side", "confidence", "px", "tp", "sl", "repeats", "opened")],
     payload(calls=[CALL, call(id=8)]),  # at most one call per coin
     payload(state="flat"),  # flat and offline carry no call
@@ -175,9 +177,9 @@ def test_a_long_call_the_confidence_and_the_repeats_ranges():
 
 
 def test_a_call_may_carry_the_activity_and_speed_it_opened_at():
-    for extra in ({}, {"activity": 71}, {"speed": 0}, {"activity": 71, "speed": 100}):
+    for extra in ({}, {"activity": 71}, {"speed": 0}, {"activity": 71, "speed": 100}, {"repeat_confidence": 0.48}):
         k = clean(payload(call=call(**extra)))["calls"][0]
-        assert {f: k[f] for f in ("activity", "speed") if f in k} == extra
+        assert {f: k[f] for f in ("activity", "speed", "repeat_confidence") if f in k} == extra
 
 
 def test_six_coins_with_a_call_each(tmp_path, signer):
