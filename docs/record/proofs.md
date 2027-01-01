@@ -45,8 +45,8 @@ public transaction on that exchange's explorer.
 
 Since 6 December 2026, the FUZE server time-stamps every trade an agent reports while it runs in **simulation**, as the
 report arrives: each open, add, reduction, close, take profit, stop loss, emergency stop and flatten. A turn is two
-trades (the close, then the open), so it has two proofs. Trades on Lighter's test exchange or with real money are not
-stamped by FUZE: each of them is already a transaction on Lighter. Trades reported before 6 December 2026 have no
+trades (the close, then the open), so it has two proofs. Trades on an exchange's testnet or with real money are not
+stamped by FUZE: each of them is already on the exchange's own record. Trades reported before 6 December 2026 have no
 proof.
 
 The agent does nothing extra for this. It sends the same signed trade report as always (see

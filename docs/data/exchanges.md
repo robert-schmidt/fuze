@@ -5,7 +5,8 @@ liquidations. All of it is public; no account or key is needed to read it.
 
 ## Hyperliquid
 
-Hyperliquid is a decentralised futures exchange. It is the account's main source of market data.
+Hyperliquid is a decentralised futures exchange. It is the account's main source of market data. A follower's agent
+can also trade on it: see [Hyperliquid account and API wallet](../hyperliquid-setup.md).
 
 | Data | What it is | Used for |
 |---|---|---|
@@ -25,8 +26,8 @@ matching and liquidations" (https://lighter.xyz). A standard account pays no tra
 advanced orders and RFQ cost 1 bp, and funding and the spread are paid as on any exchange
 (https://docs.lighter.xyz/trading/trading-fees.md). The calls are priced on Lighter: each call opens at Lighter's mid
 price (the middle of its best bid and ask, from its public read-only stream), and its take profit and stop loss are
-watched on it. A follower's agent trades on Lighter in its testnet and mainnet modes (see
-[The three modes](../agent/modes/README.md)).
+watched on it. A follower's agent trades on Lighter in its testnet and mainnet modes when Lighter is its exchange, the
+standard (see [The three modes](../agent/modes/README.md)).
 
 ## Binance, Bybit and OKX
 

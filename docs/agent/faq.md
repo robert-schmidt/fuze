@@ -4,13 +4,14 @@ This page answers common questions in a sentence or two each, with links to the 
 
 **What does it cost?**
 Nothing. The signal is free and public, the agent is open source, and FUZE takes no fee or share. Exchange fees and
-funding on your own trades are yours.
+funding on your own trades are yours: Hyperliquid takes a trading fee on every order, Lighter takes none from a
+standard account.
 
 **Is it real money today?**
 The calls carry no money, and our own agents trade practice money. The agent's default is a simulated account with no money. Mainnet (real money)
-stays locked on each machine until that machine has passed the testnet rehearsal, and until FUZE's proven calls have
-made money after costs by more than luck explains (`fuze mode` and [fuze.trade/run](https://fuze.trade/run) show the figures). See
-[The three modes](modes/README.md).
+stays locked on each machine until that machine has passed the testnet rehearsal on your exchange, and until FUZE's
+proven calls have made money after costs by more than luck explains (`fuze mode` and
+[fuze.trade/run](https://fuze.trade/run) show the figures). See [The three modes](modes/README.md).
 
 **Will I make money?**
 Nobody can say, and we make no claim. Our own tests say the short-term trades lose a little after costs; only the slow
@@ -23,7 +24,7 @@ Not your balance and not your keys. Your key stays on your machine and orders ar
 nothing about you either: it carries our calls, never a size, and each agent sizes on its own. The agent reports its
 trades and results to our server: sizes as multiples of your balance, results in percent, never a dollar amount. Only
 FUZE sees them unless you choose public; your Lighter account number is sent only if you prove it with
-`fuze share prove`. See [What your agent reports](sharing.md).
+`fuze share prove`, and a Hyperliquid address is never sent. See [What your agent reports](sharing.md).
 
 **Can I turn the reports off?**
 No. Every agent reports; you choose private (the default) or public with `fuze share`. Reading the signal on its own
@@ -34,7 +35,7 @@ Bitcoin, Ether, HYPE, LIT, Solana (SOL) and Zcash (ZEC): what our algorithm call
 Monero's place in 0.13.0, on 6 December 2026; Zcash was added in 0.19.0, on 25 December 2026). A coin the signal names
 that your agent does not know is ignored and said once in its log, so a coin added later never stops the agent; a newer
 agent trades it. You can follow fewer with `fuze limits --coins BTC,ETH`; a coin you leave out is closed and never
-opened. See [Limits: Coins](limits.md#coins).
+opened. On Hyperliquid's testnet HYPE and Zcash are not traded. See [Limits: Coins](limits.md#coins).
 
 **How big are my trades?**
 You choose your risk per trade: how much of your balance one entry loses if its stop loss fills (standard 2%, from 0.1
@@ -91,13 +92,18 @@ nothing held is closed because of it. The standard, 0 to 100, opens at any
 activity. The score says how busy a market is, not how likely a trade is to win, and nothing we measured says busy or
 quiet hours trade better. See [Limits: Activity allowed](limits.md#activity-allowed).
 
-**Why only Lighter?**
-Lighter charges no trading fee on regular orders on a standard account, and costs decide whether short-term trading
-loses. See [Why costs decide](../research/costs.md). Lighter describes itself as "a zero-knowledge rollup on top of
-Ethereum" and says "All operations including matching and liquidations are proven cryptographically and verified
-publicly on Ethereum" (https://lighter.xyz); its sequencer first gives "soft finality", before the proofs land
+**Lighter or Hyperliquid?**
+Your choice, asked first at `fuze init` (Lighter is the standard) and changed with `fuze exchange`, in simulation with
+the agent stopped. The signal is the same on both. The main difference is cost: Lighter charges no trading fee on
+regular orders on a standard account, Hyperliquid takes 0.045% of each order's value at its base rate, about 9 bps to
+open and close, and costs decide whether short-term trading loses. See [Why costs decide](../research/costs.md). The
+lock on real money counts that fee. Lighter describes itself as "a zero-knowledge rollup on top of Ethereum" and says
+"All operations including matching and liquidations are proven cryptographically and verified publicly on Ethereum"
+(https://lighter.xyz); its sequencer first gives "soft finality", before the proofs land
 (https://docs.lighter.xyz/about-lighter/technical-architecture-lighter-core.md). Lighter's terms exclude residents of
-some countries; check yours.
+some countries; Hyperliquid's exclude persons in the United States and Ontario, Canada, among others; check yours. We
+have not traded on Hyperliquid with an account of our own yet. See [Hyperliquid account and API
+wallet](../hyperliquid-setup.md).
 
 **Why does my position differ from FUZE standard's?**
 FUZE standard is the agent we run ourselves with the standard settings. Your position is sized from your own balance and
@@ -121,10 +127,10 @@ position is held for days to weeks under the emergency stop alone, and the rule 
 [The slow trend and our slow calls](../account/trend.md).
 
 **What happens if my computer sleeps or the agent stops?**
-Positions stay as they are. On Lighter each position keeps its take profit and stop loss on the exchange, and anything no
-pair covers, a slow position included, keeps its [emergency stop](following.md#6-the-emergency-stop), about 20% from the price the agent last
-saw. When the agent starts again it reads the account, reports a take profit or stop loss that filled meanwhile,
-and catches up with the latest signal.
+Positions stay as they are. On the exchange each position keeps its take profit and stop loss on the exchange, and
+anything no pair covers, a slow position included, keeps its [emergency stop](following.md#6-the-emergency-stop), about
+20% from the price the agent last saw. When the agent starts again it reads the account, reports a take profit or stop
+loss that filled meanwhile, and catches up with the latest signal.
 
 **What happens if the FUZE server goes down?**
 After 60 seconds without a valid message the agent holds and opens nothing new. Set `stale_flat_min` to close everything

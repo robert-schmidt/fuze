@@ -90,6 +90,8 @@ OPENS = ("activity_min", "activity_max", "confidence_min", "add_by_confidence")
 # add_by_confidence: the least a repeat is measured at, and how far in profit an add still goes in (1% of a call's 2%
 # is then left to its take profit). Chosen on 2022 to 2024; docs/account/short-term/adding.md has the test
 ADD_LEAST, ADD_TO_BPS = 0.50, 100.0
+APART_MAX = 0.01  # the exchange's own price and the signal's may be this far apart before nothing is opened there: two
+#                   exchanges quote a coin within about 0.25% of each other, so further apart one of the two is wrong
 BARE_S = 5.0  # a short-term position seen without its pair for this long (a second account read) is acted on ...
 BARE_AGAIN_S = 60.0  # ... and again this often while it stays so: the wait after a refused order
 GUARD_STEP = 0.05  # it is set again once the price is this far from where it was set
@@ -211,11 +213,19 @@ def own_levels(call: dict, cur: dict, entry: float, price: float | None = None, 
     return tp, sl, stop
 
 
-def add_problem(cfg, cur: dict, call: dict, entry: float, price: float) -> str:
+def apart(price: float, called: float) -> str:
+    """Empty while the exchange's own price and the signal's agree; else why nothing is opened or added there."""
+    return (f"the exchange's price, {price:,.6g}, is more than {APART_MAX:.0%} from the signal's, {called:,.6g}"
+            if abs(price / called - 1) > APART_MAX else "")
+
+
+def add_problem(cfg, cur: dict, call: dict, entry: float, price: float, called: float | None = None) -> str:
     """Empty when a repeat of the call adds one entry to the position the agent holds on it: horizon 1, fewer than
     `max_adds` adds, and the position at a loss (with `add_at_loss`) or at least `add_from_bps` in profit from its
     own average entry; with `add_by_confidence` instead, the repeat measured at ADD_LEAST or more and the position less
-    than ADD_TO_BPS in profit. Otherwise why not, in plain words."""
+    than ADD_TO_BPS in profit. Otherwise why not, in plain words. price: the exchange's own, what the entry is measured
+    against; called: the signal's, what the call's levels are measured against (the same one when not given)."""
+    called = called or price
     n, lo = cfg["max_adds"], cfg["add_from_bps"]
     if cur["h"] > 1:
         return f"it is held at horizon {cur['h']}"
@@ -232,12 +242,12 @@ def add_problem(cfg, cur: dict, call: dict, entry: float, price: float) -> str:
             return f"the repeat was measured at {p:.2f}, and you add from {ADD_LEAST:.2f}"
         if g >= ADD_TO_BPS:
             return f"it is {round(g):+d} bps from your average entry, and you add under {ADD_TO_BPS:+g} bps"
-        return call_problem(call, price)
+        return apart(price, called) or call_problem(call, called)
     if not ((lo < ADD_NEVER and g >= lo) or (g < 0 and cfg["add_at_loss"])):
         rule = (("only at a loss" if lo >= ADD_NEVER else f"at a loss or from {lo:+g} bps") if cfg["add_at_loss"]
                 else "neither at a loss nor in profit" if lo >= ADD_NEVER else f"from {lo:+g} bps, never at a loss")
         return f"it is {round(g):+d} bps from your average entry, and you add {rule}"
-    return call_problem(call, price)
+    return apart(price, called) or call_problem(call, called)
 
 
 def followed(signal, cfg, absent=(), held=None, opened=None) -> tuple:
@@ -468,7 +478,11 @@ def decide(signal, received_at, now, account, cfg, flags, memory) -> Decision:
     rev = signal["rev"]
     tol = min_change(bal)
     m["min_change"] = tol
-    px = dict(signal["prices"])
+    # The signal's prices are Lighter's. An exchange that quotes a coin a little apart gives its own (account "prices"):
+    # then sizes, orders and everything measured from the agent's own entry (the moving stop, the add rule) use those,
+    # and only the call's own levels and the wait are compared with the signal's.
+    called, theirs = signal["prices"], account.get("prices") or {}
+    px = {c: theirs.get(c) or v for c, v in called.items()}
     last = m.get("set") or {}
     drift = {c for c in COINS
              if abs(held.get(c, 0.0) - last.get(c, 0.0)) * px.get(c, 1.0) > (tol if c in px else 1e-9)}
@@ -478,7 +492,7 @@ def decide(signal, received_at, now, account, cfg, flags, memory) -> Decision:
     changed = old not in (None, limits)  # `fuze limits` or the MCP tool changed them, also while the agent was stopped
     recut = changed and any(limits[k] != old.get(k) for k in LIMITS if k not in OPENS)  # more than which calls it opens
     opened = {c: p["id"] for c, p in prots.items() if shown.get(c) == p["id"]}  # the calls held under their pair now
-    pending, reached = wait_check(signal, cfg, m, opened, px)
+    pending, reached = wait_check(signal, cfg, m, opened, called)
     entries = account.get("entries") or {}  # each held coin's average entry, as the exchange shows it
 
     def own(c, k, cur, e=None):  # (tp, sl, stop) of the call held on c at horizon 1, from its own average entry
@@ -561,7 +575,8 @@ def decide(signal, received_at, now, account, cfg, flags, memory) -> Decision:
                              + "; that call is not opened again.")
                 continue
             problem = ("less than half of its entry fit under your caps when it was called"
-                       if k["id"] == passed.get(c) else call_problem(k, px[c]))
+                       if k["id"] == passed.get(c) else
+                       apart(px[c], called[c]) or call_problem(k, called[c]))
             if problem:
                 notes.append(f"The {NAMES[c]} call {k['id']} is not opened: {problem}.")
                 continue
@@ -576,7 +591,7 @@ def decide(signal, received_at, now, account, cfg, flags, memory) -> Decision:
             e = entries.get(c) or k["px"]
             if cur["h"] == 1:  # the ladder at this price on the entry before the add
                 cur["stop"] = own(c, k, cur, e)[2]
-            why = add_problem(cfg, cur, k, e, px[c])
+            why = add_problem(cfg, cur, k, e, px[c], called[c])
             if why:
                 notes.append(f"{NAMES[c]}: our algorithm repeated call {k['id']}; the agent does not add ({why}).")
             else:

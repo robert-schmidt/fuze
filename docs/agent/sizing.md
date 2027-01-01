@@ -65,6 +65,10 @@ Risk per trade 2%, horizon 1 unless said, the standard caps (exposure cap 3 time
 | Then a Solana call asks $1,200 | nothing: no room is left, under half of what it would get with nothing held, and it is not opened later | |
 | A Bitcoin and an Ether call, confidence 0.52, stop loss 1% away, arrive in the same step with nothing held | $2,400 each asks $4,800; they share the $3,000 in proportion: $1,500 each | each loses $15, five eighths of what it would uncut |
 
+These figures leave out costs. Lighter takes no trading fee from a standard account. Hyperliquid takes about 0.045% of
+each order's value at its base rate, about 0.09% to open and close: $1.08 on a $1,200 entry. The simulation takes the
+chosen exchange's fee on every fill.
+
 At 1% risk per trade every entry asks half these sizes; at 10%, five times, and the caps then decide most of them.
 
 With our calls' stop loss 2% away, an entry at the standard 2% and a confidence of 0.52 is 1.2 times your balance (1.4 times at
@@ -113,7 +117,7 @@ Your caps bound what the agent opens and adds, never what it holds. A new entry 
 room left beside what you hold:
 
 1. on its coin, under your cap per position, if you set one, counting what you already hold of that coin;
-2. on its coin, under the highest leverage Lighter allows on its market times your counted balance;
+2. on its coin, under the highest leverage the exchange allows on its market times your counted balance;
 3. under your exposure cap (`max_x` times your balance), counting everything you hold;
 4. under the margin of all positions together, at most **90% of your counted balance**.
 
@@ -149,6 +153,23 @@ the agent sets it back before its next order that opens there. In simulation the
 The 90% leaves room for the price to move between sizing and the fill, and for a small loss without nearing Lighter's
 maintenance margin, below which it starts closing positions.
 
+### Leverage and margin on Hyperliquid
+
+Hyperliquid's market list gave, on 1 January 2027:
+
+| Coin | Highest leverage | Margin for $1,000 of it |
+|---|---|---|
+| Bitcoin | 40 times | $25 |
+| Ether | 25 times | $40 |
+| HYPE | 10 times | $100 |
+| LIT | 5 times | $200 |
+| Solana (SOL) | 20 times | $50 |
+| Zcash (ZEC) | 10 times | $100 |
+
+Here too the agent sets a market to its highest leverage, in cross margin, before it opens there, keeps the margin of
+all positions within 90% of your counted balance, and uses this table in simulation. It cannot switch a market to cross
+margin while an isolated position is open on it. See [Hyperliquid account and API wallet](../hyperliquid-setup.md).
+
 At the standard exposure cap of 3 the margin cap never binds: even $3,000 all on LIT holds $600 of margin on $1,000. It
 matters above an exposure cap of 4.5. Example on $1,000 with an exposure cap of 25: LIT long $4,000 ($800 of margin) and
 Bitcoin short $10,000 ($200), arriving in the same step with nothing held, ask $1,000 of margin, over $900, so both
@@ -160,7 +181,8 @@ are scaled by 0.9: LIT $3,600 and Bitcoin $9,000, $900 of margin. `fuze status` 
 A change smaller than **$10 or 2% of your balance** (whichever is larger) is skipped, unless it closes the coin. Since
 no call is opened with its stop loss more than 2.5% away, an entry at the standard 2% and horizon 1 is at least four fifths of your
 balance, far above that step. At 0.1% on a balance of a few hundred dollars an entry
-can fall under it and is then not taken; the exchange's own smallest order also applies. At horizon 10 an entry at the
+can fall under it and is then not taken; the exchange's own smallest order also applies (on Hyperliquid the smallest
+position the agent opens is $15). At horizon 10 an entry at the
 standard 2% is about an eighth of your balance (2% over the slow call's 15%), so on a balance under $75 it is under the
 $10 step and nothing is opened. `fuze status` shows, per coin,
 what the agent aims for and what you hold, and says when a difference is under the step. `fuze limits` warns when the

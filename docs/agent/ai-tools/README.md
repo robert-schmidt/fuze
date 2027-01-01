@@ -79,15 +79,16 @@ that your AI tool runs on your machine. Through it the tool can read the agent's
 | Pause the agent | Resume it |
 | Flatten (close everything and stay out) | Unflatten |
 | Lower your risk per trade, adds per call, cap per position, exposure cap, balance ceiling and daily loss stop; add a cap per position or a balance ceiling; drop coins; narrow the activity allowed; raise the lowest confidence; make the add rule stricter; turn the moving stop on | Raise any limit, remove a cap, add a coin, or change the horizon |
-| Tell you which command to type | Change the mode, enter or read a key, change the signal server, or touch files outside your FUZE folder |
+| Tell you which command to type | Change the mode, or the exchange through the MCP server (with a shell it may run `fuze exchange` in simulation when you ask), enter or read a key, change the signal server, or touch files outside your FUZE folder |
 
 A tricked AI tool can at worst make you safer through the MCP server. It cannot be tricked into raising risk through it.
 The repository's `AGENTS.md` also tells coding agents not to do any of the right-hand column by other routes (editing
 your files or running commands for you); see [Security model](../security.md) for what that does and does not guarantee.
 
-FUZE's MCP server never sees your Lighter key. An AI tool that only needs to read a Lighter account gets a read-only
+FUZE's MCP server never sees your exchange key. An AI tool that only needs to read a Lighter account gets a read-only
 token from Lighter, which "won't allow placing trades nor request withdrawals", never the trading key
-(https://docs.lighter.xyz/developers/integration-guides/api-keys.md).
+(https://docs.lighter.xyz/developers/integration-guides/api-keys.md). On Hyperliquid every account is public: the
+address alone is enough, never a key.
 
 ## The setup that works
 

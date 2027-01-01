@@ -33,11 +33,12 @@ install anything.
 
 - Futures let a position be many times larger than the money behind it. A 1% move against a 50x position is about a
   50% loss of the money set aside for it.
-- On Lighter your agent sets each market it trades to the highest leverage Lighter allows there (on 25 December 2026:
-  Bitcoin and Ether 50 times, HYPE 20, LIT 5, Solana 25, Zcash 20), in cross margin. How big a position is comes from your risk
+- Your agent sets each market it trades to the highest leverage your exchange allows there, in cross margin. On
+  Lighter (on 25 December 2026): Bitcoin and Ether 50 times, HYPE 20, LIT 5, Solana 25, Zcash 20. On Hyperliquid (on
+  1 January 2027): Bitcoin 40, Ether 25, HYPE 10, LIT 5, Solana 20, Zcash 10. How big a position is comes from your risk
   per trade and caps; the leverage decides how much of your balance it holds as margin, and the agent keeps the margin
   of all positions together within 90% of the balance. In cross margin every position draws on the same balance: a
-  loss on one coin leaves less for the others, and Lighter's liquidation (below) looks at the whole account.
+  loss on one coin leaves less for the others, and the exchange's liquidation (below) looks at the whole account.
 - You can lose everything you put in, quickly. A stop loss limits a loss; it does not guarantee the price you get.
 - Your risk per trade is what one entry loses if its stop loss fills at its price, times a factor by the
   call's confidence: 1.2 at 0.52, the standard lowest confidence, up to 2 at 0.60 or more, and down to a quarter at 0.50. A call can hold one
@@ -48,6 +49,24 @@ install anything.
   positions over. When the fund cannot, Lighter closes positions on the other side, ranked by leverage and unrealized
   profit (auto-deleveraging), so a winning position can be closed without your choice
   (https://docs.lighter.xyz/trading/liquidations-and-llp-insurance-fund.md).
+- Hyperliquid liquidates on the mark price too. It starts when the account falls below the maintenance margin, half the
+  initial margin at the market's highest leverage: it closes the positions with market orders (of a position over
+  100,000 USDC, 20% first). Below two thirds of the maintenance margin without that succeeding, a backstop vault takes
+  over the cross positions and their margin, and the maintenance margin is not returned
+  (https://hyperliquid.gitbook.io/hyperliquid-docs/trading/liquidations). As a last safeguard it closes positions on
+  the other side, ranked by unrealized profit and leverage (auto-deleveraging,
+  https://hyperliquid.gitbook.io/hyperliquid-docs/trading/auto-deleveraging).
+
+## Fees and keys
+
+- Hyperliquid takes a trading fee: at its base rate 0.045% of each order's value for the orders FUZE sends, about
+  9 bps to open and close (https://hyperliquid.gitbook.io/hyperliquid-docs/trading/fees). A Lighter standard account
+  pays none. On short-term calls that is a lot, and it counts in the lock on real money.
+- A Hyperliquid API wallet cannot withdraw, but cannot be restricted to some markets either (a Lighter key can), so a
+  leaked one could trade away everything on the account.
+- It lasts at most 180 days. When it ends **the agent can no longer trade or close anything**; what rests on the
+  exchange stays there. From 14 days before, the agent says it in its log once a day. See
+  [Hyperliquid account and API wallet](hyperliquid-setup.md).
 
 ## Following is not the same as holding
 
@@ -71,13 +90,17 @@ install anything.
   (https://docs.lighter.xyz/developers/reference/priority-transactions.md, and Lighter's whitepaper,
   https://assets.lighter.xyz/whitepaper.pdf). That route needs your wallet and Ethereum network fees; FUZE does not use
   it.
+- We have not traded on Hyperliquid with an account of our own yet; what was tested there and what was not is listed in
+  [Hyperliquid account and API wallet](hyperliquid-setup.md#what-we-did-not-try-ourselves).
 - A stop loss triggers on the mark price. On Lighter its order price is the worst price it may fill at once triggered,
   and what cannot fill at that price or better is cancelled. The short-term stop loss may fill up to 2% past its
-  trigger, the emergency stop up to 4%; in a faster move it does not fill and the position stays open.
+  trigger, the emergency stop up to 4%; in a faster move it does not fill and the position stays open. On Hyperliquid
+  both stops may fill up to 10% past their trigger.
 
 ## You and your situation
 
 - Nothing here is financial advice. Nobody at FUZE knows your situation.
 - Rules on trading futures and on following trading signals differ from country to country, and exchanges exclude
-  residents of some countries. Check what applies to you.
+  residents of some countries (Hyperliquid's terms exclude persons in the United States and in Ontario, Canada, among
+  others). Check what applies to you.
 - Only use money you can afford to lose completely.

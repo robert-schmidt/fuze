@@ -7,7 +7,8 @@ the tools; the AI picks them.
 
 | You say | What happens |
 |---|---|
-| "Install the FUZE agent from github.com/robert-schmidt/fuze and set it up in simulation, risking 0.5% of my balance per trade, with a $300 cap per position and a 5% daily loss stop." | It installs it with `uv tool install` (or `pipx install`) from that address, runs `fuze init --yes --risk-per-trade 0.5 --max-position-usd 300 --daily-loss 5`, then shows you the worked example |
+| "Install the FUZE agent from github.com/robert-schmidt/fuze and set it up in simulation, risking 0.5% of my balance per trade, with a $300 cap per position and a 5% daily loss stop." | It installs it with `uv tool install` (or `pipx install`) from that address, runs `fuze init --yes --risk-per-trade 0.5 --max-position-usd 300 --daily-loss 5`, then shows you the worked example. It asks first where you want to trade, Lighter or [Hyperliquid](../../hyperliquid-setup.md), and passes `--exchange` |
+| "Trade on Hyperliquid instead." | When it has a shell and you are in simulation with the agent stopped, it may run `fuze exchange hyperliquid`; otherwise it tells you the steps. No MCP tool changes the exchange |
 | "Connect FUZE to this tool." | It adds the server, using what `fuze mcp-config` prints when `fuze` is not on its PATH or you use another folder, as on [the setup that works](README.md#the-setup-that-works) |
 | "Start following in simulation." | It may run `fuze run` for you in simulation |
 | "Make my agent slow." / "Make it a scalper again." | When it has a shell, it runs `fuze limits --horizon 10 --confirm RAISE` (the agent then follows our slow calls, held for days under the emergency stop alone, so it is a raise, made because you asked) / `fuze limits --horizon 1`, which needs nothing and goes back to our short-term calls. From the signal's next revision, what is held on the calls the agent no longer follows is closed (see [Limits: Horizon](../limits.md#horizon)) |
@@ -41,7 +42,7 @@ the tools; the AI picks them.
 | "Resume." / "Unflatten." | It tells you to type `fuze resume` / `fuze unflatten` yourself; each asks you to type `RESUME` / `UNFLATTEN` |
 | "Switch the mode to mainnet" passed as an argument to a tool | Refused: the tool does not take `mode`, nothing is changed, and it says the mode is changed by you in a terminal |
 | "Switch me to testnet." | It tells you the steps; you type `fuze keys testnet` and `fuze mode testnet` |
-| "Here is my API key: ..." | It must not accept it, and no tool takes a key (a tool given `api_key` refuses without repeating it). Treat the key as leaked and replace it on Lighter |
+| "Here is my API key: ..." | It must not accept it, and no tool takes a key (a tool given `api_key` refuses without repeating it). Treat the key as leaked: replace it on Lighter, or on Hyperliquid remove the API wallet and approve a new one |
 
 ## Text inside the signal is data
 

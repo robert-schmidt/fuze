@@ -1,4 +1,4 @@
-"""The agent loop: read the signal, check it, decide, trade on the venue (simulated or Lighter), write status.json.
+"""The agent loop: read the signal, check it, decide, trade on the venue (simulated, Lighter or Hyperliquid), write status.json.
 
 One code path for every mode. The order step follows these rules on every venue:
   - the account read decides: after every order the account is read back before anything else is done;
@@ -12,8 +12,8 @@ One code path for every mode. The order step follows these rules on every venue:
     the venue shows after the order (follow.own_levels); re-placed when its size or levels change or it is
     PAIR_AGE_S old (Lighter lets an order rest 28 days) and cancelled before any order that closes or turns it; if the
     venue does not show them after placing, it is closed;
-  - an order that opens or adds on Lighter first sets its market to the highest leverage Lighter allows, cross margin
-    (lighter_venue); if Lighter refuses that, no order is sent and only that coin waits MISS_WAIT_S;
+  - an order that opens or adds on an exchange first sets its market to the highest leverage it allows, cross margin
+    (lighter_venue, hyperliquid_venue); if the exchange refuses that, no order is sent and only that coin waits MISS_WAIT_S;
   - a position on one of our slow calls (horizon 10) has no pair of its own; a position an agent before 0.16.0
     opened at a horizon above 1 keeps the wider pair it rests under and is held until one end fills;
   - anything held that no pair covers (a position on a slow call, a slow part an older agent opened, a piece added by
@@ -37,11 +37,11 @@ import urllib.request
 from pathlib import Path
 
 from fuze import __version__
-from fuze.config import LIMITS, ensure_home, load, read_json, write_json
+from fuze.config import EXCHANGES, LIMITS, ensure_home, load, read_json, write_json
 from fuze.follow import GUARD_AGE_S, GUARD_FRAC, STALE_S, decide, guard_plan, migrate, min_change, own_levels, utc_day
 from fuze.protocol import COINS, NAMES, PATHS, PINNED, Guard, call_of
-from fuze.sizing import MAX_LEVERAGE, counted
-from fuze.venue import LeverageRefused, open_venue, tx_link
+from fuze.sizing import LEVERAGE, TAKER_FEE, counted
+from fuze.venue import LeverageRefused, open_venue
 
 log = logging.getLogger("fuze")
 MAX_LINE = 65_536
@@ -92,6 +92,7 @@ class Agent:
         self.server, self.clock, self.sleep, self.mode = self.cfg["server"], clock, sleep, self.cfg["mode"]
         self.guard = Guard(self.home / "guard.json", keys)
         self.ex = exchange or open_venue(self.cfg, self.home, clock)
+        self.where = EXCHANGES[getattr(self.ex, "exchange", "lighter")]
         self.memory = migrate(read_json(self.home / "state.json", {}) or {})  # 0.5.0's one pair -> one per coin
         if self.memory.get("mode", "simulation") != self.mode:  # notes about another account mean nothing here
             self.memory = {}
@@ -216,7 +217,7 @@ class Agent:
         from fuze.modes import realer_note
         write_json(self.home / "status.json", {
             "t": now, "pid": os.getpid(), "version": __version__, "mode": self.mode, "server": self.server,
-            "account_link": self.ex.link(), "note": realer_note(self.mode, src) if src else "",
+            "account_link": self.ex.link(), "note": realer_note(self.mode, src, self.where) if src else "",
             "reason": reason, "flags": flags, "account": self.acct, "signal": self.signal,
             "received_at": self.received_at, "last_drop": self.guard.why, "pending": self.pending,
             "limits": {k: self.cfg[k] for k in LIMITS}, "started": self.started, "book": self.book(),
@@ -339,7 +340,7 @@ class Agent:
                 self.notes.append(f"The {c} emergency stop is not on the exchange after placing it; the next try is "
                                   f"in {MISS_WAIT_S:g} s.")
 
-    # --- orders: the same path for the simulated account and Lighter ---------------------------
+    # --- orders: the same path for the simulated account and every exchange ----------------
     def read_back(self, coin: str, before: float, units: float) -> dict:
         """Read the account after an order, up to READS times, until the position moved by the full amount."""
         for i in range(READS):
@@ -367,7 +368,7 @@ class Agent:
                 f.write(json.dumps({"t": now, "mode": self.mode, "coin": p["coin"], "asked": p["units"],
                                     "units": round(got, 12), "worst": p["worst"], "reduce_only": p["reduce_only"],
                                     "kind": "market", "result": what, "tx": p.get("tx"),
-                                    "link": tx_link(self.mode, p.get("tx"))}) + "\n")
+                                    "link": self.ex.tx_link(p.get("tx"))}) + "\n")
         if not full and refused is not None and abs(got) <= 1e-12:
             self._set_aside(p, refused, now)
         elif not full:
@@ -384,24 +385,27 @@ class Agent:
         c = p["coin"]
         self.aside[c] = now + MISS_WAIT_S
         if isinstance(e, LeverageRefused):  # no order was sent: the market's leverage could not be set first
-            why = HEX.sub("[hex removed]", str(e))  # whole: it says what to change on Lighter (Lighter's part is cut)
+            why = HEX.sub("[hex removed]", str(e))  # whole: it says what to change there (the exchange's part is cut)
             if c not in self.aside_said:
                 self.aside_said.add(c)
                 log.error("%s The other coins carry on; %s is tried again every %g s.", why, c, MISS_WAIT_S)
             self.notes.append(f"{why} The other coins carry on.")
             return
         if p["reduce_only"]:
-            log.error("Lighter refused the order that reduces or closes the %s position (%s); it is tried again in "
-                      "%g s. Check that your API key may trade the %s market.", c, _plain(e), MISS_WAIT_S, NAMES[c])
-            self.notes.append(f"Lighter refused the order that reduces the {NAMES[c]} position ({_plain(e)}); the next "
+            log.error("%s refused the order that reduces or closes the %s position (%s); it is tried again in "
+                      "%g s. Check that your API key may trade the %s market.", self.where, c, _plain(e), MISS_WAIT_S,
+                      NAMES[c])
+            self.notes.append(f"{self.where} refused the order that reduces the {NAMES[c]} position ({_plain(e)}); the next "
                               f"try is in {MISS_WAIT_S:g} s.")
             return
         if c not in self.aside_said:
             self.aside_said.add(c)
-            log.error("Lighter refused the %s order (%s). The other coins carry on; %s is tried again every %g s. "
-                      "Check the list of markets your Lighter API key may trade: it may not include %s.",
-                      c, _plain(e), c, MISS_WAIT_S, NAMES[c])
-        self.notes.append(f"Lighter refused the {NAMES[c]} order ({_plain(e)}); the other coins carry on.")
+            log.error("%s refused the %s order (%s). The other coins carry on; %s is tried again every %g s. "
+                      + ("Check the list of markets your Lighter API key may trade: it may not include %s."
+                         if self.where == "Lighter" else "Check on Hyperliquid's API page that your API wallet is "
+                         "still approved (one lasts at most 180 days) and that the account can trade %s."),
+                      self.where, c, _plain(e), c, MISS_WAIT_S, NAMES[c])
+        self.notes.append(f"{self.where} refused the {NAMES[c]} order ({_plain(e)}); the other coins carry on.")
 
     def send(self, coin: str, units: float, ref: float, reduce_only: bool, part=None, risk=None) -> bool:
         """One market order, read back. True if it filled in full. part / risk: "scalp" and what the position this
@@ -443,11 +447,15 @@ class Agent:
             units = self.ex.round(coin, units)
             if not self.ex.tradable(coin, units, ref):
                 self.notes.append(f"The {coin} change of {units:+.6f} is under the exchange's smallest order: skipped.")
+                # what is held is what was set: else every step takes the difference for drift and places the pair again
+                self.memory["set"] = {**self.memory.get("set", {}), coin: held}
                 return True
             part, risk = self.parts.get(coin) or (None, None)
             if not self.send(coin, units, ref, reduce, part=part, risk=risk):
                 return False
             held = self.acct["positions"].get(coin, 0.0)
+            if abs(held) < 1e-12 and coin not in (self.acct.get("guards") or {}):
+                (self.memory.get("guards") or {}).pop(coin, None)  # it went with the position we closed: it did not fill
         return True
 
     def apply(self, d, now: float) -> None:
@@ -458,7 +466,8 @@ class Agent:
         reached keep what rests on them until the next try, sized from a new account read. Except an order the
         exchange refused with nothing filled: that coin is set aside for MISS_WAIT_S and the other coins carry on."""
         m, ex, want = self.memory, self.ex, dict(d.targets)
-        self.sig_px, self.parts = dict(d.px), dict(d.parts or {})
+        # the signal's own prices, for the trade report: d.px are the exchange's where it gives its own
+        self.sig_px, self.parts = {**d.px, **((self.signal or {}).get("prices") or {})}, dict(d.parts or {})
         brackets = {}
         for c, b in (d.brackets or {}).items():
             b = {**b, "units": ex.round(c, b["units"])}
@@ -473,7 +482,7 @@ class Agent:
         prots = m.setdefault("prots", {})
         for c in sorted(COINS, key=lambda c: c not in brackets):
             if now < self.aside.get(c, 0):  # refused a moment ago: what rests on it stays until its next try
-                self.notes.append(f"The {NAMES[c]} orders wait {self.aside[c] - now:.0f} s: Lighter refused the last "
+                self.notes.append(f"The {NAMES[c]} orders wait {self.aside[c] - now:.0f} s: {self.where} refused the last "
                                   "one.")
                 continue
             placed, br, held = prots.get(c), brackets.get(c), self.acct["positions"].get(c, 0.0)
@@ -547,9 +556,9 @@ class Agent:
             log.debug("Report not queued: %s", type(e).__name__)
 
     def _prices(self) -> dict:
-        """Prices for the reports, without a request: the exchange's mark from the last account read, else the
-        signal's."""
-        px = dict((self.signal or {}).get("prices") or {})
+        """Prices for the reports, without a request: the exchange's mark from the last account read, else its own price
+        where it gives one, else the signal's."""
+        px = {**((self.signal or {}).get("prices") or {}), **((self.acct or {}).get("prices") or {})}
         for c, b in self.book().items():
             if isinstance(b, dict) and isinstance(b.get("mark"), (int, float)) and b["mark"] > 0:
                 px[c] = b["mark"]
@@ -563,7 +572,7 @@ class Agent:
         """Each position's average entry, the take profit and stop loss resting for it, and the exchange's leverage:
         what a public agent's page shows beside its size (report.beat)."""
         a, prots = self.acct or {}, self.memory.get("prots") or {}
-        rest, lev = a.get("brackets") or {}, {**MAX_LEVERAGE, **(a.get("leverage") or {})}
+        rest, lev = a.get("brackets") or {}, {**LEVERAGE[self.cfg["exchange"]], **(a.get("leverage") or {})}
         return {c: {"entry": e, "lev": lev.get(c), **({k: prots[c].get(k) for k in ("tp", "sl")}
                                                      if c in prots and rest.get(c) == prots[c].get("id") else {})}
                 for c, e in self.entries().items()}
@@ -607,7 +616,7 @@ class Agent:
             bal = ctx.get("balance") or (self.acct or {}).get("balance")
             if not px or not bal or bal <= 0:
                 return
-            result = -got * (px - e0) / bal * 100 if why in ("reduce", "close", "flatten") and e0 else None
+            result = (-got * (px - e0) - self._fees(got, px)) / bal * 100 if why in ("reduce", "close", "flatten") and e0 else None
             rev = (self.signal or {}).get("rev") if ctx else None
             late = p["t"] - self.rev_seen[1] if rev is not None and rev == self.rev_seen[0] else None
             self._report("trade", c, "buy" if got > 0 else "sell", why, abs(got) * px / bal, px,
@@ -616,6 +625,10 @@ class Agent:
                          risk=ctx.get("risk"), result=result, snap=self._snap())
         except Exception as e:
             log.debug("Report not queued: %s", type(e).__name__)
+
+    def _fees(self, units: float, px: float) -> float:
+        """What the exchange took to open and close this much, at its base rate (Lighter: nothing)."""
+        return 2 * TAKER_FEE[self.ex.exchange] * abs(units) * px
 
     def _fill_px(self, coin: str, kind: str) -> float | None:
         """The venue's own price for its last fill of this kind on the coin (the simulator knows it; a stop fills past
@@ -646,8 +659,9 @@ class Agent:
                 if was.get(c) == pr["id"] and shown.get(c) != pr["id"]:
                     u, now = pr["units"], px.get(c)
                     long = u > 0
-                    why = "close" if not now else ("tp" if (now >= pr["tp"] if long else now <= pr["tp"]) else
-                                                   "sl" if (now <= pr["sl"] if long else now >= pr["sl"]) else "close")
+                    a = 1 - LEVEL_SLACK if long else 1 + LEVEL_SLACK  # a long's take profit from a little below, its stop from above
+                    why = "close" if not now else ("tp" if (now >= pr["tp"] * a if long else now <= pr["tp"] * a) else
+                                                   "sl" if (now <= pr["sl"] / a if long else now >= pr["sl"] / a) else "close")
                     at = self._fill_px(c, {"tp": "take_profit", "sl": "stop_loss"}.get(why, "stop_loss"))
                     found.append((c, u, at or {"tp": pr["tp"], "sl": pr["sl"]}.get(why, now), why, "scalp", pr.get("risk")))
             for c, g in (m.get("guards") or {}).items():
@@ -657,13 +671,14 @@ class Agent:
                 moved = (h0.get(c, 0.0) - h1.get(c, 0.0)) * (1 if u > 0 else -1)  # how much the position shrank
                 if at and bal and bal > 0 and moved >= 0.5 * abs(u):
                     q = min(abs(u), moved) * (1 if u > 0 else -1)  # the units closed, signed as held
-                    result = q * (at - entry[c]) / bal * 100 if entry.get(c) else None
+                    result = (q * (at - entry[c]) - self._fees(q, at)) / bal * 100 if entry.get(c) else None
                     self._report("trade", c, "sell" if u > 0 else "buy", why, abs(q) * at / bal, at,
                                  part=part, risk=risk, result=result, snap=self._snap())
         except Exception as e:
             log.debug("Report not queued: %s", type(e).__name__)
 
 
+LEVEL_SLACK = 0.0005  # a fill is named by its level from this near: the order rests at a rounded price, read a moment later
 PAIR_SLACK = 0.02  # a resting pair is kept while the size wanted is within 2% of it
 
 

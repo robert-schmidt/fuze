@@ -15,10 +15,10 @@ read; three only reduce risk.
 | `flatten` | Reduce risk | none |
 | `lower_limits` | Reduce risk | any of `risk_per_trade`, `max_adds`, `add_at_loss`, `add_from_bps`, `trail`, `max_position_usd`, `max_x`, `max_balance_usd`, `daily_loss_frac`, `coins`, `activity_min`, `activity_max`, `confidence_min` |
 
-There is no tool to resume, unflatten, raise a limit, change the horizon, change the mode or the server, or take or show
-a key. The horizon is changed with `fuze limits --horizon 10` (our slow calls) or `fuze limits --horizon 1` (our
-short-term calls): going back to 1 needs nothing, raising it to 10 is a raise (`RAISE` typed, or `--confirm RAISE`
-when the user asked).
+There is no tool to resume, unflatten, raise a limit, change the horizon, change the exchange, the mode or the server,
+or take or show a key. The horizon is changed with `fuze limits --horizon 10` (our slow calls) or `fuze limits --horizon
+1` (our short-term calls): going back to 1 needs nothing, raising it to 10 is a raise (`RAISE` typed, or `--confirm
+RAISE` when the user asked).
 
 **Arguments a tool does not take are refused**, never ignored, and nothing is changed. For a name that looks like a mode,
 server or key (`mode`, `server`, `api_key`, `key`, `private_key`, `secret` and the like) the answer adds that this tool
@@ -39,25 +39,26 @@ when the AI tool starts the server without your `FUZE_HOME`.
 
 ## status
 
-The agent's state: whether it is running, the folder it reads, mode in words, your exchange account's public explorer
-link (testnet and mainnet), whether API keys are "set" or "missing", balance and positions, and per coin **what the
-agent aims for and what you hold, in dollars** (`positions_usd`, `positions_in_words`), with the smallest change the
+The agent's state: whether it is running, the folder it reads, mode in words, the exchange, your account's public
+explorer link (testnet and mainnet), whether API keys are "set" or "missing", balance and positions, and per coin **what
+the agent aims for and what you hold, in dollars** (`positions_usd`, `positions_in_words`), with the smallest change the
 agent makes and a note when a difference is under it; the calls your horizon follows as the signal carries them
 (`calls`: at horizon 1 our short-term calls with coin, id, side, confidence, price, take profit, stop loss and repeats;
 at horizon 10 our slow calls with coin, id, side, confidence, price and trailing stop), which ones in words
-(`calls_followed`), and each call it skips and why (a call opened at an activity outside your range or a confidence under your lowest, a stop loss too far
-from the price, an add past your adds per call, too little room left under your caps beside what you hold, a coin not
-among your coins, a coin the exchange does not list, a coin held by an agent before 0.16.0 at a horizon above 1 until
-its own take profit or stop loss); your limits, `risk_per_trade`, `max_adds`, `horizon`, `coins`, `activity_min`,
-`activity_max` and `confidence_min`, each coin's activity score as the signal carries it (`activity`; a coin whose activity it does not carry
-is left out), and `waiting`: a plain sentence for each call waiting for its price (your short-term wait); your sizing in
-words with the worked example and your horizon, the pause and flatten flags, and the agent's last reason. It adds a REAL
-MONEY warning in mainnet. `sharing` says `private` or `public` and `reporting` says in one line where the reports go
-([What your agent reports](sharing.md)); no tool changes them: the user does, with `fuze share` in a terminal.
+(`calls_followed`), and each call it skips and why (a call opened at an activity outside your range or a confidence
+under your lowest, a stop loss too far from the price, an add past your adds per call, too little room left under your
+caps beside what you hold, a coin not among your coins, a coin the exchange does not list, a coin held by an agent
+before 0.16.0 at a horizon above 1 until its own take profit or stop loss); your limits, `risk_per_trade`, `max_adds`,
+`horizon`, `coins`, `activity_min`, `activity_max` and `confidence_min`, each coin's activity score as the signal
+carries it (`activity`; a coin whose activity it does not carry is left out), and `waiting`: a plain sentence for each
+call waiting for its price (your short-term wait); your sizing in words with the worked example and your horizon, the
+pause and flatten flags, and the agent's last reason. It adds a REAL MONEY warning in mainnet. `sharing` says `private`
+or `public` and `reporting` says in one line where the reports go ([What your agent reports](sharing.md)); no tool
+changes them: the user does, with `fuze share` in a terminal.
 
 ```text
 status()
--> {"mode": "simulation", "mode_in_words": "simulation (a simulated account, no money)",
+-> {"mode": "simulation", "mode_in_words": "simulation (a simulated account, no money)", "exchange": "Lighter",
     "account": {"balance": 1000.04, "positions": {"BTC": -0.015393}, "brackets": {"BTC": 4411}},
     "risk_per_trade": 2.0, "max_adds": 3, "horizon": 1, "coins": ["BTC", "ETH", "HYPE", "LIT", "SOL", "ZEC"],
     "add_at_loss": true, "add_from_bps": 1000.0, "add_by_confidence": false, "trail": true,
@@ -96,7 +97,8 @@ signal()
 
 ## trades
 
-The last n orders and fills from `trades.jsonl`, with explorer links in testnet and mainnet.
+The last n orders and fills from `trades.jsonl`, with explorer links in testnet and mainnet (on Hyperliquid, to your
+account's page: an order has no page of its own there).
 
 ```text
 trades(n=2)
@@ -108,8 +110,9 @@ trades(n=2)
 ## setup_check
 
 The same checks as `fuze check`, without reading your exchange account: Python version, folder and file permissions,
-the config, the mode, and for testnet and mainnet the Lighter SDK, the account index, whether the key is set (never the
-key) and the rehearsal mainnet needs. Sends nothing to the exchange.
+the config, the mode, and for testnet and mainnet the exchange's SDK, the account (Lighter's account index,
+Hyperliquid's address), whether the key is set (never the key) and the rehearsal mainnet needs. Sends nothing to the
+exchange.
 
 ```text
 setup_check()

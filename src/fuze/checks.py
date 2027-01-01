@@ -36,7 +36,7 @@ def setup_report(read_account: bool = False) -> list:
         cfg = config.load() if cfg_path.exists() else None
         if cfg is None:
             raise ValueError("there is none yet: run `fuze init`")
-        add(True, "config.json is valid", f"mode {cfg['mode']}, risk per trade {cfg['risk_per_trade']:g}%, "
+        add(True, "config.json is valid", f"exchange {cfg['exchange']}, mode {cfg['mode']}, risk per trade {cfg['risk_per_trade']:g}%, "
                                           f"{fmt('max_adds', cfg['max_adds'])}, "
                                           f"horizon {fmt('horizon', cfg['horizon'])}, "
                                           f"cap per position {fmt('max_position_usd', cfg['max_position_usd'])}, "
@@ -64,27 +64,27 @@ def setup_report(read_account: bool = False) -> list:
 
 def _live(cfg, add, read_account: bool) -> None:
     """The live prerequisites for the configured mode, and (fuze check only) one account read. No order."""
-    mode = cfg["mode"]
-    add(True, "Mode", modes.NAMES[mode])
+    mode, ex, where = cfg["mode"], cfg["exchange"], config.title(cfg)
+    add(True, "Mode", modes.name(cfg))
     if mode == "simulation":  # the testnet key is set and rehearsed from simulation: check it once it is stored
-        if cfg["testnet_account"] is None or keys.state("testnet") != "set":
+        if config.account(cfg, "testnet") is None or keys.state("testnet", ex) != "set":
             return
         mode = "testnet"
     from fuze.venue import account_link
     problems = modes.blockers(cfg, mode)
-    add(not any("SDK" in p for p in problems), "Lighter SDK installed", config.pip_hint("mcp,lighter")
+    add(not any("SDK" in p for p in problems), f"{where} SDK installed", config.pip_hint("mcp," + ex)
         if any("SDK" in p for p in problems) else "")
-    acct = cfg[f"{mode}_account"]
-    add(acct is not None, f"Lighter {mode} account index set",
+    acct = config.account(cfg, mode)
+    add(acct is not None, f"{where} {mode} account {'address' if ex == 'hyperliquid' else 'index'} set",
         account_link(mode, acct) if acct is not None else f"run `fuze keys {mode}`")
-    st = keys.state(mode)
-    add(st == "set", f"Lighter {mode} API key", st if st == "set" else f"missing: run `fuze keys {mode}`")
-    f = config.home() / f"lighter-{mode}.key"
+    st = keys.state(mode, ex)
+    add(st == "set", f"{where} {mode} API key", st if st == "set" else f"missing: run `fuze keys {mode}`")
+    f = keys.file(mode, ex)
     if f.exists():
         m = stat.S_IMODE(f.stat().st_mode)
         add(m & 0o077 == 0, "Key file is private to you", oct(m))
     if mode == "mainnet":
-        why = modes.rehearsal_problem()
+        why = modes.rehearsal_problem(ex)
         add(not why, "Testnet rehearsal passed on this machine with this version", why)
     if not read_account or problems:
         return
@@ -92,9 +92,9 @@ def _live(cfg, add, read_account: bool) -> None:
         from fuze.venue import open_venue
         ex = open_venue({**cfg, "mode": mode}, config.home())
         a = ex.account(fresh=True)
-        add(True, f"Lighter {mode} account read (no order sent)",
+        add(True, f"{where} {mode} account read (no order sent)",
             f"balance ${a['balance']:,.2f}, positions {a['positions'] or 'none'}, "
             f"protected scalp parts {len(a['brackets'])}, emergency stops {len(a.get('guards') or {})}")
     except Exception as e:
         from fuze.agent import _plain
-        add(False, f"Lighter {mode} account read (no order sent)", _plain(e))
+        add(False, f"{where} {mode} account read (no order sent)", _plain(e))

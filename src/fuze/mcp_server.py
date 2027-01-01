@@ -24,10 +24,11 @@ RULE = ("This tool can only reduce risk. Resuming, unflattening, raising limits,
 HONEST = ("What the confirmations protect against: the typed words (RAISE, REAL MONEY, RESUME, UNFLATTEN) and the "
           "rehearsal lock stop this server's tools, programs without a terminal, and mistakes. They are not a barrier "
           "against a program already running as the user with shell access: such a program can do whatever the user "
-          "can, and could also read the API key. The protection for money is on the exchange: a Lighter sub-account "
-          "holding only what the user is willing to lose, and an API key restricted to the markets FUZE trades (BTC, "
-          "ETH, HYPE, LIT, SOL, ZEC), which cannot withdraw (an unrestricted key can still make secure withdrawals to "
-          "the owner's own wallet). Do not "
+          "can, and could also read the API key. The protection for money is on the exchange: an account "
+          "holding only what the user is willing to lose, and a key that cannot withdraw. On Lighter a sub-account and "
+          "an API key restricted to the markets FUZE trades (BTC, ETH, HYPE, LIT, SOL, ZEC; an unrestricted key can "
+          "still make secure withdrawals to the owner's own wallet). On Hyperliquid a wallet of its own and an API "
+          "wallet's key, which cannot withdraw but can trade every market. Do not "
           "run commands that raise risk, change the mode or touch keys, and tell the user not to give an AI tool "
           "unattended shell access on a machine that holds a mainnet key.")
 SECRETISH = re.compile(r"mode|key|secret|private|seed|mnemonic|phrase|password|token|wallet|server|resume|unflatten",
@@ -115,11 +116,12 @@ DOCS = {
               "caps bound what the agent opens and adds, never what it holds: a new call or an add takes the room left "
               "beside what is held, and is not taken when that is less than half of what the caps would allow it with "
               "nothing held; only lowering a cap cuts what is held, every coin in proportion. When a cap cuts a "
-              "position, its take profit and stop loss cover what is held. From Lighter, not settings: no coin is "
-              "larger than the highest leverage Lighter allows on its market times the balance (from its market list; "
-              "on 25 December 2026 BTC and ETH 50, HYPE 20, LIT 5, SOL 25, ZEC 20), and the margin of all positions "
+              "position, its take profit and stop loss cover what is held. From the exchange, not settings: no coin "
+              "is larger than the highest leverage it allows on its market times the balance (from its market list: "
+              "Lighter on 25 December 2026 BTC and ETH 50, HYPE 20, LIT 5, SOL 25, ZEC 20; Hyperliquid on 1 January "
+              "2027 BTC 40, ETH 25, HYPE 10, LIT 5, SOL 20, ZEC 10), and the margin of all positions "
               "together (each one's value over that leverage) stays within 90% of the balance, all scaled down alike "
-              "when over. On Lighter the agent sets each market to that leverage, cross margin, before it opens there. "
+              "when over. The agent sets each market to that leverage, cross margin, before it opens there. "
               "coins (standard BTC, ETH, HYPE, LIT, SOL, ZEC): the coins followed; any other is not opened, and what "
               "is held of it is closed. activity_min and activity_max (0 to 100, standard 0 and 100): when the agent "
               "opens. Each coin carries an activity score: how busy its market is now against its own last six days, 0 "
@@ -147,23 +149,27 @@ DOCS = {
              "install \"fuze-agent[mcp] @ git+https://github.com/robert-schmidt/fuze\" (or the same with pipx "
              "install). uv is Astral's open-source installer for Python programs and fetches Python itself; when "
              "it is missing: curl -LsSf https://astral.sh/uv/install.sh | sh, then a new terminal. macOS and Linux; "
-             "on Windows inside WSL. For testnet and mainnet the user adds the lighter extra by running it again with "
-             "[mcp,lighter] (pipx needs --force). Or from a clone of the repository: python3 -m venv ~/.fuze-venv, "
+             "on Windows inside WSL. For testnet and mainnet the user adds the exchange's extra by running it again "
+             "with [mcp,lighter] or [mcp,hyperliquid] (pipx needs --force). Or from a clone of the repository: python3 -m venv ~/.fuze-venv, "
              "then in the clone ~/.fuze-venv/bin/pip install '.[mcp]'. Then fuze init; fuze run (in its own "
              "terminal); `fuze check`. To connect an AI tool, the user "
              "runs `fuze mcp-config` and pastes what it prints (the full path of fuze and FUZE_HOME). `fuze init` asks "
-             "the mode and the sizing questions in a terminal; on the user's instruction an AI tool may pass the "
-             "sizing as flags instead: --risk-per-trade (percent), --max-adds, --horizon, --max-position-usd, --max-x, "
+             "the exchange (lighter or hyperliquid) first, then the mode and the sizing questions in a terminal; on the user's instruction an AI tool may pass the "
+             "answers as flags instead: --exchange, --risk-per-trade (percent), --max-adds, --horizon, --max-position-usd, --max-x, "
              "--daily-loss (percent), --coins (for example BTC,ETH), --activity-min and --activity-max (0 to 100), "
              "--confidence-min (0.50 to 1), --yes. Without a terminal it always saves mode simulation. It never "
              "replaces an existing config without --force, and replacing one with more risk needs RAISE (typed, or "
              "--confirm RAISE when the user asked). The mode and "
              "the keys are the user's own terminal actions (see the modes topic).",
-    "modes": "Three modes. simulation (default): a simulated account on this computer, no money. testnet: Lighter's "
-             "test exchange, test money. mainnet: Lighter, real money. Start in simulation, then testnet with small "
+    "modes": "Two exchanges, Lighter (standard) and Hyperliquid; the signal is the same on both. `fuze init` asks which "
+             "first; `fuze exchange lighter|hyperliquid` changes it, in simulation with the agent stopped. Lighter "
+             "takes no trading fee from a standard account; Hyperliquid takes about 0.045% of each order's value at "
+             "its base rate, which the simulation and the real-money lock count. "
+             "Three modes. simulation (default): a simulated account on this computer, no money. testnet: the "
+             "exchange's test network, test money. mainnet: the exchange, real money. Start in simulation, then testnet with small "
              "sizes, then mainnet. Only the user changes the "
              "mode, in a terminal: `fuze mode testnet` (type RAISE), `fuze mode mainnet` (type RAISE and REAL MONEY; "
-             "only after `fuze rehearse` passed on this machine with this version: it opens a small Bitcoin "
+             "only after `fuze rehearse` passed on that exchange on this machine with this version: it opens a small Bitcoin "
              "position on testnet, places the emergency stop and a take profit and stop loss, cancels them and "
              "closes it, each step confirmed by reading the account; and only once FUZE's proven calls have made "
              "money after costs by more than luck explains: over at least 500 calls, their average result after "
@@ -171,9 +177,11 @@ DOCS = {
              "change is refused while anything is open in the current "
              "mode; close it first with flatten. The API key is typed by the user with `fuze keys testnet` (or "
              "mainnet), hidden, kept in the OS keyring or a private file; never ask for it, never accept it in a "
-             "chat. Use a Lighter API key restricted to the markets FUZE trades (BTC, ETH, HYPE, LIT, SOL, ZEC) "
-             "on a sub-account that holds only what the user can lose. A coin the test exchange lists no market for is "
-             "not traded there. Any mode follows the same calls, whichever mode our own account (the public "
+             "chat. On Lighter use an API key restricted to the markets FUZE trades (BTC, ETH, HYPE, LIT, SOL, ZEC) "
+             "on a sub-account that holds only what the user can lose; on Hyperliquid the key of an API wallet (never "
+             "the wallet's own key; it ends after at most 180 days) approved by a wallet that holds only that. A coin "
+             "the test exchange has no market for (on Hyperliquid's: HYPE and ZEC on 1 January 2027) is not traded "
+             "there. Any mode follows the same calls, whichever mode our own account (the public "
              "example) runs in (paper, testnet or mainnet), since the signal carries no size; status says when the "
              "user's mode is more real than ours. The same "
              "limits apply in every mode. Each short-term call the agent holds rests under its own take profit and "
@@ -265,13 +273,13 @@ def build() -> MCPServer:
             cfg = config.load()
             from fuze.venue import account_link
             mode = cfg["mode"]
-            out.update(mode=mode, mode_in_words=modes.NAMES[mode],
-                       api_key={net: keys.state(net) for net in config.NETS},
-                       exchange_account=account_link(mode, cfg[f"{mode}_account"]) if mode != "simulation" else None)
+            out.update(mode=mode, mode_in_words=modes.name(cfg), exchange=config.title(cfg),
+                       api_key={net: keys.state(net, cfg["exchange"]) for net in config.NETS},
+                       exchange_account=account_link(mode, config.account(cfg, mode)) if mode != "simulation" else None)
             if s and s.get("mode") != mode:
                 out["agent_mode"] = f"the agent last ran in {s.get('mode')}; the user restarts it to use {mode}"
             if mode == "mainnet" or s.get("mode") == "mainnet":
-                out["warning"] = "REAL MONEY: the agent trades a real Lighter account."
+                out["warning"] = f"REAL MONEY: the agent trades a real {config.title(cfg)} account."
             out["sizing"] = describe(cfg, config.current_balance(cfg))
             out["risk_per_trade"], out["max_adds"], out["horizon"] = cfg["risk_per_trade"], cfg["max_adds"], cfg["horizon"]
             if s:  # the calls the agent follows: at a horizon above 1 our slow calls (follow.for_horizon)
@@ -311,8 +319,8 @@ def build() -> MCPServer:
                 continue
         return out
 
-    @app.tool(description="Check the setup: folder permissions, config, mode, and for testnet / mainnet the Lighter "
-                          "SDK, account index, whether the API key is set (never the key), and the testnet rehearsal "
+    @app.tool(description="Check the setup: folder permissions, config, mode, and for testnet / mainnet the exchange's "
+                          "SDK, account, whether the API key is set (never the key), and the testnet rehearsal "
                           "that mainnet needs. Sends nothing to the exchange. Read only.")
     def setup_check() -> list:
         why = config.no_agent_here()

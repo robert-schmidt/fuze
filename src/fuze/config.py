@@ -5,15 +5,21 @@ from __future__ import annotations
 import json
 import math
 import os
+import re
 import tempfile
 from pathlib import Path
 from urllib.parse import urlsplit
 
 REPO = "https://github.com/robert-schmidt/fuze"  # the only place FUZE is installed from
+EXCHANGES = {"lighter": "Lighter", "hyperliquid": "Hyperliquid"}  # the setting `exchange` -> its name in words
 ADD_NEVER = 1000.0  # add_from_bps at its most: the agent never adds to a position in profit
 DEFAULTS = {
     "server": "https://fuze.trade",
-    "mode": "simulation",  # "simulation" (no money), "testnet" (Lighter, test money), "mainnet" (Lighter, real money)
+    # Where the agent trades: in testnet and mainnet the exchange its orders go to, in simulation the one whose fee and
+    # highest leverage the simulated account uses. The signal is the same for both. Changed only in simulation
+    # (`fuze exchange`), so nothing is ever left open on the other one.
+    "exchange": "lighter",
+    "mode": "simulation",  # "simulation" (no money), "testnet" (test money), "mainnet" (real money)
     "dry_balance": 1000.0,
     # How big a trade is (follow.entry_units, owner 2026-12-06): the share of the counted balance, in percent, that one
     # entry loses if its stop loss fills (on a slow call: if the call ends its trailing stop's distance away), times a
@@ -65,6 +71,8 @@ DEFAULTS = {
     "testnet_key_index": 4,  # the API key's index on that account; Lighter keeps 0 to 3 for its own apps
     "mainnet_account": None,
     "mainnet_key_index": 4,
+    "testnet_address": None,  # Hyperliquid: the address of the account (or sub-account) traded, public; the key stored
+    "mainnet_address": None,  # for it is an API wallet's, which has another address (keys.py)
     "public": False,  # the agent reports either way (report.py); public: listed in the FUZE Fellowship on the site
     "handle": None,  # shown with a public agent: an X or GitHub profile link (report.handle), stored as rebuilt there
 }
@@ -87,10 +95,22 @@ LIMITS = ("risk_per_trade", "max_adds", "max_position_usd", "max_x", "max_balanc
 LOCAL_HOSTS = ("localhost", "127.0.0.1")
 MODES = ("simulation", "testnet", "mainnet")  # in order of how real the money is
 NETS = ("testnet", "mainnet")
+ADDRESS = re.compile(r"0x[0-9a-fA-F]{40}")
 
 
 def home() -> Path:
     return Path(os.environ.get("FUZE_HOME") or Path.home() / ".fuze")
+
+
+def title(cfg) -> str:
+    """The chosen exchange's name in words."""
+    return EXCHANGES[cfg.get("exchange", "lighter")]
+
+
+def account(cfg, net: str):
+    """The account the agent trades on this network of the chosen exchange: Lighter's account index, or the address of
+    a Hyperliquid account. None when it is not set. Public either way."""
+    return cfg[f"{net}_address" if cfg.get("exchange") == "hyperliquid" else f"{net}_account"]
 
 
 def no_agent_here() -> str:
@@ -126,14 +146,17 @@ def install_route() -> tuple[str, str, bool]:
     return "pip", "", False
 
 
+EXTRAS = ("mcp", *EXCHANGES)  # the optional parts; each has the name of the module it installs
+
+
 def pip_hint(extra: str) -> str:
     """How to add an optional part, in the form that matches how FUZE was installed. Always from the repository,
     never by a bare package name (that name on the package index is not FUZE's)."""
     import importlib.util
     import shlex
     import sys
-    want = set(extra.split(",")) | {x for x in ("mcp", "lighter") if importlib.util.find_spec(x)}  # keep what is there
-    extras = ",".join(x for x in ("mcp", "lighter") if x in want)
+    want = set(extra.split(",")) | {x for x in EXTRAS if importlib.util.find_spec(x)}  # keep what is there
+    extras = ",".join(x for x in EXTRAS if x in want)
     spec = f'"fuze-agent[{extras}] @ git+{REPO}"'
     route, folder, editable = install_route()
     if route == "uv":
@@ -286,8 +309,13 @@ def validate(cfg) -> dict:
         out["mode"] = "simulation"
     if out["mode"] not in MODES:
         raise ValueError('mode must be "simulation", "testnet" or "mainnet"')
+    if out["exchange"] not in EXCHANGES:
+        raise ValueError(f"exchange must be one of: {', '.join(EXCHANGES)}")
     for net in NETS:
-        acct, idx = out[f"{net}_account"], out[f"{net}_key_index"]
+        acct, idx, addr = out[f"{net}_account"], out[f"{net}_key_index"], out[f"{net}_address"]
+        if addr is not None and not (isinstance(addr, str) and ADDRESS.fullmatch(addr)):
+            raise ValueError(f"{net}_address must be your Hyperliquid account's address: 0x and 40 hexadecimal characters")
+        out[f"{net}_address"] = addr and addr.lower()
         if acct is not None and not (_whole(acct) and 0 <= acct < 2**48):
             raise ValueError(f"{net}_account must be a whole number (your Lighter account index)")
         if not (_whole(idx) and 4 <= idx <= 254):
@@ -346,8 +374,11 @@ def load() -> dict:
 
 
 def save(cfg) -> dict:
+    """The fields of 0.27.0 are written only once they are used: an agent of an earlier version that still runs refuses a
+    file with a field it does not know, and would go on at its old limits after they were lowered."""
     cfg = validate(cfg)
-    write_json(ensure_home() / "config.json", cfg)
+    new = ("exchange", *(f"{n}_address" for n in NETS))
+    write_json(ensure_home() / "config.json", {k: v for k, v in cfg.items() if k not in new or v != DEFAULTS[k]})
     return cfg
 
 

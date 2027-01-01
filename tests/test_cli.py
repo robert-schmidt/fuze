@@ -140,7 +140,7 @@ def test_init_force_refuses_while_in_a_live_mode(fuze_home):
 
 
 def test_init_asks_on_a_terminal(fuze_home, monkeypatch, capsys):
-    answers(monkeypatch, "", "", "0.5", "2", "none", "", "5", "", "", "", "0.54", "", "")  # the mode first (Enter
+    answers(monkeypatch, "", "", "", "0.5", "2", "none", "", "5", "", "", "", "0.54", "", "")  # the mode first (Enter
     #   keeps simulation), the horizon (Enter keeps 1), then risk per trade, adds, the caps, coins and activity (Enter
     #   keeps them), the lowest confidence, private, save (Enter)
     assert cli.main(["init"]) == 0
@@ -154,7 +154,7 @@ def test_init_asks_on_a_terminal(fuze_home, monkeypatch, capsys):
 
 def test_init_asks_risk_per_trade_adds_and_coins_in_one_plain_sentence_each(fuze_home, monkeypatch, capsys):
     asked = []
-    answers(monkeypatch, "", "", "11", "1.5", "-1", "3", "", "", "", "doge", "eth btc", "", "", "0.545", "", "", "")
+    answers(monkeypatch, "", "", "", "11", "1.5", "-1", "3", "", "", "", "doge", "eth btc", "", "", "0.545", "", "", "")
     monkeypatch.setattr("builtins.input", lambda q="", _f=__import__("builtins").input: (asked.append(q), _f(q))[1])
     assert cli.main(["init"]) == 0
     cfg = config.load()
@@ -170,7 +170,7 @@ def test_init_asks_risk_per_trade_adds_and_coins_in_one_plain_sentence_each(fuze
 
 
 def test_init_asks_again_after_a_bad_answer_and_can_be_declined(fuze_home, monkeypatch, capsys):
-    answers(monkeypatch, "", "", "abc", "50", "1", "", "", "", "", "", "", "", "", "", "n")
+    answers(monkeypatch, "", "", "", "abc", "50", "1", "", "", "", "", "", "", "", "", "", "n")
     assert cli.main(["init"]) == 1 and not (fuze_home / "config.json").exists()
     out = capsys.readouterr().out
     assert "between 0.1 and 10" in out and "not a number" in out and "Not saved" in out

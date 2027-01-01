@@ -48,7 +48,7 @@ shows, plus their balance in practice dollars, which no other agent reports.
 They run on the server that signs the signal, so each message reaches them a few milliseconds sooner than it reaches you.
 
 - **[FUZE standard](https://fuze.trade/fellowship/db43d9fdd2eb5c41)** trades what these docs call *our own account*. It
-  runs the agent, version 0.26.0, with the standard settings below, except two: it was set up before the lowest confidence
+  runs the agent, version 0.27.0, with the standard settings below, except two: it was set up before the lowest confidence
   existed and opens every call, and since 1 January 2027 it adds by the repeat's own confidence. $1,000 simulated from 12 December 2026, at the signal's prices.
 - **FUZE test 1 to 10** (since 25 December 2026) run the same agent with something set differently: a lower or a higher
   risk, fewer coins, no adds, no moving stop, only busy or only quiet markets, a wait for a better price, the slow calls.

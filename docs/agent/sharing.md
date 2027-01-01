@@ -48,6 +48,7 @@ and the agent's public key with the signature.
 
 | Field | What it is |
 |---|---|
+| `settings.exchange` | The exchange you chose, `lighter` or `hyperliquid`; agents from 0.27.0 |
 | `settings.risk_per_trade` | Your risk per trade, in percent of your balance (see [Sizing](sizing.md)) |
 | `settings.max_adds` | Your adds per call, 0 to 10 |
 | `settings.max_x` | Your exposure cap, as a multiple of your balance |
@@ -66,7 +67,7 @@ and the agent's public key with the signature.
 |---|---|
 | `equity` | Your result since the start, as a multiple: 1.02 is 2% up. Deposits and withdrawals are left out (below) |
 | `x` | Each position as a multiple of your balance: −0.18 is a short worth 18% of the balance |
-| `pos` | Only when public (since 0.20.0): for each position, `entry` (its average entry price), `tp` and `sl` (the take profit and stop loss prices resting for it) and `lev` (the leverage Lighter allows on that market, which decides the margin the position takes). Prices only: no size beyond `x` |
+| `pos` | Only when public (since 0.20.0): for each position, `entry` (its average entry price), `tp` and `sl` (the take profit and stop loss prices resting for it) and `lev` (the leverage the exchange allows on that market, which decides the margin the position takes). Prices only: no size beyond `x` |
 | `state` | `following`, `paused`, `flat`, `daily_stop` (stopped for the rest of the UTC day) or `no_signal` |
 
 **trade**: after each order of the agent's that filled, and when a take profit, stop loss or emergency stop is found
@@ -83,12 +84,12 @@ filled on the exchange.
 | `px` | The fill price; where the agent cannot know it, the price the order was sent at |
 | `ref`, `rev` | The signal's price and revision the order followed |
 | `late` | Seconds between first seeing that revision and the order |
-| `result` | On a trade that reduces or closes a position: its result in percent of your balance, measured from the average entry. A take profit or stop loss that filled on the exchange carries it too, also one that filled while the agent was off (reported on its first step after it starts) |
+| `result` | On a trade that reduces or closes a position: its result in percent of your balance, measured from the average entry, less the exchange's trading fee on both orders at its base rate (Lighter: none). A take profit or stop loss that filled on the exchange carries it too, also one that filled while the agent was off (reported on its first step after it starts) |
 
 **bye**: when the agent stops cleanly (Ctrl+C). It carries nothing else.
 
-**prove**: only when you run `fuze share prove` on testnet or mainnet (below). It carries your Lighter account number
-and a read-only token that lasts one minute.
+**prove**: only when you run `fuze share prove` on Lighter testnet or mainnet (below). It carries your Lighter account
+number and a read-only token that lasts one minute.
 
 ### How the result leaves out deposits and withdrawals
 
@@ -104,9 +105,10 @@ account balance, also when you set a balance ceiling.
 ## What is never sent
 
 - No dollar amount, no number of coins and no balance.
-- No key: not your Lighter API key, not the agent's own private key.
+- No key: not your Lighter API key or Hyperliquid API wallet key, not the agent's own private key.
 - Nothing about your computer: no name, no folder, no system details.
 - Your Lighter account number only with `fuze share prove`, and it is shown only while the agent is public.
+- Your Hyperliquid address: never.
 
 Like any web request, a report reaches the server from your internet address. The server keeps it in memory only, to
 limit how many new agents one address can add, and never writes it to disk.
@@ -118,7 +120,7 @@ limit how many new agents one address can add, and never writes it to disk.
 | Who sees the reports | FUZE only | Anyone, on the site |
 | Counts in the combined figures on the homepage | Yes, as one of many: counts and middle values only | Yes |
 | Listed in the FUZE Fellowship | No | Yes, at `https://fuze.trade/fellowship/<id>` |
-| Shown about this agent | Nothing | Your handle, the mode, the agent's version, the settings above, how long the agent has been running, what it is doing now (following, paused and so on), each position it holds as a multiple of your balance, with its entry, take profit and stop loss prices and its leverage, its result in percent, its last trades (in simulation, each with its proof: below), and on Lighter its account number after `fuze share prove` |
+| Shown about this agent | Nothing | Your handle, the mode, the agent's version, the settings above, how long the agent has been running, what it is doing now (following, paused and so on), each position it holds as a multiple of your balance, with its entry, take profit and stop loss prices and its leverage, its result in percent, its last trades (in simulation, each with its proof: below), and, for an agent on Lighter, its account number after `fuze share prove` |
 | Handle, account number and entry prices kept by the server | No: going private removes them | Yes |
 
 A public agent's page shows what the reports say, nothing more. The one exception is the agents we run
@@ -133,7 +135,8 @@ once you prove it, your Lighter account number, which opens that account's publi
 Since 6 December 2026, the FUZE server time-stamps every trade your agent reports while it runs in simulation, as the
 report arrives, with OpenTimestamps on the Bitcoin blockchain. Nothing more is sent for it: the server keeps the trade
 report exactly as your agent signed it, and only its fingerprint (a SHA-256) goes to the public OpenTimestamps
-calendars. Trades on the test exchange or with real money are not stamped: they are already transactions on Lighter.
+calendars. Trades on the test exchange or with real money are not stamped: they are already transactions on the
+exchange.
 
 Private, the records stay on the server and are never shown. Public, each simulation trade on your agent's page links
 to its record and its stamp, so anyone can check when FUZE received it and that your agent's key signed it.
@@ -146,10 +149,10 @@ Both are optional and run only when you type `fuze share prove` in a terminal.
 - **GitHub handle**: the command shows your agent's id and asks you to create a public gist on GitHub whose
   description is `fuze-<id>`. The server then looks at that GitHub user's public gists, and when it finds the gist it
   marks the handle as verified. An X profile cannot be checked this way: it is shown as you typed it.
-- **Lighter account** (testnet or mainnet): the agent asks Lighter's library for a read-only token that lasts one
-  minute and sends it to the server once, after you type `YES`. The server uses it to ask Lighter one question,
-  whether this agent holds a key of that account, and never stores or logs it. The agent never writes it to disk or a
-  log. The account is shown only while you trade on that exchange and stay public.
+- **Lighter account** (testnet or mainnet; a Hyperliquid account cannot be shown): the agent asks Lighter's library for
+  a read-only token that lasts one minute and sends it to the server once, after you type `YES`. The server uses it to
+  ask Lighter one question, whether this agent holds a key of that account, and never stores or logs it. The agent never
+  writes it to disk or a log. The account is shown only while you trade on that exchange and stay public.
 
 ## How to change it
 
@@ -158,7 +161,7 @@ Both are optional and run only when you type `fuze share prove` in a terminal.
 | `fuze share` | Prints what is sent, whether this agent is public, its id and its page |
 | `fuze share public` | Makes the agent public. Asks for your X or GitHub link (Enter for none), or takes `--handle LINK` |
 | `fuze share private` | Makes the agent private again; the server removes the handle and the account number |
-| `fuze share prove` | Proves your GitHub handle and, on testnet or mainnet, your Lighter account |
+| `fuze share prove` | Proves your GitHub handle and, on Lighter testnet or mainnet, your Lighter account |
 
 `fuze share public`, `private` and `prove` work only at a terminal. Your AI coding tool's MCP server has no tool for
 them: it can tell you whether the agent is public or private, and nothing more. `fuze init` asks the question once

@@ -1,14 +1,17 @@
-# Lighter testnet
+# Testnet
 
-This page takes you from simulation to Lighter's test exchange, where the agent sends real orders with test money.
+This page takes you from simulation to your exchange's test network, Lighter's or Hyperliquid's, where the agent sends
+real orders with test money.
 
 > **Warning:** testnet is where you watch the agent place real orders before any real money is at stake. Use small
 > sizes and watch every step.
 
 ## Steps
 
-1. **Install the Lighter extra** (macOS or Linux; Lighter's SDK ships its signing library for those), the way you
-   installed FUZE:
+1. **Choose the exchange**, if `fuze init` did not: `fuze exchange` shows it, and `fuze exchange hyperliquid` (or
+   `lighter`) changes it, in simulation with the agent stopped.
+
+2. **Install the exchange's extra** (macOS or Linux), the way you installed FUZE. For Lighter:
 
    ```sh
    uv tool install "fuze-agent[mcp,lighter] @ git+https://github.com/robert-schmidt/fuze"
@@ -16,18 +19,24 @@ This page takes you from simulation to Lighter's test exchange, where the agent 
    # a clone: cd fuze && ~/.fuze-venv/bin/pip install '.[mcp,lighter]'
    ```
 
-2. **Make a Lighter testnet account and API key.** Use a sub-account of its own, and a key restricted to the markets of the
-coins you follow. Step by step: [Lighter account and API key](../../lighter-setup.md).
+   For Hyperliquid, the same with `hyperliquid` in place of `lighter` (`[mcp,lighter,hyperliquid]` for both).
 
-3. **Give FUZE the key**, in your terminal (never in a chat):
+3. **Make a testnet account and key.** Step by step:
+   [Lighter account and API key](../../lighter-setup.md) (a sub-account of its own, and a key restricted to the markets
+   of the coins you follow) or [Hyperliquid account and API wallet](../../hyperliquid-setup.md) (a wallet used for
+   nothing else, and an API wallet it approved). Hyperliquid's test money needs a deposit on Hyperliquid mainnet from
+   the same address first.
+
+4. **Give FUZE the key**, in your terminal (never in a chat):
 
    ```sh
    fuze keys testnet
    ```
 
-   It asks your account index, the API key's index, then the key itself, hidden as you type. See [Keys](../keys.md).
+   On Lighter it asks your account index, the API key's index, then the key; on Hyperliquid your account's address, then
+   the API wallet's private key. The key is hidden as you type. See [Keys](../keys.md).
 
-4. **Check it**, without sending any order:
+5. **Check it**, without sending any order:
 
    ```sh
    fuze check
@@ -35,7 +44,7 @@ coins you follow. Step by step: [Lighter account and API key](../../lighter-setu
 
    It reads the account: balance, positions, protective orders.
 
-5. **Rehearse** (optional on testnet, required before mainnet):
+6. **Rehearse** (optional on testnet, required before mainnet):
 
    ```sh
    fuze rehearse
@@ -43,7 +52,7 @@ coins you follow. Step by step: [Lighter account and API key](../../lighter-setu
 
    See [The rehearsal and the mainnet lock](rehearsal.md).
 
-6. **Switch and run.** Stop the agent first (Ctrl+C):
+7. **Switch and run.** Stop the agent first (Ctrl+C):
 
    ```sh
    fuze mode testnet      # closes the simulated positions by itself; type RAISE
@@ -60,10 +69,17 @@ the smallest orders from Lighter. A coin with no market on testnet is said in `f
 traded there. Lighter's own advice to developers is "Default to testnet in
 examples and tests." (https://docs.lighter.xyz/developers/ai-and-agents/agent-instructions.md)
 
+## How Hyperliquid's testnet differs
+
+The agent does not trade HYPE there, which takes isolated margin only, nor Zcash, which is delisted there (1 January
+2027). Its market is thin: when its price is more than 1% from the signal's, the agent opens nothing on that coin and
+says so.
+
 ## Watching it
 
-`fuze status` shows the mode, your account's page on Lighter's public testnet explorer, what the agent holds and why.
-Every order is logged in `~/.fuze/trades.jsonl` with its explorer link.
+`fuze status` shows the mode, your account's page on the exchange's public testnet explorer, what the agent holds and
+why. Every order is logged in `~/.fuze/trades.jsonl` with an explorer link (on Hyperliquid to the account's page: an
+order has no page of its own there).
 
 ## Leaving testnet
 

@@ -34,21 +34,34 @@ in proportion. When a cap cuts an entry or a position, its take profit and stop 
 signal can never loosen any of these: it carries no size at all, only our algorithm's calls. The standard values are
 the rules our own account runs (FUZE standard in the Fellowship).
 
-More limits come from Lighter and are not settings:
+More limits come from the exchange you chose and are not settings:
 
-- **Each coin's highest leverage.** No coin is held at more than the highest leverage Lighter allows on its market
-  times your counted balance. On 25 December 2026 Lighter's market list gave Bitcoin 50, Ether 50, HYPE 20, LIT 5,
-  Solana (SOL) 25 and Zcash (ZEC) 20; on Lighter the agent reads them from that list, so they follow Lighter's changes.
-  When this cuts a coin, `fuze status` says "Cut LIT to 5 times your balance, the highest leverage Lighter allows on it."
+- **Each coin's highest leverage.** No coin is held at more than the highest leverage the exchange allows on its market
+  times your counted balance. With test or real money the agent reads it from the exchange's market list, so it follows
+  the exchange's changes. The lists gave:
+
+  | Coin | Lighter (25 December 2026) | Hyperliquid (1 January 2027) |
+  |---|---|---|
+  | Bitcoin | 50 | 40 |
+  | Ether | 50 | 25 |
+  | HYPE | 20 | 10 |
+  | LIT | 5 | 5 |
+  | Solana (SOL) | 25 | 20 |
+  | Zcash (ZEC) | 20 | 10 |
+
+  When this cuts a coin, `fuze status` says, for example, "Cut LIT to 5 times your balance, the highest leverage Lighter
+  allows on it."
 - **The margin of everything together.** A position's margin is its value divided by its coin's highest leverage
   ($1,000 of LIT holds $200, $1,000 of Bitcoin $20). All of them together are kept within 90% of your counted balance:
   a new entry takes only the margin left, and `fuze status` says "Scaled down so the margin Lighter holds for all
-  positions together stays within 90% of your balance". At an exposure cap of 4.5 or less it never binds.
+  positions together stays within 90% of your balance" (or Hyperliquid). At an exposure cap of 4.5 or less it never
+  binds.
 
-For this the agent sets each market on your Lighter account to its highest leverage, in cross margin, before its first
-order that opens or adds there (a market nobody set runs at Lighter's lower default: Bitcoin and Ether 20 times, HYPE
-and Zcash 15). If Lighter refuses that, nothing is opened on that coin, the other coins carry on, and `fuze status` says why;
-see [Sizing: Leverage and margin on Lighter](sizing.md#leverage-and-margin-on-lighter).
+For this the agent sets each market on your account to its highest leverage, in cross margin, before its first order
+that opens or adds there (on Lighter a market nobody set runs at a lower default: Bitcoin and Ether 20 times, HYPE and
+Zcash 15). If the exchange refuses that, nothing is opened on that coin, the other coins carry on, and `fuze status`
+says why; see [Sizing: Leverage and margin on Lighter](sizing.md#leverage-and-margin-on-lighter) and
+[on Hyperliquid](sizing.md#leverage-and-margin-on-hyperliquid).
 
 ## Horizon
 
@@ -164,7 +177,8 @@ wanted at 0: the agent never opens it, and closes what it holds of it. `fuze sta
 what you hold of it is closed."
 
 Removing a coin lowers risk and needs no confirmation; adding one back asks you to type `RAISE`. When the exchange you
-trade on lists no market for a coin (Lighter testnet lists no HYPE, LIT or ZEC market), the agent says "The exchange
+trade on has no market for a coin that the agent can trade (Lighter testnet lists no HYPE, LIT or ZEC market; on
+Hyperliquid's testnet HYPE takes isolated margin only and ZEC is delisted), the agent says, for example, "The exchange
 lists no LIT market here: LIT is not traded." and follows the others.
 
 A settings file that already lists its coins keeps them: an agent set up with 0.6.x to follow BTC, ETH, HYPE and LIT
@@ -172,7 +186,8 @@ still follows those four, and adding Solana and Zcash is `fuze limits --coins al
 update never adds a coin to such a file: a file that lists BTC, ETH, HYPE, LIT and SOL follows those five after the
 update to 0.19.0, and Zcash is added by `fuze limits --coins all` or `--coins BTC,ETH,HYPE,LIT,SOL,ZEC`, both a raise
 you confirm with `RAISE`. If your Lighter API key is restricted to some markets, add Zcash (market 90) to it first, or
-its orders are refused (the other coins carry on). A settings file with no `coins` at all (written before 0.6.0) keeps
+its orders are refused (the other coins carry on). A Hyperliquid API wallet cannot be restricted to markets. A settings
+file with no `coins` at all (written before 0.6.0) keeps
 the four 0.6.x followed for it: BTC, ETH, HYPE and LIT. Only a new setup follows all six. A settings file that lists
 Monero (XMR), which FUZE no longer calls since 6 December 2026, is read with Solana (SOL) in its place (0.13.0); that is
 not a raise.
@@ -191,7 +206,8 @@ it any time with `fuze limits --max-balance-usd 1000`; raising or removing it as
 > **Warning:** the ceiling limits the size of the positions, not what the exchange can take. Everything on the account
 > stands behind its positions, and a fast move with nothing running can cost more than the ceiling. The hard limit is
 > an account of its own that holds only the money you want to trade: a wallet used for nothing else, or a sub-account.
-> See [Lighter account and API key](../lighter-setup.md).
+> See [Lighter account and API key](../lighter-setup.md) or
+> [Hyperliquid account and API wallet](../hyperliquid-setup.md).
 
 ## Lowering and raising
 
@@ -214,8 +230,8 @@ and does not protect against is on [Security model](security.md).
 
 | Command | What it does | Undo |
 |---|---|---|
-| `fuze pause` | Holds what you have, places no new orders. On Lighter, each position's take profit and stop loss stay on the exchange | `fuze resume`, at a terminal, typing `RESUME` |
-| `fuze flatten` | Closes everything and stays out. On Lighter, cancels the take profit and stop loss and closes every position | `fuze unflatten`, at a terminal, typing `UNFLATTEN` |
+| `fuze pause` | Holds what you have, places no new orders. On the exchange, each position's take profit and stop loss stay on the exchange | `fuze resume`, at a terminal, typing `RESUME` |
+| `fuze flatten` | Closes everything and stays out. On the exchange, cancels the take profit and stop loss and closes every position | `fuze unflatten`, at a terminal, typing `UNFLATTEN` |
 
 Your AI tool can switch both on (`pause`, `flatten`), never off. Undoing one refuses when input is not a terminal, like
 raising a limit. They are files in your FUZE folder (`PAUSE`,

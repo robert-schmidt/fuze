@@ -7,7 +7,8 @@ The signal carries **calls, never sizes**: per coin, our algorithm's call if the
 confidence, the price it opened at, the take profit and stop loss it set then, how many times our algorithm has made it,
 and each coin's price. Since 18 December 2026 it also carries our slow calls: per coin, the side our slow trend rule
 holds, for days to weeks (see [The slow trend and our slow calls](../account/trend.md)). It carries nothing of any
-account. Everything about your money is decided in your agent, from your own settings: which of our calls it follows
+account. The same signal serves both exchanges the agent trades on, Lighter and Hyperliquid; its prices are Lighter's.
+Everything about your money is decided in your agent, from your own settings: which of our calls it follows
 (your horizon), whether to open, how much, when to add, where its own take profit and stop loss rest, when to close.
 [FUZE standard](https://fuze.trade/fellowship/db43d9fdd2eb5c41), an agent we run ourselves, shows the standard settings at work.
 
@@ -105,11 +106,13 @@ A short-term call is **not opened**, and a repeat of it **adds nothing**, if:
 
 - the price is already past the call's stop loss or take profit,
 - the call's stop loss is more than 2.5% from its price,
+- the exchange's own price is more than 1% from the signal's (an exchange with prices of its own, such as Hyperliquid;
+  this holds for opening a slow call too),
 - it already closed at its own stop loss or take profit in your account (the same call is never opened again),
 - the room left under your caps beside what you hold is less than half of what the call would get with nothing held
   (section 4): a call passed over this way is not opened later either, even if room frees up, and an add is not
   counted among your adds per call, or
-- the entry is smaller than the exchange's smallest order.
+- the entry is smaller than the exchange's smallest order (on Hyperliquid, a new position under $15).
 
 A repeat also adds nothing when your position already has your adds per call, or when it is between a loss and your
 profit level (with the standard, whenever it is in profit: the standard never adds in profit). A slow call that does
@@ -133,10 +136,10 @@ price, never counted under 0.5%; that of a slow call is how far its trailing sto
 Your caps bound what the agent opens and adds, **never what it holds**. What you hold is never cut to make room:
 
 1. a new call or an add takes the room left beside what you hold, under your cap per position (if you set one), the
-   highest leverage Lighter allows on its market times your counted balance (on 25 December 2026: Bitcoin and Ether
-   50, HYPE 20, LIT 5, Solana 25, Zcash 20, read from Lighter's market list), your exposure cap (`max_x` times your balance)
-   and the margin of everything together (each position's value divided by its coin's highest leverage) within 90%
-   of your counted balance;
+   highest leverage the exchange allows on its market times your counted balance (read from its market list; see
+   [Sizing](sizing.md#leverage-and-margin-on-lighter) for both exchanges), your exposure cap (`max_x` times your
+   balance) and the margin of everything together (each position's value divided by its coin's highest leverage) within
+   90% of your counted balance;
 2. if that room is less than half of what your caps would allow it with nothing held, it is not taken at all: a
    sliver of a position is not worth its fills. A cap per position alone never stops an entry: with nothing else in
    the way it is cut to the cap. A short-term call passed over this way is not opened later, even if room frees up; a
@@ -163,9 +166,10 @@ follows our short-term calls, 10 (slow) follows our slow calls. It is set at `fu
 `fuze limits --horizon 10` or `fuze limits --horizon 1`. A 2 to 9 saved by an agent before 0.16.0 counts as 10.
 
 - **Horizon 1, the scalper (the standard).** Each call you hold gets its own take profit and stop loss, sized to the
-  whole position: one pair per coin. After an add the pair is placed again for the whole position. On Lighter they
-  rest on the exchange as reduce-only orders, so they work when the agent is off; Lighter lets an order rest at most
-  30 days, so the agent places each pair for 28 and places it again at the first change after it is 14 days old. The
+  whole position: one pair per coin. After an add the pair is placed again for the whole position. With test or real
+  money they rest on the exchange as reduce-only orders, so they work when the agent is off; Lighter lets an order rest
+  at most 30 days, so the agent places each pair for 28 and places it again at the first change after it is 14 days
+  old. The
   take profit and stop loss rest at the call's distances from your own average entry, as the exchange shows it: a call
   at 60,000 with its stop loss at 60,420 (0.7% above) puts your stop loss 0.7% above your own entry. The agent adds by
   your add rule when the call is made again, turns when the call turns and closes when it ends.
@@ -234,8 +238,8 @@ rests one stop order for whatever no pair covers, the emergency stop:
 
 What it does not do:
 
-- It is not a price guarantee. Once triggered it is a market order that fills no worse than 4% past its price; in a
-  gap larger than that it does not fill.
+- It is not a price guarantee. Once triggered it is a market order that fills no worse than 4% past its price on
+  Lighter, 10% on Hyperliquid; in a gap larger than that it does not fill.
 - In a move of more than 15% within seconds, faster than the agent can move it, it can fill while the agent runs.
   The position is then bought or sold back at the price of that moment.
 - Lighter lets an order rest between 5 minutes and 30 days. The agent places it for 28 days (the default of Lighter's
@@ -273,15 +277,18 @@ opened days before at 63,000, your agent opens one entry at the market: 2% of $1
 a $133.33 Bitcoin short, with no take profit or stop loss of its own and the emergency stop 20% above the price. It
 loses $20 if the call ends 15% from your entry, and it is closed when the slow call ends.
 
-## On Lighter, in addition
+## On an exchange, in addition
+
+These hold with test or real money, on Lighter and on Hyperliquid.
 
 - After every order the agent reads the account back before doing anything else, and never sends a blind second order.
   An order that did not fill (or filled in part) waits 60 seconds and starts again from a fresh account read.
 - An order in flight is written to disk before it is sent; after a crash or restart the agent reads the account instead
   of sending it again.
-- Reductions are reduce-only, and every market order has a worst price: 0.5% past the signal's price to open or add, 2%
-  to reduce or close. On Lighter testnet, whose order book is thin, the bounds are 3% and 4%.
-- Sizes and prices are rounded to the decimals and smallest order Lighter publishes.
+- Reductions are reduce-only, and every market order has a worst price: 0.5% past the price to open or add, 2% to
+  reduce or close (the signal's price on Lighter, Hyperliquid's own on Hyperliquid). On testnet, whose order books are
+  thin, the bounds are 3% and 4%.
+- Sizes and prices are rounded to the decimals and smallest order the exchange publishes.
 - If a coin's take profit and stop loss cannot be seen on the exchange after placing them, that position is closed with
   a reduce-only order. If that order is refused too, or the account cannot be read at that moment, the agent looks again
   at every step and tries again every 60 seconds until the position is protected or closed.
@@ -289,6 +296,9 @@ loses $20 if the call ends 15% from your entry, and it is closed when the slow c
   trade the coin, then place its new pair. A turn is two orders: a reduce-only close, then the new side. The pair is
   always cancelled before any order on its coin, so an old take profit or stop loss can never fill against the new
   side. If an order does not fill in full, the agent stops there, and the coins it did not reach keep their pairs.
+
+### Lighter
+
 - Markets are found by their symbol on Lighter (mainnet: BTC 1, ETH 0, HYPE 24, LIT 120, SOL 2, ZEC 90). A coin
   with no market on that network is said and not traded: on 25 December 2026 Lighter testnet listed Bitcoin, Ether and
   Solana but not HYPE, LIT or Zcash.
@@ -307,3 +317,14 @@ loses $20 if the call ends 15% from your entry, and it is closed when the slow c
 - The emergency stop is a different order type from the take profit and stop loss (a stop-loss market order beside a
   take-profit-limit and a stop-loss-limit), so the agent never takes one for the other. If it cannot be placed, the
   position stays, the agent says so and tries again after 60 seconds.
+
+### Hyperliquid
+
+- The agent sizes and trades at Hyperliquid's own price, keeps the call's distances from your own average entry, and
+  compares the call's own take profit, stop loss and your short-term wait with the signal's prices.
+- The take profit and stop loss are two reduce-only trigger orders on Hyperliquid's mark price; the stop loss fills at
+  most 10% past its trigger, the take profit 2%. When one of the two is gone while the position is held, the agent takes
+  that call as over, cancels the other and closes what is left.
+- Each of the agent's orders carries a client order id of its own, which tells its take profit, stop loss and emergency
+  stop apart. Orders without it are yours, and the agent never touches them.
+- How to set it up, and what differs on its testnet: [Hyperliquid account and API wallet](../hyperliquid-setup.md).

@@ -27,7 +27,11 @@ Over hundreds of trades with a gross result of zero, the first loses steadily an
 ## What a zero-fee exchange changes
 
 It turns a loss of about 8 bps a trade into about zero. It does not create an edge. This is why the account is priced as
-Lighter and why the agent follows on Lighter: costs matter, and they are the one thing we can lower for sure.
+Lighter and why Lighter is the agent's standard exchange: costs matter, and they are the one thing we can lower for sure.
+
+Since agent 0.27.0 the agent can follow on Hyperliquid too, and pays its fee there. FUZE's take profit there fills at
+once, like its stop loss, so at the base rate both ends pay it: about 9 bps in fees a round trip, before spread and
+slippage. See [Hyperliquid account and API wallet](../hyperliquid-setup.md#before-you-choose-it).
 
 ## Lighter's catches
 

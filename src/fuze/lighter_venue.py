@@ -88,10 +88,10 @@ class Pace:
         self.t = [x for x in self.t if now - x < self.window]
         return len(self.t)
 
-    def read(self) -> None:
-        while self._count() >= self.cap:
+    def read(self, weight: int = 1) -> None:  # weight: what the request counts for (Hyperliquid's differ)
+        while self._count() + weight > self.cap:
             self.sleep(max(0.05, self.t[0] + self.window - self.clock()))
-        self.t.append(self.clock())
+        self.t += [self.clock()] * weight
 
     def send(self) -> None:
         self._count()

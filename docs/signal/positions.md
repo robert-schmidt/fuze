@@ -48,8 +48,9 @@ its emergency stop, 20% from the price, rests on the exchange.
 Each call is opened whole or not at all: the agent opens it when its coin is among the user's coins, its activity is in
 the user's range, its confidence is at or over the user's lowest confidence, and its stop loss and take profit pass the agent's checks. A repeat adds one entry by the user's add
 rule, up to the user's adds per call. The user's caps can make an entry smaller, and an entry with too little room
-left beside what the agent holds is not taken at all. A call's confidence is the chance
-that it wins, as our model measured it when the call opened; it also sets the size of an entry.
+left beside what the agent holds is not taken at all. On Hyperliquid, whose prices are its own, it also opens nothing on a
+coin whose price there is more than 1% from the call's (see [Hyperliquid](../hyperliquid-setup.md)). A call's confidence
+is the chance that it wins, as our model measured it when the call opened; it also sets the size of an entry.
 
 ## Why a follower closes when the call ends
 

@@ -215,16 +215,22 @@ fast market, gets no moving stop. Like activity, it does not say how likely a tr
 
 ## How an agent uses it
 
-This is how agent 0.26.0 uses it. Everything about the follower's money is decided in the agent, from its own settings:
+This is how agent 0.27.0 uses it. It trades on Lighter or on Hyperliquid, by the user's setting `exchange`; the signal
+is the same for both. Everything about the follower's money is decided in the agent, from its own settings:
 `risk_per_trade` (0.1 to 10, in percent of its balance, standard 2), `max_adds` (0 to 10, standard 3, so at most 4
 entries), the add rule (`add_at_loss`, standard on, and `add_from_bps`, 0 to 1,000, standard 1,000: never in profit;
-`add_by_confidence`, standard off, in place of both),
-the moving stop (`trail`, standard on), `horizon` (1, the scalper, follows `calls`; 10, slow, follows `slow`; standard
-1; a 2 to 9 saved by an earlier agent counts as 10), `coins` (among BTC, ETH, HYPE, LIT, SOL, ZEC, standard all six),
-the activity allowed (`activity_min` and `activity_max`, 0 to 100, standard 0 and 100), the lowest confidence
-(`confidence_min`, 0.50 to 1, standard 0.52) and its caps. The standard settings are the rules our own account
-runs, except that it opens every call (`confidence_min` 0.50), as every agent set up before 0.24.0 does, and adds by the
-repeat's confidence (`add_by_confidence`).
+`add_by_confidence`, standard off, in place of both), the moving stop (`trail`, standard on), `horizon` (1, the scalper,
+follows `calls`; 10, slow, follows `slow`; standard 1; a 2 to 9 saved by an earlier agent counts as 10), `coins` (among
+BTC, ETH, HYPE, LIT, SOL, ZEC, standard all six), the activity allowed (`activity_min` and `activity_max`, 0 to 100,
+standard 0 and 100), the lowest confidence (`confidence_min`, 0.50 to 1, standard 0.52) and its caps. The standard
+settings are the rules our own account runs, except that it opens every call (`confidence_min` 0.50), as every agent set
+up before 0.24.0 does, and adds by the repeat's confidence (`add_by_confidence`).
+
+The signal's `prices` are Lighter's. An exchange with prices of its own (Hyperliquid) is sized and traded at its own:
+entry sizes, orders, and what is measured from the agent's own average entry (its take profit, stop loss, moving stop
+and add rule) use the exchange's price. A call's own `tp` and `sl` and the short-term wait are compared with the
+signal's. A call, short-term or slow, is not opened or added to on a coin where the two prices are more than 1% apart. In
+simulation the agent uses the signal's prices, with the chosen exchange's trading fee and highest leverage.
 
 At horizon 1, for each coin:
 
@@ -252,15 +258,16 @@ not measured). So a full stop loss on one entry costs `f × risk_per_trade` perc
 trade of 2%, 0.5% at confidence 0.50, 1.2% at 0.51, 2.4% at 0.52, 2.8% at 0.54 and 4% at 0.60 or more. Before agent
 0.25.0 it was `1 + 10 × e` at every confidence.
 A position is the sum of its entries, each fixed when taken. Then the agent's caps: cap per position, the highest
-leverage Lighter allows on each coin's market (from Lighter's market list; on 25 December 2026 BTC and ETH 50, HYPE 20,
-LIT 5, SOL 25, ZEC 20), the exposure cap `max_x` across coins, the margin of all positions together (each one's value over
+leverage the exchange allows on each coin's market (from its market list; Lighter on 25 December 2026: BTC and ETH 50,
+HYPE 20, LIT 5, SOL 25, ZEC 20; Hyperliquid on 1 January 2027: BTC 40, ETH 25, HYPE 10, LIT 5, SOL 20, ZEC 10), the
+exposure cap `max_x` across coins, the margin of all positions together (each one's value over
 that leverage) within 90% of the balance, the balance ceiling, the daily loss stop and the smallest order. The caps
 bound what the agent opens and adds, never what it holds: a new call or an add takes the room left beside what is
 held, and is not taken at all when less than half of what the caps would allow it with nothing held fits there (a
 short-term call passed over is not opened
 later; a slow call is opened once the room is there; an add that does not fit is not made and not counted). Calls
 arriving in the same step share the room in proportion. Only a cap the user lowers cuts what is held, every coin in
-proportion. On Lighter the agent sets each market to that leverage, cross margin, before it opens there.
+proportion. The agent sets each market to that leverage, cross margin, before it opens there.
 
 At horizon 1 the agent rests its own take profit and stop loss for the whole position at the call's distances from its
 own average entry, as the exchange shows it: `entry × tp / px` and `entry × sl / px`. After an add at a loss both move

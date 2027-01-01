@@ -4,10 +4,12 @@ This section takes you from nothing to an agent following the signal on a simula
 It takes a few minutes.
 
 1. [Install](install.md): step by step for macOS, Linux and Windows. It explains each program it installs.
-2. [First run in simulation](first-run.md): set your sizing, start the agent, read its status.
+2. [First run in simulation](first-run.md): choose your exchange (Lighter or Hyperliquid), set your sizing, start the
+   agent, read its status.
 3. [Connect your AI coding tool](../ai-tools/README.md): one step per tool.
 
-Later, when you are ready: [The three modes](../modes/README.md).
+Later, when you are ready: [The three modes](../modes/README.md), and your exchange's account and key
+([Lighter](../../lighter-setup.md) or [Hyperliquid](../../hyperliquid-setup.md)).
 
 Prefer to let your AI coding tool do all of it? Paste this sentence into it:
 

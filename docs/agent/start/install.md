@@ -126,15 +126,26 @@ coding tool needs the full path: `fuze mcp-config` prints its settings with it.
 |---|---|---|
 | none | The agent (one dependency, `cryptography`) | Simulation |
 | `[mcp]` | The official MCP SDK | Using it from an AI coding tool (`fuze mcp`) |
-| `[mcp,lighter]` | Lighter's official SDK (pinned to 1.3.3) and `keyring` | Testnet and mainnet |
+| `[mcp,lighter]` | Lighter's official SDK (pinned to 1.3.3) and `keyring` | Testnet and mainnet on Lighter |
+| `[mcp,hyperliquid]` | Hyperliquid's official SDK (pinned to 0.24.1) and `keyring` | Testnet and mainnet on Hyperliquid |
 
-To add `lighter` later, run the install again with both extras, the way you installed:
+To add your exchange's extra later, run the install again with `mcp` and it, the way you installed. For Lighter:
 
 ```sh
 uv tool install "fuze-agent[mcp,lighter] @ git+https://github.com/robert-schmidt/fuze"
 pipx install --force "fuze-agent[mcp,lighter] @ git+https://github.com/robert-schmidt/fuze"
 ~/.fuze-venv/bin/pip install '.[mcp,lighter]'      # in your clone
 ```
+
+For Hyperliquid:
+
+```sh
+uv tool install "fuze-agent[mcp,hyperliquid] @ git+https://github.com/robert-schmidt/fuze"
+pipx install --force "fuze-agent[mcp,hyperliquid] @ git+https://github.com/robert-schmidt/fuze"
+~/.fuze-venv/bin/pip install '.[mcp,hyperliquid]'      # in your clone
+```
+
+For both: `[mcp,lighter,hyperliquid]`.
 
 When an extra is missing, `fuze` names the command that matches your install.
 
@@ -148,7 +159,7 @@ See [Files it keeps](../files.md).
 ```sh
 uv tool upgrade fuze-agent                      # uv: fetches the newest commit, keeps your extras
 # pipx: run your install command again with --force, with the repository address in it
-cd fuze && git pull && ~/.fuze-venv/bin/pip install '.[mcp]'   # a clone (add lighter if you use it)
+cd fuze && git pull && ~/.fuze-venv/bin/pip install '.[mcp]'   # a clone (add your exchange's extra)
 ```
 
 Read the release notes before you update. After an update, mainnet asks for a new testnet rehearsal: the version that
@@ -162,6 +173,7 @@ retired in 0.11.0 and gives the add rule and the moving stop their standard valu
 
 ## Removing
 
-Stop the agent. If you stored a Lighter key, run `fuze keys testnet --delete` (and `mainnet`) first, and replace the key
-on Lighter. Then `uv tool uninstall fuze-agent`, `pipx uninstall fuze-agent`, or delete `~/.fuze-venv`, and, if you no
-longer want your settings and logs, `~/.fuze`.
+Stop the agent. If you stored a key, run `fuze keys testnet --delete` (and `mainnet`) first, for each exchange you
+stored one for (`fuze exchange` picks it), and replace the key on Lighter or remove the API wallet on Hyperliquid. Then
+`uv tool uninstall fuze-agent`, `pipx uninstall fuze-agent`, or delete `~/.fuze-venv`, and, if you no longer want your
+settings and logs, `~/.fuze`.

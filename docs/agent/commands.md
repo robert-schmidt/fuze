@@ -1,6 +1,6 @@
 # Command reference
 
-This page lists every `fuze` command with its options, as printed by `fuze --help` in version 0.26.0. Commands marked
+This page lists every `fuze` command with its options, as printed by `fuze --help` in version 0.27.0. Commands marked
 "terminal only" refuse to run when input is not a terminal.
 
 | Command | What it does | Terminal only |
@@ -13,12 +13,13 @@ This page lists every `fuze` command with its options, as printed by `fuze --hel
 | `fuze pause` / `fuze resume` | Hold with no new orders / undo | Undoing: yes, type `RESUME` |
 | `fuze flatten` / `fuze unflatten` | Close everything and stay out / undo | Undoing: yes, type `UNFLATTEN` |
 | `fuze mode` | Show or change the mode | Changing: yes |
-| `fuze keys` | Set the Lighter account and API key for testnet or mainnet | Yes, the key is typed hidden |
+| `fuze exchange` | Show or change where the agent trades: `lighter` or `hyperliquid` (in simulation) | |
+| `fuze keys` | Set the exchange account and API key for testnet or mainnet | Yes, the key is typed hidden |
 | `fuze rehearse` | The testnet rehearsal that unlocks mainnet on this machine | Yes |
 | `fuze go-live` | From simulation to real money, one guided step at a time: test account and key, rehearsal, real account and key, the switch | Yes |
 | `fuze share` | What the agent reports to the FUZE server, whether it is public, its id and its page | |
 | `fuze share public` / `fuze share private` | List the agent in the FUZE Fellowship with your handle / only FUZE sees the reports | Yes |
-| `fuze share prove` | Prove your GitHub handle and, on testnet or mainnet, your Lighter account | Yes, type `YES` before the Lighter token is sent |
+| `fuze share prove` | Prove your GitHub handle and, on testnet or mainnet on Lighter, your Lighter account | Yes, type `YES` before the Lighter token is sent |
 | `fuze ui` | A read-only page about the agent on this computer. Options `--port`, `--open` | |
 | `fuze mcp` | Start the MCP server for AI coding tools | |
 | `fuze mcp-config` | Print the MCP settings for Claude Code, Codex, Copilot / VS Code, Cursor and other AI tools, with this `fuze`'s full path and your `FUZE_HOME`. Option `--tool` | |
@@ -35,7 +36,8 @@ fuze init [--risk-per-trade RISK_PER_TRADE] [--max-adds MAX_ADDS]
           [--coins COINS] [--activity-min ACTIVITY_MIN]
           [--activity-max ACTIVITY_MAX]
           [--confidence-min CONFIDENCE_MIN] [--horizon HORIZON]
-          [--scalp-wait SCALP_WAIT] [--yes] [--confirm RAISE] [--force]
+          [--scalp-wait SCALP_WAIT] [--exchange {lighter,hyperliquid}]
+          [--yes] [--confirm RAISE] [--force]
           [--mode {simulation,testnet,mainnet}]
 ```
 
@@ -57,19 +59,23 @@ fuze init [--risk-per-trade RISK_PER_TRADE] [--max-adds MAX_ADDS]
 | `--confidence-min` | 0.50 to 1, at most two decimals, standard 0.52 (0.50: every call): the agent opens a short-term call only when its confidence is this or more (see [Limits](limits.md#lowest-confidence)) |
 | `--scalp-wait` | 0 to 10 percent, standard 0: open a call only once the price has moved this far against it from the call's price (see [Limits](limits.md#the-short-term-wait)) |
 | `--horizon` | 1 or 10, standard 1: 1 is the scalper, following our short-term calls (each held at its distances from your own average entry, added to by your add rule, turned and closed with the call); 10 is slow, following our slow calls instead (one entry each, sized on the call's trailing stop, under the emergency stop alone, closed when the call ends). 2 to 9 count as 10 (see [Limits](limits.md#horizon)) |
+| `--exchange` | Where to trade, `lighter` (default) or `hyperliquid`; the signal is the same on both. `--force` without it keeps the saved one |
 | `--yes` | Ask no questions; use the flags and the safe defaults |
 | `--confirm RAISE` | Confirms a raise without typing it, when you asked your AI tool to make it |
 | `--force` | Replace an existing config (raising anything asks you to type `RAISE`, or takes `--confirm RAISE`) |
-| `--mode` | Where to trade (default simulation); testnet and mainnet ask you to confirm at a terminal |
+| `--mode` | With which money (default simulation); testnet and mainnet ask you to confirm at a terminal |
 
-At a terminal it first asks "Scalper or slow? Horizon 1 or 10." with what 1 and 10 mean (Enter keeps 1), then "Risk
+At a terminal it first asks "Where do you want to trade: lighter or hyperliquid?" (Enter keeps lighter), then "With
+which money: simulation (no money), testnet (test money) or mainnet (real money)?" (Enter keeps simulation). Then the
+sizing: "Scalper or slow? Horizon 1 or 10." with what 1 and 10 mean (Enter keeps 1), then "Risk
 per trade: how much of your balance may one entry lose if its stop loss fills, in percent (0.1 to 10, standard 2)?",
 the adds per call, the cap per position, the exposure cap, the daily loss stop, "Which coins? BTC, ETH, HYPE, LIT,
 SOL, ZEC, standard all six", two questions for the activity allowed: "Lowest activity at which the agent opens" and
 "Highest activity at which the agent opens" (Enter keeps 0 and 100: the agent opens at any activity), and "Lowest
 confidence at which the agent opens a call?" (Enter keeps 0.52, about two calls a day; 0.50 opens every call).
 
-It never replaces an existing config without `--force`, and without a terminal it always saves `simulation`. It says
+It never replaces an existing config without `--force`, and without a terminal it always saves `simulation`, on Lighter
+unless `--exchange` says otherwise. It says
 what the agent reports to the FUZE server and, at a terminal, asks "Show this agent publicly in the FUZE Fellowship?
 (yes/no) [no]" and then for your X or GitHub link. With `--yes` it asks nothing and the agent stays private (or keeps
 what you chose before, with `--force`).
@@ -124,9 +130,20 @@ FUZE's record opens real money, with the live figures of its proven calls (how m
 costs). With one: switches, with the agent stopped and nothing open; toward real money it asks for `RAISE` (and
 `REAL MONEY` for mainnet). `fuze mode mainnet` first reads FUZE's public record and refuses, before it asks anything,
 unless FUZE's proven calls have made money after costs by more than luck explains (over at least 500 calls, their
-average result above zero by more than two standard errors; see
-[The record's lock](modes/rehearsal.md#the-records-lock)); then it asks Lighter testnet to confirm the rehearsal record
-(reads only).
+average result above zero by more than two standard errors, on Hyperliquid after its trading fee; see
+[The record's lock](modes/rehearsal.md#the-records-lock)); then it asks the exchange's testnet to confirm the rehearsal
+record (reads only).
+
+## fuze exchange
+
+```text
+fuze exchange [{lighter,hyperliquid}]
+```
+
+With no argument: the exchange the agent trades on, and each exchange's trading fee. With one: changes it, only in
+simulation and with the agent stopped, so nothing is left open on the other one. Your settings stay; the simulated
+account then uses that exchange's trading fee and highest leverage. It needs no terminal: an AI tool may run it in
+simulation when you ask. Test or real money there needs that exchange's own account, key and rehearsal.
 
 ## fuze keys
 
@@ -134,34 +151,36 @@ average result above zero by more than two standard errors; see
 fuze keys [--account ACCOUNT] [--key-index KEY_INDEX] [--delete] [{testnet,mainnet}]
 ```
 
-With no argument: shows the account index, key index and "set" or "missing" for each network. With a network: asks the
-account index, key index (4 to 254) and the key, hidden. A key has 64 hexadecimal characters (80 for one of Lighter's
-older keys); anything else is refused and nothing is saved. A 64-character key is saved only once Lighter confirms it is
-the API key registered at that index, because a wallet's private key has the same length. `--delete` removes the stored key from this machine (it still works on Lighter until you replace it
-there).
+It works on the chosen exchange. With no argument: shows the account, on Lighter the key index, and "set" or "missing"
+for each network. With a network it asks, on Lighter, the account index, key index (4 to 254) and the key, hidden; a key
+has 64 hexadecimal characters (80 for one of Lighter's older keys). On Hyperliquid it asks your account's address and
+the private key of an API wallet that account approved (64 hexadecimal characters). Anything else is refused and nothing
+is saved. A 64-character key is saved only once the exchange confirms it is an API key of that account, because a
+wallet's private key has the same length; on Hyperliquid the account's own key is refused. `--delete` removes the stored
+key from this machine (it still works on the exchange until you replace or remove it there). See [Keys](keys.md).
 
 ## fuze rehearse
 
-Opens a small Bitcoin position on Lighter testnet (twice the smallest order), places the emergency stop for one half and
-a take profit and stop loss for the other, cancels them and closes
-it, confirming each step by reading the account, and records each order's transaction hash. Asks you to type `yes`
-first. See [The rehearsal and the mainnet lock](modes/rehearsal.md).
+Opens a small Bitcoin position on the chosen exchange's testnet (twice the smallest position), places the emergency stop
+for one half and a take profit and stop loss for the other, cancels them and closes it, confirming each step by reading
+the account, and records each order's transaction hash (Hyperliquid: client order id). Asks you to type `yes` first. See
+[The rehearsal and the mainnet lock](modes/rehearsal.md).
 
 ## fuze go-live
 
 The guided way from simulation to real money. It runs the same steps as `fuze keys`, `fuze rehearse` and `fuze mode`,
-in order, and says at each one what to do on Lighter:
+in order, on the chosen exchange, and says at each one what to do there:
 
-1. An account on Lighter's test exchange and an API key for it (typed hidden), then it reads the account back.
+1. An account on the exchange's testnet and a key for it (typed hidden), then it reads the account back.
 2. The rehearsal, if this computer has not passed it with this version.
    While FUZE's record keeps real money locked (its proven calls have not made money after costs by more than luck
    explains), it stops here: from simulation it offers the switch to testnet, and it asks nothing about real money.
 3. A choice: follow on the test exchange first (recommended), or carry on. Run `fuze go-live` again later to carry on.
-4. Your Lighter account for real money and its API key, read back the same way.
+4. Your account for real money and its key, read back the same way.
 5. The switch, confirmed by typing `RAISE` and `REAL MONEY`.
 
 Steps already done are skipped, so you can stop at any question and run it again. Terminal only: it never runs through
-the MCP server or an AI tool. Your keys, account numbers and the rehearsal stay on this computer, so afterwards
+the MCP server or an AI tool. Your keys, account numbers or addresses and the rehearsal stay on this computer, so afterwards
 `fuze mode simulation` and `fuze mode mainnet` move you back and forth with nothing typed again but the confirmations.
 
 ## fuze share
@@ -177,7 +196,7 @@ whether this agent is public, its id, and when public its page `https://fuze.tra
 |---|---|
 | `public` | Lists the agent in the FUZE Fellowship. Asks for your X or GitHub profile link (Enter for none), or takes `--handle LINK`. Sends a hello at once and prints the server's answer |
 | `private` | Only FUZE sees the reports again; the server removes your handle and account number |
-| `prove` | For a GitHub handle: shows the gist to create (description `fuze-<id>`), then asks the server to check it. On testnet or mainnet: explains the read-only Lighter token, asks you to type `YES`, sends it once and says whether the account is now shown |
+| `prove` | For a GitHub handle: shows the gist to create (description `fuze-<id>`), then asks the server to check it. On testnet or mainnet on Lighter (a Hyperliquid account cannot be shown, and its address is never sent): explains the read-only Lighter token, asks you to type `YES`, sends it once and says whether the account is now shown |
 
 All three words refuse when input is not a terminal; the MCP server has no tool for them. There is no word that turns
 reporting off. See [What your agent reports](sharing.md).

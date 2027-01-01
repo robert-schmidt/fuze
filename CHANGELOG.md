@@ -4,6 +4,30 @@ What changed in each version of the FUZE agent. Every new version asks for a new
 before mainnet unlocks on a computer again; the entries say whether it changes how orders are sent. A change to our calls
 themselves is listed too, by its date: it reaches every agent through the signal.
 
+## 0.27.0 (1 January 2027)
+
+**Trade on Lighter or on Hyperliquid.** The signal is the same; where your agent opens the positions is now your choice, and
+the first question `fuze init` asks.
+
+- **An agent that is already set up stays on Lighter** and trades as before. To change: `fuze exchange hyperliquid`, in
+  simulation with the agent stopped, so nothing is ever left open on the other exchange. Each exchange has its own account,
+  key and testnet rehearsal. [Hyperliquid account and API wallet](docs/hyperliquid-setup.md) has every step.
+- **Hyperliquid takes a trading fee**, about 0.045% of each order's value at its base rate; Lighter takes none from a standard
+  account. The simulation now takes the chosen exchange's fee on every fill, and the lock on real money counts it: on
+  Hyperliquid FUZE's proven calls must have made money after that fee too. At today's record they have not.
+- **The key is an API wallet's**, which can trade for your account and cannot withdraw. FUZE checks with Hyperliquid that your
+  account approved it and refuses the account's own key. It lasts at most 180 days, and cannot be restricted to some markets.
+- **Prices:** the agent sizes and trades at the exchange's own price, and opens or adds nothing where that is more than 1%
+  from the signal's.
+- **Not tried by us with an account of our own:** we have none on Hyperliquid yet. It is tested against its public API, its
+  official SDK and a stand-in for the exchange; the rehearsal runs every kind of order on your own testnet account first.
+- **Sharing:** the settings an agent reports now include the exchange, and a closing trade's result is after its fee. A
+  Hyperliquid address is never sent, so `fuze share prove` shows only a Lighter account.
+- **On Lighter orders are sent as before**, with one exception: when what is missing of a position is under the exchange's
+  smallest order, the agent no longer places the take profit and stop loss again at every step.
+- **`fuze keys` in the mode you trade in** refuses another account typed at its question, as it already did for `--account`:
+  leave the mode first, which checks that nothing is open. A new key for the same account is taken as before.
+
 ## 0.26.0 (1 January 2027)
 
 **Adds can follow the repeat's own confidence.** When our algorithm makes a call again, the signal now carries how likely

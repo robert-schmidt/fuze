@@ -19,16 +19,20 @@ Everything else is the `fuze` command in your terminal: setup, modes, keys and l
 ## What it costs
 
 Nothing. The signal is free and public, the agent is open source (MIT licence), and FUZE takes no fee and no share. What
-you pay is your own: exchange fees and funding on your trades (Lighter's standard account charges no trading fee at the
-time of writing), and, if you use one, your AI tool's subscription.
+you pay is your own: exchange fees and funding on your trades (at the time of writing Lighter's standard account charges
+no trading fee; Hyperliquid's base rate is 0.045% of each order's value), and, if you use one, your AI tool's
+subscription.
 
 ## Where it trades
+
+On Lighter (the standard) or [Hyperliquid](../hyperliquid-setup.md), as you choose. The signal is the same on both.
+`fuze init` asks first; `fuze exchange` changes it later, in simulation with the agent stopped.
 
 | Mode | Where | Money | How it unlocks |
 |---|---|---|---|
 | `simulation` (default) | A simulated $1,000 account on your computer | None | On from the start |
-| `testnet` | Lighter's test exchange | Test money | Your testnet API key, then `fuze mode testnet` |
-| `mainnet` | Lighter | **Real** | Locked on each machine until that machine passed `fuze rehearse` on testnet, for each new version, and until FUZE's proven calls have made money after costs by more than luck explains |
+| `testnet` | Your exchange's testnet | Test money | Your testnet API key, then `fuze mode testnet` |
+| `mainnet` | Your exchange | **Real** | Locked on each machine until that machine passed `fuze rehearse` on that exchange's testnet, for each new version, and until FUZE's proven calls have made money after costs by more than luck explains |
 
 > **Warning:** start in simulation, then testnet with small sizes, and watch it. Mainnet comes after that, with only
 > money you can afford to lose.
@@ -45,7 +49,7 @@ time of writing), and, if you use one, your AI tool's subscription.
 
 ## Version
 
-Version 0.26.0 ([what changed in each version](https://github.com/robert-schmidt/fuze/blob/main/CHANGELOG.md)). It runs
+Version 0.27.0 ([what changed in each version](https://github.com/robert-schmidt/fuze/blob/main/CHANGELOG.md)). It runs
 on macOS and Linux, and on Windows inside WSL; its installer fetches Python (3.10 or newer) by itself. It is installed
 from its repository, https://github.com/robert-schmidt/fuze: see [Install](start/install.md).
 

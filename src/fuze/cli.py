@@ -203,20 +203,20 @@ def _venue(cfg, mode=None):
     return open_venue({**cfg, "mode": mode or cfg["mode"]}, config.ensure_home())
 
 
-BANNER = {"simulation": "simulated account, no real money",
-          "testnet": "Lighter TESTNET, test money",
-          "mainnet": "Lighter MAINNET: REAL MONEY"}
+BANNER = {"simulation": "simulated account, no real money, as on {}",
+          "testnet": "{} TESTNET, test money",
+          "mainnet": "{} MAINNET: REAL MONEY"}
 
 
 def cmd_run(args) -> int:
     cfg = config.load()
     if args.mode and args.mode != cfg["mode"]:
-        print(f"`fuze run` trades in the mode set in your settings: {modes.NAMES[cfg['mode']]}. To change it, run "
+        print(f"`fuze run` trades in the mode set in your settings: {modes.name(cfg)}. To change it, run "
               f"`fuze mode {args.mode}` in a terminal.")
         return 2
     missing = modes.blockers(cfg)
     if missing:
-        print(f"Cannot start in {modes.NAMES[cfg['mode']]}:")
+        print(f"Cannot start in {modes.name(cfg)}:")
         for m in missing:
             print("  - " + m)
         return 2
@@ -228,13 +228,13 @@ def cmd_run(args) -> int:
     try:
         ex = _venue(cfg)
     except Exception as e:
-        print(f"Cannot start in {modes.NAMES[cfg['mode']]}: {_plain(e)}")
+        print(f"Cannot start in {modes.name(cfg)}: {_plain(e)}")
         return 2
     setup_logging()
     link = ex.link()
-    print(f"FUZE agent ({BANNER[cfg['mode']]})" + (f", account {link}" if link else "") + ". Ctrl+C to stop.")
+    print(f"FUZE agent ({BANNER[cfg['mode']].format(config.title(cfg))})" + (f", account {link}" if link else "") + ". Ctrl+C to stop.")
     if getattr(ex, "absent", None):
-        print(f"Lighter {cfg['mode']} lists no {' or '.join(ex.absent)} market: the agent does not trade "
+        print(f"{config.title(cfg)} {cfg['mode']} has no {' or '.join(ex.absent)} market for it: the agent does not trade "
               f"{' or '.join(ex.absent)} there.")
     print(report.status_line(cfg))
     try:  # reporting never stops the agent from starting
@@ -259,12 +259,12 @@ def cmd_run(args) -> int:
 
 def _mode_lines(cfg, status=None) -> list:
     mode, status = cfg["mode"], status or {}
-    out = [f"Mode: {modes.NAMES[mode]}"]
+    out = [f"Mode: {modes.name(cfg)}", f"Exchange: {config.title(cfg)}"]
     if mode != "simulation":
         from fuze.venue import account_link
-        link = account_link(mode, cfg[f"{mode}_account"])
-        out.append(f"Lighter {mode} account: {link or 'not set (`fuze keys ' + mode + '`)'}; API key "
-                   f"{keys.state(mode)}")
+        link = account_link(mode, config.account(cfg, mode))
+        out.append(f"{config.title(cfg)} {mode} account: {link or 'not set (`fuze keys ' + mode + '`)'}; API key "
+                   f"{keys.state(mode, cfg['exchange'])}")
     if status.get("note"):
         out.append(status["note"])
     return out
@@ -361,8 +361,14 @@ def cmd_check(args) -> int:
 
 # --- modes and keys: terminal only --------------------------------------------------------------------------------
 
+def _guide(cfg) -> str:
+    return f"docs/{cfg['exchange']}-setup.md"
+
+
 def _keys_prompt(cfg, net: str, account=None, key_index=None) -> dict:
-    """Ask the account index, key index and the key (hidden) for `net`. Returns the config with them saved."""
+    """Ask the account and the key (hidden) for `net` of the chosen exchange. Returns the config with them saved."""
+    if cfg["exchange"] == "hyperliquid":
+        return _wallet_prompt(cfg, net, account)
     cur_a, cur_k = cfg[f"{net}_account"], cfg[f"{net}_key_index"]
     if account is None:
         text = input(f"Lighter {net} account index{f' [{cur_a}]' if cur_a is not None else ''}: ").strip()
@@ -388,23 +394,60 @@ def _keys_prompt(cfg, net: str, account=None, key_index=None) -> dict:
             except (RuntimeError, OSError) as e:
                 raise ValueError(f"{e} Nothing was saved. If what you pasted is your wallet's private key, do not use "
                                  "it here: FUZE needs the API key you registered on Lighter.") from None
+    return _keep_key(new, net, secret)
+
+
+def _keep_key(new, net: str, secret: str) -> dict:
+    """Save the account, and the checked key when one was typed. Never another account than the one traded now."""
+    ex, cur = new["exchange"], config.load()
+    if net == cur["mode"] and config.account(new, net) != config.account(cur, net):
+        raise ValueError(f"You trade in {net} on account {config.account(cur, net)}: to follow on another one, leave it "
+                         "first with `fuze mode simulation` (it checks that nothing is open), then change the account. "
+                         "Nothing was saved.")
     config.save(new)
     if secret.strip():
-        where = keys.save(net, secret)
-        print(f"Key stored in {where}.")
-    elif keys.state(net) != "set":
+        print(f"Key stored in {keys.save(net, secret, ex)}.")
+    elif keys.state(net, ex) != "set":
         print("No key given; none is stored.")
     return new
 
 
+def _wallet_prompt(cfg, net: str, address=None) -> dict:
+    """Hyperliquid: the account's address (public) and the private key of an API wallet it approved (hidden). Only a key
+    that Hyperliquid shows as an API wallet of that account is stored, so never the account's own."""
+    cur = cfg[f"{net}_address"]
+    if address is None:
+        address = input(f"Your Hyperliquid {net} account address, 0x and 40 characters: the wallet you connect there, "
+                        f"not the API wallet{f' [{cur}]' if cur else ''}: ").strip() or cur
+    if address is None:
+        raise ValueError(f"an account address is needed ({_guide(cfg)} says where to find it)")
+    new = config.validate({**cfg, f"{net}_address": address})
+    stored = keys.state(net, "hyperliquid") == "set" and new[f"{net}_address"] == cur
+    print("Paste the API wallet's private key, from Hyperliquid's API page. It is not shown and is never printed or "
+          "logged. Never your own wallet's private key or recovery phrase.")
+    secret = getpass.getpass(f"Hyperliquid {net} API wallet private key{' (Enter keeps the stored one)' if stored else ''}: ")
+    if not secret.strip() and not stored:
+        raise ValueError("no key given. Nothing was saved.")
+    if secret.strip():
+        secret = keys.clean(secret, "hyperliquid")
+        from fuze.hyperliquid_venue import confirm
+        try:
+            confirm(net, new[f"{net}_address"], secret)
+        except (RuntimeError, OSError) as e:
+            raise ValueError(f"{e} Nothing was saved.") from None
+    return _keep_key(new, net, secret)
+
+
 def cmd_keys(args) -> int:
     cfg = config.load()
+    ex, where = cfg["exchange"], config.title(cfg)
     if not args.net:
         from fuze.venue import account_link
         for net in config.NETS:
-            print(f"{net}: account {cfg[f'{net}_account'] if cfg[f'{net}_account'] is not None else 'not set'}, "
-                  f"key index {cfg[f'{net}_key_index']}, API key {keys.state(net)}"
-                  + (f", {account_link(net, cfg[f'{net}_account'])}" if cfg[f"{net}_account"] is not None else ""))
+            acct = config.account(cfg, net)
+            print(f"{where} {net}: account {'not set' if acct is None else acct}, "
+                  + (f"key index {cfg[f'{net}_key_index']}, API key " if ex == "lighter" else "API wallet key ")
+                  + keys.state(net, ex) + (f", {account_link(net, acct)}" if acct is not None else ""))
         print("Set with `fuze keys testnet` (or mainnet) in a terminal. The key is typed there, hidden, never as an "
               "argument and never in a chat.")
         return 0
@@ -421,15 +464,18 @@ def cmd_keys(args) -> int:
             if net == cfg["mode"]:
                 print(f"You trade in {net}: leave it first with `fuze mode simulation`, then delete its key.")
                 return 2
-            keys.delete(net)
-            print(f"The {net} API key is deleted from this machine. It still works on Lighter until you replace it "
-                  "there (docs/lighter-setup.md).")
+            keys.delete(net, ex)
+            print(f"The {where} {net} API key is deleted from this machine. It still works on {where} until you "
+                  f"{'replace' if ex == 'lighter' else 'remove'} it there ({_guide(cfg)}).")
             return 0
-        if net == cfg["mode"] and args.account is not None and args.account != cfg[f"{net}_account"]:
+        account = args.account
+        if account is not None and ex == "lighter":
+            account = _whole(account, "the account index")
+        if net == cfg["mode"] and account is not None and str(account).lower() != str(config.account(cfg, net)):
             print(f"You trade in {net}: to follow on another account, leave it first with `fuze mode simulation` "
                   "(it checks that nothing is open), then change the account.")
             return 2
-        _keys_prompt(cfg, net, args.account, args.key_index)
+        _keys_prompt(cfg, net, account, args.key_index)
         print("`fuze check` reads the account with it (it sends no order).")
         return 0
     finally:
@@ -443,7 +489,7 @@ def _held(a) -> bool:
 
 def _close_first(cfg, cur: str, a, why="A mode change never strands a position.") -> int:
     """Something is open in `cur` and has to be closed first (a mode change never strands a position; the rehearsal
-    needs an empty account). The simulated account closes it by itself; on Lighter you type CLOSE and it is closed
+    needs an empty account). The simulated account closes it by itself; on an exchange you type CLOSE and it is closed
     with market orders now. 0 once nothing is open."""
     ex = _venue(cfg, cur)
     if cur != "simulation":
@@ -479,14 +525,14 @@ def switch_mode(cfg, target: str) -> int:
     toward real money asks for RAISE, and mainnet also for the phrase."""
     cur = cfg["mode"]
     if target == cur:
-        print(f"Already in {modes.NAMES[cur]}.")
+        print(f"Already in {modes.name(cfg, cur)}.")
         return 0
     if not sys.stdin.isatty():
         print("Changing the mode needs you at a terminal; refusing because input is not a terminal. "
               "Nothing was changed.")
         return 2
     if target == "mainnet":  # FUZE's own record first, before anything is asked (modes.real_money)
-        ok, why = modes.real_money(cfg["server"])
+        ok, why = modes.real_money(cfg["server"], cfg["exchange"])
         if not ok:
             print(f"{why} Nothing was changed.")
             return 2
@@ -498,13 +544,13 @@ def switch_mode(cfg, target: str) -> int:
     try:
         missing = modes.blockers(cfg, target)
         if missing:
-            print(f"{modes.NAMES[target]} is not ready:")
+            print(f"{modes.name(cfg, target)} is not ready:")
             for m in missing:
                 print("  - " + m)
             print("`fuze go-live` walks you through these, one step at a time.")
             return 2
         if target == "mainnet" and (why := _confirm_rehearsal(cfg)):
-            print(f"{modes.NAMES[target]} stays locked: {why}. Nothing was changed.")
+            print(f"{modes.name(cfg, target)} stays locked: {why}. Nothing was changed.")
             return 2
         try:
             a = _venue(cfg).account(fresh=True)
@@ -514,7 +560,7 @@ def switch_mode(cfg, target: str) -> int:
                 print("Nothing was changed.")
                 return 2
             from fuze.venue import account_link
-            print(f"Check it yourself on {account_link(cur, cfg[f'{cur}_account'])}. If it holds no position and no "
+            print(f"Check it yourself on {account_link(cur, config.account(cfg, cur))}. If it holds no position and no "
                   "open order, type CLOSED to leave it.")
             if input("Type CLOSED to confirm: ").strip() != "CLOSED":
                 print("Not changed.")
@@ -530,10 +576,11 @@ def switch_mode(cfg, target: str) -> int:
             except Exception as e:
                 print(f"Could not read your {target} account ({_plain(e)}). Nothing was changed.")
                 return 2
-            print(f"Lighter {target} account {cfg[f'{target}_account']}: balance ${t['balance']:,.2f}. {ex.link()}")
-            if _held(t):
-                print("That account already holds positions or orders that FUZE did not open. Give FUZE a sub-account "
-                      "of its own (docs/lighter-setup.md), or close them on Lighter first. Nothing was changed.")
+            print(f"{config.title(cfg)} {target} account {config.account(cfg, target)}: balance ${t['balance']:,.2f}. "
+                  f"{ex.link()}")
+            if _held(t) or t.get("others"):
+                print("That account already holds positions or orders that FUZE did not open. Give FUZE an account of "
+                      f"its own ({_guide(cfg)}), or close them on {config.title(cfg)} first. Nothing was changed.")
                 return 2
             bal = t["balance"] or bal
             if target == "mainnet":
@@ -541,7 +588,7 @@ def switch_mode(cfg, target: str) -> int:
         print("Your sizing on that balance (change it later with `fuze limits`):")
         _show(cfg, bal)
         if modes.RANK[target] > modes.RANK[cur]:
-            print(f"You are moving toward real money: {modes.NAMES[cur]} -> {modes.NAMES[target]}.")
+            print(f"You are moving toward real money: {modes.name(cfg, cur)} -> {modes.name(cfg, target)}.")
             if target == "mainnet":
                 print("The rehearsal on testnet passed on this machine. On mainnet you can lose everything you put on "
                       "this account. Keep only what you can lose there.")
@@ -556,7 +603,7 @@ def switch_mode(cfg, target: str) -> int:
         config.save({**cfg, "mode": target})
         for name in ("state.json", "pending.json"):  # notes about the old account mean nothing on the new one
             (config.home() / name).unlink(missing_ok=True)
-        print(f"Mode: {modes.NAMES[target]}. Start the agent with `fuze run`.")
+        print(f"Mode: {modes.name(cfg, target)}. Start the agent with `fuze run`.")
         if (config.home() / "FLATTEN").exists():
             print("FLATTEN is on: the agent opens nothing until you run `fuze unflatten`.")
         return 0
@@ -587,13 +634,13 @@ def _ceiling(cfg, held: float) -> dict:
 
 
 def _confirm_rehearsal(cfg) -> str:
-    """Ask Lighter testnet to confirm the rehearsal record (reads only). Empty when confirmed."""
-    from fuze import lighter_venue
-    print("Asking Lighter testnet to confirm your rehearsal's orders (reads only, sends nothing) ...")
+    """Ask the exchange's testnet to confirm the rehearsal record (reads only). Empty when confirmed."""
+    where = config.title(cfg)
+    print(f"Asking {where} testnet to confirm your rehearsal's orders (reads only, sends nothing) ...")
     try:
-        client = lighter_venue.connect(cfg, "testnet")
+        client = _connect(cfg, "testnet")
     except Exception as e:
-        return f"could not open Lighter testnet with your testnet key to confirm the rehearsal ({_plain(e)})"
+        return f"could not open {where} testnet with your testnet key to confirm the rehearsal ({_plain(e)})"
     try:
         why = modes.confirm_on_testnet(cfg, client)
     finally:
@@ -601,8 +648,18 @@ def _confirm_rehearsal(cfg) -> str:
         if close:
             close()
     if not why:
-        print("Confirmed by Lighter testnet: the rehearsal's orders were sent from your testnet account with your key.")
+        print(f"Confirmed by {where} testnet: the rehearsal's orders were sent from your testnet account"
+              + (" with your key." if cfg["exchange"] == "lighter" else "."))
     return why
+
+
+def _connect(cfg, net: str):
+    """The chosen exchange's raw client with the stored key."""
+    if cfg["exchange"] == "hyperliquid":
+        from fuze import hyperliquid_venue as venue
+    else:
+        from fuze import lighter_venue as venue
+    return venue.connect(cfg, net)
 
 
 # --- what the agent reports: public or private, terminal only --------------------------------------------------------
@@ -674,10 +731,12 @@ def _share_prove(cfg) -> int:
         did = True
     elif h:
         print(f"{h['url']} is an X profile: it cannot be checked here and is shown as you typed it.")
-    if cfg["mode"] not in config.NETS:
+    if cfg["mode"] not in config.NETS or cfg["exchange"] != "lighter":
+        # ponytail: only a Lighter account can be shown; Hyperliquid has no read-only token to prove one with. Add a
+        # message signed by the API wallet, checked with `userRole` on the server, when someone asks for it
         if not did and not h:
-            print("Nothing to prove: no handle is set (`fuze share public --handle LINK`), and in simulation there is "
-                  "no Lighter account to show.")
+            print("Nothing to prove: no handle is set (`fuze share public --handle LINK`), and only the account of an "
+                  "agent that trades on Lighter (testnet or mainnet) can be shown.")
         return 0
     net = cfg["mode"]
     acct = cfg[f"{net}_account"]
@@ -687,9 +746,8 @@ def _share_prove(cfg) -> int:
     if input("Type YES to send it: ").strip() != "YES":
         print("Nothing was sent.")
         return 1
-    from fuze import lighter_venue
     try:
-        client = lighter_venue.connect(cfg, net)
+        client = _connect(cfg, net)
     except Exception as e:
         print(f"Could not open Lighter {net} with your key ({_plain(e)}). Nothing was sent.")
         return 2
@@ -737,14 +795,44 @@ def cmd_mode(args) -> int:
     for line in _mode_lines(cfg, config.read_json(config.home() / "status.json") or {}):
         print(line)
     if cfg["mode"] != "mainnet":
-        why = modes.rehearsal_problem()
+        why = modes.rehearsal_problem(cfg["exchange"])
         print("Testnet rehearsal: " + ("recorded as passed on this machine with this version (`fuze mode mainnet` "
-                                       "asks Lighter testnet to confirm it)" if not why else why))
-        print(modes.real_money(cfg["server"])[1])
+                                       f"asks {config.title(cfg)} testnet to confirm it)" if not why else why))
+        print(modes.real_money(cfg["server"], cfg["exchange"])[1])
     print("Change with `fuze mode simulation|testnet|mainnet` in a terminal. Moving toward real money asks you to "
           f"type RAISE (and {modes.PHRASE} for mainnet); mainnet needs the testnet rehearsal first, and FUZE's proven "
           "calls to have made money after costs by more than luck explains. `fuze go-live` walks you through all of "
           "it, one step at a time.")
+    return 0
+
+
+def cmd_exchange(args) -> int:
+    """Show or change the exchange. Only in simulation with the agent stopped: nothing is ever left open on the other
+    exchange, and real or test money needs that exchange's own account, key and rehearsal."""
+    cfg = config.load()
+    if not args.name:
+        print(f"Exchange: {config.title(cfg)}. Change it in simulation with `fuze exchange {'|'.join(config.EXCHANGES)}`. "
+              "The signal is the same on both; " + FEES)
+        return 0
+    if args.name == cfg["exchange"]:
+        print(f"Already on {config.title(cfg)}.")
+        return 0
+    if cfg["mode"] != "simulation":
+        print(f"You trade in {modes.name(cfg)}: leave it first with `fuze mode simulation` (it checks that nothing is "
+              "open there), then change the exchange. Nothing was changed.")
+        return 2
+    lock = _lock()
+    if not lock:
+        print("The agent is running on this FUZE folder. Stop it first (Ctrl+C in its terminal), then change the "
+              "exchange. Nothing was changed.")
+        return 2
+    try:
+        cfg = config.save({**cfg, "exchange": args.name})
+        (config.home() / "status.json").unlink(missing_ok=True)  # the other exchange's balance and positions
+    finally:
+        lock.close()
+    print(f"Exchange: {config.title(cfg)}. Your settings stay as they are; the simulated account now uses its trading "
+          f"fee and highest leverage. Test or real money there: {_guide(cfg)}, then `fuze go-live`.")
     return 0
 
 
@@ -770,7 +858,7 @@ def cmd_rehearse(args) -> int:
         except Exception as e:
             print(f"Could not read your testnet account ({_plain(e)}).")
             return 2
-        print(f"Rehearsal on Lighter testnet account {cfg['testnet_account']} (balance ${a['balance']:,.2f}), "
+        print(f"Rehearsal on {config.title(cfg)} testnet account {config.account(cfg, 'testnet')} (balance ${a['balance']:,.2f}), "
               f"{ex.link()}:\n  open a small Bitcoin position, place the emergency stop for one half and a take profit "
               "and stop loss for the other, cancel them, close it. Each step is confirmed by reading the account. "
               "Test money only.")
@@ -778,21 +866,38 @@ def cmd_rehearse(args) -> int:
             print("Nothing was sent.")
             return 1
         rec = modes.rehearse(ex)
-        config.write_json(config.ensure_home() / "rehearsal.json", rec)
+        config.ensure_home()
+        config.write_json(modes.rehearsal_file(cfg["exchange"]), rec)
         print("Rehearsal " + ("PASSED: mainnet can be chosen on this machine with this version (`fuze mode mainnet`)."
-                              if rec["ok"] else "FAILED: mainnet stays locked. See docs/lighter-setup.md."))
+                              if rec["ok"] else f"FAILED: mainnet stays locked. See {_guide(cfg)}."))
         return 0 if rec["ok"] else 1
     finally:
         lock.close()
 
 
 APP = {"testnet": "https://testnet.app.lighter.xyz", "mainnet": "https://app.lighter.xyz"}
+HYPERLIQUID_APP = {"testnet": "https://app.hyperliquid-testnet.xyz", "mainnet": "https://app.hyperliquid.xyz"}
 
 
-def _lighter_account(cfg, net: str):
-    """One step of `fuze go-live`: the Lighter account and API key for `net`, asked only when missing, then read
-    back. Returns (config, balance), or (config, None) when Lighter does not accept them."""
-    if cfg[f"{net}_account"] is None or keys.state(net) != "set":
+def _live_account(cfg, net: str):
+    """One step of `fuze go-live`: the exchange's account and API key for `net`, asked only when missing, then read
+    back. Returns (config, balance), or (config, None) when the exchange does not accept them."""
+    where, missing = config.title(cfg), config.account(cfg, net) is None or keys.state(net, cfg["exchange"]) != "set"
+    if missing and cfg["exchange"] == "hyperliquid":
+        app = HYPERLIQUID_APP[net]
+        print(f"  1. Open {app} and connect a wallet only you control"
+              + (f", a wallet app and not an email login. Test money: {app}/drip gives 1,000 test USDC, only to an "
+                 "address that made a deposit on Hyperliquid's mainnet before." if net == "testnet" else
+                 ". Best is a new wallet used for nothing else, holding only the amount you want to trade and can "
+                 "afford to lose completely: an API wallet cannot be restricted to some markets."))
+        print(f"  2. Open {app}/API with that wallet connected: type a name (fuze), press Generate, then Authorize API "
+              "Wallet. The window shows the API wallet's private key once: copy it. Set the days valid to the most "
+              "(180), then authorize. Your wallet signs it.")
+        print("  3. Type your wallet's address and the API wallet's private key here. The key is hidden as you type, "
+              "stored on this computer only, and never shown again. It can trade for your account and cannot withdraw. "
+              "Never type your wallet's own key or recovery phrase anywhere.")
+        cfg = _keys_prompt(cfg, net)
+    elif missing:
         print(f"  1. Open {APP[net]} and connect a wallet only you control."
               + (" Open the account panel (your address, top right) and press Request Funds: the account is created "
                  "with test money." if net == "testnet" else
@@ -810,10 +915,10 @@ def _lighter_account(cfg, net: str):
         ex = _venue(cfg, net)
         a = ex.account(fresh=True)
     except Exception as e:
-        print(f"Lighter {net} does not accept this account index, key index and key together ({_plain(e)}). "
+        print(f"{where} {net} does not accept this account and key together ({_plain(e)}). "
               f"Run `fuze keys {net}` to type them again, then `fuze go-live`.")
         return cfg, None
-    print(f"Lighter {net} account {cfg[f'{net}_account']}: balance ${a['balance']:,.2f}. {ex.link()}")
+    print(f"{where} {net} account {config.account(cfg, net)}: balance ${a['balance']:,.2f}. {ex.link()}")
     return cfg, a["balance"]
 
 
@@ -826,18 +931,19 @@ def cmd_go_live(args) -> int:
               "terminal. Nothing was changed.")
         return 2
     if cfg["mode"] == "mainnet":
-        print("You already trade real money (Lighter mainnet). `fuze status` shows what the agent holds; "
+        print(f"You already trade real money ({config.title(cfg)} mainnet). `fuze status` shows what the agent holds; "
               "`fuze mode simulation` goes back to the simulated account.")
         return 0
     if _agent_running():
         print("The agent is running on this FUZE folder. Stop it first (Ctrl+C in its terminal), then run "
               "`fuze go-live` again.")
         return 2
-    if not modes.sdk_installed():
-        print("Trading on Lighter needs one more part, Lighter's own signing library: "
-              + config.pip_hint("mcp,lighter") + "\nThen run `fuze go-live` again.")
+    where = config.title(cfg)
+    if not modes.sdk_installed(cfg["exchange"]):
+        print(f"Trading on {where} needs one more part, {where}'s own signing library: "
+              + config.pip_hint("mcp," + cfg["exchange"]) + "\nThen run `fuze go-live` again.")
         return 2
-    live, why = modes.real_money(cfg["server"])  # FUZE's own record; switch_mode checks it again at the switch
+    live, why = modes.real_money(cfg["server"], cfg["exchange"])  # FUZE's own record; switch_mode checks it again at the switch
     if not live:
         print(why + " Steps 1 and 2, on the test exchange, work while it is locked.\n")
     print("Real money, in four steps. Steps you have done are skipped; you can stop at any question and run "
@@ -845,13 +951,13 @@ def cmd_go_live(args) -> int:
           "The signal is the same in every mode, and your keys and the rehearsal are remembered: once this is done, "
           "`fuze mode simulation` and `fuze mode mainnet` move you back and forth.\n")
     print(report.DISCLOSURE + f" This agent is {'public' if cfg['public'] else 'private'}.\n")
-    print("Step 1 of 4: an account on Lighter's test exchange (test money, free).")
-    cfg, bal = _lighter_account(cfg, "testnet")
+    print(f"Step 1 of 4: an account on {where}'s test exchange (test money). Another exchange: `fuze exchange`.")
+    cfg, bal = _live_account(cfg, "testnet")
     if bal is None:
         return 2
     print("\nStep 2 of 4: the rehearsal. The agent sends its whole set of orders once on the test exchange and "
           "checks each on the account.")
-    if modes.rehearsal_problem():
+    if modes.rehearsal_problem(cfg["exchange"]):
         held = _venue(cfg, "testnet").account(fresh=True)
         if _held(held) and (code := _close_first(cfg, "testnet", held, "The rehearsal needs an empty account.")):
             return code
@@ -879,10 +985,10 @@ def cmd_go_live(args) -> int:
             if not code:
                 print("When you have watched it work, `fuze go-live` carries on with real money.")
             return code
-    print("\nStep 3 of 4: your Lighter account for real money.\n"
+    print(f"\nStep 3 of 4: your {where} account for real money.\n"
           "You can lose everything on the account the agent trades. Give it an account of its own, a new wallet or "
           "a sub-account, that holds only the money you want to trade and can afford to lose completely.")
-    cfg, bal = _lighter_account(cfg, "mainnet")
+    cfg, bal = _live_account(cfg, "mainnet")
     if bal is None:
         return 2
     print("\nStep 4 of 4: the switch. Your sizing is shown on that balance; you confirm by typing RAISE and "
@@ -890,9 +996,23 @@ def cmd_go_live(args) -> int:
     return switch_mode(cfg, "mainnet")
 
 
+FEES = ("Lighter takes no trading fee from a standard account; Hyperliquid takes about 0.045% of each order's value, 0.09% "
+        "to open and close, at its base rate. `fuze mode` shows what is left of FUZE's record after costs.")
+
+
+def _ask_exchange(default: str) -> str:
+    print("The signal is the same on every exchange. " + FEES)
+    while True:
+        text = input(f"Where do you want to trade: lighter or hyperliquid? [{default}]: ").strip().lower()
+        name = text or default
+        if name in config.EXCHANGES:
+            return name
+        print("  answer lighter or hyperliquid")
+
+
 def _ask_mode(default: str) -> str:
     while True:
-        text = input(f"Where should the agent trade: simulation (no money), testnet (test money) or mainnet (real "
+        text = input(f"With which money: simulation (no money), testnet (test money) or mainnet (real "
                      f"money)? [{default}]: ").strip().lower()
         if not text:
             return default
@@ -983,20 +1103,28 @@ def cmd_init(args) -> int:
     if path.exists() and not args.force:
         print(f"{path} already exists; leaving it as it is. See or change your sizing with `fuze limits`, "
               "the mode with `fuze mode`, or start over with `fuze init --force`.")
-        return 1 if asked or args.mode else 0
+        return 1 if asked or args.mode or args.exchange else 0
+    was = config.DEFAULTS["exchange"]
     if path.exists():
         try:
-            live = config.load()["mode"]
+            live, was = (config.load()[k] for k in ("mode", "exchange"))
         except (ValueError, OSError):
             live = "simulation"
         if live != "simulation":
             print(f"Your settings trade in {live}. Leave it first with `fuze mode simulation` (it checks that nothing "
                   "is open there), then `fuze init --force`.")
             return 2
-    new = config.validate({**config.DEFAULTS, **asked})  # a new config is saved in simulation; see the mode below
     ask = sys.stdin.isatty() and not args.yes
+    asked["exchange"] = args.exchange or (_ask_exchange(was) if ask else was)  # the first question; --force keeps it
+    if path.exists() and asked["exchange"] != was:  # as `fuze exchange`: never under a running agent
+        if not (lock := _lock()):
+            print("The agent is running on this FUZE folder. Stop it first (Ctrl+C in its terminal), then change the "
+                  "exchange. Nothing was changed.")
+            return 2
+        lock.close()
+    new = config.validate({**config.DEFAULTS, **asked})  # a new config is saved in simulation; see the mode below
     target = args.mode or (_ask_mode("simulation") if ask else "simulation")
-    if target == "mainnet" and not (live := modes.real_money(new["server"]))[0]:
+    if target == "mainnet" and not (live := modes.real_money(new["server"], new["exchange"]))[0]:
         print(f"{live[1]} Nothing was saved. Start with `fuze init --mode simulation` or `--mode testnet`.")
         return 2
     if ask:
@@ -1016,14 +1144,16 @@ def cmd_init(args) -> int:
     elif ask and input("Save this? [Y/n] ").strip().lower() not in ("", "y", "yes"):
         print("Not saved.")
         return 1
-    try:  # the Lighter account settings survive a --force, and so does public or private when it was not asked
+    try:  # the account settings of both exchanges survive a --force, and so does public or private when it was not asked
         keep = config.load() if path.exists() else {}
     except (ValueError, OSError):
         keep = {}
     new = config.save({**new, **{k: v for k, v in keep.items()
                                  if k.startswith(config.NETS) or (not ask and k in ("public", "handle"))}})
-    print(f"Wrote {path} (simulation: simulated account, no real money). Change the sizing later with "
-          "`fuze limits`, the mode with `fuze mode`.")
+    if new["exchange"] != was:
+        (config.home() / "status.json").unlink(missing_ok=True)  # as `fuze exchange`
+    print(f"Wrote {path} (simulation: simulated account, no real money; exchange: {config.title(new)}). Change the "
+          "sizing later with `fuze limits`, the mode with `fuze mode`, the exchange with `fuze exchange`.")
     if not ask:
         print(report.DISCLOSURE + f" This agent is {'public' if new['public'] else 'private'}.")
     if target != "simulation":
@@ -1031,11 +1161,11 @@ def cmd_init(args) -> int:
             print(f"Changing the mode to {target} needs you at a terminal: run `fuze mode {target}` there.")
             return 2
         net = "testnet" if target == "mainnet" else target
-        if new[f"{net}_account"] is None or keys.state(net) != "set":
-            print(f"Lighter {net} needs your account index and an API key (docs/lighter-setup.md).")
+        if config.account(new, net) is None or keys.state(net, new["exchange"]) != "set":
+            print(f"{config.title(new)} {net} needs your account and an API key ({_guide(new)}).")
             new = _keys_prompt(new, net)
-        if target == "mainnet" and modes.rehearsal_problem():
-            print(f"Mainnet stays locked: {modes.rehearsal_problem()}. Your settings stay in simulation; "
+        if target == "mainnet" and (why := modes.rehearsal_problem(new["exchange"])):
+            print(f"Mainnet stays locked: {why}. Your settings stay in simulation; "
                   "`fuze go-live` takes you there one step at a time.")
             return 2
         return switch_mode(new, target)
@@ -1173,25 +1303,29 @@ def _sizing_args(p) -> None:
 
 
 def main(argv=None) -> int:
-    p = argparse.ArgumentParser(prog="fuze", description="Follow the FUZE signal: simulation, Lighter testnet or "
-                                                         "Lighter mainnet.")
+    p = argparse.ArgumentParser(prog="fuze", description="Follow the FUZE signal on Lighter or Hyperliquid: "
+                                                         "simulation, testnet or mainnet.")
     p.add_argument("--version", action="version", version=__version__)
     sub = p.add_subparsers(dest="cmd", required=True)
     init = sub.add_parser("init", help=f"create {config.home()} and set how big your positions are")
     _sizing_args(init)
+    init.add_argument("--exchange", choices=config.EXCHANGES, help="where to trade (default lighter); the signal is the "
+                                                                   "same on both")
     init.add_argument("--yes", action="store_true", help="ask no questions; use the flags and the safe defaults")
     init.add_argument("--confirm", metavar="RAISE", help="with --force: confirm a raise without a terminal: --confirm RAISE")
     init.add_argument("--force", action="store_true", help="replace an existing config.json")
-    init.add_argument("--mode", choices=config.MODES, help="where to trade (default simulation); testnet and "
+    init.add_argument("--mode", choices=config.MODES, help="with which money (default simulation); testnet and "
                                                            "mainnet ask you to confirm at a terminal")
     run = sub.add_parser("run", help="run the agent in the mode set with `fuze mode`")
     run.add_argument("--mode", choices=config.MODES, help="refuse to start unless this is the mode in your settings")
     mode = sub.add_parser("mode", help="show or change the mode: simulation, testnet, mainnet (terminal only)")
     mode.add_argument("target", nargs="?", choices=config.MODES)
-    kp = sub.add_parser("keys", help="set the Lighter account and API key for testnet or mainnet (typed, hidden)")
+    xp = sub.add_parser("exchange", help="show or change where the agent trades: lighter or hyperliquid (in simulation)")
+    xp.add_argument("name", nargs="?", choices=config.EXCHANGES)
+    kp = sub.add_parser("keys", help="set the exchange account and API key for testnet or mainnet (typed, hidden)")
     kp.add_argument("net", nargs="?", choices=config.NETS)
-    kp.add_argument("--account", type=int, help="your Lighter account index (public)")
-    kp.add_argument("--key-index", dest="key_index", type=int, help="the API key's index, 4 to 254")
+    kp.add_argument("--account", help="your Lighter account index, or your Hyperliquid account's address (public)")
+    kp.add_argument("--key-index", dest="key_index", type=int, help="the API key's index, 4 to 254 (Lighter only)")
     kp.add_argument("--delete", action="store_true", help="delete the stored key from this machine")
     sub.add_parser("rehearse", help="the testnet rehearsal that unlocks mainnet on this machine (test orders)")
     sub.add_parser("go-live", help="from simulation to real money, one guided step at a time (terminal only): test "
@@ -1236,7 +1370,7 @@ def main(argv=None) -> int:
         if args.cmd in ("resume", "unflatten"):
             return _undo_flag({"resume": "PAUSE", "unflatten": "FLATTEN"}[args.cmd])
         return {"init": cmd_init, "run": cmd_run, "status": cmd_status, "check": cmd_check,
-                "limits": cmd_limits, "mode": cmd_mode, "keys": cmd_keys, "rehearse": cmd_rehearse, "go-live": cmd_go_live,
+                "limits": cmd_limits, "mode": cmd_mode, "keys": cmd_keys, "exchange": cmd_exchange, "rehearse": cmd_rehearse, "go-live": cmd_go_live,
                 "ui": cmd_ui, "mcp-config": cmd_mcp_config, "share": cmd_share}[args.cmd](args)
     except ValueError as e:
         print(f"Error: {e}")

@@ -23,11 +23,12 @@ is the public record. We also run agents of our own in public, on practice money
 that each have something set differently.
 
 This agent checks every message against a key built into its code, reads each call, and decides on **your** account,
-by **your** settings, whether to open, add, turn or close, how big, and where its own take profit and stop loss rest:
-each entry is sized from your risk per trade, inside your limits, at your horizon (1, the scalper, follows our
-short-term calls: it holds each call at its distances from your own entry, adds by your add rule and closes when the
-call ends; 10, slow, follows our slow calls for days to weeks).
-Nobody else holds your keys or your money. No promise of profit: the calls can lose, and so can you.
+on the exchange you choose ([Lighter](docs/lighter-setup.md) or [Hyperliquid](docs/hyperliquid-setup.md)), by **your**
+settings, whether to open, add, turn or close, how big, and where its own take profit and stop loss rest: each entry is
+sized from your risk per trade, inside your limits, at your horizon (1, the scalper, follows our short-term calls: it
+holds each call at its distances from your own entry, adds by your add rule and closes when the call ends; 10, slow,
+follows our slow calls for days to weeks). Nobody else holds your keys or your money. No promise of profit: the calls
+can lose, and so can you.
 
 **Vibe trading, with your limits.** Tell your AI coding tool (Claude Code, Codex, GitHub Copilot, Cursor and others),
 in plain words, "follow the FUZE signal, risking 2% of my balance per trade". It installs and sets up this agent for
@@ -37,7 +38,7 @@ The mode (simulation, test money, real money) and your exchange key are typed by
 steps stop the MCP tools, scripts and mistakes, not a program that already runs as you with shell access: see
 [What the confirmations protect against](#what-the-confirmations-protect-against).
 
-FUZE is not affiliated with Lighter or with any exchange or AI tool named here.
+FUZE is not affiliated with Lighter, Hyperliquid or any exchange or AI tool named here.
 
 ## See it live
 
@@ -64,15 +65,24 @@ and your limits in plain words. The page only reads: every change is a command y
 
 ## Where it trades
 
+You choose the exchange, Lighter (the standard) or Hyperliquid: it is the first question `fuze init` asks. The signal is
+the same on both. `fuze exchange` shows it; `fuze exchange lighter` or `hyperliquid` changes it, only in simulation and
+with the agent stopped. An agent that is already set up stays on Lighter.
+
 | Mode | Where it trades | How it unlocks |
 |---|---|---|
 | `simulation` (default) | a simulated $1,000 account on your computer, no money | on from the start |
-| `testnet` | Lighter's test exchange, test money | your testnet API key (`fuze keys testnet`), then `fuze mode testnet` |
-| `mainnet` | Lighter, **real money** | locked on each machine until that machine passed `fuze rehearse` on testnet, for each new version, and until FUZE's proven calls have made money after costs by more than luck explains |
+| `testnet` | your exchange's testnet, test money | your testnet API key (`fuze keys testnet`), then `fuze mode testnet` |
+| `mainnet` | your exchange, **real money** | locked on each machine until that machine passed `fuze rehearse` on testnet, for each new version, and until FUZE's proven calls have made money after costs by more than luck explains |
 
 Lighter describes itself as "a zero-knowledge rollup on top of Ethereum" that "generates ZK proofs of all operations
 including order matching and liquidations" (https://lighter.xyz). A standard account pays no trading fee on regular
 orders (https://docs.lighter.xyz/trading/trading-fees.md).
+
+Hyperliquid takes a trading fee: at its base rate 0.045% of each order's value, about 9 bps to open and close. The
+simulation takes your exchange's fee on every fill, and the lock on real money counts it. Its terms exclude persons in
+the United States and Ontario, Canada, among others. We have not traded there with an account of our own yet; what was
+tested is listed in [docs/hyperliquid-setup.md](docs/hyperliquid-setup.md#what-we-did-not-try-ourselves).
 
 Start in simulation, then testnet with small sizes, and watch it; mainnet after that. The signal server is
 https://fuze.trade (`/v5/signal`, `/v5/stream`; agent 0.14.0 and later read version 5; version 4 was retired on
@@ -87,55 +97,60 @@ practice money, `fuze status`, `fuze check` and the MCP `status` tool say so in 
 
 | | simulation | testnet | mainnet |
 |---|---|---|---|
-| Money | none | Lighter test money | **real** |
-| Needs | nothing | the `lighter` extra (below), a Lighter testnet account and API key | the same on mainnet, plus a passed testnet rehearsal on this machine, confirmed by Lighter testnet, and FUZE's proven calls in profit after costs by more than luck explains |
+| Money | none | the exchange's test money | **real** |
+| Needs | nothing | your exchange's extra (`lighter` or `hyperliquid`, below), a testnet account and API key on it | the same on mainnet, plus a passed testnet rehearsal on this machine, confirmed by that exchange's testnet, and FUZE's proven calls in profit after costs by more than luck explains |
 | Switch to it | `fuze mode simulation` | `fuze mode testnet`, type `RAISE` | `fuze mode mainnet`, type `RAISE` and `REAL MONEY` |
 
-- **Choosing**: `fuze init` asks the mode (Enter keeps simulation). Later, `fuze mode` shows it and `fuze mode testnet`
-  changes it. Only in a terminal; never through the MCP server or an AI tool. The agent must be stopped. Nothing is
-  left open in the mode you leave: simulated positions are closed by the switch, and on Lighter it closes them with
-  market orders once you type `CLOSE`.
-- **The guided way to real money**: `fuze go-live` asks for each thing in turn (a Lighter testnet account and key, the
-  rehearsal, a mainnet account and key, the switch) and skips what is done. Keys, account numbers and the rehearsal
+- **Choosing**: `fuze init` asks the exchange, then the mode (Enter keeps simulation). Later, `fuze mode` shows the mode
+  and `fuze mode testnet` changes it. Only in a terminal; never through the MCP server or an AI tool. The agent must be
+  stopped. Nothing is left open in the mode you leave: simulated positions are closed by the switch, and on the exchange
+  it closes them with market orders once you type `CLOSE`.
+- **The guided way to real money**: `fuze go-live` asks for each thing in turn (a testnet account and key, the
+  rehearsal, a mainnet account and key, the switch) and skips what is done. Keys, accounts and the rehearsal
   stay on this computer, so `fuze mode simulation` and `fuze mode mainnet` then move you back and forth.
-- **Keys**: `fuze keys testnet` (or `mainnet`) asks your Lighter account index, the API key's index and the API key
-  itself (64 hexadecimal characters; 80 for the older keys Lighter retires on 15 January 2027), hidden as you type; a key of the wrong shape, or a 64-character key Lighter does not know on that account, is refused and nothing is saved. The key goes into your OS keyring (with the `keyring` package) or else a file only you can
-  read in `~/.fuze`. It is never printed, logged, shown to an AI tool, or accepted as a command-line argument. Use an
-  API key restricted to the markets of the coins you follow (BTC, ETH, HYPE, LIT, SOL, ZEC), on a sub-account holding only what you can lose:
-  [docs/lighter-setup.md](docs/lighter-setup.md).
+- **Keys**: `fuze keys testnet` (or `mainnet`) asks for your exchange's account and key. On Lighter: your account index,
+  the API key's index and the API key itself (64 hexadecimal characters; 80 for the older keys Lighter retires on 15
+  January 2027), hidden as you type; a key of the wrong shape, or a 64-character key Lighter does not know on that
+  account, is refused and nothing is saved. Use an API key restricted to the markets of the coins you follow (BTC, ETH,
+  HYPE, LIT, SOL, ZEC), on a sub-account holding only what you can lose: [docs/lighter-setup.md](docs/lighter-setup.md).
+  On Hyperliquid: your account's address and the private key of an API wallet that account approved (64 hexadecimal
+  characters), checked with Hyperliquid before it is saved; the account's own key is refused. An API wallet cannot
+  withdraw, cannot be restricted to markets and lasts at most 180 days:
+  [docs/hyperliquid-setup.md](docs/hyperliquid-setup.md). The key goes into your OS keyring (with the `keyring` package)
+  or else a file only you can read in `~/.fuze`. It is never printed, logged, shown to an AI tool, or accepted as a
+  command-line argument.
 - **The rehearsal** (`fuze rehearse`, testnet): opens a small Bitcoin position, places the emergency stop for one
   half and a take profit and stop loss for the other, cancels them and closes the position, confirming every step by
   reading the account, and
-  records the account, key index, time, version and each order's transaction hash. Mainnet stays locked until this
+  records the account, key, time, version and each order's id. Mainnet stays locked until this
   passed on this machine with this version of FUZE: each version changes code that sends orders, so a new version asks
-  for a new rehearsal. `fuze mode mainnet` does not trust the record alone: it asks Lighter testnet whether those
-  transactions exist, belong to your testnet account and key index, and are from the recorded time, and stays locked
-  when testnet cannot confirm it (also when testnet is down).
+  for a new rehearsal. It counts for the exchange it was done on. `fuze mode mainnet` does not trust the record alone:
+  it asks that exchange's testnet to confirm the orders, and stays locked when testnet cannot (also when testnet is
+  down).
 - **The record's lock**: mainnet also stays locked until FUZE's own proven calls have made money after costs by more
-  than luck explains: over at least 500 of them, their average result, after 2 bps a call for costs, is above zero by
-  more than two standard errors. With no real edge, a rule like this opens by luck about 1 time in 40. A proven call is
-  one of our algorithm's calls, counted from 12 December 2026, whose opening and end are both time-stamped in a
-  Bitcoin block; its result is the price's move from the call's price to its end, in the call's direction. Every
-  switch to mainnet (`fuze mode mainnet`, `fuze go-live`, `fuze init`) reads `proven` from
-  https://fuze.trade/v1/record and checks the figures itself, against the 500 calls and two standard errors written in
-  the agent, before it asks you anything; when the record cannot be read, mainnet stays locked. `fuze mode` and
-  https://fuze.trade/run show the live figures. Until 18 December 2026 (agent 0.16.1) the lock opened when more than half of the
-  proven calls had won; our calls then set a take profit 1.5 times as far as the stop loss, so they broke even at 40% won,
-  and that rule said nothing about whether they made money. An agent already in mainnet keeps running, and leaving
-  mainnet always works.
+  than luck explains: over at least 500 of them, their average result, after 2 bps a call for costs (on Hyperliquid
+  after its trading fee of 9 bps a call as well), is above zero by more than two standard errors. With no real edge, a
+  rule like this opens by luck about 1 time in 40. A proven call is one of our algorithm's calls, counted from 12
+  December 2026, whose opening and end are both time-stamped in a Bitcoin block; its result is the price's move from the
+  call's price to its end, in the call's direction. Every switch to mainnet (`fuze mode mainnet`, `fuze go-live`, `fuze
+  init`) reads `proven` from https://fuze.trade/v1/record and checks the figures itself, against the 500 calls and two
+  standard errors written in the agent, before it asks you anything; when the record cannot be read, mainnet stays
+  locked. `fuze mode` and https://fuze.trade/run show the live figures. Until 18 December 2026 (agent 0.16.1) the lock
+  opened when more than half of the proven calls had won; our calls then set a take profit 1.5 times as far as the stop
+  loss, so they broke even at 40% won, and that rule said nothing about whether they made money. An agent already in
+  mainnet keeps running, and leaving mainnet always works.
 - **`fuze check`** in testnet or mainnet reads your key and account (balance, positions, protective orders) and sends
   no order.
 - **Same rules everywhere**: your sizing, cap per position, exposure cap, daily loss stop and stale-signal behaviour work
-  the same in every mode. On Lighter, in addition: after every order the agent reads the account back before doing
-  anything else and never sends a blind second order; an order in flight is written to disk first, so a restart reads
-  the account instead of sending it again; reductions are reduce-only; every market order has a worst price (0.5%
-  past the signal's price to open, 2% to close); sizes and prices are rounded to the decimals and minimum order
-  Lighter publishes; each position rests under its own take profit and stop loss on the exchange, sized to it,
-  re-placed when it changes and cancelled before any order that closes or turns it, and if the exchange does not show
-  them, the position is closed; anything
-  no pair covers rests under an emergency stop about 20% from the price, moved with the price while a live signal is
-  followed, so a position nobody is watching has an order behind it
-  ([docs/agent/following.md](docs/agent/following.md#6-the-emergency-stop)).
+  the same in every mode. In testnet and mainnet, in addition: after every order the agent reads the account back before
+  doing anything else and never sends a blind second order; an order in flight is written to disk first, so a restart
+  reads the account instead of sending it again; reductions are reduce-only; every market order has a worst price (0.5%
+  past the signal's price to open, 2% to close; on Hyperliquid, past its own price); sizes and prices are rounded to the
+  decimals and minimum order the exchange publishes; each position rests under its own take profit and stop loss on the
+  exchange, sized to it, re-placed when it changes and cancelled before any order that closes or turns it, and if the
+  exchange does not show them, the position is closed; anything no pair covers rests under an emergency stop about 20%
+  from the price, moved with the price while a live signal is followed, so a position nobody is watching has an order
+  behind it ([docs/agent/following.md](docs/agent/following.md#6-the-emergency-stop)).
 
 ## What it is not
 
@@ -159,8 +174,8 @@ Paste this sentence into Claude Code, Codex, Cursor, GitHub Copilot or any codin
 Install the FUZE agent from https://github.com/robert-schmidt/fuze and set it up in simulation. Follow the AGENTS.md in that repository.
 ```
 
-It installs the agent, asks how big your positions should be, and connects itself to it. [AGENTS.md](AGENTS.md) tells
-it how, and what it must leave to you: your keys, the mode, and anything that raises risk.
+It installs the agent, asks where you want to trade and how big your positions should be, and connects itself to it.
+[AGENTS.md](AGENTS.md) tells it how, and what it must leave to you: your keys, the mode, and anything that raises risk.
 
 ### By hand, step by step
 
@@ -213,7 +228,7 @@ FUZE runs inside WSL, Microsoft's own Linux for Windows 10 and 11, not in PowerS
 
 ```sh
 fuze --version   # prints the version; "command not found"? run `uv tool update-shell` and open a new terminal
-fuze init        # asks the mode and how big your positions should be; Enter keeps the safe choice each time
+fuze init        # asks the exchange, the mode and how big your positions should be; Enter keeps the standard choice each time
 fuze run         # starts following on a simulated account; leave this window open, Ctrl+C stops it
 ```
 
@@ -243,14 +258,15 @@ git clone https://github.com/robert-schmidt/fuze && cd fuze
 python3 -m venv ~/.fuze-venv && ~/.fuze-venv/bin/pip install '.[mcp]'
 ```
 
-Later, on Lighter testnet (macOS or Linux: the SDK's signer ships for those), add the `lighter` extra the way you
-installed:
+Later, on your exchange's testnet (macOS or Linux), add its extra the way you installed: `lighter` or `hyperliquid`
+(for both, `[mcp,lighter,hyperliquid]`):
 
 ```sh
-uv tool install "fuze-agent[mcp,lighter] @ git+https://github.com/robert-schmidt/fuze"
-# or: pipx install --force "fuze-agent[mcp,lighter] @ git+https://github.com/robert-schmidt/fuze"
-# or, in your clone: ~/.fuze-venv/bin/pip install '.[mcp,lighter]'
-fuze keys testnet     # account index, key index, then the API key (hidden)
+uv tool install "fuze-agent[mcp,lighter] @ git+https://github.com/robert-schmidt/fuze"      # Lighter
+uv tool install "fuze-agent[mcp,hyperliquid] @ git+https://github.com/robert-schmidt/fuze"  # Hyperliquid
+# pipx: pipx install --force, with the same text in quotes
+# your clone: ~/.fuze-venv/bin/pip install '.[mcp,lighter]'  (or '.[mcp,hyperliquid]')
+fuze keys testnet     # Lighter: account index, key index, API key. Hyperliquid: address, API wallet key (keys hidden)
 fuze check            # reads the account, sends nothing
 fuze rehearse         # optional on testnet, required before mainnet
 fuze mode testnet     # type RAISE
@@ -260,9 +276,9 @@ fuze run
 Files live in `~/.fuze` (or `$FUZE_HOME`), private to your user: `config.json`, the simulated account `dry.json`, the
 trade and order log `trades.jsonl`, `status.json`, and in live modes the order in flight `pending.json`, the
 protective orders placed `lighter-<mode>.json` and `lighter-<mode>-guards.json`, the leverage set on each market
-`lighter-<mode>-leverage.json`, the rehearsal `rehearsal.json`, the key file `lighter-<mode>.key` if there is no OS
-keyring, `ui.json` (the local page's port while `fuze ui` runs), and for the reports the agent's own signing key
-`agent.key`, its counter `report.json` and its result index `equity.json`.
+`lighter-<mode>-leverage.json` (these three on Lighter), the rehearsal `rehearsal.json` (`hyperliquid-rehearsal.json`), the key file
+`<exchange>-<mode>.key` if there is no OS keyring, `ui.json` (the local page's port while `fuze ui` runs), and for the
+reports the agent's own signing key `agent.key`, its counter `report.json` and its result index `equity.json`.
 
 ## The local page
 
@@ -316,24 +332,28 @@ where a key is stored. Links lead to [fuze.trade](https://fuze.trade) (our publi
    in plain words.
 4. Each entry is sized from your **risk per trade** (see [How big are my positions](#how-big-are-my-positions)). Your
    caps bound what the agent opens and adds, never what it holds: a new call or an add takes the room left beside what
-   you hold under your cap per position, the highest leverage Lighter allows on its coin times your balance (BTC and
-   ETH 50, HYPE 20, LIT 5, SOL 25, ZEC 20 on 25 December 2026, read from Lighter's market list), your `max_x` across coins and
+   you hold under your cap per position, the highest leverage your exchange allows on its coin times your balance (on
+   Lighter BTC and ETH 50, HYPE 20, LIT 5, SOL 25, ZEC 20 on 25 December 2026; on Hyperliquid BTC 40, ETH 25, HYPE 10,
+   LIT 5, SOL 20, ZEC 10 on 1 January 2027), your `max_x` across coins and
    the margin of everything together (each position's value over that leverage) within 90% of your balance. If that
    room is less than half of what the caps would allow the entry with nothing held, it is not taken at all, and a
    short-term call passed over this way is not opened later;
    calls arriving in the same step share the room in proportion. What you hold is never cut to make room and never
-   grows when room frees up; only lowering a cap cuts it, every coin in proportion. On Lighter the agent sets
-   each market to that leverage, cross margin, before its first order there. Changes smaller than the larger of $10 and 2% of your balance
-   are skipped, unless the target is zero. `fuze status`, the MCP `status` tool and the local page show, per coin, what
-   the agent aims for and what you hold in dollars.
+   grows when room frees up; only lowering a cap cuts it, every coin in proportion. On the exchange the agent sets
+   each market to that leverage, cross margin, before it opens there. Changes smaller than the larger of $10 and 2% of
+   your balance are skipped, unless the target is zero. `fuze status`, the MCP `status` tool and the local page show,
+   per coin, what the agent aims for and what you hold in dollars.
+
+   The calls are in Lighter's prices. On Hyperliquid the agent sizes and trades at Hyperliquid's own price, keeps the
+   call's distances from your own average entry, opens nothing on a coin where the two prices are more than 1% apart,
+   and opens no position under $15.
 5. Your **horizon** (1 or 10, standard 1) decides which of our calls the agent follows and how it holds them:
    - at 1, the scalper, it follows our short-term calls. Each call held gets its own take profit and stop loss for the
-     whole position, one pair per coin (on Lighter: resting on the exchange), placed again after an add, at the call's
-     distances from your own average entry. After an add at a loss both
-     move out with the average; after an add in profit (only if your add rule allows it; the standard does not) the
-     stop loss is at least the new average entry. The moving
-     stop (`trail`, standard on): once 50 bps in profit its stop loss keeps 25 bps, at 80 keeps 50, then 30 more every
-     30 bps, never back. Turns are followed and the position closes when the call ends;
+     whole position, one pair per coin (in testnet and mainnet: resting on the exchange), placed again after an add, at
+     the call's distances from your own average entry. After an add at a loss both move out with the average; after an
+     add in profit (only if your add rule allows it; the standard does not) the stop loss is at least the new average
+     entry. The moving stop (`trail`, standard on): once 50 bps in profit its stop loss keeps 25 bps, at 80 keeps 50,
+     then 30 more every 30 bps, never back. Turns are followed and the position closes when the call ends;
    - at 10, slow, it follows our slow calls instead: the side our slow trend rule holds on a coin, for days to weeks.
      When one is live on a coin it holds nothing of, it opens one entry at the market, sized from your risk per trade
      on the call's 15% trailing stop, under no take profit or stop loss of its own, and closes it when the call ends.
@@ -414,12 +434,13 @@ controls: `fuze pause` (hold, no new orders), `fuze flatten` (close all and stay
 never loosen your limits: it carries no size at all.
 
 Setting up without questions (for scripts, or an AI coding tool doing what you asked):
-`fuze init --yes --risk-per-trade 0.5 --max-position-usd 300 --max-x 2 --daily-loss 5`. With no terminal
-and no flags it writes the safe defaults. It never replaces an existing config without `--force`, and a new config
-is saved in mode `simulation` unless you confirm another mode at a terminal. A config written by an older version
-still loads: mode `dry` is `simulation`; a share of the balance (`percent`) becomes a risk per trade of a tenth of it
-(10% becomes 1%), a fixed amount becomes 1%, and the risk allowed is dropped. An update never raises
-your risk per trade: the standard became 2% in 0.22.0 for new setups, and a saved config keeps its own.
+`fuze init --yes --exchange lighter --risk-per-trade 0.5 --max-position-usd 300 --max-x 2 --daily-loss 5`. With no
+terminal or with `--yes` the exchange is Lighter unless `--exchange` says otherwise (`--force` keeps the saved one).
+With no terminal and no flags it writes the safe defaults. It never replaces an existing config without `--force`, and a
+new config is saved in mode `simulation` unless you confirm another mode at a terminal. A config written by an older
+version still loads: mode `dry` is `simulation`; a share of the balance (`percent`) becomes a risk per trade of a tenth
+of it (10% becomes 1%), a fixed amount becomes 1%, and the risk allowed is dropped. An update never raises your risk per
+trade: the standard became 2% in 0.22.0 for new setups, and a saved config keeps its own.
 
 ## Use it from an AI coding tool
 
@@ -428,7 +449,7 @@ your risk per trade: the standard became 2% in 0.22.0 for new setups, and a save
 silently ignores `mode` or `api_key`), and `pause`, `flatten` and `lower_limits` answer an error, naming the folder, when
 no agent is set up in the folder the server looks at. Ask your AI tool "open the FUZE page": `ui` gives
 the local page's address and whether it is running (start it with `fuze ui --open`). No tool resumes, unflattens, raises a limit, removes
-the cap per position, changes the server or mode, takes
+the cap per position, changes the server, exchange or mode, takes
 or shows a key, places an order, or touches files outside `~/.fuze`. `status` reports the mode, your exchange
 account's public explorer link and whether keys are "set" or "missing"; `setup_check` covers what testnet and mainnet
 need; `docs` has a `modes` topic.
@@ -473,11 +494,13 @@ raise sent with `--confirm RAISE`), and
 mistakes. They are **not** a barrier against a program that already runs as you with shell access: such a program can
 fake a terminal and type the words, edit the files in `~/.fuze`, or change FUZE's own code, and it could equally read
 your API key. `AGENTS.md` tells coding agents not to, but that is a request, not a lock. The protection for money is
-on the exchange side: give FUZE a Lighter sub-account that holds only what you are willing to lose, and an API key that
-cannot withdraw: one restricted to the markets of the coins you follow (BTC, ETH, HYPE, LIT, SOL, ZEC), which per Lighter's docs can only create, modify and cancel
-orders there (an unrestricted key can still withdraw to your own wallet; no API key alone can send funds to another
-owner). See [docs/lighter-setup.md](docs/lighter-setup.md). **Do not give an AI tool unattended shell access on a machine that
-holds a mainnet key.**
+on the exchange side: give FUZE an account that holds only what you are willing to lose, and a key that cannot
+withdraw. On Lighter that is a sub-account and an API key restricted to the markets of the coins you follow (BTC, ETH,
+HYPE, LIT, SOL, ZEC), which per Lighter's docs can only create, modify and cancel orders there (an unrestricted key can
+still withdraw to your own wallet; no API key alone can send funds to another owner). See
+[docs/lighter-setup.md](docs/lighter-setup.md). On Hyperliquid it is a wallet used for nothing else and an API wallet's
+key, which cannot withdraw but can trade every market: see [docs/hyperliquid-setup.md](docs/hyperliquid-setup.md). **Do
+not give an AI tool unattended shell access on a machine that holds a mainnet key.**
 
 ## Risks
 
@@ -487,9 +510,11 @@ holds a mainnet key.**
 - Most scalping rules we have tested lose money after trading costs. Past results promise nothing about the future.
 - Futures use leverage. You can lose everything you put in, and faster than you expect.
 - Software, servers, exchanges and networks fail. Limits and stop losses reduce losses; they do not prevent them.
+- Hyperliquid's trading fee comes off every order; over many short-term calls that is a lot.
 - A stop loss triggers on the mark price. On Lighter its order price is the worst price it may fill at once triggered,
   and what cannot fill at that price or better is cancelled. The short-term stop loss may fill up to 2% past its
-  trigger, the emergency stop up to 4%; in a faster move it does not fill and the position stays open.
+  trigger, the emergency stop up to 4%; in a faster move it does not fill and the position stays open. On Hyperliquid a
+  stop loss and the emergency stop fill at most 10% past their trigger, a take profit 2%.
 - Only use money you can afford to lose completely. This is not financial advice.
 
 ## More
@@ -497,6 +522,7 @@ holds a mainnet key.**
 - [CHANGELOG.md](CHANGELOG.md): what changed in each version, and when mainnet asks for a new rehearsal
 - [SECURITY.md](SECURITY.md): threat model, safe installs, reporting a vulnerability
 - [docs/lighter-setup.md](docs/lighter-setup.md): a Lighter account and API key, testnet first
+- [docs/hyperliquid-setup.md](docs/hyperliquid-setup.md): a Hyperliquid account and API wallet, testnet first
 - Development: `python3 -m venv .venv && .venv/bin/pip install -e '.[test]' && .venv/bin/python -m pytest -q`
 
 License: MIT.

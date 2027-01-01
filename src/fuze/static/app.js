@@ -5,8 +5,8 @@ const $ = id => document.getElementById(id);
 const POLL_MS = 3000, BURN_S = 10;      // the wire under the header burns down in 10 s; each agent step relights it
 const MODE = {
   simulation: ["Simulation", "a simulated account on this computer, no money", "none"],
-  testnet: ["Testnet", "Lighter's test exchange, test money", "test"],
-  mainnet: ["Real money", "Lighter mainnet, your real account", "real"],
+  testnet: ["Testnet", "test exchange, test money", "test"],
+  mainnet: ["Real money", "mainnet, your real account", "real"],
 };
 const SOURCE = {paper: "practice money (our paper account)", testnet: "test money (Lighter testnet)", mainnet: "real money (Lighter mainnet)"};
 let lastRev = null;
@@ -67,11 +67,11 @@ const TIPS = {
   repeats: "How many times our algorithm has made this call: 1 when it opened, one more each time it made the same call again while it was open. When it rises, your agent adds one entry to its own position by your add rule: at a loss, or from your profit level, up to your adds per call, at horizon 1 only.",
   callpx: "The price at which our algorithm made this call. A short-term call's take profit and stop loss were set from it when it opened and never move; your agent rests its own at the same distances from its own average entry. A slow call has neither: it ends when the price comes back its trailing stop's distance from its best price.",
   entry: "The average price of all your agent's entries in this position, as the exchange shows it. At horizon 1 its take profit and stop loss are measured from it.",
-  tpsl: "Two orders that close the whole position: the take profit in profit, the stop loss at a loss. When one fills, the other is cancelled. At horizon 1 they are your agent's own, at the call's distances from your average entry: an add at a loss moves both out with the average, an add in profit (only if your add rule allows it) lifts the stop loss to at least the new average entry, and the moving stop lifts the stop loss once in profit. A position an agent before 0.16.0 opened at a horizon above 1 keeps the wider pair it was placed with until one of them fills. A position on one of our slow calls has none: the emergency stop rests for it. On Lighter they rest on the exchange, so they work while your agent is off.",
+  tpsl: "Two orders that close the whole position: the take profit in profit, the stop loss at a loss. When one fills, the other is cancelled. At horizon 1 they are your agent's own, at the call's distances from your average entry: an add at a loss moves both out with the average, an add in profit (only if your add rule allows it) lifts the stop loss to at least the new average entry, and the moving stop lifts the stop loss once in profit. A position an agent before 0.16.0 opened at a horizon above 1 keeps the wider pair it was placed with until one of them fills. A position on one of our slow calls has none: the emergency stop rests for it. With test or real money they rest on the exchange, so they work while your agent is off.",
   calltpsl: "The take profit and stop loss our algorithm set when it made this call, from the call's price. They never move. Your agent rests its own at the same distances from its own average entry.",
   rev: "Goes up each time one of our calls opens, is made again, or ends. Your agent acts on each new revision.",
   size: "What your agent holds of this coin, in coins and in dollars at the price now. Your agent sized it itself, from your risk per trade, the call's stop distance and confidence, and your caps. The signal carries no size.",
-  margin: "The money this position ties up on Lighter: its value at the entry divided by its market's leverage. Your agent sets each market to the highest leverage Lighter allows there, in cross margin: all positions draw on the one account balance, so a loss on one is paid from the whole balance.",
+  margin: "The money this position ties up on the exchange: its value at the entry divided by its market's leverage. Your agent sets each market to the highest leverage the exchange allows there, in cross margin: all positions draw on the one account balance, so a loss on one is paid from the whole balance.",
   entries: "How many times your agent bought into this call (sold, for a short): its first entry and each add. It adds when our algorithm makes the call again, by your add rule, up to your adds per call, at horizon 1 only.",
   res: "What the position has made or lost so far at the price now: its size times the move from the entry, before fees and funding. It is settled when the position closes.",
   riskstop: "What this position loses if its stop loss fills, in percent of your balance, as your agent worked it out when it last set the take profit and stop loss. On one of our slow calls: what it loses if the call ends its trailing stop's distance from the price.",
@@ -92,7 +92,7 @@ const TIPS = {
   stale: "When no live signal has arrived for this long, your agent closes everything. Off: it holds what it has and opens nothing new until the signal returns.",
   wait: "Your agent opens a call only once the price has moved this far against it from the call's price: a short after a bounce up, a long after a dip. A call that reaches its take profit or stop loss first is not opened. None: it opens at once.",
   held: "Everything your agent holds now, at the price now, and that as a multiple of your balance. Your exposure cap is the most it may reach.",
-  margins: "The margin all positions tie up together: each one's value at its entry divided by its market's leverage on Lighter. Lighter uses cross margin, so the whole balance stands behind them.",
+  margins: "The margin all positions tie up together: each one's value at its entry divided by its market's leverage. It is cross margin, so the whole balance stands behind them.",
   aim: "What your agent wants to hold on each coin at your settings, next to what the account holds. A difference under the smallest change it makes, the larger of $10 and 2% of your balance, is not traded.",
 };
 const help = (k, what) => h("button", {type: "button", className: "hq", popovertarget: `tip-${k}`, popovertargetaction: "show", "aria-label": `What ${what} means`}, "?");
@@ -122,8 +122,8 @@ function hero(d) {
   const a = d.agent, f = d.flags, m = d.mode, [name, words, money_] = MODE[m.trading] || MODE.simulation;
   document.documentElement.dataset.money = money_;
   $("realbar").hidden = money_ !== "real";
-  $("realbar").textContent = a.running ? "Real money: this agent trades a real Lighter account" : "Real money: your settings trade a real Lighter account";
-  $("plate-name").textContent = name; $("plate-words").textContent = words;
+  $("realbar").textContent = a.running ? `Real money: this agent trades a real ${m.exchange} account` : `Real money: your settings trade a real ${m.exchange} account`;
+  $("plate-name").textContent = name; $("plate-words").textContent = money_ === "none" ? `${words}, as on ${m.exchange}` : `${m.exchange} ${words}`;
   const st = {
     running: ["Your FUZE agent is", "Running"], paused: ["Your FUZE agent is", "Paused"], flatten: ["Your FUZE agent has", "Flatten on"],
     daily_stop: ["Your FUZE agent is", "Stopped for today"], stopped: ["Your FUZE agent is", "Not running"], never: ["Your FUZE agent has", "Not started yet"],
@@ -345,7 +345,7 @@ function setup(d) {
   const rows = [];
   for (const net of ["testnet", "mainnet"]) {
     const k = d.keys[net];
-    rows.push([`Lighter ${net}`, `API key ${k.key}`, k.account != null ? `account ${k.account}` : "no account set", k.link]);
+    rows.push([`${d.mode.exchange} ${net}`, `API key ${k.key}`, k.account != null ? `account ${k.account}` : "no account set", k.link]);
   }
   rows.push(["Mainnet unlock", d.rehearsal === "passed" ? "Testnet rehearsal passed on this machine" : "Locked", d.rehearsal === "passed" ? "" : d.rehearsal]);
   rows.push(["Signal server", d.server, ""]);

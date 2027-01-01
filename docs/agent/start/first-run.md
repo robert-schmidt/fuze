@@ -1,23 +1,28 @@
 # First run in simulation
 
-This page sets your sizing, starts the agent on a simulated $1,000 account, and shows you how to read what it does. No
-exchange, no key, no money.
+This page chooses your exchange, sets your sizing, starts the agent on a simulated $1,000 account, and shows you how to
+read what it does. No exchange, no key, no money.
 
-## 1. Choose how big your positions are
+## 1. Choose your exchange and how big your positions are
 
 ```sh
 fuze init
 ```
 
-It asks where to trade (press Enter to keep `simulation`), whether your agent is a scalper or slow (its horizon: 1
+It asks first where you want to trade, `lighter` or `hyperliquid` (press Enter for Lighter; the signal is the same on
+both, and [Hyperliquid](../../hyperliquid-setup.md#before-you-choose-it) takes a trading fee), then with which money
+(press Enter to keep `simulation`), then whether your agent is a scalper or slow (its horizon: 1
 follows our short-term calls, 10 our slow calls; see [Limits](../limits.md#horizon)), your risk per trade (how much of your balance one entry may lose at its stop
 loss; see [Sizing](../sizing.md)), your adds per call, three limits, your coins, and the lowest and highest activity at
 which the agent opens (see [Limits](../limits.md#activity-allowed)), and your lowest confidence (see [Limits](../limits.md#lowest-confidence)); Enter keeps each default (horizon 1,
 the scalper). Or give the answers as flags:
 
 ```sh
-fuze init --yes --horizon 1 --risk-per-trade 0.5 --max-position-usd 300 --max-x 2 --daily-loss 5
+fuze init --yes --exchange lighter --horizon 1 --risk-per-trade 0.5 --max-position-usd 300 --max-x 2 --daily-loss 5
 ```
+
+Without `--exchange` it is Lighter. To change it later, in simulation with the agent stopped: `fuze exchange
+hyperliquid`.
 
 It prints your sizing in words, with a worked example:
 
@@ -54,10 +59,10 @@ In its own terminal window:
 fuze run
 ```
 
-With the settings above, while our algorithm calls a Bitcoin short and a LIT long, its log reads like this:
+With the settings above, on Lighter, while our algorithm calls a Bitcoin short and a LIT long, its log reads like this:
 
 ```text
-FUZE agent (simulated account, no real money). Ctrl+C to stop.
+FUZE agent (simulated account, no real money, as on Lighter). Ctrl+C to stop.
 ... Protected BTC -0.003299 (call 4411): take profit 89577, stop loss 91849.8.
 ... Protected LIT +115.830116 (call 4412): take profit 2.62906, stop loss 2.56436.
 ... Following revision 57: the agent aims for BTC short $300 (call 4411, 0.3% of the balance at its stop loss), ETH none, HYPE none, LIT long $300 (call 4412, 0.3% of the balance at its stop loss), SOL none, ZEC none. Cut to your cap of $300 per position.
@@ -76,6 +81,7 @@ fuze status
 
 ```text
 Mode: simulation (a simulated account, no money)
+Exchange: Lighter
 Agent: running, last step 1 s ago
 Balance: $999.87
 Positions (what the agent aims for at your settings, and what you hold):
@@ -110,4 +116,5 @@ fuze unflatten  # undo, type UNFLATTEN: it follows again
 
 - Connect your AI coding tool: [Using it from an AI coding tool](../ai-tools/README.md).
 - Leave it running for a few days and compare with the public record. When you understand what you see, read
-  [The three modes](../modes/README.md).
+  [The three modes](../modes/README.md) and your exchange's page: [Lighter](../../lighter-setup.md) or
+  [Hyperliquid](../../hyperliquid-setup.md).

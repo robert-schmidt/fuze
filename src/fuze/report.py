@@ -52,7 +52,7 @@ WHY = ("open", "add", "reduce", "close", "tp", "sl", "stop", "flatten")
 SENT = [
     "Every report: the agent's id (from a key it made on this computer), the time, a counter, the kind of report, the "
     "FUZE version, the mode (simulation, testnet or mainnet), and whether you chose public.",
-    "At start and when a setting changes: the risk per trade in percent, the adds per call, the horizon, the exposure "
+    "At start and when a setting changes: the exchange, the risk per trade in percent, the adds per call, the horizon, the exposure "
     "cap as a multiple of the balance, the daily loss stop in percent, the coins followed, the activity allowed (its "
     "lowest and highest), the lowest confidence, and yes or no for a balance ceiling and for a cap per position (never "
     "their amounts).",
@@ -69,10 +69,11 @@ SENT = [
 PUBLIC_ADDS = ("Public adds your handle (an X or GitHub profile link) to the hello report, and to the report every 5 "
                "minutes, for each position, its average entry price, its take profit and stop loss prices and the "
                "exchange's leverage. The site then lists the agent in the FUZE Fellowship: its handle, mode, settings, "
-               "how long it has been running, its result in percent, its positions and its trades. On testnet or mainnet, after `fuze share prove`, also its Lighter account "
+               "how long it has been running, its result in percent, its positions and its trades. On Lighter testnet or mainnet, after `fuze share prove`, also its account "
                "number.")
 NEVER = ("Never sent: a dollar amount, a number of coins, your balance, any key, or anything about this computer. The "
-         "Lighter account number is sent only by `fuze share prove`, and shown only while the agent is public. Like "
+         "Lighter account number is sent only by `fuze share prove`, and shown only while the agent is public; a "
+         "Hyperliquid address is never sent. Like "
          "any web request, a report reaches the server from your internet address: the server keeps it in memory only, "
          "to limit how many new agents one address makes, and never writes it to disk.")
 DISCLOSURE = ("This agent reports its trades and results to the FUZE server. Sizes are sent as multiples of your "
@@ -171,7 +172,7 @@ def settings_of(cfg) -> dict:
     s = {"risk_per_trade": cfg["risk_per_trade"], "max_adds": cfg["max_adds"], "max_x": cfg["max_x"],
          "daily_loss_frac": cfg["daily_loss_frac"],
          "ceiling": cfg.get("max_balance_usd") is not None, "cap": cfg.get("max_position_usd") is not None}
-    for k in ("coins", "activity_min", "activity_max", "confidence_min", "horizon"):  # config.validate adds the defaults
+    for k in ("exchange", "coins", "activity_min", "activity_max", "confidence_min", "horizon"):  # config.validate adds the defaults
         if k in cfg:
             s[k] = list(cfg[k]) if k == "coins" else cfg[k]
     return s

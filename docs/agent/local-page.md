@@ -18,7 +18,7 @@ starts the page first if it is not running.
 
 - Whether the agent is running, paused or stopped, and since when, and its last step in its own words: what it aims
   for on each coin and why.
-- The mode, with real money impossible to miss.
+- The mode and the exchange, with real money impossible to miss.
 - Your balance and today's result; what you hold in all, as a multiple of your balance; the margin all positions tie
   up; and how much of today's loss stop is used.
 - **Each position**, with the call it is held under: its size in coins and dollars, its margin (its value at the entry

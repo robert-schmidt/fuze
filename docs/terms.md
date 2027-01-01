@@ -6,6 +6,7 @@ This page defines the terms used in these docs, in alphabetical order.
 |---|---|
 | Account leverage | Everything the account holds, added up, divided by its balance. $2,030 of positions on $1,000 is 2.0x |
 | Agent | The FUZE program that runs on your computer and follows the signal on your account |
+| API wallet | Hyperliquid's key that may trade for an account and cannot withdraw (also: agent wallet). It lasts at most 180 days |
 | Average entry | The average price of all entries in a position |
 | Balance | The account's value, including open positions |
 | bps (basis points) | Hundredths of a percent. 100 bps = 1% |
@@ -20,18 +21,20 @@ This page defines the terms used in these docs, in alphabetical order.
 | Edge | A rule that makes money after costs, reliably, on data it was not built on |
 | Entry | One order that opens or adds to a position |
 | Envelope | The signed wrapper of a signal message: payload, signature, key name |
+| Exchange (`exchange`) | Your agent's setting: where it trades, `lighter` (standard) or `hyperliquid`. The calls are the same on both; see `fuze exchange` |
 | Exposure cap (`max_x`) | The most the agent may hold across coins, as a multiple of your balance |
 | Fear & Greed index | A daily 0 to 100 reading of crypto market mood |
 | Flatten | Close everything and stay out |
 | Horizon | Your agent's setting, 1 (scalper) or 10 (slow): which of our calls it follows. At 1 our short-term calls, each under its own take profit and stop loss, added to, turned and closed with the call; at 10 our slow calls, one entry each under the emergency stop alone, closed when the call ends. Before 0.16.0 it went from 1 to 10, and above 1 held our short-term calls under wider levels; a saved 2 to 9 now counts as 10 |
-| Funding | A payment between longs and shorts every hour that keeps a perpetual's price near the spot price. On Lighter it is "fully peer-to-peer with no fees taken by the exchange" and capped at 4% per 8 hours (0.5% an hour) (https://docs.lighter.xyz/trading/funding.md) |
+| Funding | A payment between longs and shorts every hour that keeps a perpetual's price near the spot price. On Lighter it is "fully peer-to-peer with no fees taken by the exchange" and capped at 4% per 8 hours (0.5% an hour) (https://docs.lighter.xyz/trading/funding.md). On Hyperliquid it is paid every hour too (https://hyperliquid.gitbook.io/hyperliquid-docs/trading/funding) |
+| Hyperliquid | A layer one blockchain whose exchange part has perpetual futures. It takes a trading fee, 0.045% of an order's value at its base rate for an order that fills at once. The agent trades there in its testnet and mainnet modes when it is your exchange; see [Hyperliquid account and API wallet](hyperliquid-setup.md) |
 | Leverage | How many times bigger a position is than the margin set aside for it |
-| Lighter | A decentralized exchange for perpetual futures, built as a zero-knowledge rollup on Ethereum. A standard account pays no trading fee on regular orders; TWAP, advanced orders and RFQ cost 1 bp, and funding and the spread are paid as anywhere (https://docs.lighter.xyz/trading/trading-fees.md). The calls are priced at its mid price, and the agent trades there in its testnet and mainnet modes |
-| Liquidation | The exchange closing positions by force because the account's margin ran out. Lighter does it in stages on the mark price: below the maintenance margin it cancels the account's open orders and closes its positions at any price, taking up to 1% as a fee for its insurance fund; below the lower close-out margin the fund takes the positions over; when the fund cannot, positions on the other side are cut (auto-deleveraging) (https://docs.lighter.xyz/trading/liquidations-and-llp-insurance-fund.md) |
+| Lighter | A decentralized exchange for perpetual futures, built as a zero-knowledge rollup on Ethereum. A standard account pays no trading fee on regular orders; TWAP, advanced orders and RFQ cost 1 bp, and funding and the spread are paid as anywhere (https://docs.lighter.xyz/trading/trading-fees.md). The calls are priced at its mid price. The agent trades there in its testnet and mainnet modes when it is your exchange (the standard) |
+| Liquidation | The exchange closing positions by force because the account's margin ran out. Lighter does it in stages on the mark price: below the maintenance margin it cancels the account's open orders and closes its positions at any price, taking up to 1% as a fee for its insurance fund; below the lower close-out margin the fund takes the positions over; when the fund cannot, positions on the other side are cut (auto-deleveraging) (https://docs.lighter.xyz/trading/liquidations-and-llp-insurance-fund.md). Hyperliquid's steps differ: see [Risks](risks.md#leverage) |
 | Long / short | A position that gains when the price rises / falls |
 | Lowest confidence (`confidence_min`) | Your agent's setting: it opens a short-term call only at this confidence or more (standard 0.52 for a new agent, about two a day; 0.50: every call, which an agent set up before 0.24.0 keeps) |
 | Mainnet | The real exchange, with real money |
-| Maker / taker | A maker order waits in the book; a taker order trades at once. Many exchanges charge the taker more; on Lighter's standard account neither pays a fee |
+| Maker / taker | A maker order waits in the book; a taker order trades at once. Many exchanges charge the taker more; on Lighter's standard account neither pays a fee, on Hyperliquid both do |
 | Margin | The part of the balance set aside to hold a position |
 | Mark price | The price an exchange uses for margin and stop losses. Lighter calls it "the fair price of a perpetual contract" and builds it from its order book, an index of spot prices and other exchanges' mark prices, so it can differ from the last trade (https://docs.lighter.xyz/trading/fair-price-marking.md) |
 | MCP (Model Context Protocol) | A standard way for AI tools to call local programs. The agent's MCP server is how your AI tool talks to it |

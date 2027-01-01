@@ -9,11 +9,11 @@ profit and stop loss (a slow call: how far its trailing stop follows instead). T
   its trailing stop follows the price),
   times the confidence factor (conf_factor: a quarter at confidence 0.50, 0.6 at 0.51, 1.2 at 0.52, rising to 2 at 0.60
   and above; 1 on a slow call, which is not measured).
-Then the caps (fit): `max_position_usd` on any one coin, the highest leverage Lighter allows on that coin's market ×
-the counted balance, `max_x` × the counted balance across coins, and the margin: Lighter's cross margin holds each
-position's value over its market's leverage, and all of it together must stay within MARGIN_USE of the counted balance.
-On Lighter the agent sets every market it opens on to the highest leverage Lighter allows there (lighter_venue), so a
-position's margin is its value over that leverage.
+Then the caps (fit): `max_position_usd` on any one coin, the highest leverage the exchange allows on that coin's market
+× the counted balance, `max_x` × the counted balance across coins, and the margin: cross margin holds each position's
+value over its market's leverage, and all of it together must stay within MARGIN_USE of the counted balance.
+The agent sets every market it opens on to the highest leverage the exchange allows there (lighter_venue,
+hyperliquid_venue), so a position's margin is its value over that leverage.
 
 Which calls are followed at all is decided before (follow.decide): a coin not in `coins` is wanted at 0, and a call is
 not opened while the activity it opened at is outside `activity_min` to `activity_max` or its confidence is under
@@ -22,7 +22,7 @@ not opened while the activity it opened at is outside `activity_min` to `activit
 
 from __future__ import annotations
 
-from fuze.config import ADD_NEVER
+from fuze.config import ADD_NEVER, title
 
 STOP_FLOOR = 0.005  # ponytail: an entry is sized as if its stop were at least 0.5% away, so a stop moved close to the
 #                     price (our stop ladder) never makes a huge entry; the caps bound the rest
@@ -36,6 +36,13 @@ EXAMPLE_SLOW = 0.15  # ... and at a horizon above 1 a slow call whose trailing s
 # before it opens there (lighter_venue); this table is for the simulation, `fuze limits`, and a market the list gives
 # none for.
 MAX_LEVERAGE = {"BTC": 50.0, "ETH": 50.0, "HYPE": 20.0, "LIT": 5.0, "SOL": 25.0, "ZEC": 20.0}
+# The same on Hyperliquid: `maxLeverage` in its mainnet market list (the info request `meta`), read on 1 January 2027
+LEVERAGE = {"lighter": MAX_LEVERAGE,
+            "hyperliquid": {"BTC": 40.0, "ETH": 25.0, "HYPE": 10.0, "LIT": 5.0, "SOL": 20.0, "ZEC": 10.0}}
+# What the exchange takes of a market order's value, each way, on an account with no discount. Lighter: a standard
+# account pays none. Hyperliquid: its base tier's taker fee (`userFees`, read on 1 January 2027). For the simulation,
+# and for the real-money lock (modes.proven), which counts it against the record.
+TAKER_FEE = {"lighter": 0.0, "hyperliquid": 0.00045}
 # Headroom: the price moves between sizing and the fill, and a small loss must not bring maintenance margin near
 MARGIN_USE = 0.9  # the margin of all positions together stays within 90% of the counted balance
 LABELS = {"risk_per_trade": "risk per trade", "max_adds": "adds per call", "add_at_loss": "add at a loss",
@@ -87,18 +94,19 @@ def fit(usd: dict, cfg, bal: float, taken: dict | None = None, lev: dict | None 
     taken: {coin: dollars} held outside `usd` (what the agent already holds: `usd` is then what a new call or an add
     would put on, follow.decide): counted against every cap first, and never cut here.
     lev: {coin: the highest leverage the exchange allows on its market} as the venue read it (account "leverage");
-    MAX_LEVERAGE for any coin it does not give.
+    LEVERAGE for any coin it does not give.
 
     Returns (factors, notes).
     """
     cap, bal, taken = cfg.get("max_position_usd"), counted(cfg, bal), taken or {}
-    lev = {**MAX_LEVERAGE, **{c: x for c, x in (lev or {}).items() if x and x > 0}}
+    lev = {**LEVERAGE[cfg.get("exchange", "lighter")], **{c: x for c, x in (lev or {}).items() if x and x > 0}}
+    where = title(cfg)
     own = {c: abs(taken.get(c, 0.0)) for c in usd}  # what is held of the same coin counts in that coin's own caps
     f = {c: max(0.0, cap - own[c]) / abs(v) if cap and abs(v) + own[c] > cap else 1.0 for c, v in usd.items()}
     notes = [f"Cut to your cap of ${cap:,.0f} per position."] if any(k < 1 for k in f.values()) else []
     for c in [c for c, v in usd.items() if abs(v) * f[c] + own[c] > lev[c] * bal]:
         f[c] = max(0.0, lev[c] * bal - own[c]) / abs(usd[c])
-        notes.append(f"Cut {c} to {lev[c]:g} times your balance, the highest leverage Lighter allows on it.")
+        notes.append(f"Cut {c} to {lev[c]:g} times your balance, the highest leverage {where} allows on it.")
     held = sum(abs(v) for v in taken.values())
     total = sum(abs(v) * f[c] for c, v in usd.items())
     if total and total > cfg["max_x"] * bal - held:  # only what is new is cut: what is held stays as it is
@@ -110,9 +118,9 @@ def fit(usd: dict, cfg, bal: float, taken: dict | None = None, lev: dict | None 
     if need and need > room:
         k = max(0.0, room) / need
         f = {c: x * k for c, x in f.items()}
-        notes.append(f"Scaled down so the margin Lighter holds for all positions together stays within "
+        notes.append(f"Scaled down so the margin {where} holds for all positions together stays within "
                      f"{MARGIN_USE:.0%} of your balance (a position's margin is its value divided by the highest "
-                     "leverage Lighter allows on its coin).")
+                     f"leverage {where} allows on its coin).")
     return f, notes
 
 

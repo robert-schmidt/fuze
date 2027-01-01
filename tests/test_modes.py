@@ -35,7 +35,7 @@ def exchanges(monkeypatch):
     """A fake Lighter per network, the SDK counted as installed, and keys and account indexes set."""
     fakes = {"testnet": FakeLighter(), "mainnet": FakeLighter(balance=500.0)}
     monkeypatch.setattr(lighter_venue, "connect", lambda cfg, net: fakes[net])
-    monkeypatch.setattr(modes, "sdk_installed", lambda: True)
+    monkeypatch.setattr(modes, "sdk_installed", lambda *a: True)
     monkeypatch.setenv("FUZE_NO_KEYRING", "1")
     config.save({**config.DEFAULTS, "testnet_account": 77, "mainnet_account": 5})
     keys.save("testnet", KEY)
@@ -60,7 +60,7 @@ def test_rehearsal_confirms_every_step_by_reading_the_account(exchanges):
     assert f.sent[0][2] == 40 and f.sent[-1][5] is True  # twice the smallest order, closed reduce-only
     assert f.sent[1] == ("stop", 1, 20, True, 480000, 460800)  # one half: sold at $48,000, 20% under the price
     assert f.sent[2][:3] == ("tp_sl", 1, 20)  # the other half
-    assert f.pos[1] == 0 and f.orders == {} and modes.rehearsal_problem() == ""
+    assert f.pos[1] == 0 and f.orders == {} and modes.rehearsal_problem("lighter") == ""
 
 
 def test_failed_rehearsal_cleans_up_and_keeps_mainnet_locked(exchanges):
@@ -69,7 +69,7 @@ def test_failed_rehearsal_cleans_up_and_keeps_mainnet_locked(exchanges):
     assert not rec["ok"] and rec["steps"][-1] == {"step": "protect", "ok": False, "tx": "cd" * 32,
                                                   "detail": "take profit and stop loss NOT shown on the account"}
     assert exchanges["testnet"].pos[1] == 0  # closed again
-    assert "did not pass" in modes.rehearsal_problem()
+    assert "did not pass" in modes.rehearsal_problem("lighter")
 
 
 @pytest.mark.parametrize("trouble,why", [("hidden", "NOT shown on the account"), ("refused", "refused by Lighter")])
@@ -77,7 +77,7 @@ def test_rehearsal_fails_when_the_emergency_stop_does_not_rest(exchanges, troubl
     exchanges["testnet"].stop = trouble
     rec = rehearsed(exchanges)
     assert not rec["ok"] and rec["steps"][-1]["step"] == "guard" and why in rec["steps"][-1]["detail"]
-    assert exchanges["testnet"].pos[1] == 0 and "did not pass" in modes.rehearsal_problem()
+    assert exchanges["testnet"].pos[1] == 0 and "did not pass" in modes.rehearsal_problem("lighter")
 
 
 def test_rehearsal_fails_when_the_emergency_stop_is_taken_for_a_pair(exchanges, monkeypatch):
@@ -114,7 +114,7 @@ def test_rehearsal_needs_a_flat_account(exchanges):
 def test_rehearsal_is_for_this_machine_and_version(exchanges, field, value, why):
     rec = rehearsed(exchanges)
     config.write_json(config.home() / "rehearsal.json", {**rec, field: value})
-    assert why in modes.rehearsal_problem()
+    assert why in modes.rehearsal_problem("lighter")
 
 
 def test_cli_rehearse(exchanges, monkeypatch, capsys):
@@ -181,7 +181,7 @@ FORGED = {"ok": True, "net": "testnet", "account": 77, "key_index": 4, "steps": 
 def test_a_forged_rehearsal_record_does_not_unlock_mainnet(exchanges, monkeypatch, capsys, forge, why):
     """Every local field can be written by hand; Lighter testnet's own record of the orders cannot."""
     rec = rehearsed(exchanges)
-    assert modes.rehearsal_problem() == ""  # the old, local-only check
+    assert modes.rehearsal_problem("lighter") == ""  # the old, local-only check
     config.write_json(config.home() / "rehearsal.json", forge(rec))
     answers(monkeypatch, "RAISE", "REAL MONEY")
     assert cli.main(["mode", "mainnet"]) == 2 and config.load()["mode"] == "simulation"
@@ -212,7 +212,7 @@ def test_mainnet_stays_locked_when_testnet_cannot_be_reached(exchanges, monkeypa
 def test_a_new_version_needs_a_new_rehearsal_and_says_why(exchanges):
     rec = rehearsed(exchanges)
     config.write_json(config.home() / "rehearsal.json", {**rec, "version": "0.2.0"})
-    why = modes.rehearsal_problem()
+    why = modes.rehearsal_problem("lighter")
     assert "0.2.0" in why and "changes code that sends orders" in why
 
 
@@ -308,7 +308,7 @@ def test_the_record_is_read_from_the_signal_server_and_fails_closed(monkeypatch,
     monkeypatch.setattr(modes, "fetch_record", fuze_record["real"])  # the real one, with a fake opener: no network
     fake = FakeOpener(json.dumps(OPEN_RECORD).encode())
     monkeypatch.setattr("fuze.agent.opener", lambda: fake)
-    assert modes.real_money("https://fuze.trade") == (True, "Real money is open: FUZE's 600 proven calls averaged "
+    assert modes.real_money("https://fuze.trade", "lighter") == (True, "Real money is open: FUZE's 600 proven calls averaged "
                                                             "+4.2 bps a call after costs, more than luck explains.")
     url, agent, timeout = fake.seen[0]
     assert url == "https://fuze.trade/v1/record" and agent == f"fuze-agent/{cli.__version__}" and timeout <= 5
@@ -317,14 +317,14 @@ def test_the_record_is_read_from_the_signal_server_and_fails_closed(monkeypatch,
                      (FakeOpener(json.dumps(OPEN_RECORD).encode(), status=203), "answer 203"),
                      (FakeOpener(b"<html>maintenance</html>"), "not JSON")]:
         monkeypatch.setattr("fuze.agent.opener", lambda: bad)
-        ok, said = modes.real_money("https://fuze.trade")
+        ok, said = modes.real_money("https://fuze.trade", "lighter")
         assert not ok and "could not be read" in said and why in said and "https://fuze.trade/v1/record" in said
         assert said.endswith("it opens when FUZE's proven calls have made money after costs by more than luck "
                              "explains, over at least 500 calls.")
     for body in (b'{"proven": {"won": 260, "n": 600, "avg": NaN, "t": Infinity, "open": true}}',  # JSON as Python reads it
                  b'{"proven": {"won": 400, "n": 600, "open": true}}'):  # an older record: no average, locked
         monkeypatch.setattr("fuze.agent.opener", lambda: FakeOpener(body))
-        ok, said = modes.real_money("https://fuze.trade")
+        ok, said = modes.real_money("https://fuze.trade", "lighter")
         assert not ok and "gives no average result of its 600 proven calls" in said
 
 
@@ -391,7 +391,7 @@ def test_init_with_mainnet_refuses_while_the_record_is_locked(exchanges, monkeyp
     (config.home() / "config.json").unlink()
     fuze_record["doc"] = LOCKED
     never_asked(monkeypatch)
-    assert cli.main(["init", "--mode", "mainnet"]) == 2 and not (config.home() / "config.json").exists()
+    assert cli.main(["init", "--exchange", "lighter", "--mode", "mainnet"]) == 2 and not (config.home() / "config.json").exists()
     assert "Real money is locked" in capsys.readouterr().out
 
 
@@ -433,16 +433,16 @@ def test_go_live_walks_from_nothing_to_real_money_and_remembers_it(monkeypatch, 
     config.save(config.DEFAULTS)
     monkeypatch.setattr("sys.stdin", io.StringIO("77\n"))
     assert cli.main(["go-live"]) == 2 and keys.state("testnet") != "set"  # not a terminal: nothing asked, nothing set
-    monkeypatch.setattr(modes, "sdk_installed", lambda: False)
+    monkeypatch.setattr(modes, "sdk_installed", lambda *a: False)
     answers(monkeypatch)
     assert cli.main(["go-live"]) == 2 and "signing library" in capsys.readouterr().out
-    monkeypatch.setattr(modes, "sdk_installed", lambda: True)
+    monkeypatch.setattr(modes, "sdk_installed", lambda *a: True)
     # testnet account 77 + key, the rehearsal (yes), then "testnet": follow with test money first
     answers(monkeypatch, "77", "", "yes", "testnet", "RAISE")
     assert cli.main(["go-live"]) == 0 and config.load()["mode"] == "testnet" and keys.state("testnet") == "set"
     out = capsys.readouterr().out
     assert "Step 1 of 4" in out and "PASSED" in out and "carries on with real money" in out and KEY not in out
-    assert not modes.rehearsal_problem()
+    assert not modes.rehearsal_problem("lighter")
     # again: steps 1 and 2 are skipped; mainnet account 5 + key, then RAISE and the phrase
     # ... and how much of that account the agent may count: it holds $500, $300 is said
     answers(monkeypatch, "5", "", "300", "RAISE", "REAL MONEY")
@@ -455,7 +455,7 @@ def test_go_live_walks_from_nothing_to_real_money_and_remembers_it(monkeypatch, 
     # back to practice and to real money again: nothing is typed but the confirmations
     answers(monkeypatch)
     assert cli.main(["mode", "simulation"]) == 0 and config.load()["mode"] == "simulation"
-    assert keys.state("mainnet") == "set" and config.load()["mainnet_account"] == 5 and not modes.rehearsal_problem()
+    assert keys.state("mainnet") == "set" and config.load()["mainnet_account"] == 5 and not modes.rehearsal_problem("lighter")
     answers(monkeypatch, "RAISE", "REAL MONEY")  # the ceiling is remembered too, and said again
     assert cli.main(["mode", "mainnet"]) == 0 and config.load()["mode"] == "mainnet"
     assert "Your balance ceiling is $300: the agent counts that much" in capsys.readouterr().out
@@ -468,7 +468,7 @@ def test_go_live_stops_when_lighter_refuses_the_key(monkeypatch, capsys):
     def refuse(cfg, net):
         raise RuntimeError("invalid key for /home/me/.fuze/lighter-testnet.key")
     monkeypatch.setattr(lighter_venue, "connect", refuse)
-    monkeypatch.setattr(modes, "sdk_installed", lambda: True)
+    monkeypatch.setattr(modes, "sdk_installed", lambda *a: True)
     monkeypatch.setenv("FUZE_NO_KEYRING", "1")
     config.save(config.DEFAULTS)
     answers(monkeypatch, "77", "")
@@ -480,7 +480,7 @@ def test_go_live_stops_when_lighter_refuses_the_key(monkeypatch, capsys):
 def test_mode_change_refused_when_the_new_account_is_not_empty(exchanges, monkeypatch, capsys):
     exchanges["testnet"].pos[0] = 0.5
     answers(monkeypatch, "RAISE")
-    assert cli.main(["mode", "testnet"]) == 2 and "sub-account of its own" in capsys.readouterr().out
+    assert cli.main(["mode", "testnet"]) == 2 and "an account of its own" in capsys.readouterr().out
 
 
 def test_mode_change_refused_while_the_agent_runs(exchanges, monkeypatch, capsys):
@@ -491,7 +491,8 @@ def test_mode_change_refused_while_the_agent_runs(exchanges, monkeypatch, capsys
 
 
 def test_missing_keys_block_the_mode(monkeypatch, capsys):
-    monkeypatch.setattr(modes, "sdk_installed", lambda: False)
+    monkeypatch.setattr(config, "EXTRAS", ("mcp", "lighter"))  # whatever else this computer has installed
+    monkeypatch.setattr(modes, "sdk_installed", lambda *a: False)
     config.save(dict(config.DEFAULTS))
     answers(monkeypatch, "RAISE")
     assert cli.main(["mode", "testnet"]) == 2
@@ -502,6 +503,7 @@ def test_missing_keys_block_the_mode(monkeypatch, capsys):
 
 @pytest.mark.parametrize("route,marker", [("uv", "uv-receipt.toml"), ("pipx", "pipx_metadata.json")])
 def test_install_hint_for_tool_installs(route, marker, tmp_path, monkeypatch):
+    monkeypatch.setattr(config, "EXTRAS", ("mcp", "lighter"))  # whatever else this computer has installed
     (tmp_path / marker).write_text("")
     monkeypatch.setattr(sys, "prefix", str(tmp_path))
     hint = config.pip_hint("mcp,lighter")
@@ -510,6 +512,7 @@ def test_install_hint_for_tool_installs(route, marker, tmp_path, monkeypatch):
 
 
 def test_install_hint_for_a_checkout_and_for_pip(tmp_path, monkeypatch):
+    monkeypatch.setattr(config, "EXTRAS", ("mcp", "lighter"))  # whatever else this computer has installed
     monkeypatch.setattr(sys, "prefix", str(tmp_path))
     monkeypatch.setattr(config, "install_route", lambda: ("checkout", "/src/my fuze", False))
     assert config.pip_hint("mcp,lighter").endswith("cd '/src/my fuze' && " + sys.executable +
@@ -521,7 +524,7 @@ def test_install_hint_for_a_checkout_and_for_pip(tmp_path, monkeypatch):
 
 def test_init_asks_the_mode(exchanges, monkeypatch, capsys):
     (config.home() / "config.json").unlink()
-    answers(monkeypatch, "testnet", "", "", "", "", "", "", "", "", "", "", "", "", "77", "", "RAISE")  # mode, horizon,
+    answers(monkeypatch, "", "testnet", "", "", "", "", "", "", "", "", "", "", "", "", "77", "", "RAISE")  # exchange, mode, horizon,
     #          risk per trade, adds, caps x3, coins, activity x2, confidence, private, save, account, index
     assert cli.main(["init"]) == 0 and config.load()["mode"] == "testnet"
 

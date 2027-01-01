@@ -28,12 +28,13 @@ own terminal, or asked of your AI tool.
 |---|---|---|
 | The signal | Our calls (side, confidence, the price it opened at, take profit, stop loss, how many times it was made; never a size), published every few seconds with a digital signature, free and public | [The signal](signal/README.md) |
 | The track record | Where the calls come from and how their results are kept: our algorithm makes them on Bitcoin, Ether, HYPE, LIT, Solana (SOL) and Zcash (ZEC) perpetual futures, each with a take profit and stop loss fixed when it opens, and each call's opening and end are time-stamped. Our own agents run in public on practice money, one of them with the standard settings | [The calls and our own agents](account/README.md), [The public record](record/README.md) |
-| The agent | A small program on your computer that checks the signature and decides on each call on your own account: it opens, adds, turns and closes, sizing each entry from your own risk per trade, inside the limits you set, as a scalper on our short-term calls or slow on our slow calls (its horizon). An MCP server lets your AI coding tool watch it and make it safer; raising risk is your call, typed yourself or asked of your AI tool | [Part 2](agent/README.md) |
+| The agent | A small program on your computer that checks the signature and decides on each call on your own account: it opens, adds, turns and closes, sizing each entry from your own risk per trade, inside the limits you set, on Lighter or Hyperliquid, as a scalper on our short-term calls or slow on our slow calls (its horizon). An MCP server lets your AI coding tool watch it and make it safer; raising risk is your call, typed yourself or asked of your AI tool | [Part 2](agent/README.md) |
 
 ## What it costs
 
 Nothing. The signal is free and public, the agent is open source (MIT licence), and FUZE takes no fee and no share of
-anything. Exchange fees and funding on your own trades are your own.
+anything. Exchange fees and funding on your own trades are your own: Hyperliquid takes a trading fee on every order,
+Lighter takes none from a standard account.
 
 ## Who it is for
 
@@ -54,8 +55,8 @@ situation.
   standard settings, does not follow them. Past
   results promise nothing.
 - **Futures use leverage.** You can lose everything you put in, and faster than you expect.
-- **Start small, in order.** Simulation first, then Lighter testnet with small sizes; mainnet stays locked on each
-  machine until that machine has passed the testnet rehearsal, and until FUZE's proven calls have made money after
+- **Start small, in order.** Simulation first, then your exchange's testnet with small sizes; mainnet stays locked on
+  each machine until that machine has passed the testnet rehearsal, and until FUZE's proven calls have made money after
   costs by more than luck explains.
 
 The full list is on [Risks, plainly](risks.md). Read it before anything else.
@@ -67,6 +68,7 @@ The full list is on [Risks, plainly](risks.md). Read it before anything else.
 - To check the signal yourself: [Verifying a message yourself](signal/verify.md).
 - To try the agent with no money: [Install](agent/start/install.md), then
   [First run in simulation](agent/start/first-run.md).
+- To set up an exchange: [Lighter](lighter-setup.md) or [Hyperliquid](hyperliquid-setup.md).
 - For the words used here: [Glossary](terms.md).
 
 FUZE is not affiliated with Lighter, Hyperliquid, Anthropic or any exchange or AI tool named in these docs.

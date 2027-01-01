@@ -35,7 +35,7 @@ from fuze import __version__, config, keys, modes, sizing
 from fuze.checks import setup_report
 from fuze.protocol import COINS, NAMES, PATHS, PINNED, VERSION, clean, verify
 from fuze.sizing import LABELS, counted, example, fmt
-from fuze.venue import EXPLORER, account_link
+from fuze.venue import EXPLORER, HYPERLIQUID_EXPLORER, account_link
 
 HOST = "127.0.0.1"  # never anything else: this page is for the person at this computer
 PORT = 3893  # F-U-Z-E on a phone keypad
@@ -91,8 +91,8 @@ def _since(path):
 
 
 def _link(url):
-    """Only an https link to Lighter's own explorer pages is passed to the page."""
-    ok = isinstance(url, str) and any(url.startswith(e + "/") for e in EXPLORER.values())
+    """Only an https link to an exchange's own explorer pages is passed to the page."""
+    ok = isinstance(url, str) and any(url.startswith(e + "/") for e in (*EXPLORER.values(), *HYPERLIQUID_EXPLORER.values()))
     return url if ok and len(url) < 400 and url.isprintable() and " " not in url else None
 
 
@@ -163,11 +163,11 @@ def _int(v, lo: int = 0, hi: int = 2 ** 53):  # a call's id as the protocol allo
     return v if isinstance(v, int) and not isinstance(v, bool) and lo <= v <= hi else None
 
 
-def leverage(coin: str, read: dict | None = None) -> float | None:
-    """The leverage a coin's market runs at: the highest Lighter allows there, which the agent sets on Lighter before it
-    opens (lighter_venue), as the agent's last account read gives it (`read`), else sizing.MAX_LEVERAGE."""
+def leverage(coin: str, read: dict | None = None, exchange: str = "lighter") -> float | None:
+    """The leverage a coin's market runs at: the highest the exchange allows there, which the agent sets before it opens
+    (lighter_venue, hyperliquid_venue), as the agent's last account read gives it (`read`), else sizing.LEVERAGE."""
     v = _num((read or {}).get(coin))
-    return v if v and v >= 1 else sizing.MAX_LEVERAGE.get(coin)
+    return v if v and v >= 1 else sizing.LEVERAGE[exchange].get(coin)
 
 
 def _verdict(k: dict, cfg: dict, state: str, fresh: bool, held: dict, mine: dict, done: dict, waiting: dict,
@@ -309,7 +309,7 @@ def snapshot(now: float | None = None, peeker: Peeker | None = None) -> dict:
     book = s.get("book") if isinstance(s.get("book"), dict) else {}
     guards = a.get("guards") if isinstance(a.get("guards"), dict) else {}
     absent = [c for c in a.get("absent") or [] if c in COINS] if isinstance(a.get("absent"), list) else []
-    levs = a.get("leverage") if isinstance(a.get("leverage"), dict) else {}  # Lighter's highest, per market
+    levs = a.get("leverage") if isinstance(a.get("leverage"), dict) else {}  # the exchange's highest, per market
     prots = s.get("protected") if isinstance(s.get("protected"), dict) else {}
     if "coin" in prots:  # a status.json written by agent 0.5.0: one pair, and the ids the exchange showed as a list
         prots = {prots["coin"]: prots} if prots.get("coin") in COINS else {}
@@ -356,7 +356,7 @@ def snapshot(now: float | None = None, peeker: Peeker | None = None) -> dict:
         h_ = cur.get("h") or _int(prot.get("h"), 1, 10) or 1
         risk = cur.get("risk") if cur.get("risk") is not None else _num(prot.get("risk"))
         k = sig_calls.get(c)
-        lev, at = leverage(c, levs), entry or mark
+        lev, at = leverage(c, levs, cfg["exchange"]), entry or mark
         positions.append({"coin": c, "name": NAMES[c], "side": "short" if units < 0 else "long", "units": units,
                           "stop": _num(g.get("stop")) or None, "stop_units": _num(g.get("units")) or None,
                           "usd": abs(units) * mark if mark else None, "entry": entry, "mark": mark,
@@ -400,29 +400,29 @@ def snapshot(now: float | None = None, peeker: Peeker | None = None) -> dict:
         sig.update(origin=origin, received_at=received, age=now - sig["ts"] if sig["ts"] else None,
                    fresh=bool(sig["expires"] and now < sig["expires"] and received and now - received <= 60),
                    source_words=modes.SOURCE_NAMES.get(sig["source"], ""),
-                   note=modes.realer_note(trading, sig["source"]) if sig["source"] else "")
+                   note=modes.realer_note(trading, sig["source"], config.title(cfg)) if sig["source"] else "")
         px = {x["coin"]: x["px"] for x in sig["prices"] if x["px"]}
         for k in sig["calls"]:  # what the agent does with each of our calls, and why
             k["px"] = px.get(k["coin"])
             k["agent"] = _verdict(k, cfg, state, sig["fresh"] or origin == "page", held, mine, done, waiting, rows,
                                   tol, absent, px, passed)
 
-    nets = {net: {"key": keys.state(net), "account": cfg[f"{net}_account"],
-                  "link": _link(account_link(net, cfg[f"{net}_account"]))} for net in config.NETS}
+    nets = {net: {"key": keys.state(net, cfg["exchange"]), "account": config.account(cfg, net),
+                  "link": _link(account_link(net, config.account(cfg, net)))} for net in config.NETS}
     sizing_bal = bal if bal and bal > 0 else cfg["dry_balance"]
     try:
         checks = [{"ok": bool(r["ok"]), "check": _text(r["check"], 120), "detail": _text(r["detail"], 300)}
                   for r in setup_report()]
     except Exception as e:  # a check that breaks must not take the page down
         checks = [{"ok": False, "check": "Setup check", "detail": _text(f"could not run: {type(e).__name__}")}]
-    rehearsal = modes.rehearsal_problem()
+    rehearsal = modes.rehearsal_problem(cfg["exchange"])
     return {
         "now": now, "version": __version__, "links": {"site": SITE, "docs": DOCS}, "server": cfg["server"],
         "agent": {"state": state, "running": running, "since": since, "last_step": t, "age": age,
                   "reason": _text(s.get("reason"), 1500), "mode": agent_mode,
                   "version": _text(s.get("version"), 20), "last_drop": _text(s.get("last_drop"), 200)},
         "flags": {**flags, "pause_since": _since(pause), "flatten_since": _since(flatten)},
-        "mode": {"name": mode, "trading": trading, "real_money": "mainnet" in (mode, trading),
+        "mode": {"name": mode, "exchange": config.title(cfg), "trading": trading, "real_money": "mainnet" in (mode, trading),
                  "mismatch": bool(running and agent_mode and agent_mode != mode),
                  "explorer": _link(s.get("account_link")) if running else nets.get(mode, {}).get("link")},
         "account": {"balance": bal, "simulated_start": cfg["dry_balance"] if mode == "simulation" else None,

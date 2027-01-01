@@ -5,11 +5,12 @@ the second lock that waits for FUZE's own record, and what the locks do and do n
 
 ## What the rehearsal does
 
-On your Lighter testnet account, with test money, each step confirmed by reading the account back:
+On your testnet account on the chosen exchange (Lighter or Hyperliquid), with test money, each step confirmed by
+reading the account back:
 
 | Step | Order | Passes when |
 |---|---|---|
-| open | Set the Bitcoin market to the highest leverage Lighter allows, cross margin (once; the agent does the same before its first order on each market), then buy twice the smallest Bitcoin position Lighter accepts | The account shows the position |
+| open | Set the Bitcoin market to the highest leverage the exchange allows, cross margin (the agent does the same before its first order on each market), then buy twice the smallest Bitcoin position it opens there | The account shows the position |
 | guard | Place the emergency stop for one half, 20% under the price | The account shows it, and not as a take profit / stop loss |
 | protect | Place a reduce-only take profit (+3%) and stop loss (-3%) for the other half | The account shows them beside the emergency stop |
 | cancel | Cancel the take profit and stop loss | The account shows none, and the emergency stop still rests |
@@ -19,9 +20,11 @@ On your Lighter testnet account, with test money, each step confirmed by reading
 If a step fails, it cancels and closes what it opened and tells you to check the account on the explorer. It refuses to
 start if the testnet account already holds a position or protective orders.
 
-It writes `rehearsal.json` in your FUZE folder: the testnet account index and API key index, the time, the FUZE
-version, the machine, each step's result and the transaction hash of each order it sent (open, emergency stop, take profit /
-stop loss, close).
+It writes `rehearsal.json` in your FUZE folder: the exchange, the testnet account index and API key index (on
+Hyperliquid the account's address and the API wallet's address), the time, the FUZE version, the machine, each step's
+result and the transaction hash of each order it sent (open, emergency stop, take profit / stop loss, close; on
+Hyperliquid the agent's own client order id). Each exchange has its own record: Hyperliquid's file is
+`hyperliquid-rehearsal.json`.
 
 ```sh
 fuze rehearse          # agent stopped; asks you to type yes before sending the test orders
@@ -33,15 +36,18 @@ Mainnet can be chosen only when the last rehearsal:
 
 - passed every step,
 - ran on testnet,
+- ran on **the exchange you trade on** (a record from before 0.27.0 is Lighter's),
 - ran on **this machine**,
 - ran with **this version** of FUZE. The rehearsal is recorded for the version that passed it, so an update asks for a new
   rehearsal: the version that will trade real money must have worked on testnet first.
 
-`fuze mode mainnet` does not trust the file alone. It asks Lighter testnet (reads only, no order):
+`fuze mode mainnet` does not trust the file alone. It asks that exchange's testnet (reads only, no order):
 
-- that Lighter accepts your stored testnet API key for the recorded account and key index;
-- that each recorded transaction exists on testnet, belongs to that account, was signed with that key index, and is
-  from the time the record gives (within an hour).
+- that the exchange accepts your stored testnet key for the recorded account (on Lighter at the recorded key index; on
+  Hyperliquid as an API wallet that account approved);
+- that each recorded order exists on testnet, belongs to that account and is from the time the record gives (within an
+  hour). On Lighter it must also be signed with that key index; Hyperliquid does not show which API wallet signed, so
+  there the record must name the one stored now.
 
 If testnet does not confirm all of it, or cannot be reached, mainnet stays locked and the message says why; try again
 later or run `fuze rehearse` again. `fuze mode` shows whether a passed rehearsal is recorded. `fuze run` checks the
@@ -56,10 +62,16 @@ price to its end, in the call's direction, in bps (hundredths of a percent). Unt
 our previous account's trades. This lock comes on top of the rehearsal; passing one does not replace the other.
 
 The rule: over at least 500 proven calls, their average result, after 2 bps a call for costs, is above zero by more
-than two standard errors. Every proven call counts, whatever its confidence, old and new. 2 bps a call is the simulated account's cost: 1 bp on each of two fills. The standard error
+than two standard errors. Every proven call counts, whatever its confidence, old and new. 2 bps a call is the simulated account's slippage: 1 bp on each of two fills. The standard error
 is the spread of the results (their sample standard deviation) divided by the square root of how many there are: it
 says how far from zero the average of that many calls lands by luck alone. If the calls had no real edge, a rule like
 this would open by luck about 1 time in 40.
+
+**Hyperliquid's fee.** The public record counts no trading fee. On Hyperliquid, which takes 0.045% of each order's
+value at its base rate, the agent takes 9 bps a call (both orders) off the record's average, which already has the 2 bps
+off, before asking for more than two standard errors above zero: `t` falls in the same proportion as the average, since
+the standard error stays. The 500 calls are the same. On Lighter, where a standard account pays no fee, nothing more
+comes off. So the lock opens on Hyperliquid later than on Lighter, or never.
 
 Why this rule: until 18 December 2026 (agent 0.16.1) the lock opened when more than half of the proven calls had won.
 Our calls then set a take profit 1.5 times as far as the stop loss (150 against 100 bps), so they broke even at 40% won;
@@ -82,13 +94,20 @@ record on the server the signal comes from (`https://fuze.trade/v1/record`) befo
 | `open` | The server's own verdict by the same rule |
 
 Real money opens only when the agent's own check passes: `n` is a whole number of at least 500, `avg` and `t` are
-numbers, `avg` is above 0, `t` is more than 2 (exactly 2 stays locked), and the record says `open` is true. The 500 and
+numbers, `avg` is above 0, `t` is more than 2 (exactly 2 stays locked), both after the exchange's fee, and the record
+says `open` is true. The 500 and
 the 2 are written in the agent, so a record cannot loosen them. Anything else, an unreachable server, a slow answer, an
 error, a record without `avg` and `t` (as before 18 December 2026) or a field that is missing or malformed, keeps it
 locked, and the message says why with the figures when they are known:
 
 ```text
 Real money is locked: FUZE's 520 proven calls averaged -3.5 bps a call after costs; it opens when that is above zero by more than luck explains (more than 2 standard errors).
+```
+
+On Hyperliquid the same figures read:
+
+```text
+Real money is locked: FUZE's 520 proven calls averaged -12.5 bps a call after costs, Hyperliquid's trading fee of 9 bps a call among them; it opens when that is above zero by more than luck explains (more than 2 standard errors).
 ```
 
 The numbers above show the format only; `fuze mode` and [fuze.trade/run](https://fuze.trade/run) show the live figures. Agents before 0.16.1 keep

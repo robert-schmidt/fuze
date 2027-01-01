@@ -1,7 +1,7 @@
 """The simulated account (mode "simulation"). No money, no keys, no network. The interface is in venue.py.
 
-Fills market orders at the signal's price plus SLIPPAGE, and checks its take profit / stop loss pairs and its emergency
-stops on every price it is shown (mark).
+Fills market orders at the signal's price plus SLIPPAGE, takes the trading fee of the exchange the user chose on every
+fill, and checks its take profit / stop loss pairs and its emergency stops on every price it is shown (mark).
 """
 
 from __future__ import annotations
@@ -11,14 +11,15 @@ import time
 from pathlib import Path
 
 from fuze.config import read_json, write_json
+from fuze.sizing import TAKER_FEE
 from fuze.venue import Venue
 
 SLIPPAGE = 0.0001  # 0.01% worse than the reference price on every market fill
-FEE = 0.0
 
 
 class DryExchange(Venue):
-    def __init__(self, home: Path, start_balance: float, clock=time.time):
+    def __init__(self, home: Path, start_balance: float, clock=time.time, exchange: str = "lighter"):
+        self.exchange, self.fee = exchange, TAKER_FEE[exchange]  # the fee: of each fill's value
         self.path, self.log, self.clock = Path(home) / "dry.json", Path(home) / "trades.jsonl", clock
         self.s = read_json(self.path) or {"cash": start_balance, "pos": {}, "marks": {}, "brackets": {}}
         self.fills = {}  # (coin, kind) -> the price of its last fill, for the trade report (agent: fill)
@@ -32,9 +33,10 @@ class DryExchange(Venue):
         if u and u * units < 0:  # reducing (or flipping): realise profit or loss on the closed part
             closed = min(abs(units), abs(u)) * (1 if u > 0 else -1)
             pnl = closed * (px - entry)
-            self.s["cash"] += pnl - FEE * abs(closed) * px
+            self.s["cash"] += pnl
             u -= closed
             units += closed
+        self.s["cash"] -= self.fee * abs(orig) * px
         if units:  # adding to (or opening) a position: new average entry
             entry = (entry * u + px * units) / (u + units) if u else px
             u += units
@@ -47,7 +49,7 @@ class DryExchange(Venue):
         self.s["marks"].setdefault(coin, px)
         with open(self.log, "a", encoding="utf-8") as f:
             f.write(json.dumps({"t": self.clock(), "coin": coin, "units": orig,
-                                "px": px, "kind": kind, "pnl": round(pnl, 6)}) + "\n")
+                                "px": px, "kind": kind, "pnl": round(pnl - self.fee * abs(orig) * px, 6)}) + "\n")
 
     def account(self, fresh: bool = False) -> dict:
         upnl = sum(p["units"] * (self.s["marks"].get(c, p["entry"]) - p["entry"]) for c, p in self.s["pos"].items())
