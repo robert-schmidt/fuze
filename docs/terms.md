@@ -32,7 +32,7 @@ This page defines the terms used in these docs, in alphabetical order.
 | Lighter | A decentralized exchange for perpetual futures, built as a zero-knowledge rollup on Ethereum. A standard account pays no trading fee on regular orders; TWAP, advanced orders and RFQ cost 1 bp, and funding and the spread are paid as anywhere (https://docs.lighter.xyz/trading/trading-fees.md). The calls are priced at its mid price. The agent trades there in its testnet and mainnet modes when it is your exchange (the standard) |
 | Liquidation | The exchange closing positions by force because the account's margin ran out. Lighter does it in stages on the mark price: below the maintenance margin it cancels the account's open orders and closes its positions at any price, taking up to 1% as a fee for its insurance fund; below the lower close-out margin the fund takes the positions over; when the fund cannot, positions on the other side are cut (auto-deleveraging) (https://docs.lighter.xyz/trading/liquidations-and-llp-insurance-fund.md). Hyperliquid's steps differ: see [Risks](risks.md#leverage) |
 | Long / short | A position that gains when the price rises / falls |
-| Lowest confidence (`confidence_min`) | Your agent's setting: it opens a short-term call only at this confidence or more (standard 0.52 for a new agent, about two a day; 0.50: every call, which an agent set up before 0.24.0 keeps) |
+| Lowest confidence (`confidence_min`) | Your agent's setting: it opens a short-term call only at this confidence or more (standard 0.51 for a new agent, about five a day; 0.50: every call, which an agent set up before 0.24.0 keeps) |
 | Mainnet | The real exchange, with real money |
 | Maker / taker | A maker order waits in the book; a taker order trades at once. Many exchanges charge the taker more; on Lighter's standard account neither pays a fee, on Hyperliquid both do |
 | Margin | The part of the balance set aside to hold a position |
@@ -64,4 +64,4 @@ This page defines the terms used in these docs, in alphabetical order.
 | Trigger | A 5-minute candle that closes on unusually high volume, which makes our algorithm take a look |
 | VWAP | The day's average price weighted by volume |
 | x | A position's value divided by the balance. Negative is short. The agents' reports use it; the signal carries no size |
-| Win rate (public) | The share of calls won among those whose chance of winning our model measured at 0.52 or more when they opened (measured since 31 December 2026). The other calls stay listed and are counted apart. The real-money lock judges every proven call |
+| Win rate (public) | The share of calls won among those whose chance of winning our model measured at 0.51 or more when they opened (measured since 31 December 2026; the limit was 0.52 until 1 January 2027, and the calls since 31 December were counted again). The other calls stay listed and are counted apart. The real-money lock judges every proven call |

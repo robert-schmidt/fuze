@@ -54,10 +54,10 @@ DEFAULTS = {
     "activity_max": 100,
     # The lowest confidence at which the agent opens a short-term call: since 31 December 2026 a call carries the chance
     # that it wins, as our model measured it when it opened. Our algorithm makes every call its rules find (0.50 to 1)
-    # and the agent takes those at this or more: 0.52 is about two a day, 0.50 every call. For a new setup: a saved
+    # and the agent takes those at this or more: 0.51 is about five a day, 0.50 every call. For a new setup (0.52 before 0.28.0): a saved
     # config that names none keeps opening every call (EVERY_CALL, in load). What is held is kept and added to whatever
     # it carries; our slow calls are not measured and always pass.
-    "confidence_min": 0.52,
+    "confidence_min": 0.51,
     # A short-term trade is opened only once the price has moved this many percent against it from the signal's entry
     # (a short waits for a bounce up, a long for a dip): a better price, fewer trades (follow.wait_check). 0: at once.
     "scalp_wait": 0.0,

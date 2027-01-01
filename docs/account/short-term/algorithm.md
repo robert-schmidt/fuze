@@ -20,7 +20,7 @@ answer to the same snapshot every time, which makes it testable on years of hist
 | Burst | A busy candle **against** the trend that kept its move is traded its own way when the last 24 hours, the last hour and the last 15 minutes all moved that way too. Its take profit, stop loss and end are those of any other call (until 27 December 2026: a nearer stop loss, and out after an hour at a loss) | Since 11 December 2026 the last 24 hours must agree: on 8 coins from 2023 to 2026, the bursts against the day's move lost in every period and on every coin |
 | When to wait | A spike against the trend that held without the day, the hour and the 15 minutes behind it, a with-trend candle pushed back from its own new extreme, or a with-trend candle that gave most of its move back | |
 | Halt | An economic release within 10 minutes, stale data, or $1 million or more of liquidations against the trade in the last minute | The AI's danger list, where it can be stated as a number |
-| Open call | The same side again: the call's `repeats` rises by one, its levels and end stay (each agent decides from its own add rule whether to add). The other side: ignored. A call at 0.52 or more takes the place of an open call under 0.52 | Reversing measured about 13 bps worse than holding |
+| Open call | The same side again: the call's `repeats` rises by one, its levels and end stay (each agent decides from its own add rule whether to add). The other side: ignored. A call at 0.51 or more takes the place of an open call under 0.51 | Reversing measured about 13 bps worse than holding |
 | Stop and target | Names no levels, so the default bracket applies: stop and target both 2% from the call's price | Named levels pulled the stop toward the price and closed winners early |
 | Confidence | The chance of winning our model measures when the call opens, 0.50 at the least | See [The chance of winning](#the-chance-of-winning) |
 
@@ -33,11 +33,10 @@ Since 31 December 2026 a model, learned from six years of our algorithm's calls,
 that it wins: that it ends in its own direction. With take profit and stop loss both 2% away that is close to a coin
 flip. Every call the rules find is made, about fifteen to twenty a day over the six coins; few are over 0.56 and almost
 none reach 0.60. The number is the call's confidence, fixed for its `id` and part of its time-stamped opening; at 0.50
-or under it is carried as 0.50. Each agent takes the calls at its lowest confidence or more: the standard, 0.52, is
-about two a day. Slow calls are not measured.
+or under it is carried as 0.50. Each agent takes the calls at its lowest confidence or more: the standard, 0.51, is
+about five a day. Slow calls are not measured.
 
-In a test on history since 2022, on five of our coins, calls at 0.52 or more won 52.0% and all calls 50.2%, and the
-standard agent's deepest fall was 32% instead of 95%. A test on history is no promise. Over any 100 calls the share won
+In a test on history since 2022, on five of our coins, calls at 0.51 or more won 52.2% and all calls 50.2%. A test on history is no promise. Over any 100 calls the share won
 can be anywhere from about 45% to 59%.
 
 ## An example
@@ -57,5 +56,5 @@ down, it shorts: a rejected spike with the trend.
 - Not tuned. Filters get added only when a history test or the live scorecard shows they win, and none has.
 - Not secret logic hidden behind the words above: this table is how it answers. After an answer the
   server opens no call while another coin opened one on the same side less than 15 minutes earlier, and a coin pauses
-  for a short time after a stop loss or three losing calls in a row. A call at 0.52 or more is held back only by what
+  for a short time after a stop loss or three losing calls in a row. A call at 0.51 or more is held back only by what
   other such calls did.

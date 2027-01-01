@@ -62,7 +62,7 @@ status()
     "account": {"balance": 1000.04, "positions": {"BTC": -0.015393}, "brackets": {"BTC": 4411}},
     "risk_per_trade": 2.0, "max_adds": 3, "horizon": 1, "coins": ["BTC", "ETH", "HYPE", "LIT", "SOL", "ZEC"],
     "add_at_loss": true, "add_from_bps": 1000.0, "add_by_confidence": false, "trail": true,
-    "activity_min": 30, "activity_max": 100, "confidence_min": 0.52,
+    "activity_min": 30, "activity_max": 100, "confidence_min": 0.51,
     "activity": {"BTC": 12, "ETH": 41, "HYPE": 23, "LIT": 9, "SOL": 64, "ZEC": 37},
     "calls": [{"coin": "BTC", "id": 4411, "side": "short", "confidence": 0.54, "px": 90950.0,
                "tp": 89131.0, "sl": 92769.0, "repeats": 1, "opened": 1795859100, "activity": 71}],
@@ -168,8 +168,8 @@ applies a lowered cap to what you hold within seconds, and a lowered risk per tr
 ```text
 lower_limits(risk_per_trade=0.5)
 -> {"risk_per_trade": 0.5, "sizing": ["Risk per trade: 0.5%. An entry loses about 0.5% of your balance if its stop
-    loss fills, times a factor by the call's confidence: 0.6% at 0.52 (the standard lowest confidence), 1% at 0.60
-    or more, ...", ...,
+    loss fills, times a factor by the call's confidence: 0.3% at 0.51 (the standard lowest confidence), 0.6% at
+    0.52, ...", ...,
     "With $1,000, a call at confidence 0.52 with its stop loss 2% away opens $300 of Bitcoin; if that stop loss fills
     it loses $6.00, 0.60% of the balance."]}
 

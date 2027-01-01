@@ -40,8 +40,8 @@ opened. On Hyperliquid's testnet HYPE and Zcash are not traded. See [Limits: Coi
 **How big are my trades?**
 You choose your risk per trade: how much of your balance one entry loses if its stop loss fills (standard 2%, from 0.1
 to 10). The agent sizes each entry from it and the call's stop loss: with $1,000 at 2% and a stop loss 2% away, an
-entry is $1,200 of the coin at confidence 0.52, the standard lowest confidence, and loses $24, 2.4% of the
-balance, at its stop loss ($250 at 0.50, $600 at 0.51, $1,400 at 0.54, $2,000 at 0.60 or more). When our algorithm makes a call again, your
+entry is $1,200 of the coin at confidence 0.52 and loses $24, 2.4% of the
+balance, at its stop loss ($250 at 0.50, $600 at 0.51, the standard lowest confidence, $1,400 at 0.54, $2,000 at 0.60 or more). When our algorithm makes a call again, your
 agent adds one entry if its position is at a loss from its own average entry (never in profit, the standard), up to your
 adds per call (standard 3, so at most 4 entries). With `--add-by-confidence on` the repeat's own confidence decides
 instead. See [Sizing](sizing.md).
@@ -60,15 +60,15 @@ since 2022 fell 52% at its worst with these sizes, against 86% with the sizes be
 bigger sizes earned more, with a deeper fall.
 
 **Why does my agent open so few calls?** Our algorithm makes every call its rules find, about fifteen to twenty a day
-over the six coins. Your agent opens those at its lowest confidence or more: the standard for a new agent, 0.52, is about two a day.
+over the six coins. Your agent opens those at its lowest confidence or more: the standard for a new agent, 0.51, is about five a day.
 
 **Can I follow only calls with a higher confidence?** Yes, since agent 0.23.0: `fuze limits --confidence-min 0.54`. The
-standard for a new agent is 0.52, and 0.50 follows every call; an agent set up before 0.24.0 keeps 0.50. A higher setting opens far fewer, and each entry is larger. Nothing you
+standard for a new agent is 0.51, and 0.50 follows every call; an agent set up before 0.24.0 keeps 0.50. A higher setting opens far fewer, and each entry is larger. Nothing you
 hold is closed because of it. See [Limits: Lowest confidence](limits.md#lowest-confidence).
 
 **What happens when the calls turn from short to long?**
-While a short call is open, a long answer on that coin is ignored, with one exception: a call at 0.52 or more ends an
-open call under 0.52 and takes its place. Once it has ended, the next
+While a short call is open, a long answer on that coin is ignored, with one exception: a call at 0.51 or more ends an
+open call under 0.51 and takes its place. Once it has ended, the next
 call may be a long. At horizon 1 your agent closes when the call ends; if it sees the new long call before it has
 closed, it turns: it cancels the take profit and stop loss, closes the short with a reduce-only order, then opens one
 long entry. At horizon 10 your agent follows our slow calls instead, which turn only when the trend turns: it closes

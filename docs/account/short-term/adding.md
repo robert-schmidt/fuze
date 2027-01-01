@@ -95,6 +95,6 @@ those five coins and about even on the others. That is a test on history, before
 ## Opposite side: no reversal
 
 An opposite answer does not end the call and does not open the other side: it is ignored, and the call keeps its levels
-and its end. The one exception is a surer call: a call at 0.52 or more ends an open call under 0.52 on its coin and
+and its end. The one exception is a surer call: a call at 0.51 or more ends an open call under 0.51 on its coin and
 takes its place, on either side. Over 2023 to 2026, reversing on an opposite signal lost about 13 bps more than holding,
 and closing early made no measurable difference. See [What the tests found](../../research/findings.md).

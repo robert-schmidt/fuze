@@ -90,7 +90,7 @@ def test_envelopes_verify_and_carry_only_fields_from_the_contract(fuze_home):
     hello, beat, trade = wire.payloads()[:3]
     st = hello["settings"]
     assert set(st) <= SETTINGS and st["cap"] is True and st["ceiling"] is False
-    assert (st["risk_per_trade"], st["max_adds"], st["horizon"], st["confidence_min"]) == (1.0, 3, 1, 0.52)
+    assert (st["risk_per_trade"], st["max_adds"], st["horizon"], st["confidence_min"]) == (1.0, 3, 1, 0.51)
     assert st["coins"] == ["BTC", "ETH", "HYPE", "LIT", "SOL", "ZEC"] and not {"percent", "size_mode", "risk_allowed"} & set(st)
     tp, close = wire.payloads()[3:5]
     assert (tp["part"], tp["risk"]) == ("scalp", 0.75) and "part" not in close and "risk" not in close

@@ -18,21 +18,21 @@ On each busy 5-minute candle our algorithm answers long, short or skip for that 
 
 - **Open.** A call opens when our algorithm calls a side on a coin that has no open call, at Lighter's mid price then
   (the call's price, `px`). It is not opened when another coin opened a call on the same side less than 15 minutes
-  earlier: one bet per call (a call at 0.52 or more is held back only by another such call). Our algorithm makes every
+  earlier: one bet per call (a call at 0.51 or more is held back only by another such call). Our algorithm makes every
   call its rules find, about fifteen to twenty a day over the six coins. Since 31 December 2026 the chance that it wins, as our model measures it, is the call's confidence, and each
   agent takes the calls at its lowest confidence or more. Its take profit and
   stop loss are set from that price and fixed for its whole life: both 200 bps away, on every coin (until 27 December 2026: 150 and 100 bps). See [The bracket](short-term/bracket.md).
 - **Repeat.** Each later call on the same side adds 1 to the call's `repeats`, and changes neither its levels nor its
-  end; on an open call at 0.52 or more, a less sure answer does not count. A call on the other side is ignored. See
+  end; on an open call at 0.51 or more, a less sure answer does not count. A call on the other side is ignored. See
   [Repeats and adding](short-term/adding.md).
 - **End.** At the first of: Lighter's mid price touching its take profit or stop loss; 24 hours after it opened;
-  our manual stop. And one call is open per coin: a call at 0.52 or more ends an open call under 0.52 at the price of
+  our manual stop. And one call is open per coin: a call at 0.51 or more ends an open call under 0.51 at the price of
   that moment and takes its place, on the same or the other side.
 
 Each call's opening and end are time-stamped in a Bitcoin block with OpenTimestamps. Its result is its own, in percent
 from its price to where it ended: it won when it ended above its price for a long, below it for a short. The public
 record and the real-money lock count these results from 12 December 2026 (see [The public record](../record/README.md)).
-The public win rate counts the calls whose chance of winning our model measured at 0.52 or more when they opened, so
+The public win rate counts the calls whose chance of winning our model measured at 0.51 or more when they opened, so
 none from before 31 December 2026; the other calls stay listed and are counted apart. The lock judges every proven call,
 old and new.
 
@@ -50,7 +50,7 @@ coins LIT and HYPE. In simulation that means the exchange's trading fee and its 
 They run on the server that signs the signal, so each message reaches them a few milliseconds sooner than it reaches you.
 
 - **[FUZE standard](https://fuze.trade/fellowship/db43d9fdd2eb5c41)** trades what these docs call *our own account*. It
-  runs the agent, version 0.27.0, with the standard settings below, except two: it was set up before the lowest confidence
+  runs the agent, version 0.28.0, with the standard settings below, except two: it was set up before the lowest confidence
   existed and opens every call, and since 1 January 2027 it adds by the repeat's own confidence. $1,000 simulated from 12 December 2026, at the signal's prices.
 - **FUZE test 1 to 10** (since 25 December 2026) run the same agent with something set differently: a lower or a higher
   risk, fewer coins, no adds, no moving stop, only busy or only quiet markets, a wait for a better price, the slow calls.
@@ -59,10 +59,10 @@ They run on the server that signs the signal, so each message reaches them a few
   profit, stop loss or end: no adds, no moving stop. It risks 1% a trade, so each position is half its balance, which is 10% margin at 5x, and it
   holds at most five times its balance. To set yours the same way: `fuze limits --risk-per-trade 1 --max-adds 0 --trail off --max-x 5`.
 - **FUZE test 12: surer calls only** (since 31 December 2026) opens a short-term call only at a confidence of 0.52 or more. Until 1 January 2027 it
-  asked for 0.53, which no call had reached since we began to measure them on 31 December, so it had opened none. It now has the same settings as test 13.
+  asked for 0.53, which no call had reached since we began to measure them on 31 December, so it had opened none. It differs from test 13 in that one setting.
 - **FUZE test 13: new agent settings** (since 31 December 2026) has every setting a new agent starts with, so it opens the
-  calls at a confidence of 0.52 or more, about two a day. It shows what an agent set up today does.
-- **FUZE test 14: tuned settings** (since 1 January 2027) opens the calls at a confidence of 0.51 or more, about three a day, once each,
+  calls at a confidence of 0.51 or more, about five a day (0.52 until the standard changed on 1 January 2027). It shows what an agent set up today does.
+- **FUZE test 14: tuned settings** (since 1 January 2027) opens the calls at a confidence of 0.51 or more, about five a day, once each,
   and holds them to the call's take profit, stop loss or end: no adds, no moving stop. Risk per trade and exposure are the standard ones. These settings did best
   in a replay of our calls since 2022; the test shows whether they do so live.
   To set yours the same way: `fuze limits --confidence-min 0.51 --max-adds 0 --trail off`.
@@ -92,7 +92,7 @@ The standard settings, which FUZE standard runs with two exceptions, the lowest 
 | Exposure cap | 3 times the balance |
 | Daily loss stop | 10% of the balance in a UTC day |
 | Horizon | 1, the scalper: our short-term calls |
-| Lowest confidence | 0.52 for a new agent: about two calls a day. FUZE standard and tests 1 to 11 are at 0.50: every call, as every agent set up before version 0.24.0. Tests 12 and 13 are at 0.52, test 14 at 0.51, tests 15 to 20 at 0.50 |
+| Lowest confidence | 0.51 for a new agent: about five calls a day. FUZE standard and tests 1 to 11 are at 0.50: every call, as every agent set up before version 0.24.0. Test 12 is at 0.52, tests 13 and 14 at 0.51, tests 15 to 20 at 0.50 |
 | Coins | all six |
 
 How it sizes each entry, when it adds, where it rests its own take profit and stop loss and how its moving stop climbs

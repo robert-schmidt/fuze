@@ -24,8 +24,8 @@ With the standard settings (risk per trade 2%, horizon 1) on a $1,000 balance, a
 | Confidence | Entry | If its stop loss fills |
 |---|---|---|
 | 0.50 (measured at 0.50 or under, or not measured) | $250 (x = 0.25) | loses $5, 0.5% of the balance |
-| 0.51 | $600 (x = 0.6) | loses $12, 1.2% |
-| 0.52 (the standard lowest confidence) | $1,200 (x = 1.2) | loses $24, 2.4% |
+| 0.51 (the standard lowest confidence) | $600 (x = 0.6) | loses $12, 1.2% |
+| 0.52 | $1,200 (x = 1.2) | loses $24, 2.4% |
 | 0.54 | $1,400 (x = 1.4) | loses $28, 2.8% |
 | 0.60 or more | $2,000 (x = 2.0) | loses $40, 4% |
 

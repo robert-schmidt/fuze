@@ -20,8 +20,8 @@ loss. The pages follow one call from start to finish.
 5. **No size.** A call carries no amount and no leverage; each agent sizes it from its own settings, our account's
    included. See [Size and leverage](leverage-size.md).
 6. **Maybe repeats.** Each later answer on the same side adds 1 to the call's `repeats`; each agent decides from its own
-   add rule whether to add. An answer on the other side is ignored. A call at 0.52 or more takes the place of an open
-   call under 0.52. See [Repeats and adding](adding.md).
+   add rule whether to add. An answer on the other side is ignored. A call at 0.51 or more takes the place of an open
+   call under 0.51. See [Repeats and adding](adding.md).
 7. **An end.** The call ends at its take profit, its stop loss, its time limit or a surer call taking its place,
    whichever comes first, and its result is time-stamped and counted in the record.
 
@@ -32,9 +32,9 @@ loss. The pages follow one call from start to finish.
 | Coins | Bitcoin, Ether, HYPE, LIT, Solana (SOL) and Zcash (ZEC), at most one open call per coin |
 | When it looks | When a 5-minute candle closes on about 1.5 times the average volume of the 20 before |
 | Who decides | Our algorithm, on every coin, since 11 December 2026. Before that Claude Opus decided, in one call for every coin whose candle was busy at that 5-minute close, and our algorithm decided a coin when the AI had no answer for it; both answers are kept in the record |
-| Sides | Long or short; a call at 0.52 or more is never reversed |
+| Sides | Long or short; a call at 0.51 or more is never reversed |
 | Confidence | The chance that the call wins, measured when it opens; 0.50 to 1, few over 0.56 |
-| How often | About fifteen to twenty calls a day over the six coins; about two at 0.52 or more |
+| How often | About fifteen to twenty calls a day over the six coins; about five at 0.51 or more |
 | Price | Lighter's mid price when the call opens (`px`) |
 | Take profit / stop loss | 200 / 200 bps from the call's price, fixed for its whole life (150 / 100 until 27 December 2026) |
 | Time limit | 24 hours after it opened (8 until 27 December 2026) |

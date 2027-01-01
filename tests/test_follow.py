@@ -763,7 +763,7 @@ def test_a_call_is_opened_from_the_lowest_confidence_up(conf, least, opens):
         assert d.targets["BTC"] == pytest.approx(-entry(conf))
 
 
-@pytest.mark.parametrize("conf,least,opens", [(0.50, None, False), (0.52, None, True), (0.50, 0.5, True),
+@pytest.mark.parametrize("conf,least,opens", [(0.50, None, False), (0.51, None, True), (0.50, 0.5, True),
                                               (0.52, 0.5, True)])
 def test_the_standard_lowest_confidence_is_052_and_050_opens_every_call(conf, least, opens):
     d = run(sig(call=call(confidence=conf)), cfg={"confidence_min": least or DEFAULTS["confidence_min"]})

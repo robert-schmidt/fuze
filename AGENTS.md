@@ -83,8 +83,8 @@ mainnet comes from the running agent or from `fuze rehearse` that the user start
    Ontario, among others; its test money needs a small real deposit from the same wallet first. No preference: Lighter, the
    standard. Then set how big the user's positions are. The signal carries no size: the agent sizes
    each entry from the user's **risk per trade**, the share of their balance one entry loses if its stop loss fills
-   (default 2%, from 0.1 to 10), times a factor by the call's confidence: 1.2 at 0.52, the least a call the standard
-   agent opens carries (2.4% at the default), 2 at 0.60 or more, and a quarter at 0.50. Ask the user, in plain words,
+   (default 2%, from 0.1 to 10), times a factor by the call's confidence: 0.6 at 0.51, the least a call the standard
+   agent opens carries (1.2% at the default), 1.2 at 0.52, 2 at 0.60 or more, and a quarter at 0.50. Ask the user, in plain words,
    their risk per trade, how many times the agent may add to a call when FUZE's algorithm makes it again (default 3, so
    at most 4 entries; 0 never; an add goes in only while the position is at a loss from the user's own average entry,
    never in profit, unless they set `--add-from-bps`), an optional cap per position in dollars, the exposure cap
@@ -93,7 +93,7 @@ mainnet comes from the running agent or from `fuze rehearse` that the user start
    worked example it prints. Do not pick larger values than they asked for. Leave out `--activity-min` and
    `--activity-max` unless the user asks when the agent should open (the standard, 0 to 100, opens at any activity);
    "stay out of quiet hours" is `--activity-min 30`. Leave out `--confidence-min` too unless the user asks for other
-   calls (the standard, 0.52, is about two a day; 0.50 follows every call; higher, fewer). If they have no preference,
+   calls (the standard, 0.51, is about five a day; 0.50 follows every call; higher, fewer). If they have no preference,
    run `fuze init --yes` (the safe defaults). `fuze init` never replaces an existing config; do not add `--force` for
    them. `fuze check` must show everything ok except "Agent is running". Tell the user plainly that every agent reports
    its trades and results to the FUZE server (sizes as multiples of the balance, results in percent, no dollar amounts,
@@ -157,7 +157,7 @@ mainnet comes from the running agent or from `fuze rehearse` that the user start
   before 0.16.0 at a horizon above 1 until its own take profit or stop loss) and, in `waiting`, each call waiting for
   its price (`scalp_wait`): repeat those notes as they are. A call's confidence is the chance that it wins, as FUZE's
   model measured it when the call opened (0.50: at 0.50 or under, or not measured). The calls the standard agent opens
-  carry 0.52 or more, few over 0.56, close to a coin flip: it is an estimate and no promise, so never present a high
+  carry 0.51 or more, few over 0.56, close to a coin flip: it is an estimate and no promise, so never present a high
   confidence as a sure trade. The activity score says how busy a market is, never how likely a trade is to win; do not
   present busy or quiet hours as better.
 - When something looks wrong, call `pause` (holds) or `flatten` (closes all), then explain to the user how to undo it

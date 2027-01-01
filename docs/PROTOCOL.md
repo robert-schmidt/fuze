@@ -103,21 +103,21 @@ calls:
 
 A call opens when our algorithm calls a side on a coin that has no open call, at Lighter's mid price then (`px`). It is
 not opened when another coin opened a call on the same side less than 15 minutes earlier: one bet per call (a call at
-0.52 or more is held back only by another such call). Since 31 December 2026 our model measures the chance that each new call wins; it learned that chance from six years of our
+0.51 or more is held back only by another such call). Since 31 December 2026 our model measures the chance that each new call wins; it learned that chance from six years of our
 algorithm's calls. The number, 0.5 at the least, is the call's `confidence` and part of its time-stamped opening. Every
 call our rules find is made, about fifteen to twenty a day over the six coins; each agent takes those at its own lowest
 confidence or more. Its take profit and stop loss are set from `px` and fixed for its whole life: both 200 bps from `px`
 (until 27 December 2026: take profit 150 bps, stop loss 100 bps, and 80 bps for a burst, a call against the slow trend).
-Each later call on the same side adds 1 to `repeats` and changes neither its levels nor its end; on an open call at 0.52
-or more, a less sure answer does not count. A call on the other side is ignored. One exception to both: a call at 0.52
-or more ends an open call under 0.52 on its coin at the price of that moment, and opens with a new `id`, its own `px`,
-`tp` and `sl`, on the same or the other side. A call at 0.52 or more is never ended that way. A call ends at the first
+Each later call on the same side adds 1 to `repeats` and changes neither its levels nor its end; on an open call at 0.51
+or more, a less sure answer does not count. A call on the other side is ignored. One exception to both: a call at 0.51
+or more ends an open call under 0.51 on its coin at the price of that moment, and opens with a new `id`, its own `px`,
+`tp` and `sl`, on the same or the other side. A call at 0.51 or more is never ended that way. A call ends at the first
 of:
 
 - Lighter's mid price touching its take profit or its stop loss;
 - 24 hours after it opened (a call from before the change of 27 December 2026: 8 hours, and a burst 60 minutes after it
   opened if it was losing then);
-- a surer call taking its place, when it is under 0.52 (`how` is `replaced` in the public record);
+- a surer call taking its place, when it is under 0.51 (`how` is `replaced` in the public record);
 - our manual stop (`state: "flat"`).
 
 When it ends, it leaves `calls` with a new `rev`. No account's position opens or ends a call. Each call's opening and
@@ -215,14 +215,14 @@ fast market, gets no moving stop. Like activity, it does not say how likely a tr
 
 ## How an agent uses it
 
-This is how agent 0.27.0 uses it. It trades on Lighter or on Hyperliquid, by the user's setting `exchange`; the signal
+This is how agent 0.28.0 uses it. It trades on Lighter or on Hyperliquid, by the user's setting `exchange`; the signal
 is the same for both. Everything about the follower's money is decided in the agent, from its own settings:
 `risk_per_trade` (0.1 to 10, in percent of its balance, standard 2), `max_adds` (0 to 10, standard 3, so at most 4
 entries), the add rule (`add_at_loss`, standard on, and `add_from_bps`, 0 to 1,000, standard 1,000: never in profit;
 `add_by_confidence`, standard off, in place of both), the moving stop (`trail`, standard on), `horizon` (1, the scalper,
 follows `calls`; 10, slow, follows `slow`; standard 1; a 2 to 9 saved by an earlier agent counts as 10), `coins` (among
 BTC, ETH, HYPE, LIT, SOL, ZEC, standard all six), the activity allowed (`activity_min` and `activity_max`, 0 to 100,
-standard 0 and 100), the lowest confidence (`confidence_min`, 0.50 to 1, standard 0.52) and its caps. The standard
+standard 0 and 100), the lowest confidence (`confidence_min`, 0.50 to 1, standard 0.51) and its caps. The standard
 settings are the rules our own account runs, except that it opens every call (`confidence_min` 0.50), as every agent set
 up before 0.24.0 does, and adds by the repeat's confidence (`add_by_confidence`).
 

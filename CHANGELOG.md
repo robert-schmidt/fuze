@@ -4,6 +4,21 @@ What changed in each version of the FUZE agent. Every new version asks for a new
 before mainnet unlocks on a computer again; the entries say whether it changes how orders are sent. A change to our calls
 themselves is listed too, by its date: it reaches every agent through the signal.
 
+## 0.28.0 (1 January 2027)
+
+**The standard lowest confidence is now 0.51**, 0.52 before: a new agent opens about five of our calls a day instead of two.
+
+- **Your agent keeps its setting.** An update changes nothing in which calls it opens. Set up before 0.24.0 it opens every
+  call; set up since then it asks for 0.52, the standard until today.
+- **At 0.52 you now get fewer calls.** One call is open per coin, and from today a call at 0.51 is no longer ended when a
+  surer one comes (our limit for that was 0.52). In a replay since 2022 an agent at 0.52 got 35% fewer calls than
+  before, and 43% fewer in 2026 alone. To take the new standard: `fuze limits --confidence-min 0.51`, which asks for `RAISE`.
+- **The public win rate counts the calls at 0.51 or more**, those since 31 December again. A later change of this limit will
+  hold only for the calls opened after it; `/v1/record` lists every limit and when it began.
+- **Why:** in that replay, on five of our coins, calls at 0.51 or more won 52.2% and calls at 0.52 or more 52.0%, and there
+  are twice as many of them. An entry at 0.51 is half the size of one at 0.52. A replay is no promise.
+- **Orders are sent as before.**
+
 ## 0.27.0 (1 January 2027)
 
 **Trade on Lighter or on Hyperliquid.** The signal is the same; where your agent opens the positions is now your choice, and

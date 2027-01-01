@@ -34,9 +34,9 @@ or under carries 0.50. The number is fixed for the call's `id` and is part of it
 not measured and carry 0.50, as did the short-term calls opened from 18 to 30 December 2026.
 
 Your agent decides which calls it takes: it opens a short-term call only at its lowest confidence or more, standard
-0.52, about two a day.
+0.51, about five a day.
 
-One call is open per coin. A call at 0.52 or more ends an open call under 0.52 on its coin and takes its place with a
+One call is open per coin. A call at 0.51 or more ends an open call under 0.51 on its coin and takes its place with a
 new `id`, on the same or the other side.
 
 It is an estimate, not a promise: over any 100 calls the share won can be anywhere from about 45% to 59%.

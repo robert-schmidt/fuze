@@ -73,7 +73,7 @@ At horizon 1 (the standard) the agent follows our short-term calls. For each coi
 | No call | A call | **Closes** it: the call ended |
 | A call on a coin not among your `coins` | Anything | Wants 0 of the coin: closes what it holds of it and never opens it |
 
-A new call can also arrive while the old one is still open: a call at 0.52 or more ends an open call under 0.52 on its
+A new call can also arrive while the old one is still open: a call at 0.51 or more ends an open call under 0.51 on its
 coin and takes its place. If you hold the ended one, your agent follows the two "new call" rows above: what is added to
 it goes, and if your settings do not open the new call, what you hold of the old one is closed.
 
@@ -99,7 +99,7 @@ when the call opened is inside your range, and skipped whole otherwise (or when 
 This never flips while the call is open, and nothing is closed because of activity. The activity allowed applies to
 our short-term calls only: a slow call is opened at any activity.
 
-Your [lowest confidence](limits.md#lowest-confidence) decides too (standard 0.52; 0.50: every call). A short-term call
+Your [lowest confidence](limits.md#lowest-confidence) decides too (standard 0.51; 0.50: every call). A short-term call
 whose confidence is under it is not opened; one you hold is kept and added to as before. Slow calls are exempt.
 
 A short-term call is **not opened**, and a repeat of it **adds nothing**, if:

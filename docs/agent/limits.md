@@ -23,7 +23,7 @@ typed at a terminal, or `--confirm RAISE` when you ask your AI tool to do it.
 | Daily loss stop | `--daily-loss` | 1 to 50 (percent) | 10 | If the balance falls this much in a UTC day, everything closes until the next UTC day |
 | Close after no signal | `--stale-flat-min` | off, or minutes | off | Close everything after this long without a live signal (`fuze limits` only) |
 | Activity allowed | `--activity-min`, `--activity-max` | 0 to 100, whole numbers, lowest not above highest | 0 and 100 | The agent opens a call only when the activity its coin had when the call opened is in this range (below) |
-| Lowest confidence | `--confidence-min` | 0.50 to 1, at most two decimals | 0.52 (0.50 on an agent set up before 0.24.0) | The agent opens a short-term call only when its confidence is this or more (below) |
+| Lowest confidence | `--confidence-min` | 0.50 to 1, at most two decimals | 0.51 (0.50 on an agent set up before 0.24.0, 0.52 on one set up before 0.28.0) | The agent opens a short-term call only when its confidence is this or more (below) |
 | Short-term wait | `--scalp-wait` | 0 to 10 (percent) | 0 | A call is opened only once the price has moved this far against it from the call's price (below) |
 | Coins | `--coins` | among BTC, ETH, HYPE, LIT, SOL, ZEC, or `all` | all six | The coins the agent follows; any other is closed and never opened (below) |
 
@@ -145,9 +145,11 @@ six years of our algorithm's calls. A call wins when it ends in its own directio
 rules find, about fifteen to twenty a day over the six coins; few are over 0.56 and almost none reach 0.60.
 
 `confidence_min` is the lowest confidence at which your agent opens a call: from 0.50 to 1 with at most two decimals.
-The standard for a new agent, 0.52, is about two calls a day; 0.50 follows every call. Set it with
+The standard for a new agent, 0.51, is about five calls a day; 0.50 follows every call. Set it with
 `fuze limits --confidence-min 0.54`. An agent set up before version 0.24.0 keeps opening every call unless you chose a
-value yourself, and so does our own account.
+value yourself, and so does our own account. One set up with 0.24.0 to 0.27.0 stays at the standard of then, 0.52; since
+1 January 2027 a call at 0.51 is no longer replaced by a surer one, so an agent at 0.52 gets 35% fewer
+calls than before in our replay since 2022, and 43% fewer in 2026 alone. To take the standard: `fuze limits --confidence-min 0.51`.
 
 - **A call** under your setting is not opened: "The Bitcoin call opened at confidence 0.52, under your lowest of 0.54:
   not followed." The number is fixed for the call, so this does not change while it is open. A call that carries exactly
@@ -155,8 +157,8 @@ value yourself, and so does our own account.
 - **Nothing is ever closed, cut or dropped because of it**, also when you raise it while your order is still on its way.
   Adds to a call you hold go on by your add rule.
 - **Slow calls** are not measured and are always followed.
-- **A call that gives way to a surer one.** A call at 0.52 or more ends an open call under 0.52 on its coin and opens
-  with a new id. If you hold the ended one (your setting is under 0.52), your agent handles it as any new call: see
+- **A call that gives way to a surer one.** A call at 0.51 or more ends an open call under 0.51 on its coin and opens
+  with a new id. If you hold the ended one (your setting is under 0.51), your agent handles it as any new call: see
   [How following works](following.md#3-choose-what-to-do-on-each-coin).
 
 A higher setting opens far fewer calls: about two a week at 0.53 in 2026. **It does not mean more wins:** in our test on history

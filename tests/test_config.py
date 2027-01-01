@@ -237,7 +237,7 @@ def test_the_activity_range_is_two_whole_numbers_from_0_to_100_lowest_first():
 
 
 def test_the_lowest_confidence_is_from_050_to_1_with_two_decimals_and_an_old_config_keeps_every_call(fuze_home):
-    assert config.validate({})["confidence_min"] == 0.52 and "confidence_min" in config.LIMITS
+    assert config.validate({})["confidence_min"] == 0.51 and "confidence_min" in config.LIMITS
     config.ensure_home()
     old = {k: v for k, v in config.DEFAULTS.items() if k != "confidence_min"}  # saved by agent 0.22.0
     config.write_json(fuze_home / "config.json", old)
