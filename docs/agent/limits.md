@@ -159,7 +159,7 @@ value yourself, and so does our own account.
   with a new id. If you hold the ended one (your setting is under 0.52), your agent handles it as any new call: see
   [How following works](following.md#3-choose-what-to-do-on-each-coin).
 
-A higher setting opens far fewer calls: about one a day at 0.53. **It does not mean more wins:** in our test on history
+A higher setting opens far fewer calls: about two a week at 0.53 in 2026. **It does not mean more wins:** in our test on history
 since 2022, on five of our coins, calls at 0.53, 0.54 or 0.55 and more won 52% to 53%, as those at 0.52 and more did, and
 over 0.55 there are too few to tell. Each entry is larger too, because size follows confidence: with a risk per trade of
 2%, an entry at 0.54 loses 2.8% of the balance at its stop loss. It is an estimate and no promise: over any 100

@@ -45,6 +45,8 @@ the short-term calls. See [The slow trend and our slow calls](trend.md).
 We run agents of our own on practice money, and all of them are in the [FUZE Fellowship](https://fuze.trade/fellowship), marked as run by
 FUZE. They have no page or figures of their own anywhere else: what you see of them is what any public agent
 shows, plus their balance in practice dollars, which no other agent reports.
+Each name ends in where the agent trades: **(LIT)** on Lighter, **(HYPE)** on Hyperliquid. These are the exchanges, not the
+coins LIT and HYPE. In simulation that means the exchange's trading fee and its leverage limits, at the signal's prices.
 They run on the server that signs the signal, so each message reaches them a few milliseconds sooner than it reaches you.
 
 - **[FUZE standard](https://fuze.trade/fellowship/db43d9fdd2eb5c41)** trades what these docs call *our own account*. It
@@ -56,7 +58,7 @@ They run on the server that signs the signal, so each message reaches them a few
 - **FUZE test 11: calls only** (since 29 December 2026) opens each short-term call once and holds it to the call's take
   profit, stop loss or end: no adds, no moving stop. It risks 1% a trade, so each position is half its balance, which is 10% margin at 5x, and it
   holds at most five times its balance. To set yours the same way: `fuze limits --risk-per-trade 1 --max-adds 0 --trail off --max-x 5`.
-- **FUZE test 12: surer calls only** (since 31 December 2026) opens a short-term call only at a confidence of 0.53 or more, about one a day.
+- **FUZE test 12: surer calls only** (since 31 December 2026) opens a short-term call only at a confidence of 0.53 or more, about two a week at 2026's rate.
   To set yours the same way: `fuze limits --confidence-min 0.53`.
 - **FUZE test 13: new agent settings** (since 31 December 2026) has every setting a new agent starts with, so it opens the
   calls at a confidence of 0.52 or more, about two a day. It shows what an agent set up today does.
@@ -64,6 +66,11 @@ They run on the server that signs the signal, so each message reaches them a few
   and holds them to the call's take profit, stop loss or end: no adds, no moving stop. Risk per trade and exposure are the standard ones. These settings did best
   in a replay of our calls since 2022; the test shows whether they do so live.
   To set yours the same way: `fuze limits --confidence-min 0.51 --max-adds 0 --trail off`.
+- **FUZE test 15 to 20 (HYPE)** (since 1 January 2027) trade on Hyperliquid. They take up the six tests with the best results of their
+  first week: high risk, Bitcoin only, never adds, no moving stop, no Bitcoin and no Ether, calls only. Hyperliquid's fee, about 0.09% to
+  open and close, is taken off their results. In a replay of our calls since 2022 that fee turned opening every call into a heavy loss, so these
+  six open only calls at a confidence of 0.53 or more: about two a week on all coins, on Bitcoin about one in two weeks. They are often flat.
+  Their settings were chosen on 2022 to 2024. In 2025 and 2026 none of them did better or worse than luck explains, so **none is a proven profit**.
 - **The short-term calls they follow changed on 27 December 2026**: take profit and stop loss 2% away, before 1.5% and
   1%. No balance was reset, so each result spans both rules (test 10 follows the slow calls, which did not change).
 - **Their risk per trade went up on 29 December 2026**: 2% for FUZE standard and tests 3 to 10 (1% before), and 10%
@@ -84,7 +91,7 @@ The standard settings, which FUZE standard runs with two exceptions, the lowest 
 | Exposure cap | 3 times the balance |
 | Daily loss stop | 10% of the balance in a UTC day |
 | Horizon | 1, the scalper: our short-term calls |
-| Lowest confidence | 0.52 for a new agent: about two calls a day. FUZE standard and tests 1 to 11 are at 0.50: every call, as every agent set up before version 0.24.0. Test 12 is at 0.53, test 13 at 0.52, test 14 at 0.51 |
+| Lowest confidence | 0.52 for a new agent: about two calls a day. FUZE standard and tests 1 to 11 are at 0.50: every call, as every agent set up before version 0.24.0. Test 12 is at 0.53, test 13 at 0.52, test 14 at 0.51, tests 15 to 20 at 0.53 |
 | Coins | all six |
 
 How it sizes each entry, when it adds, where it rests its own take profit and stop loss and how its moving stop climbs

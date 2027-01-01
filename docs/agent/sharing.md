@@ -124,7 +124,7 @@ limit how many new agents one address can add, and never writes it to disk.
 | Handle, account number and entry prices kept by the server | No: going private removes them | Yes |
 
 A public agent's page shows what the reports say, nothing more. The one exception is the agents we run
-ourselves: we name them ("FUZE standard", "FUZE test 1: low risk"), mark them as run by FUZE and give them no profile
+ourselves: we name them ("FUZE standard (LIT)", "FUZE test 1: low risk (LIT)", where LIT stands for Lighter and HYPE for Hyperliquid), mark them as run by FUZE and give them no profile
 link, so nobody takes one for a follower's. Their pages also show a balance in dollars: all of them started
 with $1,000 of practice money, so it is worked out from their result. No agent sends a balance. They run the same public agent on practice money and count in the combined
 figures. In the public answers (`/v1/fellows`) `own` is such a name or null, and `ours` is how many there are. Others can see your handle next to your result, and,

@@ -19,7 +19,7 @@ Our algorithm makes the calls. Each call opens at Lighter's mid price with a tak
 whole life, both 2% away since 27 December 2026, and ends at one of them, after 24 hours, or, when it is under 0.52,
 when a call at 0.52 or more takes its place; its opening and end are time-stamped in a Bitcoin block, and its own result
 is the public record. We also run agents of our own in public, on practice money, marked as run by FUZE in the
-[Fellowship](https://fuze.trade/fellowship): one with the standard settings since 12 December 2026, and fourteen tests
+[Fellowship](https://fuze.trade/fellowship): one with the standard settings since 12 December 2026, and twenty tests
 that each have something set differently.
 
 This agent checks every message against a key built into its code, reads each call, and decides on **your** account,
