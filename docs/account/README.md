@@ -57,9 +57,13 @@ They run on the server that signs the signal, so each message reaches them a few
   profit, stop loss or end: no adds, no moving stop. It risks 1% a trade, so each position is half its balance, which is 10% margin at 5x, and it
   holds at most five times its balance. To set yours the same way: `fuze limits --risk-per-trade 1 --max-adds 0 --trail off --max-x 5`.
 - **FUZE test 12: surer calls only** (since 31 December 2026) opens a short-term call only at a confidence of 0.53 or more, about one a day.
+  To set yours the same way: `fuze limits --confidence-min 0.53`.
 - **FUZE test 13: new agent settings** (since 31 December 2026) has every setting a new agent starts with, so it opens the
   calls at a confidence of 0.52 or more, about two a day. It shows what an agent set up today does.
-  To set yours the same way: `fuze limits --confidence-min 0.53`.
+- **FUZE test 14: tuned settings** (since 1 January 2027) opens the calls at a confidence of 0.51 or more, about three a day, once each,
+  and holds them to the call's take profit, stop loss or end: no adds, no moving stop. Risk per trade and exposure are the standard ones. These settings did best
+  in a replay of our calls since 2022; the test shows whether they do so live.
+  To set yours the same way: `fuze limits --confidence-min 0.51 --max-adds 0 --trail off`.
 - **The short-term calls they follow changed on 27 December 2026**: take profit and stop loss 2% away, before 1.5% and
   1%. No balance was reset, so each result spans both rules (test 10 follows the slow calls, which did not change).
 - **Their risk per trade went up on 29 December 2026**: 2% for FUZE standard and tests 3 to 10 (1% before), and 10%
@@ -80,7 +84,7 @@ The standard settings, which FUZE standard runs with one exception, the lowest c
 | Exposure cap | 3 times the balance |
 | Daily loss stop | 10% of the balance in a UTC day |
 | Horizon | 1, the scalper: our short-term calls |
-| Lowest confidence | 0.52 for a new agent: about two calls a day. FUZE standard and tests 1 to 11 are at 0.50: every call, as every agent set up before version 0.24.0. Test 12 is at 0.53, test 13 at 0.52 |
+| Lowest confidence | 0.52 for a new agent: about two calls a day. FUZE standard and tests 1 to 11 are at 0.50: every call, as every agent set up before version 0.24.0. Test 12 is at 0.53, test 13 at 0.52, test 14 at 0.51 |
 | Coins | all six |
 
 How it sizes each entry, when it adds, where it rests its own take profit and stop loss and how its moving stop climbs
