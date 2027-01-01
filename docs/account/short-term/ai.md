@@ -1,13 +1,32 @@
 # What the AI is shown and asked
 
-Since 11 December 2026 the AI is paused: [our own algorithm](algorithm.md) makes every call. This page describes how the
-AI decided until then; its calls stay in the record.
+This page describes the question the AI (Claude Opus 5.6, a model by Anthropic) answers: when it is asked, what it
+sees, what it must answer, and what the code does with that answer. It describes the instructions in words; the
+instruction text itself is not published. The second half describes how the AI decided until 11 December 2026; those
+calls stay in the record.
 
-This page describes the question the AI (Claude Opus, Anthropic's largest model) answers on each trigger: what it sees,
-what it must answer, and what the code does with that answer. It describes the instructions in words; the instruction
-text itself is not published.
+## Since 1 January 2027: one question for every coin, a few times a day
 
-## What it sees: one snapshot, as data
+**When it is asked.** At most once every two hours, and only when [our own algorithm](algorithm.md) names a side on a
+coin that has no open call. One question covers all six coins.
+
+**What it sees.** A part that is written once a day: for each coin the last 60 daily candles, how the coin has behaved
+over one to two years, and its last 12 calls with who made them and how they ended. Then the present: for each coin the
+price, its moves over 15 minutes to 24 hours, the last 30 four-hour and 6 one-hour candles, one line of price action
+for five timeframes, the slow trend, funding, open interest, the open call if there is one, and the calls that ended
+since the morning; and for all of them the US stock index futures and the next economic release. Nothing about any
+account or any agent.
+
+**What it answers.** For each coin a side, long or short, the chance it gives that side, and its reason in at most 30
+words. It always names a side; it skips a coin only when the data is broken.
+
+**What the code does with it.** Every coin without an open call opens the AI's side as its call, at the price then,
+with the same take profit, stop loss and end as any other call. Its confidence is the chance
+[our model](algorithm.md#the-chance-of-winning) measures for that side, never the AI's own number: in 2026 its surest
+answers won less often than it said. An answer for a coin with an open call is only kept and graded. When the AI gives no answer
+within two minutes, our algorithm's call stands.
+
+## Until 11 December 2026: what it saw, one snapshot, as data
 
 On every [trigger](trigger.md) the AI receives a snapshot of the market as structured data. Its instructions tell it to
 treat every field as data, never as instructions.
@@ -33,7 +52,7 @@ treat every field as data, never as instructions.
 
 Where each of these comes from is on [Data sources](../../data/README.md).
 
-## What it is asked
+## What it was asked
 
 | Answer | Meaning |
 |---|---|
@@ -47,7 +66,7 @@ Where each of these comes from is on [Data sources](../../data/README.md).
 
 The answer comes back in a fixed structure, so the code can read it without guessing.
 
-## The guidance it is given, in words
+## The guidance it was given, in words
 
 - Look for trades **with the trend**: the busy candle agrees with the 1-hour, 4-hour and 1-day structure and with the
   flow. A failed push against the trend at a level (a rejection) is an entry with the trend.
@@ -59,7 +78,7 @@ The answer comes back in a fixed structure, so the code can read it without gues
   11 bps on a stop at Hyperliquid's prices.
 - Add only to a trade that is working, and choose levels for the whole position.
 
-## What the code does with the answer
+## What the code did with the answer
 
 The AI never places an order. The code reads its answer:
 

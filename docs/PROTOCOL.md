@@ -3,7 +3,7 @@
 This page is the authoritative specification of the signal. For the same thing in plain words, see
 [The signal](signal/README.md); to check a message yourself, see [Verifying a message yourself](signal/verify.md).
 
-FUZE publishes **signed trading calls** made by our algorithm: per coin, long or short, a confidence
+FUZE publishes **signed trading calls** made by our algorithm, and since 1 January 2027 a few times a day by an AI model (`why` then says "Opus calls"; no field changes): per coin, long or short, a confidence
 (the chance that the call wins, as our model measured it when the call opened), the price the call opened at, the take profit and stop loss it set then, how many times our algorithm has
 made the call, and each coin's price. Since 18 December 2026 it also carries our **slow calls**: per coin, the side our
 slow trend rule holds, for days to weeks (see [Slow calls](#slow-calls)). The signal carries **nothing of any
@@ -30,7 +30,7 @@ agent is in the signal.
 | `/v5/signal` | the current envelope |
 | `/v5/stream` | Server-Sent Events: the current envelope at once, then each new one (`id:` is `seq`). A stream is closed after an hour; reconnect |
 | `/v1/key` | `{"kid", "public_key"}`, for information only. **Agents must not trust it**: the key is pinned in the agent's source |
-| `/v1/record` | unsigned public numbers for the website: our algorithm's latest calls with their results and proofs, the figures behind the real-money lock, and the balance figures |
+| `/v1/record` | unsigned public numbers for the website: our latest calls with who made each, their results and proofs, the figures behind the real-money lock, and the balance figures |
 
 ## Envelope
 

@@ -1,8 +1,8 @@
 # In shadow: the nightly model and the stop observer
 
-This page describes two things that run next to the account and never trade: a model that is retrained every night,
-and an observer of every stop loss. Both are live. Both only write down what they see, and both are graded against what
-actually happened.
+This page describes two things that run beside the calls and never trade: a model that is retrained every night,
+and an observer of every stop loss. Both only write down what they see, and both are graded against what
+actually happened. It also describes the one number our algorithm learns from the AI, which does reach the calls.
 
 ## The nightly model
 
@@ -35,6 +35,16 @@ Passing it is only **reported**. It switches nothing on: there is no automatic r
 Our earlier study of this kind of model found 0 of 42 variants that beat costs on history (see
 [What the tests found](findings.md)). The nightly model keeps checking that on live data; we do not expect it to win.
 
+## What our algorithm learns from the AI
+
+Since 1 January 2027 every answer of the AI is graded beside our algorithm's side for the same coin at the same moment,
+by the rule of our calls. Once an hour one number is worked out from all of them: how much more, or less, often a side
+won than our model had measured when the AI named it. The chance of a new call then moves by that number when the AI's
+latest answer, up to four hours old, names the same side, and by as much the other way when it names the other.
+
+The number starts at zero, moves slowly (about three months of answers count as much as the starting point) and can
+never move a chance by more than 0.02. [All the data](https://fuze.trade/calls#a-ab) shows it, with the results of both.
+
 ## The stop observer
 
 A recorder that looks at every short-term trade that ended at its stop loss. For each one it writes down:
@@ -56,7 +66,7 @@ keeps measuring the same question as live trades accumulate.
 
 | | Trades the account | Changes the signal | Is logged and graded |
 |---|---|---|---|
-| The decider (our algorithm) | No: its calls carry no money, and each agent, our account's included, trades them itself | Yes | Yes |
-| The other decider (the AI) | No: paused since 11 December 2026 | No | No |
+| Our algorithm | No: its calls carry no money, and each agent, ours included, trades them itself | Yes | Yes |
+| The AI, when it is asked | No, for the same reason | Yes | Yes |
 | The nightly model | No | No | Yes |
 | The stop observer | No | No | Yes |

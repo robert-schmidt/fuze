@@ -1,7 +1,7 @@
 # The calls and our own agents
 
 This page explains where FUZE's calls come from, how each one opens and ends, and what our own agents do with them.
-Our algorithm makes the calls. We run agents of our own in public, which follow the calls like any other agent. The signal publishes the calls, never anything of any account,
+Our algorithm makes the calls, and a few times a day an AI model does ([Who decides](short-term/who-decides.md)). We run agents of our own in public, which follow the calls like any other agent. The signal publishes the calls, never anything of any account,
 and each follower's agent decides by its own settings.
 
 ## What the calls are on

@@ -5,8 +5,8 @@ install anything.
 
 ## The strategy
 
-- **You follow one source of calls.** Our algorithm makes every call; the agents we run ourselves follow the same ones. There
-  is no second opinion and no hedge: when the calls lose, the ones your
+- **You follow one source of calls.** Our algorithm makes the calls, and an AI model some of them since 1 January 2027; the agents we run ourselves follow the same ones. There
+  is no second opinion on a call and no hedge: when the calls lose, the ones your
   agent followed lose too. What your agent follows is set by you (risk per trade, adds per call, add rule, moving stop,
   horizon, coins, activity allowed, lowest confidence, daily loss stop), so your result is your own and can be better or worse than the
   calls' and than our own agents'.

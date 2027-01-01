@@ -7,7 +7,7 @@ made it; never an amount, and nothing of any account. Since 18 December 2026 it 
 the side our slow trend rule holds, for days to weeks. This page says what FUZE is, who it is for, what can go wrong,
 and how the rest of these docs are laid out.
 
-Our algorithm makes the calls, and each call's own result, time-stamped in a Bitcoin block, is the public record. We
+Our algorithm makes the calls, a few times a day an AI model makes them instead (see [Who decides](account/short-term/who-decides.md)), and each call's own result, time-stamped in a Bitcoin block, is the public record. We
 also run agents of our own in public, on practice money, marked as run by FUZE in the [FUZE Fellowship](https://fuze.trade/fellowship): one,
 FUZE standard, has the standard settings, and twenty tests each have something set differently. Your agent reads each call and decides by your own settings whether to
 open, add, turn or close, how big, and where its own take profit and stop loss rest.

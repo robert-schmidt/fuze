@@ -1,9 +1,8 @@
 # Our own algorithm
 
-This page describes the hand-written algorithm that answers the same question as the AI, from the same snapshot, in the
-same form. It is the AI's playbook cut down to what our measurements support. The rules have no fitted weights; the
-chance that each call wins is learned (below). Since 11 December 2026 it makes every call FUZE
-publishes.
+This page describes the hand-written algorithm that makes most of our calls. It is the AI's playbook cut down to what our measurements support. The rules have no fitted weights; the
+chance that each call wins is learned (below). Since 11 December 2026 it makes the calls FUZE
+publishes; since 1 January 2027 an AI model makes some of them, a few times a day ([Who decides](who-decides.md)).
 
 ## Why it exists
 
@@ -35,6 +34,10 @@ flip. Every call the rules find is made, about fifteen to twenty a day over the 
 none reach 0.60. The number is the call's confidence, fixed for its `id` and part of its time-stamped opening; at 0.50
 or under it is carried as 0.50. Each agent takes the calls at its lowest confidence or more: the standard, 0.51, is
 about five a day. Slow calls are not measured.
+
+The same model measures the calls of the AI: the chance is that of the side it names. What the AI says about its own
+chances is kept and graded, and not used. Since 1 January 2027 a second, small number is learned from comparing the two
+(see [In shadow](../../research/shadow.md#what-our-algorithm-learns-from-the-ai)); it can move a chance by 0.02 at most.
 
 In a test on history since 2022, on five of our coins, calls at 0.51 or more won 52.2% and all calls 50.2%. A test on history is no promise. Over any 100 calls the share won
 can be anywhere from about 45% to 59%.

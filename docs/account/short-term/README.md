@@ -6,17 +6,16 @@ loss. The pages follow one call from start to finish.
 ## The life of one call
 
 1. **A trigger.** A 5-minute candle closes on unusually high volume. See [What triggers a look](trigger.md).
-2. **A question.** A snapshot of the market goes to the decider: our own algorithm (the AI, Claude Opus, decided until
-   11 December 2026 and is paused). Both answer the same question in the same form: long, short or skip, with a
-   confidence. See [What the AI is shown and asked](ai.md) and [Our own algorithm](algorithm.md).
-3. **One decides.** Which one makes the calls is a switch. See [Who decides](who-decides.md).
+2. **A question.** A snapshot of the market goes to the decider: our own algorithm. When it names a side on a coin without an open call, the AI, Claude Opus, is asked too, at most once
+   every two hours. See [What the AI is shown and asked](ai.md) and [Our own algorithm](algorithm.md).
+3. **One decides.** When the AI answers, its side is the call on every coin that has none open; else our algorithm's. See [Who decides](who-decides.md).
 4. **A call with a bracket.** When the answer is long or short and the coin has no open call, a call opens at Lighter's
    mid price, with a take profit and stop loss fixed from that price and an end in time. See [The bracket](bracket.md).
    Since 31 December 2026 our model measures the chance that each new call wins; that number is the
    call's [confidence](algorithm.md#the-chance-of-winning).
    A call is not opened while another coin opened one on the same side less than 15 minutes before: one answer that
    picks several coins the same way is one bet. On the 98 trades from 28 November to 2 December 2026, 14 of 21 such
-   groups all won or all lost together.
+   groups all won or all lost together. The calls of one AI answer are the exception: they all open.
 5. **No size.** A call carries no amount and no leverage; each agent sizes it from its own settings, our account's
    included. See [Size and leverage](leverage-size.md).
 6. **Maybe repeats.** Each later answer on the same side adds 1 to the call's `repeats`; each agent decides from its own
