@@ -1,7 +1,7 @@
 # The calls and our own agents
 
 This page explains where FUZE's calls come from, how each one opens and ends, and what our own agents do with them.
-Our algorithm makes the calls, and a few times a day an AI model does ([Who decides](short-term/who-decides.md)). We run agents of our own in public, which follow the calls like any other agent. The signal publishes the calls, never anything of any account,
+Our algorithm makes the calls. We run agents of our own in public, which follow the calls like any other agent. The signal publishes the calls, never anything of any account,
 and each follower's agent decides by its own settings.
 
 ## What the calls are on
@@ -13,13 +13,14 @@ aside for it.
 
 ## How a call opens, repeats and ends
 
-On each busy 5-minute candle our algorithm answers long, short or skip for that coin (see
-[The short-term calls](short-term/README.md)). Since 12 December 2026 the server keeps its calls, with no money:
+On each busy 5-minute candle our algorithm answers long, short or skip for that coin, and at most once every two hours
+it looks at all six coins at once (see [The short-term calls](short-term/README.md)). Since 12 December 2026 the server keeps its calls, with no money:
 
 - **Open.** A call opens when our algorithm calls a side on a coin that has no open call, at Lighter's mid price then
   (the call's price, `px`). It is not opened when another coin opened a call on the same side less than 15 minutes
-  earlier: one bet per call (a call at 0.51 or more is held back only by another such call). Our algorithm makes every
-  call its rules find, about fifteen to twenty a day over the six coins. Since 31 December 2026 the chance that it wins, as our model measures it, is the call's confidence, and each
+  earlier: one bet per call (a call at 0.51 or more is held back only by another such call, and the calls of a
+  [look at all six coins](short-term/algorithm.md#all-six-coins-at-once) by none). Our algorithm makes every
+  call it finds, about fifteen to twenty a day over the six coins. Since 31 December 2026 the chance that it wins, as our model measures it, is the call's confidence, and each
   agent takes the calls at its lowest confidence or more. Its take profit and
   stop loss are set from that price and fixed for its whole life: both 200 bps away, on every coin (until 27 December 2026: 150 and 100 bps). See [The bracket](short-term/bracket.md).
 - **Repeat.** Each later call on the same side adds 1 to the call's `repeats`, and changes neither its levels nor its

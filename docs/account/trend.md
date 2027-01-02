@@ -55,7 +55,7 @@ The slow positions held that day were closed. Agents of version 0.10.0 ignore th
 
 ## What is left of it
 
-The direction is still worked out every 4 hours, as an input the AI and our algorithm read (the "slow trend" in their
+The direction is still worked out every 4 hours, as an input our algorithm reads (the "slow trend" in its
 snapshot), and since 18 December 2026 it is published as the slow calls above. Our own account holds no position by it.
 
 ## What the tests found

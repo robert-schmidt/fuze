@@ -1,7 +1,7 @@
 # How we test
 
-This page describes the standard an idea has to meet before it may change how our algorithm calls. Most ideas fail it;
-that is the point.
+This page describes the standard a new trading rule has to meet before our algorithm uses it. Most ideas fail it; that is
+the point.
 
 ## The rules of a test
 
@@ -23,15 +23,14 @@ that is the point.
 
 - **Candles**: Bitcoin and Ether candles back to 2017 for the trend, and every busy 5-minute candle from February 2023 to
   October 2026 (about 68,000 triggers) for the short-term rules, replayed on 1-minute candles.
-- **Logged live calls**: every trigger the account saw, with the AI's and the algorithm's answers.
+- **Logged live calls**: every trigger the account saw, with the answer it got.
 - **The tape**: second-by-second order-book, flow and liquidation data recorded since early November 2026 (see
   [Research recorders](../data/recorders.md)).
 
-## Who does the work
+## How the work is done
 
-The tests are run by AI agents (Claude Opus), each given one direction and the standard above, with every candidate
-then re-checked by independent agents. We read the verdicts and decide. Results are written up with their
-scripts and data, and the dead ends are listed so nobody tests them again.
+Each direction is tested on its own against the standard above, and every candidate is then re-checked independently.
+Results are written up with their scripts and data, and the dead ends are listed so nobody tests them again.
 
 ## What a pass allows
 

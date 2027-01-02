@@ -22,7 +22,7 @@ A burst short on HYPE, its stop loss 0.8% above its price, still losing an hour 
 
 | Field | Meaning |
 |---|---|
-| `calls` | Our latest calls. `by`: who made it, `algorithm` or `opus` (the AI model, since 1 January 2027); `id`, `side`, `confidence`, `px`, `tp`, `sl`, `repeats`, `opened` as in the signal; `chance`: the chance of winning as measured when it opened (it can be under 0.50; null: not measured); `burst`: a call against the slow trend; `closed`, `how`, `exit`: when it ended, what ended it (`tp`, `sl`, `time` after 24 hours, 8 for calls made until 27 December 2026; `burst`, until then, after an hour at a loss; `replaced`: a call at 0.51 or more took the place of this one, which was under 0.51; `manual`) and at what price; `bps`: its result from `px` to `exit`, in bps (empty while it is open) |
+| `calls` | Our algorithm's latest calls. `id`, `side`, `confidence`, `px`, `tp`, `sl`, `repeats`, `opened` as in the signal; `chance`: the chance of winning as measured when it opened (it can be under 0.50; null: not measured); `burst`: a call against the slow trend; `closed`, `how`, `exit`: when it ended, what ended it (`tp`, `sl`, `time` after 24 hours, 8 for calls made until 27 December 2026; `burst`, until then, after an hour at a loss; `replaced`: a call at 0.51 or more took the place of this one, which was under 0.51; `manual`) and at what price; `bps`: its result from `px` to `exit`, in bps (empty while it is open) |
 | `proof`, `mined` | For a call's `open` and `end`: the record's SHA-256, stamped with OpenTimestamps. `https://fuze.trade/proof/<proof>.json` is the stamped record and `.json.ots` its stamp; `mined` is true once the stamp names a Bitcoin block. See [proofs](proofs.md) |
 | `proven` | Since 12 December 2026, over every coin: `n` proven calls (opening and end both time-stamped in a Bitcoin block), `won` of them won (`bps` above 0), `avg` their average `bps` after 2 bps a call for costs (null when `n` is 0), `t` that average divided by its standard error (null with fewer than 2 calls or no spread), and `open`: true when, over at least 500 proven calls, `avg` is above zero by more than two standard errors (`t` above 2). The agent keeps real money locked until then and checks the figures itself ([The record's lock](../agent/modes/rehearsal.md#the-records-lock)). The record counts no exchange fee: an agent on Hyperliquid takes its 9 bps a call off `avg` before it asks. Until 18 December 2026 `open` was true when more than half had won, and the record gave no `avg` or `t` |
 | `proven_trades` | History: the same count over our previous account's trades, 25 November to 12 December 2026 |
@@ -50,7 +50,7 @@ Times are Unix seconds.
 ## Test periods
 
 The previous account's test periods and the changes since. The balance of an account is reset when the way of trading changes in a way that would make old and new results
-meaningless to compare: a new decider, new sizing, a new exchange. Each reset starts a **test period** with a name that
+meaningless to compare: new rules for the calls, new sizing, a new exchange. Each reset starts a **test period** with a name that
 says what is being tested and its starting balance. A reset never removes earlier trades; they stay with their proofs,
 and the change history says what changed and why.
 
@@ -63,8 +63,7 @@ and the change history says what changed and why.
 - **12 December 2026.** Our algorithm's calls are kept on their own, with no money, and the record and the real-money
   lock count them. Our own account is traded from then on by the agent with the standard settings, on $1,000 of practice
   money: FUZE standard in the Fellowship.
-- **27 November to 12 December 2026**, "Opus trades with the day's news; $1,000 start": our previous account's last test
-  period, from $1,000 of practice money to $1,645.52.
+- **27 November to 12 December 2026.** Our previous account's last test period, from $1,000 of practice money to $1,645.52.
 
 ## Reading the results
 

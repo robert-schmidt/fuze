@@ -5,7 +5,7 @@ short-term trades still run even though the tests say they lose a little after c
 
 ## The short version
 
-- About **10,000 rule variants** across twelve directions, a three-year replay of our own algorithm, and a
+- About **10,000 rule variants** across twelve directions, a three-year replay of our algorithm's rules, and a
   **machine-learning study** with 42 variants found **nothing short-term that beats trading costs**.
 - On three years of history (2023 to 2026) the short-term trades **lose a little after costs**: about 9 bps per dollar
   traded at Hyperliquid's fees, close to zero at Lighter's costs (no trading fee on a standard account, only the
