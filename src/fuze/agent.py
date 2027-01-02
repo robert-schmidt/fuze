@@ -104,7 +104,11 @@ class Agent:
             self.memory = {}
         self.memory.update(rev=None, mode=self.mode)  # act on the first signal after a start
         self.pending = read_json(self.home / "pending.json")  # an order sent just before the agent stopped
-        self.held0 = dict(self.memory.get("set") or {})  # what was held when the last run ended (read)
+        # what was held when the last run ended (read). Outside COINS a position that is being closed is `set` to 0 until somebody
+        # takes that order: what its pair (a slow call: its emergency stop) is for is held
+        m = self.memory
+        self.held0 = {**{c: p["units"] for part in ("guards", "prots") for c, p in (m.get(part) or {}).items()
+                         if c not in COINS and c not in (m.get("back") or {})}, **{c: u for c, u in (m.get("set") or {}).items() if u}}
         self.unsure = None  # a market whose opening order may have filled: its exchange does not answer (settle)
         # markets outside COINS on which something may be held that no read of this run has shown yet: held when the last run
         # ended, or an order sent since (read)
@@ -681,6 +685,8 @@ class Agent:
             filled = self.trade(c, want[c], ref)
             if br:
                 self.protect(self.relevel(br), ref)
+                if c not in prots and self.acct["positions"].get(c) and c in (self.acct.get("unread") or {}):
+                    return filled  # not taken, and its exchange does not answer: the pair is kept for when it does
                 back.pop(c, None)
             put_back(c)
             return filled

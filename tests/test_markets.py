@@ -1787,3 +1787,97 @@ def test_a_close_the_exchange_refuses_is_not_said_to_have_found_nobody(fake, sig
         said = step(a, signer, c, 5, rev=2)
     assert "XAU: the last 4 orders to close it did not go through; the next try is at " in said
     assert "API key may not trade this market" in caplog.text and "nobody" not in caplog.text
+
+
+# --- what the check of the last fixes found ---------------------------------------------------------------------------------
+
+@BOTH
+@pytest.mark.parametrize("fault", ["one lost answer", "left out of one message", "on hold for a minute"])
+def test_a_call_that_waits_for_room_is_still_waiting_after_gold_was_not_seen_for_a_moment(request, signer, where, fault):
+    """Gold then counted as held for good, and the Bitcoin call was dropped: it was not opened after gold was closed either."""
+    w = World(request, signer, where, max_x=1.5)
+    w.step(5, k("XAU"))
+    back, one, kw = w.shut(), k("BTC", id=9), [{}]
+    for _ in range(40):
+        w.step(5, rev=2)
+    for _ in range(3):
+        assert "waits until what is held of XAU and not wanted any more is closed" in w.step(5, one, rev=3)
+    if fault == "one lost answer":
+        name = "active_orders" if w.li else "i_clearinghouseState"
+        real, lost = getattr(w.x, name), []
+
+        def once_down(b):
+            if not lost and (b == 92 if w.li else b.get("dex")):
+                lost.append(1)
+                raise OSError("no answer")
+            return real(b)
+        setattr(w.x, name, once_down)
+        kw = [{}] * 8
+    elif fault == "on hold for a minute":
+        kw = [{"markets": {"XAU": {**GOLD, "hold": True}, "WTI": OIL, "US100": NDX}}] * 12
+    else:
+        kw = [{"markets": {"WTI": OIL}, "prices": {c: p for c, p in PX.items() if c not in ("XAU", "US100")}}]
+    for x in kw:
+        assert "waits until what is held of XAU and not wanted any more is closed" in w.step(5, one, rev=4, **x)
+    assert w.held() and not w.held("BTC") and (fault != "one lost answer" or lost)
+    for _ in range(5):
+        w.step(5, one, rev=5)
+    back()
+    t0 = w.c.t
+    while not w.held("BTC") and w.c.t - t0 < 1000:
+        w.step(5, one, rev=5)
+    assert w.c.t - t0 <= 70 and not w.held()
+
+
+@pytest.mark.parametrize("names", [(), ("i_clearinghouseState",)])
+def test_what_is_being_closed_still_counts_after_a_restart_beside_a_silent_exchange(hyper, signer, names):
+    """Its order to close had already written it down as gone: after the start Bitcoin was opened beside it, past the cap."""
+    c, cfg = hyper.clock_, {"max_x": 1.5}
+    a = hyper.make(signer, **cfg)
+    step(a, signer, c, 5, k("XAU"))
+    shut(hyper)
+    for _ in range(40):
+        step(a, signer, c, 5, rev=2)
+    assert a.memory["set"]["XAU"] == 0 and hyper.pos["xyz:GOLD"]
+    step(a, signer, c, 5, k("BTC", id=9), rev=3)
+    back = silence(hyper, *names)
+    a, t0 = hyper.make(signer, **cfg), c.t
+    for _ in range(60):
+        if c.t - t0 == 20:
+            back()
+        step(a, signer, c, 5, k("BTC", id=9), rev=3)
+        assert sum(u * hyper.px[m] for m, u in hyper.pos.items()) <= 1501 and len(rests(hyper)) >= 2
+    assert a.acct["positions"]["XAU"]
+
+
+@BOTH
+@pytest.mark.parametrize("quiet", [20, 120])
+def test_a_pair_that_was_never_placed_is_placed_when_the_exchange_answers_also_if_the_call_is_over(request, signer, where, quiet):
+    """Gold is bought, the request for its pair is lost, its exchange goes silent and the call ends meanwhile; then nobody takes
+    the close: it stayed without a stop loss of its own."""
+    w = World(request, signer, where)
+    w.step(5)
+    until, name = [0.0], "tp_sl" if w.li else "exchange"
+    real = getattr(w.x, name)
+
+    def lose(*b):
+        o = {} if w.li else (b[0]["action"].get("orders") or [{}])[0]
+        if (w.li or o.get("a") == 110003 and "trigger" in o["t"]) and (not until[0] or w.c.t < until[0]):
+            until[0] = until[0] or w.c.t + quiet
+            raise OSError("no answer")
+        return real(*b)
+    setattr(w.x, name, lose)
+    for n in ("active_orders",) if w.li else READS:
+        def read(b, r=getattr(w.x, n)):
+            if (b == 92 if w.li else b.get("dex")) and w.c.t < until[0]:
+                raise OSError("no answer")
+            return r(b)
+        setattr(w.x, n, read)
+    w.step(5, k("XAU"), rev=2)
+    assert until[0] and w.held()
+    w.shut()
+    while w.c.t < until[0] + 30:
+        w.step(5, rev=3)
+    for _ in range(120):
+        w.step(5, rev=3)
+        assert w.held() and (stops(w.x) if w.li else [o for o in rests(w.x) if o["triggerPx"] == "3498.6"])

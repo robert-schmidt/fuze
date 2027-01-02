@@ -731,7 +731,9 @@ def decide(signal, received_at, now, account, cfg, flags, memory) -> Decision:
     # for the next step, by when it is normally closed; if it is not, what fits beside it is opened
     ending = {c: usd for c, u in held.items() if c not in COINS and c not in still
               and (usd := (abs(u) - over.get(c, keep.get(c, 0.0))) * at(c)) >= MIN_DIFF_USD}
-    free = fit(ask, cfg, bal, taken, lev)[0] if ending else {}
+    # ... and one of those that cannot be closed now because it is left as it is
+    leaving = {c for c in still if held.get(c) and c not in mine}
+    free = fit(ask, cfg, bal, {c: usd for c, usd in taken.items() if c not in leaving}, lev)[0] if ending or leaving else {}
     taken.update({c: usd + taken.get(c, 0.0) for c, usd in ending.items()})
     f, cut = fit(ask, cfg, bal, taken, lev)  # the room left, shared in proportion
     alone = fit(ask, cfg, bal, None, lev)[0]  # what the caps allow of them with nothing held (a cap per position, say)
@@ -741,7 +743,7 @@ def decide(signal, received_at, now, account, cfg, flags, memory) -> Decision:
         if c in over:
             continue
         m["late"] = True
-        notes.append(f"The {NAMES[c]} call {mine[c]['id']} waits until what is held of {' and '.join(sorted(ending))} and not "
+        notes.append(f"The {NAMES[c]} call {mine[c]['id']} waits until what is held of {' and '.join(sorted({*ending, *leaving}))} and not "
                      "wanted any more is closed.")
         if c in kept:  # an add: the repeat stays unseen
             mine[c] = undo[c]
