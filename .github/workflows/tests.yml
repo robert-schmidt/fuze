@@ -1,8 +1,8 @@
 name: tests
+# A button only, since 2 January 2027: these tests run on our own machine before every push (the same commands, Python 3.10 and 3.13 on Linux).
+# To run them here: "Run workflow" on GitHub, or  gh workflow run tests.yml
 on:
-  push:
-    branches: [main]
-  pull_request:
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:
