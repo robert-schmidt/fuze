@@ -278,7 +278,7 @@ def _mode_lines(cfg, status=None) -> list:
 
 
 def cmd_status(args) -> int:
-    from fuze.follow import describe_compare, from_status
+    from fuze.follow import describe_compare, from_status, refused
     s = config.read_json(config.home() / "status.json")
     if not s:
         print("No status yet. Start the agent with `fuze run`.")
@@ -306,6 +306,16 @@ def cmd_status(args) -> int:
         print("Positions: " + (", ".join(f"{label(c)} {u:+g}" for c, u in held.items()) or "none"))
     for line in (s.get("waiting") or {}).values() if isinstance(s.get("waiting"), dict) else ():
         print("  Waiting: " + str(line))  # a call waiting for its price (scalp_wait, follow.decide)
+    told, px = (sig.get(f) if isinstance(sig.get(f), dict) else {} for f in ("markets", "prices"))
+    mem, now = config.read_json(config.home() / "state.json", {}) or {}, time.time()
+    live = age is not None and age < 30 and (sig.get("expires") or 0) > now and sig.get("state") == "live"
+    for c, i in [(k.get("coin"), k.get("id")) for k in (sig.get("slow" if cfg["horizon"] > 1 else "calls") or [])
+                 if isinstance(k, dict)] if live else ():
+        why = ("less than half of its entry fit under your caps beside what you held when it was called"
+               if (mem.get("passed") or {}).get(c) == i else
+               "our signal has it on hold" if (told.get(c) or {}).get("hold") else refused(c, px.get(c), a))
+        if why and config.follows(cfg, c, told) and not (a.get("positions") or {}).get(c) and (mem.get("done") or {}).get(c) != i:
+            print(f"  Not opened: {label(c)}: {why}.")
     stops = {c: g for c, g in (a.get("guards") or {}).items() if isinstance(g, dict)
              and all(isinstance(g.get(k), (int, float)) and not isinstance(g.get(k), bool) for k in ("units", "stop"))}
     num = (int, float)

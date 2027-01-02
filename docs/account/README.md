@@ -58,7 +58,7 @@ follow the six coins or some of these, so their results say nothing about our ca
 every market, is in [the record of the calls](../record/README.md).
 
 - **[FUZE standard](https://fuze.trade/fellowship/db43d9fdd2eb5c41)** trades what these docs call *our own account*.
-  It runs the agent, version 0.30.0, with the standard settings below, except two: it was set up before the lowest
+  It runs the agent, version 0.30.1, with the standard settings below, except two: it was set up before the lowest
   confidence existed and opens every call, and since 1 January 2027 it adds by the repeat's own confidence. $1,000
   simulated from 12 December 2026, at the signal's prices.
 - **FUZE test 1 to 10** (since 25 December 2026) run the same agent with something set differently: a lower or a higher

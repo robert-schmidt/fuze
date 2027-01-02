@@ -63,6 +63,12 @@ def _text(v, limit: int = 600) -> str:
     return "".join(ch for ch in v if ch.isprintable())[:limit] if isinstance(v, str) else ""
 
 
+def _dict(d, key) -> dict:
+    """d[key] when both are objects, else an empty one."""
+    v = d.get(key) if isinstance(d, dict) else None
+    return v if isinstance(v, dict) else {}
+
+
 def _read(path) -> dict:
     try:
         d = config.read_json(path)
@@ -138,7 +144,8 @@ def _signal(sig, slow: bool = False) -> dict | None:
     shown are the ones the agent follows there, our slow calls (`no_slow`: the message carries none)."""
     if not isinstance(sig, dict):
         return None
-    kinds = {c: d["type"] for c, d in (sig.get("markets") or {}).items()}  # as protocol.clean passed them
+    told = sig.get("markets") or {}  # as protocol.clean passed them
+    kinds = {c: d["type"] for c, d in told.items()}
     known = {*COINS, *kinds}
     got = sig.get("slow" if slow else "calls")
     calls = [k for k in got if isinstance(k, dict) and k.get("coin") in known] if isinstance(got, list) else []
@@ -153,15 +160,16 @@ def _signal(sig, slow: bool = False) -> dict | None:
             "seq": sig.get("seq") if isinstance(sig.get("seq"), int) else None,
             "ts": _num(sig.get("ts")), "expires": _num(sig.get("expires")),
             "source": sig.get("source") if sig.get("source") in modes.SOURCE_RANK else None,
-            "why": _text(sig.get("why"), 600),
+            "why": _text(sig.get("why"), 2000),  # as much as the protocol lets through
             "prices": [{"coin": c, "name": NAMES[c], "px": _num(v), "activity": score(act.get(c))}
-                       for c, v in prices.items() if c in known],
+                       for c, v in sorted(prices.items(), key=lambda x: (x[0] not in COINS, x[0])) if c in known],
             "follows": "slow" if slow else "short-term", "no_slow": slow and not isinstance(got, list),
             "calls": [{"coin": k["coin"], "name": NAMES[k["coin"]], "side": k.get("side") if k.get("side") in
                        ("long", "short") else None, "confidence": _num(k.get("confidence")),
                        "repeats": score(k.get("repeats")), "open_px": _num(k.get("px")), "tp": _num(k.get("tp")),
                        "sl": _num(k.get("sl")), "id": score(k.get("id")), "activity": score(k.get("activity")),
                        "speed": score(k.get("speed")), **({"type": kinds[k["coin"]]} if k["coin"] in kinds else {}),
+                       **({"hold": True} if (told.get(k["coin"]) or {}).get("hold") else {}),
                        "opened": _num(k.get("opened")), **({"stop": _num(k.get("stop"))} if slow else {})}
                       for k in calls]}
 
@@ -178,55 +186,78 @@ def leverage(coin: str, read: dict | None = None, exchange: str = "lighter") -> 
 
 
 def _verdict(k: dict, cfg: dict, state: str, fresh: bool, held: dict, mine: dict, done: dict, waiting: dict,
-             rows: list, tol, absent, px: dict, passed: dict) -> dict:
+             rows: list, tol, absent, px: dict, passed: dict, a: dict, wanted: dict, unusual: dict,
+             paired) -> dict:
     """What the agent does with one of our calls, checked in the order follow.decide checks it, in its words:
-    {"do": "held" | "skipped" | "closed" | "off" | "waiting" | "", "why": plain words}."""
-    from fuze.follow import call_problem, fast, outside
+    {"do": "held" | "skipped" | "closed" | "off" | "waiting" | "", "why": plain words}. a: the account as status.json
+    has it; wanted: what the agent aims for; unusual: _unusual() of each market it holds; paired: the markets with a take
+    profit and a stop loss of their own."""
+    from fuze.follow import call_problem, fast, outside, refused
     c, name, cid = k["coin"], k["name"], k["id"]
     cur, slow = mine.get(c) or {}, "stop" in k  # slow: one of our slow calls (a horizon above 1)
+    if held.get(c) and cur.get("id") == cid and unusual.get(c):
+        said = unusual[c]
+        return {"do": "held", "why": said.removeprefix("Your agent ") if said.startswith("Your agent ") else f"holds it. {said}"}
     if held.get(c) and cur.get("id") == cid and slow:
         return {"do": "held", "why": "holds it with no take profit or stop loss of its own: the emergency stop rests "
                                      "for it, and it closes when the call ends."}
+    if held.get(c) and cur.get("id") == cid and c not in paired:
+        return {"do": "held", "why": "holds it. Its take profit and stop loss are not in place now: the emergency stop "
+                                     "covers it, and your agent places them again or closes it."}
     if held.get(c) and cur.get("id") == cid:
         h = cur.get("h") or 1
         return {"do": "held", "why": "holds it" + (f" at horizon {h}, under its own take profit and stop loss."
                                                     if h > 1 else " at horizon 1, under its own take profit and stop "
                                                                   "loss from its own average entry: it adds by your "
-                                                                  "add rule when the call repeats, and closes when "
-                                                                  "the call ends."
+                                                                  "add rule when the call repeats, "
+                                                                  + ("" if c in COINS else f"as far as the limit of "
+                                                                     f"{sizing.NEW_ALL:g} times your balance for all "
+                                                                     "markets outside the six coins together leaves "
+                                                                     "room, ") + "and closes when the call ends."
                                                                   + (" No moving stop: the call opened in a busy, "
                                                                      "fast market." if cfg["trail"] and fast(k)
                                                                      else ""))}
     if not config.follows(cfg, c, {c: k}):
-        return {"do": "skipped", "why": f"does not follow it: {name} is not among your markets." if c in COINS else
-                f"does not follow it: {name} is a market of the type {k.get('type')}, a type you do not follow."}
+        return {"do": "skipped", "why": f"does not follow it: {name} is not among your markets."}  # a coin: calls on
+        # types not followed are only counted (snapshot)
     if c in absent:
         return {"do": "skipped", "why": f"does not follow it: the exchange lists no {c} market here."}
     if held.get(c) and (cur.get("h") or 1) > 1 and not cur.get("slow") and cur.get("id") is not None:
         return {"do": "skipped", "why": f"does not follow it: your position from call {cur['id']} is held at "
                                         f"horizon {cur['h']} until its own take profit or stop loss fills."}
+    if done.get(c) == cid and held.get(c):
+        return {"do": "closed", "why": "is closing what is left of it: the order has not gone through yet. The same call "
+                                       "is not opened again."}
     if done.get(c) == cid:
         return {"do": "closed", "why": "no longer holds it: its position left the exchange (its emergency stop "
                                        "filled, or it was closed there), and the same call is not opened again."
-                if slow else "closed it at its take profit or stop loss; the same call is not opened again."}
+                if slow else "no longer holds it: its take profit or stop loss filled, or your agent closed it "
+                "because these orders could not be placed or did not fill; the same call is not opened again."}
     if passed.get(c) == cid:
         return {"do": "skipped", "why": "does not open it: less than half of its entry fit under your caps beside "
-                                        "what you held when it was called."}
+                                        "what you held when it was called."
+                + ("" if c in COINS else " All markets outside the six coins together are held at no more than "
+                   f"{sizing.NEW_ALL:g} times your balance.")}
     out = outside(cfg, k) if cur.get("id") != cid else ""  # one it has taken is kept, also before its position shows
     if out:
         return {"do": "skipped", "why": f"does not open it: it opened at {out}."}
+    if k.get("hold"):
+        return {"do": "skipped", "why": "does not open it: our signal has it on hold."}
     off = {"never": "it is not running", "stopped": "it is not running", "paused": "PAUSE is on",
            "flatten": "FLATTEN is on", "daily_stop": "your daily loss stop has closed everything for today"}.get(state)
     if off:
         return {"do": "off", "why": f"does not open it while {off}."}
     if not fresh:
         return {"do": "off", "why": "does not open it while the signal is not fresh."}
+    p = px.get(c)
+    why = _text(refused(c, p, a), 300)
+    if why:
+        return {"do": "skipped", "why": f"does not open it: {why}."}
     w = 0.0 if slow else cfg.get("scalp_wait") or 0.0
     if waiting.get(c) and w and k["open_px"] and k["side"]:
         point = k["open_px"] * (1 - (1 if k["side"] == "long" else -1) * w / 100)
         return {"do": "waiting", "why": f"waits to open it until the price reaches {point:,.6g}, your wait of {w:g}% "
                                         f"from the call's price."}
-    p = px.get(c)
     problem = call_problem({**k, "px": k["open_px"]}, p) if p and k["side"] and None not in (
         k["tp"], k["sl"], k["open_px"]) else ""
     if problem:
@@ -235,7 +266,49 @@ def _verdict(k: dict, cfg: dict, state: str, fresh: bool, held: dict, mine: dict
     if r and r["under_min_change"] and abs(r["held_usd"]) < 0.005:
         return {"do": "skipped", "why": f"does not open it: its entry, ${abs(r['asked_usd']):,.0f}, is under "
                                         f"${tol:,.0f}, the smallest change it makes."}
+    if slow and wanted.get(c) == 0:
+        return {"do": "skipped", "why": "does not open it yet: too little room under your caps beside what you hold, or "
+                                        "you just changed your horizon, which counts from the signal's next revision."}
     return {"do": "", "why": "does not hold it right now; its last step, at the top of this page, says why."}
+
+
+def _last_settings(s: dict) -> dict:
+    """The settings the agent last ran with, as far as status.json has them, while config.json cannot be read; without
+    an agent's status the standard ones."""
+    was = {**{k: v for k, v in _dict(s, "limits").items() if k in config.LIMITS}, "mode": s.get("mode"),
+           "exchange": "hyperliquid" if "hyperliquid" in str(s.get("account_link")) else "lighter"}
+    try:
+        return config.validate({k: v for k, v in was.items() if v is not None})
+    except ValueError:
+        return config.validate({})
+
+
+def _unusual(c: str, state: str, signal, a: dict, closing: bool, quiet: bool) -> str:
+    """Why a position is not simply held until its call ends, in a sentence; empty when it is. signal: as status.json
+    has it; closing: the agent wants none of it; quiet: no fresh signal, or it is offline. The page would otherwise say
+    what does not happen now: that it adds, and closes with the call."""
+    told = _dict(signal, "markets")
+    if state in ("never", "stopped"):
+        return "Until your agent runs again, nothing is added and it is not closed when the call ends."
+    if state == "paused":
+        return "PAUSE is on: nothing is added, and it is not closed when the call ends."
+    if c in _dict(a, "unread"):
+        return "Its exchange does not answer now: these figures are from the last read."
+    if closing:
+        return "Your agent is closing it: the order has not gone through yet."
+    if quiet:
+        return "No fresh signal: nothing is added, and it is not closed when the call ends, until the signal is back."
+    if _dict(told, c).get("hold"):
+        return "Our signal has it on hold: nothing is added or closed by the call, and its take profit and stop loss stay."
+    if c not in COINS and c not in _dict(signal, "prices"):
+        return "Our last message gives no price of it: it is kept as it is."
+    return ""
+
+
+def _flag(coins: list, more) -> str:
+    """The value of `fuze limits --markets` for the markets followed now and the types in `more`."""
+    return ",".join((["all"] if set(COINS) <= set(coins) else [c for c in coins if c in COINS])
+                    + [t for t in TYPES if t in coins or t in more])
 
 
 def peek(server: str, timeout: float = 4.0) -> dict | None:
@@ -280,7 +353,7 @@ def snapshot(now: float | None = None, peeker: Peeker | None = None) -> dict:
     try:
         cfg, cfg_error = config.load(), ""
     except (ValueError, OSError) as e:
-        cfg, cfg_error = config.validate({}), _text(str(e), 300)
+        cfg, cfg_error = _last_settings(s), _text(str(e), 300)
     mode = cfg["mode"]
 
     # the agent
@@ -308,7 +381,9 @@ def snapshot(now: float | None = None, peeker: Peeker | None = None) -> dict:
 
     # the account the agent last read, and the agent's memory of the calls it holds (follow.decide: per coin the call
     # it follows, its horizon, its adds and what it loses at its stop loss), when that memory is of the same account
-    a = s.get("account") if isinstance(s.get("account"), dict) else {}
+    a = _dict(s, "account")
+    # no account read since the agent started, or an account on an exchange that no agent here has read yet
+    unknown = not isinstance(s.get("account"), dict) and (bool(s) or mode != "simulation")
     bal = _num(a.get("balance"))
     held = a.get("positions") if isinstance(a.get("positions"), dict) else {}
     held = {c: _num(v) for c, v in held.items() if _coin(c) and _num(v)}
@@ -341,11 +416,29 @@ def snapshot(now: float | None = None, peeker: Peeker | None = None) -> dict:
             mine[c] = {"id": p["id"], "h": _int(p.get("h"), 1, 10) or 1, "adds": None, "risk": _num(p.get("risk")),
                        "moved": False}
     slow = cfg["horizon"] > 1  # the agent follows our slow calls (follow.for_horizon)
-    sig = _signal(s.get("signal"), slow)
+
+    def seen(msg) -> dict | None:
+        """The signal as the page shows it. Calls on types of market not followed are only counted (`left`), with the
+        types (`left_types`) and the value of --markets that adds them. Settings that cannot be read hide nothing."""
+        if not isinstance(msg, dict) or cfg_error:
+            return _signal(msg, slow)
+        mine_, n = config.shown(cfg, msg)
+        types = {d.get("type") for d in _dict(msg, "markets").values() if isinstance(d, dict)} - set(cfg["coins"])
+        out = _signal(mine_, slow)
+        out.update(left=n, left_types=[x for x in TYPES if x in types], left_flag=_flag(cfg["coins"], types))
+        return out
+    sig = seen(s.get("signal"))
     received = _num(s.get("received_at"))
     sig_px = {x["coin"]: x["px"] for x in (sig or {}).get("prices", [])}
     sig_calls = {k["coin"]: k for k in (sig or {}).get("calls", [])}
     cfg_adds = cfg["max_adds"]
+    wanted = _dict(s, "wanted")
+    said, heard = (sig or {}).get("state"), _num(mem.get("live_at"))
+    fresh = bool(sig and sig["expires"] and now < sig["expires"] and received and now - received <= 60)
+    quiet, out_after = not fresh or said == "offline", cfg["stale_flat_min"]  # as follow.decide checks them
+    out_now = (state in ("flatten", "daily_stop") or not quiet and said == "flat"
+               or bool(quiet and out_after and heard and now - heard > out_after * 60))
+    unusual = {c: _unusual(c, state, s.get("signal"), a, out_now or wanted.get(c) == 0, quiet) for c in held}
     positions = []
     for c in sorted(held, key=lambda c: (c not in COINS, c)):
         units = held.get(c)
@@ -365,7 +458,7 @@ def snapshot(now: float | None = None, peeker: Peeker | None = None) -> dict:
         risk = cur.get("risk") if cur.get("risk") is not None else _num(prot.get("risk"))
         k = sig_calls.get(c)
         lev, at = leverage(c, levs, cfg["exchange"]), entry or mark
-        positions.append({"coin": c, "name": NAMES[c], "side": "short" if units < 0 else "long", "units": units,
+        positions.append({"coin": c, "name": NAMES[c], "unusual": unusual[c], "unread": c in _dict(a, "unread"), "side": "short" if units < 0 else "long", "units": units,
                           "stop": _num(g.get("stop")) or None, "stop_units": _num(g.get("units")) or None,
                           "usd": abs(units) * mark if mark else None, "entry": entry, "mark": mark,
                           "result": result, "result_pct": result / (abs(units) * entry) * 100 if result is not None
@@ -403,17 +496,21 @@ def snapshot(now: float | None = None, peeker: Peeker | None = None) -> dict:
     if not running and peeker:
         msg, at = peeker.get(cfg["server"], now)
         if msg and (not sig or (msg.get("ts") or 0) > (sig["ts"] or 0)):
-            sig, received, origin = _signal(msg, slow), at, "page"
+            sig, received, origin = seen(msg), at, "page"
     if sig:
         sig.update(origin=origin, received_at=received, age=now - sig["ts"] if sig["ts"] else None,
                    fresh=bool(sig["expires"] and now < sig["expires"] and received and now - received <= 60),
                    source_words=modes.SOURCE_NAMES.get(sig["source"], ""),
-                   note=modes.realer_note(trading, sig["source"], config.title(cfg)) if sig["source"] else "")
+                   note=running and _text(s.get("note"), 1000)  # the agent's own, which begins with the other one
+                   or (modes.realer_note(trading, sig["source"], config.title(cfg)) if sig["source"] else ""))
         px = {x["coin"]: x["px"] for x in sig["prices"] if x["px"]}
         for k in sig["calls"]:  # what the agent does with each of our calls, and why
             k["px"] = px.get(k["coin"])
             k["agent"] = _verdict(k, cfg, state, sig["fresh"] or origin == "page", held, mine, done, waiting, rows,
-                                  tol, absent, px, passed)
+                                  tol, absent, px, passed, a, wanted, unusual, prots)
+            if cfg_error and k["agent"]["do"] != "held":  # by standard settings, which are not the user's
+                k["agent"] = {"do": "off", "why": "decides by the last settings it could read: config.json cannot be "
+                              "read now." if running else "cannot start until config.json can be read."}
 
     nets = {net: {"key": keys.state(net, cfg["exchange"]), "account": config.account(cfg, net),
                   "link": _link(account_link(net, config.account(cfg, net)))} for net in config.NETS}
@@ -436,7 +533,8 @@ def snapshot(now: float | None = None, peeker: Peeker | None = None) -> dict:
         "account": {"balance": bal, "simulated_start": cfg["dry_balance"] if mode == "simulation" else None,
                     "today_known": today_known, "today": bal - day_start if today_known else None,
                     "today_pct": (bal - day_start) / day_start * 100 if today_known else None,
-                    "exposure": exposure, "exposure_x": exposure / bal if bal else None,
+                    "unknown": unknown, "exposure": None if unknown else exposure,
+                    "exposure_x": exposure / bal if bal else None,
                     "margin": margin if positions else None, "margin_pct": margin / bal * 100 if bal and positions
                     else None},
         "positions": positions, "asked": asked, "signal": sig,
@@ -519,17 +617,17 @@ def make_server(port: int = PORT, peeker: Peeker | None = None) -> ThreadingHTTP
     return httpd
 
 
-def probe(port: int, timeout: float = 1.0) -> bool:
-    """True when a FUZE page answers on 127.0.0.1:port."""
+def probe(port: int, timeout: float = 1.0) -> str:
+    """The version of the FUZE page that answers on 127.0.0.1:port; empty when none does."""
     try:
         c = http.client.HTTPConnection(HOST, port, timeout=timeout)
         c.request("GET", "/api/ping", headers={"Host": f"{HOST}:{port}"})
         r = c.getresponse()
-        ok = r.status == 200 and json.loads(r.read(4096)).get("fuze") == "ui"
+        d = json.loads(r.read(4096)) if r.status == 200 else {}
         c.close()
-        return ok
+        return (_text(d.get("version"), 20) or "unknown") if d.get("fuze") == "ui" else ""
     except (OSError, ValueError, http.client.HTTPException, AttributeError):
-        return False
+        return ""
 
 
 def where() -> dict:
@@ -538,7 +636,7 @@ def where() -> dict:
     port = info.get("port")
     port = port if isinstance(port, int) and not isinstance(port, bool) and 1024 <= port <= 65535 else PORT
     url = f"http://{HOST}:{port}"
-    up = probe(port)
+    up = bool(probe(port))
     return {"address": url, "running": up,
             "say": (f"The FUZE page is open at {url} (only on this computer, read-only)." if up else
                     f"The FUZE page is not running. Start it in a terminal with `fuze ui --open`; it will be at "
@@ -561,8 +659,12 @@ def serve(port: int = PORT, open_browser: bool = False, say=_say) -> int:
         if e.errno != errno.EADDRINUSE:
             raise
         url = f"http://{HOST}:{port}"
-        if probe(port):
+        other = probe(port)
+        if other == __version__:
             say(f"A FUZE page is already running at {url}. Open that, or stop it first.")
+        elif other:
+            say(f"A FUZE page of another version, {other}, is still running at {url}: stop it (Ctrl+C in its terminal) "
+                "and start this one again.")
         else:
             say(f"Port {port} on {HOST} is taken by another program. Choose another: `fuze ui --port {port + 1}`.")
         return 2

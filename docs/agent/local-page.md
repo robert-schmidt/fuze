@@ -27,19 +27,23 @@ starts the page first if it is not running.
   placed at a horizon above 1) with how far each is from the price, its entries and adds, and what it loses at its stop
   in percent of your balance. A line between the take profit and the stop loss shows where the price is, and an
   emergency stop is shown when one rests. A position on one of our slow calls has no take profit or stop loss of its
-  own: the page says the emergency stop covers it and that it closes when the call ends.
+  own: the page says the emergency stop covers it and that it closes when the call ends. Each position says so when it is not
+  simply held until its call ends: your agent is paused or not running, it is closing it, there is no fresh signal, our signal has the
+  market on hold, or the exchange does not answer.
 - **Our calls**, the ones your horizon follows: at horizon 1, per market, the side, call number, confidence, repeats,
-  the call's price, take profit, stop loss and the activity it opened at; at horizon 10 our slow calls, with the side,
-  call number, confidence, the price it opened at and its trailing stop. For each, what your agent does with it at
-  your settings: holds it, does not open it (and why: your activity allowed, your lowest confidence, your markets, its stop loss too far, too
-  little room under your caps, under the smallest change), waits for its price, or closed it. The signal carries no
-  size: your agent decides from your own settings.
+  the call's price, take profit, stop loss and the activity and speed it opened at; at horizon 10 our slow calls, with the side,
+  call number, the price it opened at and its trailing stop (their confidence is not measured). For each, what your agent does with it at
+  your settings: holds it, does not open it (and why: your activity allowed, your lowest confidence, your markets, what your exchange
+  says against the market, our signal has it on hold, too little room under your caps, under the smallest change), waits for its
+  price, or no longer holds it. Calls on [types of market](../limits.md#markets) you do not follow are only counted, with
+  the command that follows them. The signal carries no size: your agent decides from your own settings.
 - The signal itself: state, which calls your horizon follows, each market's activity now, revision, age, whether the
   signature checked out, and the mode our own account runs in (`source`).
-- **Your settings**, one per line: risk per trade, adds per call, horizon, markets, activity allowed, lowest confidence, cap per position,
-  exposure cap, balance counted, daily loss stop, close after no signal, short-term wait, and what one Bitcoin entry
-  would be at your balance.
-- Recent orders, with explorer links in testnet and mainnet.
+- **Your settings**, one per line: risk per trade, adds per call, add when, moving stop, horizon, markets, activity allowed, lowest confidence, cap per position,
+  exposure cap, balance counted, daily loss stop, close after no signal, short-term wait, and what one entry
+  would be at your balance, on a market you follow.
+- Recent orders, with explorer links in testnet and mainnet. A take profit or stop loss that fills on the exchange is listed
+  on your account's page there, which this page links to.
 - The setup checks, and whether keys are "set" or "missing".
 
 Each term has a **?** next to it. Its help opens when you point at it, or when you tap it on a phone (Enter with the
@@ -47,8 +51,8 @@ keyboard); a tap anywhere else or Escape closes it.
 
 ## What it does not do
 
-It only reads. It never trades and never changes a setting: next to each thing you might change, it shows the command
-to type (`fuze pause`, `fuze limits ...`, `fuze mode ...`) or the sentence to say to your AI tool. It never shows a key
+It only reads. It never trades and never changes a setting: every change is a command you type (`fuze limits -h` lists the
+settings). It never shows a key
 or where a key is stored.
 
 It listens on 127.0.0.1 only (there is no option to change that), answers only requests addressed to 127.0.0.1 or

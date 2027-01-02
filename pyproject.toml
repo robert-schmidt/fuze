@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "fuze-agent"
-version = "0.30.0"
+version = "0.30.1"
 description = "Vibe trading on onchain markets, with your limits: tell your AI coding tool to follow the signed FUZE calls on gold, silver, WTI oil, the Nasdaq 100 and six coins (Bitcoin, Ether, HYPE, LIT, Solana, Zcash), and it sets up this agent on your own account (simulation, or Lighter or Hyperliquid, testnet or mainnet). No promise of profit."
 keywords = ["vibe trading", "trading agent", "copy trading", "signal", "onchain", "onchain markets", "perpetual futures", "gold", "silver", "oil", "commodities", "indices", "nasdaq 100", "bitcoin", "ether", "hype", "lit", "solana", "zcash", "lighter", "hyperliquid", "mcp", "ai coding tool", "claude code", "codex", "self-custody"]
 readme = "README.md"

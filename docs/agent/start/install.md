@@ -46,7 +46,7 @@ Install FUZE only from `github.com/robert-schmidt/fuze`, with that address in th
    fuze --version
    ```
 
-   It prints the version, for example `0.30.0`. If it says `command not found`, run `uv tool update-shell`, open a new
+   It prints the version, for example `0.30.1`. If it says `command not found`, run `uv tool update-shell`, open a new
    terminal window and try again.
 
 **If step 2 or 3 says curl or git is missing:**
@@ -162,7 +162,8 @@ uv tool upgrade fuze-agent                      # uv: fetches the newest commit,
 cd fuze && git pull && ~/.fuze-venv/bin/pip install '.[mcp]'   # a clone (add your exchange's extra)
 ```
 
-**Then stop the agent (Ctrl+C in its terminal) and start it again with `fuze run`**, and restart your AI tool. Until then
+**Then stop the agent (Ctrl+C in its terminal) and start it again with `fuze run`**. Do the same
+with the page (`fuze ui`) if it is open, and restart your AI tool. Until then
 the old version keeps running: it may not understand a setting you change with the new one, and then it ignores every later
 change, a lowered limit too. What you hold stays as it is.
 

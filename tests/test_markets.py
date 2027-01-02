@@ -540,7 +540,94 @@ def test_the_page_shows_a_new_market(fake, signer):
     st = config.read_json(a.home / "status.json")
     config.write_json(a.home / "status.json", {**st, "account": {**st["account"], "positions": {}, "brackets": {}}})  # not held
     d = ui.snapshot(now=c.t)
-    assert d["signal"]["calls"][0]["agent"]["why"] == "does not follow it: Gold is a market of the type commodity, a type you do not follow."
+    assert d["signal"]["calls"] == []  # as in `fuze status`: only counted
+    assert (d["signal"]["left"], d["signal"]["left_types"], d["signal"]["left_flag"]) == (1, ["commodity", "index"], "BTC,commodity,index")
+
+
+def test_the_page_says_when_a_position_is_not_simply_held_until_its_call_ends(fake, signer):
+    """It said "adds when the call repeats, and closes when the call ends" also when neither happens."""
+    from fuze import ui
+    c = Clock()
+    a = agent(fake, signer, c)
+    config.save(a.cfg)
+
+    def page():
+        d = ui.snapshot(now=c.t)
+        return d["positions"][0]["unusual"], d["signal"]["calls"][0]["agent"]["why"] if d["signal"]["calls"] else "", d
+    send(a, signer, c, k("XAU"))
+    said, why, _ = page()
+    assert said == "" and "as far as the limit of 1 times your balance for all markets outside the six coins together leaves room" in why
+    send(a, signer, c, k("XAU"), markets={"XAU": {**GOLD, "hold": True}})
+    said, why, _ = page()
+    assert said.startswith("Our signal has it on hold") and why == f"holds it. {said}"
+    (a.home / "PAUSE").touch()
+    send(a, signer, c, k("XAU"))
+    assert page()[0].startswith("PAUSE is on") and "closes when" not in page()[1]
+    (a.home / "PAUSE").unlink()
+    c.t += 70  # no message for over a minute
+    a.tick()
+    assert page()[0].startswith("No fresh signal") and "closes when" not in page()[1]
+    send(a, signer, c, k("XAU"), markets={}, prices={"BTC": 60000.0})  # read for the six coins alone
+    assert page()[0] == "Our last message gives no price of it: it is kept as it is."
+    stuck(fake, 92)
+    send(a, signer, c, rev=2)  # the call is over and nobody takes the close
+    assert page()[0] == "Your agent is closing it: the order has not gone through yet."
+    c.t += 600
+    said, _, d = page()
+    assert d["agent"]["state"] == "stopped" and said.startswith("Until your agent runs again, nothing is added")
+
+
+def test_what_is_over_here_and_still_held_is_not_called_closed(fake, signer):
+    from fuze import ui
+    c = Clock()
+    a = agent(fake, signer, c)
+    config.save(a.cfg)
+    send(a, signer, c, k("XAU"))
+    st = config.read_json(a.home / "state.json")
+    config.write_json(a.home / "status.json", {**config.read_json(a.home / "status.json"), "protected": {}})
+    assert "are not in place now" in ui.snapshot(now=c.t)["signal"]["calls"][0]["agent"]["why"]
+    config.write_json(a.home / "state.json", {**st, "calls": {}, "done": {"XAU": 50}})  # as after a close that did not fill
+    assert ui.snapshot(now=c.t)["signal"]["calls"][0]["agent"]["why"].startswith("is closing what is left of it")
+
+
+def test_the_page_and_the_status_say_why_a_market_is_not_opened_at_every_step(fake, signer, capsys, monkeypatch):
+    """The agent's own sentence says it at the first step only; both said nothing after that."""
+    from fuze import ui
+    from fuze.cli import main
+    c = Clock()
+    fake.more[92] = {"daily_quote_token_volume": 1000.0}
+    a = agent(fake, signer, c)
+    config.save(a.cfg)
+
+    def both():
+        monkeypatch.setattr("fuze.cli.time.time", c)
+        capsys.readouterr()
+        main(["status"])
+        return ui.snapshot(now=c.t)["signal"]["calls"][0]["agent"]["why"], capsys.readouterr().out
+    for _ in range(3):
+        send(a, signer, c, k("XAU"))
+    why, out = both()
+    assert why.startswith("does not open it: only $1,000") and "Not opened: Gold (XAU): only $1,000" in out
+    fake.more[92] = {}
+    send(a, signer, c, k("XAU"), markets={"XAU": {**GOLD, "hold": True}})
+    why, out = both()
+    assert why == "does not open it: our signal has it on hold." and "Not opened: Gold (XAU): our signal has it on hold." in out
+    c.t += 300  # an old signal explains nothing
+    assert "Not opened" not in both()[1]
+    a = agent(fake, signer, c, max_x=1.0)
+    config.save(a.cfg)
+    for calls in ([k("XAU")], *[[k("XAU"), k("BTC", id=9)]] * 3):
+        send(a, signer, c, *calls, rev=1 + len(calls))
+    assert "Not opened: BTC: less than half of its entry fit" in both()[1]
+
+
+def test_an_agent_that_follows_none_of_the_six_coins_does_not_list_them(fake, signer):
+    c = Clock()
+    a = agent(fake, signer, c, coins=["commodity"])
+    said = send(a, signer, c, k("BTC", id=9))
+    assert "the agent aims for nothing." in said and "BTC" not in said and "Bitcoin" not in said
+    said = send(a, signer, c, k("XAU"), k("BTC", id=9), rev=2)
+    assert "the agent aims for Gold (XAU) long" in said and "BTC" not in said and "Bitcoin" not in said
 
 
 def test_markets_have_names_for_people_and_any_other_is_called_by_its_symbol():

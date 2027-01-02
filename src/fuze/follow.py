@@ -228,6 +228,18 @@ def apart(price: float, called: float) -> str:
             if abs(price / called - 1) > APART_MAX else "")
 
 
+def refused(coin: str, called, account: dict) -> str:
+    """Why the agent opens nothing on a market at any step now, for the status and the page (decide says it only at the
+    first step): what the exchange's own facts say against it, or its price too far from the signal's, `called`. Empty
+    when neither. account: the one in status.json."""
+    def of(key):
+        d = account.get(key)
+        return d.get(coin) if isinstance(d, dict) else None
+
+    why, its = of("blocked"), next((v for v in (of("prices"), of("marks")) if isinstance(v, (int, float)) and v > 0), 0)
+    return why if isinstance(why, str) and why else apart(its, called) if its and called else ""
+
+
 def add_problem(cfg, cur: dict, call: dict, entry: float, price: float, called: float | None = None) -> str:
     """Empty when a repeat of the call adds one entry to the position the agent holds on it: horizon 1, fewer than
     `max_adds` adds, and the position at a loss (with `add_at_loss`) or at least `add_from_bps` in profit from its
@@ -273,7 +285,7 @@ def followed(signal, cfg, absent=(), held=None, opened=None) -> tuple:
     for c in signal["prices"]:
         name, k = NAMES[c], next((x for x in signal["calls"] if x["coin"] == c), None)
         if not follows(cfg, c, told):
-            if k and c in COINS or held.get(c):
+            if k and c in COINS and set(cfg["coins"]) & set(COINS) or held.get(c):  # who follows none of the six knows
                 notes.append(f"{name} is not among your markets: " + ("what you hold of it is closed."
                                                                      if held.get(c) else "not followed."))
             continue
@@ -828,9 +840,9 @@ def decide(signal, received_at, now, account, cfg, flags, memory) -> Decision:
                 + (f" ({'slow call' if cur.get('slow') else 'call'} {cur['id']}, {cur['risk']:g}% of the balance at "
                    f"its {'trailing stop' if cur.get('slow') else 'stop loss'})" if "risk" in cur else ""))
 
-    head = f"Following revision {rev}: the agent aims for " + ", ".join(words(c, targets[c] * px[c])
-                                                                        for c in targets if c in px
-                                                                        and (c in COINS or targets[c])) + "."
+    six = set(COINS) if set(cfg["coins"]) & set(COINS) else ()  # named also at none, unless none of them is followed
+    head = f"Following revision {rev}: the agent aims for " + (", ".join(
+        words(c, targets[c] * px[c]) for c in targets if c in px and (c in six or targets[c])) or "nothing") + "."
     small = [c for c in targets if c in px and wanted[c] and abs(targets[c] - wanted[c]) * px[c] >= NOISE_USD
              and abs(targets[c] - held.get(c, 0.0)) < 1e-12]
     if small:

@@ -227,6 +227,24 @@ def test_states_without_a_running_agent(fuze_home):
     assert ui.snapshot(now=time.time() + 60)["agent"]["state"] == "stopped"  # no step for a minute
 
 
+def test_what_is_not_known_is_not_shown_as_a_fact(fuze_home):
+    """No account read since the start: not "nothing held". Settings that cannot be read: no verdict by the standard ones."""
+    mainnet_home()
+    st = config.read_json(fuze_home / "status.json")
+    config.write_json(fuze_home / "status.json", {**st, "account": None, "note": "The exchange lacks a market."})
+    d = ui.snapshot()
+    assert d["account"]["unknown"] and d["account"]["exposure"] is None and d["positions"] == []
+    assert d["signal"]["note"] == "The exchange lacks a market."  # the agent's own, while it runs
+    config.write_json(fuze_home / "status.json", {**st, "limits": {"max_adds": 1, "max_x": 1.5}})
+    assert not ui.snapshot()["account"]["unknown"]
+    (fuze_home / "config.json").write_text("{not json")
+    d = ui.snapshot()
+    does = {k["coin"]: k["agent"] for k in d["signal"]["calls"]}
+    assert d["mode"]["name"] == "mainnet" and not d["mode"]["mismatch"]  # the last settings the agent could read
+    assert (d["limits"]["max_adds"], d["limits"]["max_x"]) == (1, 1.5)
+    assert d["config_error"] and does["BTC"]["do"] == "held" and does["HYPE"]["why"].startswith("decides by the last settings it could read")
+
+
 def test_the_page_reads_the_signal_when_the_agent_is_not_running(fuze_home):
     config.save(dict(config.DEFAULTS))
     seen = []
@@ -321,6 +339,14 @@ def test_port_taken_says_so(fuze_home, capsys):
     finally:
         s.close()
     assert f"Port {port} on 127.0.0.1 is taken" in capsys.readouterr().out
+
+
+def test_an_older_page_left_open_over_an_update_is_named(fuze_home, page, capsys, monkeypatch):
+    port = page.server_address[1]
+    assert ui.probe(port) == ui.__version__ and ui.serve(port) == 2
+    assert "already running" in capsys.readouterr().out
+    monkeypatch.setattr(ui, "probe", lambda port: "0.29.0")
+    assert ui.serve(port) == 2 and "another version, 0.29.0, is still running" in capsys.readouterr().out
 
 
 def test_port_out_of_range(capsys):

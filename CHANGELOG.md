@@ -6,6 +6,27 @@ the version that passed it. An agent that already trades real money starts again
 has passed with the new version. The entries say whether a version changes how orders are sent. A change to our calls
 themselves is listed too, by its date: it reaches every agent through the signal.
 
+## 0.30.1 (2 January 2027)
+
+**The local page (`fuze ui`) says what your agent really does with each call and each position,** also on gold, silver, oil
+and the Nasdaq 100.
+
+- **A call that is not opened says why, as long as it is so:** our signal has the market on hold, your exchange has too little
+  traded there or too wide a book, its price is more than 1% from ours, or there was no room under your caps. `fuze status`
+  gives these reasons too. Both said them at the first step only.
+- **A position says when it is not simply held until its call ends:** your agent is paused or not running, it is closing it
+  and the order has not gone through, there is no fresh signal, our signal has the market on hold, or the exchange does not answer and the figures are
+  from the last read. A stop loss the price has jumped past says so.
+- **Calls on types of market you do not follow are only counted,** with the command that follows them.
+- **An old agent or an old page left running after an update is named,** with what to do. An open page loads itself again.
+- **What is not known is not shown as a fact:** an account that was not read yet no longer reads "nothing held", and with a
+  `config.json` that cannot be read the page works with the last settings your agent could read, not with the standard ones.
+- **With the keyboard** you can walk through the whole page: it no longer loses your place when the figures change.
+- **Help texts put right:** what the cap per position cuts, how a stop loss can lose more than its figure, the size at
+  confidence 0.51. The way to test or real money is `fuze go-live`, one guided step at a time.
+- **An agent that follows none of the six coins** no longer lists them in its log and in the last step it names.
+- **An update changes no setting,** and there is no change to which calls are followed or how orders are sent.
+
 ## 0.30.0 (2 January 2027)
 
 **Our signal now carries calls on gold, silver, WTI oil and the Nasdaq 100,** beside the six coins, and the agent's own texts
