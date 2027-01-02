@@ -13,10 +13,10 @@ can also trade on it: see [Hyperliquid account and API wallet](../hyperliquid-se
 | Candles, 1 minute to 1 month | Open, high, low, close and volume per period | Triggers, price-action summaries, levels, the slow trend's returns and volatility |
 | Order book near the price | Orders waiting to buy (bids) and sell (asks) | The book imbalance in the snapshot |
 | Trades and mark price | Every trade, and the price used for margin and stop losses | Prices, flow, stale-data checks |
-| Funding and premium | The hourly payment between longs and shorts, and the gap between the perpetual and its spot index | Context in the snapshot |
-| Open interest | The value of all open positions | Context in the snapshot |
+| Funding and premium | The hourly payment between longs and shorts, and the gap between the perpetual and its spot index | Part of the [look at all six coins](../account/short-term/algorithm.md#all-six-coins-at-once) |
+| Open interest | The value of all open positions | Part of the same look |
 | Candles of two other coins (Ether and Solana for Bitcoin; Bitcoin and Ether or Solana for the others) | Recent moves of other coins | Telling a market-wide move from the coin's own |
-| S&P 500 and Nasdaq-100 perpetuals | Index perpetuals that trade around the clock | Macro context, and a check for sudden stock-market shocks |
+| S&P 500 and Nasdaq-100 perpetuals | Index perpetuals that trade around the clock | Part of the same look, and a check for sudden stock-market shocks |
 
 ## Lighter
 
@@ -37,7 +37,7 @@ Three large futures exchanges, read through their public streams:
 |---|---|
 | Taker trades (who crossed the spread to buy or sell) | Buying minus selling over 1 and 5 minutes, and the buyers' share |
 | Liquidations (positions closed by force) | Liquidation totals over 1 and 15 minutes; a large wave against an open trade halts new entries |
-| Long/short account ratios, open interest | Positioning context |
+| Long/short account ratios, open interest | Part of the [look at all six coins](../account/short-term/algorithm.md#all-six-coins-at-once) |
 | Order books | The research tape |
 
 Together with Hyperliquid these make the **positioning** block of the snapshot.

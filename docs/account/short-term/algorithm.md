@@ -30,7 +30,8 @@ buyers in the last candle.
 Since 1 January 2027 our algorithm also looks at all six coins together, at most once every two hours: when the rules
 name a side on a coin that has no open call. It names a side for each coin, and every coin without an open call opens
 that side as its call, at the price then, with the same take profit, stop loss and end as any other call. When the look
-gives no side, the rules' side is the call.
+gives no side, the rules' side is the call. For a coin that has an open call the side is only graded: it adds no repeat
+and does not take that call's place.
 
 This look weighs more than the table above: for each coin 60 days of daily candles, 4-hour and 1-hour candles, the price
 action on five timeframes, the slow trend, funding, open interest, positioning and how its last calls ended, and for all
@@ -71,10 +72,11 @@ down, they short: a rejected spike with the trend.
 
 After an answer the server opens no call while another coin opened one on the same side less than 15 minutes earlier, and
 a coin pauses for a short time after a stop loss or three losing calls in a row. A call at 0.51 or more is held back only
-by what other such calls did. The 15-minute rule does not hold back the calls of a look at all six coins: they all open.
+by what other such calls did. The 15-minute rule does not hold back the calls of a look at all six coins. The pause and the
+halts in the table do.
 
 ## What it is not
 
 - Not a discovery. On three years of history its rules lose after costs at Hyperliquid's fees (about -9 bps per dollar
   traded) and come out close to zero at Lighter's costs (no trading fee on a standard account, only the spread). See [What the tests found](../../research/findings.md).
-- Not tuned. Filters get added to the rules only when a history test or the live scorecard shows they win, and none has.
+- Not tuned. A filter gets added to the rules only when a history test or the live scorecard shows that it helps.

@@ -1,6 +1,6 @@
 # Testing ideas before they go live
 
-This section explains how we test a trading idea before it can touch the account, what those tests found, and why the
+This section explains how we test a new trading rule before our algorithm uses it, what those tests found, and why the
 short-term trades still run even though the tests say they lose a little after costs.
 
 ## The short version
@@ -19,7 +19,7 @@ short-term trades still run even though the tests say they lose a little after c
 
 | Page | Covers |
 |---|---|
-| [How we test](method.md) | The standard every idea has to meet |
+| [How we test](method.md) | The standard a new trading rule has to meet |
 | [What the tests found](findings.md) | The verdicts, direction by direction |
 | [Why costs decide](costs.md) | Why a small fee turns "about nothing" into a loss, and what a zero-fee exchange changes |
 | [Why the short trades still run](why-scalp.md) | The honest reason |

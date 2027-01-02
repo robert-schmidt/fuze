@@ -17,7 +17,7 @@ loss. The pages follow one call from start to finish.
    call's [confidence](algorithm.md#the-chance-of-winning).
    A call is not opened while another coin opened one on the same side less than 15 minutes before: one answer that
    picks several coins the same way is one bet. On the 98 trades from 28 November to 2 December 2026, 14 of 21 such
-   groups all won or all lost together. The calls of a look at all six coins are the exception: they all open.
+   groups all won or all lost together. The calls of a look at all six coins are the exception: this rule does not hold them back.
 5. **No size.** A call carries no amount and no leverage; each agent sizes it from its own settings, our account's
    included. See [Size and leverage](leverage-size.md).
 6. **Maybe repeats.** Each later answer on the same side adds 1 to the call's `repeats`; each agent decides from its own

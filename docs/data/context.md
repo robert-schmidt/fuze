@@ -1,21 +1,22 @@
 # Market context
 
 This page describes the non-exchange data the account reads: stock-market and volatility indices, the economic
-calendar, market mood, and a few daily flow readings. Only the economic calendar and the US stock-market session can
-change a call.
+calendar, market mood, and a few daily flow readings. The economic calendar, the US stock index
+futures and the US stock-market session can change a call; the rest cannot.
 
-## Used by the rules
+## Can change a call
 
 | Source | What it is | How it is used |
 |---|---|---|
 | Economic calendar (a public weekly feed of scheduled releases) | Dates, times and expected impact of releases such as US inflation or jobs data | No new short-term entry within 10 minutes of a high-impact release; the next release is part of the [look at all six coins](../account/short-term/algorithm.md#all-six-coins-at-once) |
+| US stock index futures (S&P 500 and Nasdaq-100) | How the US stock market moves, also at night | Part of the same look |
 | US stock-market session | Whether US stocks are open, closed, or only futures trade | Part of the same look |
-| Fear & Greed index (alternative.me) | A daily 0 to 100 reading of crypto market mood | Paced the [slow trend](../account/trend.md) position until 6 December 2026; it changes no trade and no slow call |
 
 ## Context only
 
 | Source | What it is | Status |
 |---|---|---|
+| Fear & Greed index (alternative.me) | A daily 0 to 100 reading of crypto market mood | Paced the [slow trend](../account/trend.md) position until 6 December 2026; it changes no trade and no slow call |
 | VIX (Cboe, 15-minute delayed) | Expected volatility of the S&P 500 | Off since 18 December 2026; part of the snapshot before |
 | Coinbase premium | Bitcoin's price on Coinbase against Binance, over the US session | Part of a daily flow label |
 | Bitcoin ETF net flows (from a public tracker, published under a CC BY 4.0 licence) | Money in and out of US Bitcoin ETFs | Part of a daily flow label |
