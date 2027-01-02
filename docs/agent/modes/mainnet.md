@@ -22,8 +22,8 @@ This page covers following with real money, on Lighter or on Hyperliquid. Read i
   agent's positions.
 - A **balance ceiling**: `fuze go-live` asks how many dollars of the account the agent may count as your balance, and
   sizes on no more than that even if the account holds more. See [Limits](../limits.md#the-balance-ceiling).
-- A **separate** mainnet key for that account. On Lighter an API key restricted to the markets of the coins you follow
-  (BTC, ETH, HYPE, LIT, SOL, ZEC): see [Lighter account and API key](../../lighter-setup.md). On Hyperliquid an API
+- A **separate** mainnet key for that account. On Lighter an API key restricted to the markets you follow (the six coins,
+  and the others if you chose their type): see [Lighter account and API key](../../lighter-setup.md). On Hyperliquid an API
   wallet approved on mainnet, which cannot withdraw, cannot be restricted to markets and lasts at most 180 days: see
   [Hyperliquid account and API wallet](../../hyperliquid-setup.md). Hyperliquid's terms exclude persons in the United
   States and Ontario, Canada, among others.

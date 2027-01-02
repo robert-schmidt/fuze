@@ -3,16 +3,18 @@
 This page walks you through what the agent needs on Lighter: a wallet, an account (or sub-account), an API key and the
 two numbers that go with it. FUZE's modes `testnet` and `mainnet` trade on Lighter (lighter.xyz).
 
-Lighter is a decentralized exchange for perpetual futures. It describes itself as "a zero-knowledge rollup on top of
+Lighter is an onchain exchange for perpetual futures. It describes itself as "a zero-knowledge rollup on top of
 Ethereum" that "generates ZK proofs of all operations including order matching and liquidations" (https://lighter.xyz).
 Deposits are held by its smart contracts on Ethereum, and its documentation says "Users always maintain custody of
 their assets." (https://docs.lighter.xyz/about-lighter/technical-architecture-lighter-core.md)
 
 Start on testnet with small sizes and watch it; mainnet stays locked on each machine until that machine has passed
-`fuze rehearse` on testnet, for each new version of FUZE.
-FUZE is not affiliated with Lighter. Lighter's own documentation is the authority; facts below were checked against https://docs.lighter.xyz (which
-https://apidocs.lighter.xyz now redirects to) and Lighter's official Python SDK on 2026-11-25, and the testnet steps
-were done on Lighter testnet that day. What we did not try ourselves is listed once, at the end.
+`fuze rehearse` on testnet, for each new version of FUZE. Testnet lists only Bitcoin, Ether and Solana; the other markets of
+our signal trade in simulation and on mainnet (2 January 2027).
+
+FUZE is not affiliated with Lighter. Lighter's own documentation is the authority; the facts below were checked against
+https://docs.lighter.xyz and Lighter's official Python SDK on 2026-11-25, unless they name another day, and the testnet
+steps were done on Lighter testnet that day. What we did not try ourselves is listed once, at the end.
 
 ## 1. A wallet only you control
 
@@ -59,24 +61,23 @@ move, which is why the account itself should hold no more.
 
 Lighter has sub-accounts, each with its own index, balances and API keys. The app's **Sub-accounts** page
 (`/sub-accounts`) has "New Sub-Account" and "Transfer"; underneath, a sub-account is created with a `CreateSubAccount`
-transaction signed for your account, and funds move between your accounts with transfers. Follow FUZE only on a sub-account of its own, and put in it only money you can afford to lose
-completely. FUZE treats every reduce-only trigger order on BTC, ETH, HYPE, LIT, SOL and ZEC, and on the markets of the types
-you follow, in that account as its own take profit or stop loss and may cancel it. What you hold yourself in those markets is
-taken for the agent's and is closed, also in a market added later. And `fuze mode` refuses an account that already holds positions or orders.
+transaction signed for your account, and funds move between your accounts with transfers. Put in it only money you can
+afford to lose completely.
+
+**Trade nothing yourself on the account FUZE uses.** On the six coins, and on the markets of the types you follow, FUZE
+treats every reduce-only trigger order there as its own take profit or stop loss and may cancel it. What you hold yourself
+in those markets is taken for the agent's and is closed, also in a market added later. And `fuze mode` refuses an account
+that already holds positions or orders.
 
 A standard account can create up to 4 sub-accounts, and Lighter's fee page says "Sub accounts cannot be deleted."
 (https://docs.lighter.xyz/trading/trading-fees.md). Use one you can keep for FUZE.
 
-Lighter keeps one leverage setting per market for the whole account, and a market nobody set runs at Lighter's
-default (on 6 December 2026: Bitcoin and Ether 20 times where 50 is allowed, HYPE 15 where 20 is; Zcash 15 where 20 is,
-on 25 December). Before its first
-order that opens or adds on a market, the FUZE agent sets that market to the highest leverage Lighter allows there, in
-cross margin, and records it in `~/.fuze/lighter-<mode>-leverage.json`; your API key may do this, also when it is
-restricted to these markets. It sizes so that the margin of all positions together stays within 90% of the balance it
-counts ([Sizing](agent/sizing.md#leverage-and-margin-on-lighter)). Leave these markets in cross margin: Lighter does not
-switch a market's margin mode while a position or order rests on it, and while it refuses the setting the agent opens
-nothing on that coin and says so in `fuze status`. If you change a market's leverage in Lighter's app, the agent sets it
-back before its next order that opens there.
+Lighter keeps one leverage setting per market for the whole account. Before its first order that opens or adds on a market,
+the agent sets that market to the highest leverage Lighter allows there, in cross margin, and records it in
+`~/.fuze/lighter-<mode>-leverage.json`; your API key may do this, also when it is restricted to these markets. Why, and
+which leverage: [Sizing](agent/sizing.md#leverage-and-margin-on-lighter). Leave these markets in cross margin: Lighter does
+not switch a market's margin mode while a position or order rests on it, and while it refuses the setting the agent opens
+nothing on that market and says so in `fuze status`.
 
 Source: https://docs.lighter.xyz/developers/getting-started/core-concepts.md and
 https://docs.lighter.xyz/developers/integration-guides/deposits-transfers-and-withdrawals.md
@@ -100,10 +101,9 @@ What Lighter's docs say (https://docs.lighter.xyz/developers/integration-guides/
   "fast withdrawal" to another address; those also need your wallet's signature.
 - **You can restrict a key to a list of markets.** Such a key can only create, modify and cancel orders in those
   markets; every other transaction fails, including withdrawals and transfers. Restrictions are set with your wallet's
-  signature (https://docs.lighter.xyz/api/api-keys/set-api-key-restrictions.md). **We recommend a key restricted to the
-  markets of the coins you follow for FUZE** (on mainnet: BTC 1, ETH 0, HYPE 24, LIT 120, SOL 2, ZEC 90). A key restricted
-  before 0.19.0 does not allow Zcash: add market 90 to it before you switch ZEC on, or its orders are refused (the other
-  coins carry on).
+  signature (https://docs.lighter.xyz/api/api-keys/set-api-key-restrictions.md). **We recommend a key
+  restricted to the markets you follow for FUZE**: their numbers are [below](#other-markets). Without one of them its orders
+  are refused, and the other markets carry on.
 - You can give a key an expiry (`valid_until`, at most 180 days ahead). After it, the key cannot sign. Expiry does not
   cancel the key's open orders.
 - You can restrict a key to up to 16 IP addresses, for example the fixed address of a server that runs FUZE.
@@ -112,11 +112,23 @@ What Lighter's docs say (https://docs.lighter.xyz/developers/integration-guides/
 
 ### Other markets
 
-If you follow a type of other markets (see [Limits: Other markets, by type](agent/limits.md#other-markets-by-type)), a key
-restricted to the six coins cannot trade them: Lighter refuses their orders, the agent says so, and the six coins carry on.
-Add the markets to the key on Lighter's **API keys** page; your wallet signs the change. A market the signal carries later has
-to be added again when it comes. `fuze status` names each market of a type you follow, and Lighter's public list gives its
-number (https://mainnet.zklighter.elliot.ai/api/v1/orderBookDetails). An unrestricted key trades them at once, and can trade
+The numbers of our ten markets on Lighter's mainnet (2 January 2027):
+
+| You follow | Markets to allow on a restricted key |
+|---|---|
+| The six coins (every agent at first) | BTC 1, ETH 0, HYPE 24, LIT 120, SOL 2, ZEC 90 |
+| `commodity` | gold (XAU) 92, silver (XAG) 93, WTI oil (WTI) 145 |
+| `index` | the Nasdaq 100 (US100) 181 |
+
+**A key restricted to the six coins cannot trade the others.** When you choose a type of other markets (see
+[Limits: Other markets, by type](agent/limits.md#other-markets-by-type)), for example with
+`fuze limits --markets all,commodity,index`, add its markets to the key first; your wallet signs the change. Until then
+Lighter refuses their orders, the agent says so, and the six coins carry on. The same holds for a key you restricted before
+Zcash was added to the six (agent 0.19.0).
+
+**A type includes markets the signal carries later.** A restricted key does not know them: you have to add each one when it
+comes. `fuze status` names each market of a type you follow, and Lighter's public list gives its number
+(https://mainnet.zklighter.elliot.ai/api/v1/orderBookDetails). An unrestricted key trades them at once, and can trade
 everything else on that account as well.
 
 ### Creating and registering one
@@ -130,8 +142,9 @@ https://app.lighter.xyz/apikeys on mainnet, with the account (or sub-account) FU
    `fuze keys testnet` (step 5) and nowhere else.
 4. The same page shows **Your account index**.
 
-**With the SDK.** The route Lighter's developer docs describe is its official Python SDK (`lighter-sdk`, the same package FUZE's `[lighter]` extra
-installs). Its example `examples/system_setup.py`, in Lighter's `lighter-python` repository on GitHub:
+**With the SDK.** The route Lighter's developer docs describe is its official Python SDK (`lighter-sdk`, the same
+package FUZE's `[lighter]` extra installs). Its example `examples/system_setup.py`, in Lighter's `lighter-python`
+repository on GitHub:
 
 1. looks up your account index from your wallet address;
 2. generates API key pairs with the SDK's `create_api_key()` (no wallet needed for this step);
@@ -140,7 +153,7 @@ installs). Its example `examples/system_setup.py`, in Lighter's `lighter-python`
 
 That example signs step 3 with your wallet's private key inside a script. If you use it, run it yourself on a machine you
 trust, outside any AI tool, never paste the wallet key into a chat, and delete it from the script afterwards. Use a
-sub-account index for FUZE, then restrict the key to the markets of the coins you follow (BTC, ETH, HYPE, LIT, SOL, ZEC).
+sub-account index for FUZE, then restrict the key to the [markets you follow](#other-markets).
 
 What this means: a leaked FUZE key cannot (per Lighter's docs) send your money to someone else's address, but an
 unrestricted one can trade it away. Restrict it to markets, keep only what you can lose on that sub-account, and never
@@ -155,7 +168,7 @@ older one. To replace it before that date:
 
 1. Update the agent to 0.17.0 or later and stop it (`Ctrl+C`). What rests on the exchange stays there.
 2. Register a new key at an unused index from 4 to 254.
-3. **Restrict the new key again** to the markets of the coins you follow: Lighter does not carry restrictions over.
+3. **Restrict the new key again** to the [markets you follow](#other-markets): Lighter does not carry restrictions over.
 4. `fuze keys testnet` (or `mainnet`): the new index and the new key. Then `fuze check`, and start the agent.
 5. Revoke the old key on Lighter.
 
@@ -207,7 +220,7 @@ with this version of FUZE (`fuze mode` tells you; `fuze mode mainnet` also asks 
 orders). Then:
 
 ```sh
-fuze keys mainnet      # a separate mainnet API key, restricted to the coins you follow, on a sub-account of its own
+fuze keys mainnet      # a separate mainnet API key, restricted to the markets you follow, on a sub-account of its own
 fuze check
 fuze mode mainnet      # agent stopped, nothing open in the current mode; type RAISE, then REAL MONEY
 fuze run
@@ -219,6 +232,8 @@ Warnings, plainly:
   and what cannot fill at that price or better is cancelled. The short-term stop loss may fill up to 2% past its
   trigger, the emergency stop up to 4%; in a faster move it does not fill and the position stays open.
   (https://docs.lighter.xyz/developers/integration-guides/signing-transactions.md)
+- On gold, silver, oil and the Nasdaq 100 the price can jump past a stop loss when the market behind them reopens: see
+  [Risks](risks.md#gold-silver-oil-and-the-nasdaq-100).
 - When FUZE's own account is a practice (`paper`) account, its results cost it nothing; yours cost real money.
   `fuze status` says when this is the case.
 - You can lose everything on that sub-account. This is not financial advice.
@@ -248,6 +263,6 @@ Done on Lighter testnet on 2026-11-25: an account created and funded by the fauc
 keys page at index 4, `fuze check`, and `fuze rehearse` (open, take profit and stop loss, cancel, close), each order
 confirmed on Lighter's public record.
 
-Not tried by us: the Request Funds button itself (we called the faucet it calls), creating a sub-account in the app, restricting a key to markets (Lighter's docs give the API call,
-signed by your wallet; we did not find the setting on the API keys page), a key with an expiry, a withdrawal, and
-anything on mainnet.
+Not tried by us: the Request Funds button itself (we called the faucet it calls), creating a sub-account in the app,
+restricting a key to markets (Lighter's docs give the API call, signed by your wallet; we did not find the setting on the
+API keys page), a key with an expiry, a withdrawal, and anything on mainnet.

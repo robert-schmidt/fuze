@@ -614,7 +614,7 @@ def test_removing_a_coin_closes_it_and_keeps_the_others(fake, signer):
     n = len(fake.sent)
     send(a, signer, c, seq=2, prices=FOUR, calls=FOUR_CALLS)
     assert fake.sent[n:n + 3] == [("cancel", 1, 101), ("cancel", 1, 102), ("market", 1, 200, 612000, False, True)]
-    assert fake.pos[1] == 0.0 and "Bitcoin is not among your coins: what you hold of it is closed." in a.last_reason
+    assert fake.pos[1] == 0.0 and "Bitcoin is not among your markets: what you hold of it is closed." in a.last_reason
     assert set(a.acct["brackets"]) == {"ETH", "HYPE", "LIT"}
 
 
@@ -917,7 +917,7 @@ def test_a_refused_leverage_opens_nothing_on_that_market_and_the_others_carry_on
     assert [r["coin"] for r in rows] == ["BTC"]  # nothing was sent on Solana, so nothing to record
     assert ("Lighter did not set the Solana market to 25 times leverage in cross margin (leverage refused by Lighter: "
             "invalid margin mode), so no SOL position is opened.") in a.last_reason
-    assert "must be in cross margin" in a.last_reason and "The other coins carry on." in a.last_reason
+    assert "must be in cross margin" in a.last_reason and "The other markets carry on." in a.last_reason
     c.t += 10
     send(a, signer, c, seq=2, **both)
     assert len(fake.levs) == 2  # Solana waits
@@ -927,7 +927,7 @@ def test_a_refused_leverage_opens_nothing_on_that_market_and_the_others_carry_on
     assert fake.levs[-1] == ("leverage", 2, 25, len(fake.sent) - 2)  # then its order, then its pair
     assert fake.pos[2] == pytest.approx(-1.2) and a.acct["brackets"] == {"BTC": 7, "SOL": 5}
     said = [r.getMessage() for r in caplog.records if r.levelname == "ERROR" and "did not set" in r.getMessage()]
-    assert len(said) == 1 and said[0].endswith("The other coins carry on; SOL is tried again every 60 s.")  # once
+    assert len(said) == 1 and said[0].endswith("The other markets carry on; SOL is tried again every 60 s.")  # once
 
 
 def test_the_margin_of_all_positions_stays_inside_a_small_balance(signer):

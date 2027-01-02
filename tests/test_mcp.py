@@ -110,7 +110,7 @@ def test_no_tool_switches_the_mode_the_horizon_or_removes_a_cap():
     tools = {t.name: t for t in asyncio.run(build().list_tools())}
     props = set(tools["lower_limits"].input_schema["properties"])
     assert props == {"risk_per_trade", "max_adds", "max_position_usd", "max_x", "daily_loss_frac", "max_balance_usd",
-                     "coins", "activity_min", "activity_max", "confidence_min", "add_at_loss", "add_from_bps", "trail"}
+                     "markets", "coins", "activity_min", "activity_max", "confidence_min", "add_at_loss", "add_from_bps", "trail"}
     assert not any(k in t.input_schema.get("properties", {}) for t in tools.values() for k in ("size_mode", "horizon"))
 
 
@@ -208,12 +208,12 @@ def test_lower_limits_can_remove_coins_only(fuze_home):
     assert call("lower_limits", coins=["eth", "BTC"])["coins"] == ["BTC", "ETH"]
     with pytest.raises(ToolError, match="can only lower") as e:
         call("lower_limits", coins=["BTC", "ETH", "LIT"])
-    assert "`fuze limits --coins BTC,ETH,LIT`" in str(e.value)
+    assert "`fuze limits --markets BTC,ETH,LIT`" in str(e.value)
     with pytest.raises(ToolError, match="at least one"):
         call("lower_limits", coins=[])
     assert config.load()["coins"] == ["BTC", "ETH"]
     st = call("status")
-    assert st["coins"] == ["BTC", "ETH"] and any("Coins: BTC, ETH." in line for line in st["sizing"])
+    assert st["coins"] == ["BTC", "ETH"] and any("Markets: BTC, ETH." in line for line in st["sizing"])
 
 
 def test_lower_limits_narrows_the_activity_range_and_never_widens_it(fuze_home):

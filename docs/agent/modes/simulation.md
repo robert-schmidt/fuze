@@ -9,7 +9,8 @@ money. It stands in for the exchange you chose (`fuze exchange`): its trading fe
 |---|---|
 | Starting balance | $1,000 |
 | Fills | At the signal's price, 0.01% worse (slippage) |
-| Trading fee | The chosen exchange's, on every fill: none on Lighter, 0.045% of the value on Hyperliquid |
+| Trading fee | The chosen exchange's for that market, on every fill: none on Lighter, 0.045% of the value for the six coins on Hyperliquid (the others: [Sizing](../sizing.md#each-market-on-each-exchange)) |
+| Markets outside the six coins | Opened only when the exchange's public list says they can be traded there (see [Limits](../limits.md#other-markets-by-type)) |
 | Take profit and stop loss | Checked against every price the signal shows; if both were crossed, it assumes the stop |
 | Funding | Not simulated |
 | Where it is kept | `~/.fuze/dry.json` (the account) and `~/.fuze/trades.jsonl` (every fill) |

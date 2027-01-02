@@ -120,11 +120,11 @@ def test_adding_a_coin_raises_risk_and_removing_one_does_not():
 
 def test_describe_says_the_coins():
     text = " ".join(describe(cfg(coins=["BTC", "HYPE"]), 1000))
-    assert "Coins: BTC, HYPE." in text
+    assert "Markets: BTC, HYPE." in text
 
 
 MARGIN_NOTE = ("Scaled down so the margin Lighter holds for all positions together stays within 90% of your balance (a "
-               "position's margin is its value divided by the highest leverage Lighter allows on its coin).")
+               "position's margin is its value divided by the highest leverage Lighter allows on its market).")
 
 
 def margin(usd, f, lev=None):

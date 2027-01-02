@@ -23,7 +23,7 @@ real orders with test money.
 
 3. **Make a testnet account and key.** Step by step:
    [Lighter account and API key](../../lighter-setup.md) (a sub-account of its own, and a key restricted to the markets
-   of the coins you follow) or [Hyperliquid account and API wallet](../../hyperliquid-setup.md) (a wallet used for
+   you follow) or [Hyperliquid account and API wallet](../../hyperliquid-setup.md) (a wallet used for
    nothing else, and an API wallet it approved). Hyperliquid's test money needs a deposit on Hyperliquid mainnet from
    the same address first.
 
@@ -59,20 +59,23 @@ real orders with test money.
    fuze run
    ```
 
+Gold, silver, oil and the Nasdaq 100 are not traded in this mode: on 2 January 2027 Lighter's testnet did not list them, and
+too little was traded in them on Hyperliquid's. They trade in simulation and on mainnet.
+
 ## How Lighter's testnet differs
 
 Lighter's testnet is a separate chain (chain ID 300; mainnet is 304) that settles on Ethereum's Sepolia test network,
 and "A transaction signed for `304` will be rejected by testnet, and vice versa." Its faucet "gives test USDC and LIT
 but no ETH" (https://docs.lighter.xyz/developers/getting-started/environments.md). Its markets have other ids and larger
-smallest orders than mainnet (testnet's Bitcoin market is 4096); FUZE finds each coin's market by its symbol and reads
-the smallest orders from Lighter. A coin with no market on testnet is said in `fuze run` and `fuze status` and not
+smallest orders than mainnet (testnet's Bitcoin market is 4096); FUZE finds each market by its symbol and reads
+the smallest orders from Lighter. A market testnet does not have is said in `fuze run` and `fuze status` and not
 traded there. Lighter's own advice to developers is "Default to testnet in
 examples and tests." (https://docs.lighter.xyz/developers/ai-and-agents/agent-instructions.md)
 
 ## How Hyperliquid's testnet differs
 
 The agent does not trade HYPE there, which takes isolated margin only, nor Zcash, which is delisted there (1 January
-2027). Its market is thin: when its price is more than 1% from the signal's, the agent opens nothing on that coin and
+2027). Its markets are thin: when a price is more than 1% from the signal's, the agent opens nothing on that market and
 says so.
 
 ## Watching it

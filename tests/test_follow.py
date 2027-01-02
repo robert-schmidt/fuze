@@ -626,8 +626,8 @@ def test_a_coin_not_among_yours_is_not_opened_and_what_is_held_of_it_is_closed()
     s = sig(prices=FOUR, calls=[call(), HYPE_CALL, LIT_CALL])
     d = run(s, cfg={"coins": ["BTC", "ETH"]}, pos={"HYPE": -1.0})
     assert d.targets["HYPE"] == 0.0 and d.targets["LIT"] == 0.0 and set(d.brackets) == {"BTC"}
-    assert "HYPE is not among your coins: what you hold of it is closed." in d.reason
-    assert "LIT is not among your coins: not followed." in d.reason
+    assert "HYPE is not among your markets: what you hold of it is closed." in d.reason
+    assert "LIT is not among your markets: not followed." in d.reason
 
 
 def test_a_coin_the_exchange_does_not_list_is_wanted_at_0():

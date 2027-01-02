@@ -33,7 +33,7 @@ from urllib.parse import urlsplit
 
 from fuze import __version__, config, keys, modes, sizing
 from fuze.checks import setup_report
-from fuze.protocol import COIN_NAME, COINS, NAMES, PATHS, PINNED, VERSION, clean, verify
+from fuze.protocol import COIN_NAME, COINS, NAMES, PATHS, PINNED, TYPES, VERSION, clean, verify
 from fuze.sizing import LABELS, counted, example, fmt
 from fuze.venue import EXPLORER, HYPERLIQUID_EXPLORER, account_link
 
@@ -119,7 +119,7 @@ def _tail(path, n: int = 20) -> list:
             continue
         if not isinstance(r, dict) or not _coin(r.get("coin")):
             continue
-        out.append({"t": _num(r.get("t")), "coin": r["coin"], "units": _num(r.get("units")),
+        out.append({"t": _num(r.get("t")), "coin": r["coin"], "name": NAMES[r["coin"]], "units": _num(r.get("units")),
                     "asked": _num(r.get("asked")), "px": _num(r.get("px")), "worst": _num(r.get("worst")),
                     "pnl": _num(r.get("pnl")), "kind": _text(r.get("kind"), 40), "result": _text(r.get("result"), 40),
                     "mode": r.get("mode") if r.get("mode") in config.MODES else None, "link": _link(r.get("link"))})
@@ -198,8 +198,8 @@ def _verdict(k: dict, cfg: dict, state: str, fresh: bool, held: dict, mine: dict
                                                                      "fast market." if cfg["trail"] and fast(k)
                                                                      else ""))}
     if not config.follows(cfg, c, {c: k}):
-        return {"do": "skipped", "why": f"does not follow it: {name} is not among your coins." if c in COINS else
-                f"does not follow it: {name} is a market of the type {k.get('type')}, which is not among your coins."}
+        return {"do": "skipped", "why": f"does not follow it: {name} is not among your markets." if c in COINS else
+                f"does not follow it: {name} is a market of the type {k.get('type')}, a type you do not follow."}
     if c in absent:
         return {"do": "skipped", "why": f"does not follow it: the exchange lists no {c} market here."}
     if held.get(c) and (cur.get("h") or 1) > 1 and not cur.get("slow") and cur.get("id") is not None:
@@ -386,7 +386,7 @@ def snapshot(now: float | None = None, peeker: Peeker | None = None) -> dict:
     late = s.get("waiting") if running and isinstance(s.get("waiting"), dict) else {}  # calls held back by the wait
     waiting = {c.split(" ")[0]: _text(x, 400) for c, x in late.items()
                if isinstance(c, str) and c.split(" ")[0] in sig_px and isinstance(x, str)}
-    shown = [r for r in rows if abs(r["asked_usd"]) >= 0.005 or abs(r["held_usd"]) >= 0.005]  # coins with something
+    shown = [r for r in rows if abs(r["asked_usd"]) >= 0.005 or abs(r["held_usd"]) >= 0.005]  # markets with something
     asked = {"rows": rows, "lines": [_text(x, 400) for x in describe_compare(shown, tol)], "waiting": waiting,
              "min_change": _num(tol) or None}
     day_start = _num(s.get("day_start"))
@@ -419,7 +419,7 @@ def snapshot(now: float | None = None, peeker: Peeker | None = None) -> dict:
                   "link": _link(account_link(net, config.account(cfg, net)))} for net in config.NETS}
     sizing_bal = bal if bal and bal > 0 else cfg["dry_balance"]
     try:
-        checks = [{"ok": bool(r["ok"]), "check": _text(r["check"], 120), "detail": _text(r["detail"], 300)}
+        checks = [{"ok": bool(r["ok"]), "check": _text(r["check"], 120), "detail": _text(r["detail"], 400)}
                   for r in setup_report()]
     except Exception as e:  # a check that breaks must not take the page down
         checks = [{"ok": False, "check": "Setup check", "detail": _text(f"could not run: {type(e).__name__}")}]
@@ -443,7 +443,8 @@ def snapshot(now: float | None = None, peeker: Peeker | None = None) -> dict:
         "limits": {"balance": sizing_bal, "counted": counted(cfg, sizing_bal), "risk_per_trade": cfg["risk_per_trade"],
                    "max_adds": cfg["max_adds"], "add_at_loss": cfg["add_at_loss"], "add_from_bps": cfg["add_from_bps"],
                    "add_by_confidence": cfg["add_by_confidence"],
-                   "trail": cfg["trail"], "coins": list(cfg["coins"]), "activity_min": cfg["activity_min"],
+                   "trail": cfg["trail"], "coins": list(cfg["coins"]),
+                   "types_words": sizing.types_words([c for c in cfg["coins"] if c in TYPES]).strip(), "activity_min": cfg["activity_min"],
                    "activity_max": cfg["activity_max"], "confidence_min": cfg["confidence_min"],
                    "horizon": cfg["horizon"],
                    "max_x": cfg["max_x"], "exposure_usd": cfg["max_x"] * counted(cfg, sizing_bal),

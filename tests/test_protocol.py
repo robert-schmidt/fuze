@@ -3,7 +3,7 @@ import json
 import pytest
 
 from conftest import CALL, TEST_KEYS, VECTORS, call, payload, payload_v1, payload_v3, payload_v4
-from fuze.protocol import COINS, MAX_COINS, PINNED, Guard, call_of, clean, verify
+from fuze.protocol import COINS, MAX_COINS, PINNED, Guard, call_of, clean, strict, verify
 
 
 def test_test_key_is_not_pinned():
@@ -93,6 +93,26 @@ def test_the_v5_vector_cleans_to_the_known_fields():
     assert clean(verify(VECTORS["valid"][2], TEST_KEYS))["calls"] == []  # no call open
     assert not any(w in e["payload"] for e in VECTORS["valid"]  # nothing of an account in any message
                    for w in ('"entries"', '"entry"', '"x"', '"units"', '"usd"', '"balance"', '"lev"'))
+
+
+def test_the_vector_with_a_market_beside_the_six_passes_the_strict_rules(tmp_path):
+    """Made by our signer with its test key: it checks what it signs by the strict rules, as older agents refuse whole
+    what this one still reads in part."""
+    env = VECTORS["markets"]
+    raw = verify(env, TEST_KEYS)
+    msg = strict(raw)
+    assert msg and msg == clean(raw) and "partly" not in msg and msg["ignored"] == []
+    assert msg["markets"] == {"XAU": {"type": "commodity", "lighter": "XAU", "hyperliquid": "xyz:GOLD"}}
+    assert msg["prices"] == {"BTC": 60000.0, "ETH": 2000.0, "XAU": 4300.0} and msg["activity"] == {"XAU": 41}
+    assert call_of(msg, "XAU") == {"coin": "XAU", "id": 1, "side": "long", "confidence": 0.52, "px": 4290.0,
+                                   "tp": 4375.8, "sl": 4204.2, "repeats": 1, "opened": 1008.0, "activity": 41,
+                                   "speed": 17}
+    assert call_of(msg, "BTC")["id"] == 8 and "a long on gold" in msg["why"]
+    # an agent before 0.29.0 does not read `markets`: to it gold is a well-formed name it does not know
+    old = strict({k: v for k, v in raw.items() if k != "markets"})
+    assert old["ignored"] == ["XAU"] and old["calls"] == [call_of(msg, "BTC")] and set(old["prices"]) == {"BTC", "ETH"}
+    g = Guard(tmp_path / "guard.json", TEST_KEYS)  # newer than the other vectors, with a new revision
+    assert [g.accept(e, 1010.0)["rev"] for e in [*VECTORS["valid"], env]] == [1, 1, 2, 3]
 
 
 def test_call_of():

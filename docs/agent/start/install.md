@@ -46,7 +46,7 @@ Install FUZE only from `github.com/robert-schmidt/fuze`, with that address in th
    fuze --version
    ```
 
-   It prints the version, for example `0.5.0`. If it says `command not found`, run `uv tool update-shell`, open a new
+   It prints the version, for example `0.30.0`. If it says `command not found`, run `uv tool update-shell`, open a new
    terminal window and try again.
 
 **If step 2 or 3 says curl or git is missing:**
@@ -80,7 +80,7 @@ From then on, every `fuze` command in these docs is typed in the Ubuntu window. 
 
 ## Next
 
-[First run in simulation](first-run.md): set your sizing, start the agent, read its status. Then
+[First run in simulation](first-run.md): choose your markets and your sizing, start the agent, read its status. Then
 [connect your AI coding tool](../ai-tools/README.md).
 
 ## Other ways to install
@@ -163,7 +163,8 @@ cd fuze && git pull && ~/.fuze-venv/bin/pip install '.[mcp]'   # a clone (add yo
 ```
 
 Read the release notes before you update. After an update, mainnet asks for a new testnet rehearsal: the version that
-will trade real money must have worked on testnet first.
+will trade real money must have worked on testnet first. An update never adds a market to your settings: you choose that
+yourself (see [Limits: Markets](../limits.md#markets)).
 
 An agent older than 0.14.0 reads version 4 of the signal or an earlier one, none of which is served any more (version 4
 was retired on 12 December 2026): it holds what it has and opens nothing new until you update (with `stale_flat_min`

@@ -35,7 +35,7 @@ PINNED = {"k1": "4YwkvSXI90nvycvuDte8h9N1ULf00v+PM95Yj3+8iNU="}
 
 VERSION = 5
 PATHS = ("/v5/signal", "/v5/stream")  # one message, and the same messages as server-sent events
-COINS = ("BTC", "ETH", "HYPE", "LIT", "SOL", "ZEC")  # the coins this agent trades, in this order everywhere
+COINS = ("BTC", "ETH", "HYPE", "LIT", "SOL", "ZEC")  # the six coins, in this order everywhere; other markets: markets()
 
 
 class _Names(dict):
@@ -44,9 +44,12 @@ class _Names(dict):
         return c
 
 
-NAMES = _Names({"BTC": "Bitcoin", "ETH": "Ether", "HYPE": "HYPE", "LIT": "LIT", "SOL": "Solana", "ZEC": "Zcash"})
+NAMES = _Names({"BTC": "Bitcoin", "ETH": "Ether", "HYPE": "HYPE", "LIT": "LIT", "SOL": "Solana", "ZEC": "Zcash",
+                "XAU": "Gold", "XAG": "Silver", "WTI": "WTI oil", "US100": "Nasdaq 100"})  # for display only, like label()
 # What kind of thing a market outside COINS follows. The user follows such markets by type (setting `coins`)
 TYPES = ("crypto", "commodity", "index", "stock", "fx")
+TYPES_SAY = ("commodity (such as gold, silver and oil), index (such as the Nasdaq 100), stock, fx (currencies) and crypto (other "
+             "coins)")
 TYPE = re.compile(r"[A-Za-z]{1,20}")  # a type a message gives, known or not
 # A market's own name on each exchange, as the exchange's public list spells it (a builder exchange before a ":")
 SYMBOLS = {"lighter": re.compile(r"[A-Za-z0-9]{1,20}"),
@@ -64,6 +67,12 @@ MAX_FUTURE_S = 30.0
 MAX_SCORE = 100  # the activity score: how busy a coin's market is against its own last six days, 0 to 100
 MAX_LIFETIME_S = 60.0  # PROTOCOL.md: a message is valid until `expires`, 60 s after `ts`; a longer life is dropped
 LIFETIME_SLACK_S = 0.001  # float rounding of two unix times with milliseconds
+
+
+def label(c: str) -> str:
+    """A market in a list: one of COINS by its symbol, any other by its name too, such as "Gold (XAU)"."""
+    name = NAMES[c]
+    return c if c in COINS else name if c in name else f"{name} ({c})"
 
 
 def _b64(text) -> bytes | None:

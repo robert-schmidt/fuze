@@ -1,6 +1,6 @@
 # Research recorders
 
-This page describes two recordings the account keeps purely for research: a second-by-second market tape and a map of
+This page describes two recordings we keep purely for research: a second-by-second market tape and a map of
 where other traders would be liquidated. Neither one trades.
 
 ## The tape
@@ -23,7 +23,7 @@ minutes per full round, and writes a row only when a position changes.
 
 What it is for: two tests written down before any data came in. Does the price drift toward large clusters of
 liquidation prices ("magnet")? And does crossing a cluster push the price further ("breach")? Each has a pass mark fixed
-in advance. Neither has been judged yet.
+in advance. Neither has a verdict.
 
 A sample on 21 November 2026 found none of the 500 largest accounts within 10% of liquidation; the leverage near the
 price sits in middle and small accounts.

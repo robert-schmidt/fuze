@@ -1,7 +1,8 @@
 # Our algorithm
 
-This page describes our algorithm: the rules it uses on a busy candle, its look at all six coins at once, and how the
-chance that each call wins is measured. The rules have no fitted weights; the chance is learned (below).
+This page describes our algorithm: the rules it uses on a busy candle on any of the ten markets, its look at all six
+coins at once, how the chance that each call wins is measured, and what holds a call back. The rules have no fitted
+weights; the chance is learned (below).
 
 ## Why rules
 
@@ -13,12 +14,12 @@ on years of history.
 
 | Question | Rule | Why |
 |---|---|---|
-| Which side | The slow trend's side. If the slow trend is unknown: the side that at least two of the 1-hour, 4-hour and 1-day structures point to, with none pointing the other way. Otherwise no trade | The slow trend is the only input that beat a coin flip in 2023 to 2026 |
+| Which side | The slow trend's side. If the slow trend is unknown: the side that at least two of the 1-hour, 4-hour and 1-day structures point to, with none pointing the other way. Otherwise no trade | The slow trend is the only input that beat a coin flip in 2023 to 2026, on coins |
 | When to enter | A busy candle **with** the trend that kept most of its move (closed in the trend-side half of its range), or a candle of either colour **pushed back with the trend** from a new 1-hour extreme (a rejected spike) | The candle picks the moment, the trend picks the side |
 | Burst | A busy candle **against** the trend that kept its move is traded its own way when the last 24 hours, the last hour and the last 15 minutes all moved that way too. Its take profit, stop loss and end are those of any other call (until 27 December 2026: a nearer stop loss, and out after an hour at a loss) | Since 11 December 2026 the last 24 hours must agree: on 8 coins from 2023 to 2026, the bursts against the day's move lost in every period and on every coin |
 | When to wait | A spike against the trend that held without the day, the hour and the 15 minutes behind it, a with-trend candle pushed back from its own new extreme, or a with-trend candle that gave most of its move back | |
-| Halt | An economic release within 10 minutes, stale data, or $1 million or more of liquidations against the trade in the last minute | Moments when a new entry is dangerous, each stated as a number |
-| Open call | The same side again: the call's `repeats` rises by one, its levels and end stay (each agent decides from its own add rule whether to add). The other side: ignored. A call at 0.51 or more takes the place of an open call under 0.51 | Reversing measured about 13 bps worse than holding |
+| Halt | A US economic release of high impact less than 15 minutes away, before or after it; stale data; on the six coins $1 million or more of liquidations against the trade in the last minute | Moments when a new entry is dangerous, each stated as a number |
+| Open call | The same side again: the call's `repeats` rises by one, its levels and end stay. The other side: ignored. A call at 0.51 or more takes the place of an open call under 0.51 | Reversing measured about 13 bps worse than holding |
 | Stop and target | Names no levels, so the default bracket applies: stop and target both 2% from the call's price | Named levels pulled the stop toward the price and closed winners early |
 | Confidence | The chance of winning our model measures when the call opens, 0.50 at the least | See [The chance of winning](#the-chance-of-winning) |
 
@@ -41,22 +42,38 @@ several coins can open a call at the same moment.
 The tests on history in these docs replay the rules in the table, not this look. Whether it calls better than they do is
 measured live.
 
+## On gold, silver, oil and the Nasdaq 100
+
+These four carry our calls since 2 January 2027, by the rules in the table, with the same take profit, stop loss and end,
+and with the chance of winning measured by the same model. What is different:
+
+- **Closed candles are all the rules read there:** 5-minute candles for the trigger and the last moves, hourly ones for the
+  slow trend. On the six coins these alone gave the same side on 99.5% of 4,940 answers. Liquidations are not read, and
+  without a known slow trend there is no call.
+- **No look at all six coins at once, and no slow calls.**
+- **The calls go on at night and on weekends,** while the exchange behind the market is closed. When it reopens the price
+  can jump past the stop loss: see [Risks](../../risks.md#gold-silver-oil-and-the-nasdaq-100).
+- **The pause around US economic releases is the same,** and counts releases rated as high impact only. The weekly report
+  on US oil stocks is rated low, so calls on oil go on through it.
+- **One bet per call holds among markets of one type:** a call on gold can hold back one on silver or oil, not one on the
+  Nasdaq 100 or on a coin.
+
 ## The chance of winning
 
-Since 31 December 2026 a model, learned from six years of our algorithm's calls, measures for each new call the chance
-that it wins: that it ends in its own direction. With take profit and stop loss both 2% away that is close to a coin
-flip. Every call our algorithm finds is made, about fifteen to twenty a day over the six coins; few are over 0.56 and almost
-none reach 0.60. The number is the call's confidence, fixed for its `id` and part of its time-stamped opening; at 0.50
-or under it is carried as 0.50. Each agent takes the calls at its lowest confidence or more: the standard, 0.51, is
-about five a day. Slow calls are not measured.
+Since 31 December 2026 a model, learned from six years of our algorithm's calls on coins, measures for each new call the
+chance that it wins: that it ends in its own direction. With take profit and stop loss both 2% away that is close to a
+coin flip. Every call our algorithm finds is made; few are over 0.56 and almost none reach 0.60. The number is the call's
+confidence, fixed for its `id` and part of its time-stamped opening; at 0.50 or under it is carried as 0.50. Each agent
+takes the calls at its lowest confidence or more: the standard, 0.51, is about five a day on the six coins. Slow calls are
+not measured.
 
 The look at all six coins can move that chance a little. Every side it names is graded by the rule of our calls, and
 from the results one small number is learned: how much more, or less, often those sides win than the model measured.
 For four hours after a look, the chance of a new call on the side it named moves by that number, and of one on the other
 side by as much the other way. The number started at zero and can never move a chance by more than 0.02.
 
-In a test on history since 2022, on five of our coins, calls at 0.51 or more won 52.2% and all calls 50.2%. A test on history is no promise. Over any 100 calls the share won
-can be anywhere from about 45% to 59%.
+In a test on history since 2022, on five of our coins, calls at 0.51 or more won 52.2% and all calls 50.2%. A test on
+history is no promise. Over any 100 calls the share won can be anywhere from about 45% to 59%.
 
 ## An example
 
@@ -70,13 +87,15 @@ down, they short: a rejected spike with the trend.
 
 ## What holds a call back
 
-After an answer the server opens no call while another coin opened one on the same side less than 15 minutes earlier, and
-a coin pauses for a short time after a stop loss or three losing calls in a row. A call at 0.51 or more is held back only
-by what other such calls did. The 15-minute rule does not hold back the calls of a look at all six coins. The pause and the
-halts in the table do.
+- **One bet per call.** No call opens while another market opened one on the same side less than 15 minutes earlier: one
+  answer that picks several markets the same way is one bet. On the 98 trades from 28 November to 2 December 2026, 14 of 21
+  such groups all won or all lost together. The six coins are one group, commodities another, stock indices a third. A call
+  at 0.51 or more is held back only by another such call, and the calls of a look at all six coins are not held back.
+- **The halts in the table.** They hold back every call, those of a look at all six coins too, and a repeat as well.
 
 ## What it is not
 
-- Not a discovery. On three years of history its rules lose after costs at Hyperliquid's fees (about -9 bps per dollar
-  traded) and come out close to zero at Lighter's costs (no trading fee on a standard account, only the spread). See [What the tests found](../../research/findings.md).
+- Not a discovery. On three years of history of coins its rules lose after costs at Hyperliquid's fees (about -9 bps per
+  dollar traded) and come out close to zero at Lighter's costs (no trading fee on a standard account, only the spread).
+  See [What the tests found](../../research/findings.md).
 - Not tuned. A filter gets added to the rules only when a history test or the live scorecard shows that it helps.

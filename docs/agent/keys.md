@@ -82,8 +82,8 @@ Each exchange's testnet and mainnet keys are kept separately.
 
 Any program that runs as you (with your shell access) can read the key from the keyring or the file, as it can run
 `fuze` itself. What protects the money is on the exchange: an account holding only what you can lose, and a key that
-cannot withdraw. On Lighter, also restrict the key to the markets of the coins you follow (BTC, ETH, HYPE, LIT, SOL,
-ZEC); Hyperliquid's API wallets cannot be restricted to markets. Do not give an AI tool unattended shell access on a
+cannot withdraw. On Lighter, also restrict the key to the markets you follow (the six coins, and the others if you chose
+their type); Hyperliquid's API wallets cannot be restricted to markets. Do not give an AI tool unattended shell access on a
 machine that holds a mainnet key. See [Security model](security.md).
 
 ## Removing it

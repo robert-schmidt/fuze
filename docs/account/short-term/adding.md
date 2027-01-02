@@ -29,10 +29,10 @@ confidence decides.
 - sized by the **repeat's** confidence: small at 0.50, full size from 0.52;
 - at most 3 adds, and the take profit and stop loss at the call's distances from the new average entry, as above.
 
-An add at a loss makes the position larger while the trade goes against it: with several entries in, the stop loss closes them all
-at once. With the standard settings the exposure cap of 3 times the balance leaves room for about two entries at a
-confidence of 0.52 to 0.56, on one coin or several. With the stop loss 2% away, everything held under that cap loses at most about 6% of
-the balance at its stops.
+An add at a loss makes the position larger while the trade goes against it: with several entries in, the stop loss closes
+them all at once. With the standard settings the exposure cap of 3 times the balance leaves room for about two entries at a
+confidence of 0.52 to 0.56, on one market or several. With the stop loss 2% away, everything held under that cap loses at
+most about 6% of the balance at its stops, when they fill at their price.
 
 ## Worked example
 
@@ -62,24 +62,23 @@ The agent's stop loss and take profit moved out with its average entry. The call
 entry alone would have lost $24.
 
 You can change each part of the rule with `fuze limits` (see [Sizing: Adds](../../agent/sizing.md#adds)). An add takes
-only the room left under the follower's caps beside what it holds, and is not made when that room is less than half
-of what the caps would allow it with nothing held. A
-follower at horizon 10 follows our slow calls, which are never repeated, so it never adds (see
-[Limits: Horizon](../../agent/limits.md#horizon)).
+only the room left under your caps beside what the agent holds, and is not made when that room is less than half of what
+the caps would allow it with nothing held. An agent at horizon 10 follows our slow calls, which are never repeated, so it
+never adds (see [Limits: Horizon](../../agent/limits.md#horizon)).
 
 ## What the tests found
 
-Over 2023 to 2026, an added entry earned the same per dollar as a first entry. Adding makes the position bigger; it
-does not make the entries better. A replay of the agent on 50,198 calls of our algorithm over 2023 to 2026
-(13 December 2026) found that adds in profit cost money in every period, and adds at a loss about broke even. Adding
-only at a loss did better than the old standard in all three periods and on all 8 coins tested, which is why it is the
-standard now. Not adding at all did slightly better again, but not by a clear margin.
+All these tests are on coins. Over 2023 to 2026, an added entry earned the same per dollar as a first entry. Adding
+makes the position bigger; it does not make the entries better. A replay of the agent on 50,198 calls of our algorithm
+over 2023 to 2026 (13 December 2026) found that adds in profit cost money in every period, and adds at a loss about
+broke even. Adding only at a loss did better than the old standard in all three periods and on all 8 coins tested,
+which is why it is the standard now. Not adding at all did slightly better again, but not by a clear margin.
 
-On 1 January 2027 we measured every repeat of 2022 to 2024 as a call of its own. What an add earns follows the repeat's own
-confidence: repeats under 0.49 lost money on average, those at 0.53 or more earned most. How deep the loss was, how old the
-call was and how many repeats came before said nothing steady. So we replayed our account, which opens every call, with 40 add
-rules on 2022 to 2024, picked two, and then looked once at the rest: 2025 and 2026, and 18 coins on three accounts that
-had no part in the choice. This is the better of the two.
+On 1 January 2027 we measured every repeat of 2022 to 2024 as a call of its own. What an add earns follows the repeat's
+own confidence: repeats under 0.49 lost money on average, those at 0.53 or more earned most. How deep the loss was, how old
+the call was and how many repeats came before said nothing steady. So we replayed our account, which opens every call, with
+40 add rules on 2022 to 2024, picked two, and then looked once at the rest: 2025 and 2026, and 18 coins on three accounts
+that had no part in the choice. This is the better of the two.
 
 | Five of our coins, 2022 to 2026 | Worst fall |
 |---|---|
@@ -87,14 +86,14 @@ had no part in the choice. This is the better of the two.
 | Adds by the repeat's confidence | 54% |
 | Never adds | 46% |
 
-Against adding at any loss, the new rule did better in each of the five years. In 2025 and 2026 the margin was clear; on the three
-accounts that had no part in the choice it was positive but within what luck gives. Against never adding it was better on
-those five coins and about even on the others. That is a test on history, before you count on it for your own agent. See
+Against adding at any loss, this rule did better in each of the five years. In 2025 and 2026 the margin was clear; on the
+three accounts that had no part in the choice it was positive but within what luck gives. Against never adding it was
+better on those five coins and about even on the others. It is a test on history, no promise for your own agent. See
 [What the tests found](../../research/findings.md).
 
 ## Opposite side: no reversal
 
 An opposite answer does not end the call and does not open the other side: it is ignored, and the call keeps its levels
-and its end. The one exception is a surer call: a call at 0.51 or more ends an open call under 0.51 on its coin and
+and its end. The one exception is a surer call: a call at 0.51 or more ends an open call under 0.51 on its market and
 takes its place, on either side. Over 2023 to 2026, reversing on an opposite signal lost about 13 bps more than holding,
 and closing early made no measurable difference. See [What the tests found](../../research/findings.md).

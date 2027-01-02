@@ -67,7 +67,7 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 
 from fuze.config import ADD_NEVER, LIMITS, follows
-from fuze.protocol import COINS, NAMES, VERSION, call_of
+from fuze.protocol import COINS, NAMES, VERSION, call_of, label
 from fuze.sizing import NEW_ALL, at_stop, counted, entry_usd, fit
 from fuze.venue import SILENT, SLIP_REDUCE
 
@@ -274,7 +274,7 @@ def followed(signal, cfg, absent=(), held=None, opened=None) -> tuple:
         name, k = NAMES[c], next((x for x in signal["calls"] if x["coin"] == c), None)
         if not follows(cfg, c, told):
             if k and c in COINS or held.get(c):
-                notes.append(f"{name} is not among your coins: " + ("what you hold of it is closed."
+                notes.append(f"{name} is not among your markets: " + ("what you hold of it is closed."
                                                                      if held.get(c) else "not followed."))
             continue
         if c in absent:
@@ -379,13 +379,13 @@ def describe_compare(rows: list, tol) -> list:
     def side(v):
         return "none" if abs(v) < 0.005 else f"{'short' if v < 0 else 'long'} ${abs(v):,.0f}"
 
-    lines = [f"{r['coin']}: the agent aims for {side(r['asked_usd'])}, you hold {side(r['held_usd'])}" for r in rows]
-    small = [r["coin"] for r in rows if r["under_min_change"]]
+    lines = [f"{label(r['coin'])}: the agent aims for {side(r['asked_usd'])}, you hold {side(r['held_usd'])}" for r in rows]
+    small = [label(r["coin"]) for r in rows if r["under_min_change"]]
     if small:
         lines.append(f"The difference on {' and '.join(small)} is under ${tol:,.0f}, the smallest change the agent "
                      "makes (the larger of $10 and 2% of your balance), so it is not traded now.")
     if any(r["under_min_change"] and abs(r["held_usd"]) < 0.005 for r in rows):
-        lines.append("A coin held at none because its size is under that step stays unfollowed at this size.")
+        lines.append("A market held at none because its size is under that step stays unfollowed at this size.")
     return lines
 
 
@@ -743,7 +743,7 @@ def decide(signal, received_at, now, account, cfg, flags, memory) -> Decision:
         if c in over:
             continue
         m["late"] = True
-        notes.append(f"The {NAMES[c]} call {mine[c]['id']} waits until what is held of {' and '.join(sorted({*ending, *leaving}))} and not "
+        notes.append(f"The {NAMES[c]} call {mine[c]['id']} waits until what is held of {' and '.join(NAMES[x] for x in sorted({*ending, *leaving}))} and not "
                      "wanted any more is closed.")
         if c in kept:  # an add: the repeat stays unseen
             mine[c] = undo[c]
@@ -819,12 +819,12 @@ def decide(signal, received_at, now, account, cfg, flags, memory) -> Decision:
 
     def words(c, v):
         if abs(v) < 0.005:
-            return f"{c} none"
+            return f"{label(c)} none"
         cur = mine.get(c) or {}
         sl, e = (brackets.get(c) or {}).get("sl"), avg.get(c) or entries.get(c)
         if sl and e and (sl - e) * v > 0:  # the moving stop is past the average entry: it closes with a profit
-            return f"{c} {'short' if v < 0 else 'long'} ${abs(v):,.0f} (call {cur['id']}, its stop loss now in profit)"
-        return (f"{c} {'short' if v < 0 else 'long'} ${abs(v):,.0f}"
+            return f"{label(c)} {'short' if v < 0 else 'long'} ${abs(v):,.0f} (call {cur['id']}, its stop loss now in profit)"
+        return (f"{label(c)} {'short' if v < 0 else 'long'} ${abs(v):,.0f}"
                 + (f" ({'slow call' if cur.get('slow') else 'call'} {cur['id']}, {cur['risk']:g}% of the balance at "
                    f"its {'trailing stop' if cur.get('slow') else 'stop loss'})" if "risk" in cur else ""))
 
@@ -834,6 +834,6 @@ def decide(signal, received_at, now, account, cfg, flags, memory) -> Decision:
     small = [c for c in targets if c in px and wanted[c] and abs(targets[c] - wanted[c]) * px[c] >= NOISE_USD
              and abs(targets[c] - held.get(c, 0.0)) < 1e-12]
     if small:
-        notes.append(f"The change on {' and '.join(small)} is under ${tol:,.0f}, the smallest change the agent makes "
+        notes.append(f"The change on {' and '.join(map(label, small))} is under ${tol:,.0f}, the smallest change the agent makes "
                      "(the larger of $10 and 2% of your balance), so it is not traded.")
     return Decision(True, targets, brackets, px, " ".join([head] + notes), m, parts)

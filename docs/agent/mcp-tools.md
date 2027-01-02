@@ -13,7 +13,7 @@ read; three only reduce risk.
 | `ui` | Read | none |
 | `pause` | Reduce risk | none |
 | `flatten` | Reduce risk | none |
-| `lower_limits` | Reduce risk | any of `risk_per_trade`, `max_adds`, `add_at_loss`, `add_from_bps`, `trail`, `max_position_usd`, `max_x`, `max_balance_usd`, `daily_loss_frac`, `coins`, `activity_min`, `activity_max`, `confidence_min` |
+| `lower_limits` | Reduce risk | any of `risk_per_trade`, `max_adds`, `add_at_loss`, `add_from_bps`, `trail`, `max_position_usd`, `max_x`, `max_balance_usd`, `daily_loss_frac`, `markets`, `activity_min`, `activity_max`, `confidence_min` |
 
 There is no tool to resume, unflatten, raise a limit, change the horizon, change the exchange, the mode or the server,
 or take or show a key. The horizon is changed with `fuze limits --horizon 10` (our slow calls) or `fuze limits --horizon
@@ -28,8 +28,9 @@ or logged.
 ```text
 lower_limits(max_x=0.5, mode="mainnet")
 -> error: "The lower_limits tool does not take mode; it takes activity_max, activity_min, add_at_loss, add_from_bps,
-   coins, confidence_min, daily_loss_frac, max_adds, max_balance_usd, max_position_usd, max_x, risk_per_trade, trail. This tool cannot change the mode, the server, or any key, and cannot resume or unflatten: the user does
-   that in a terminal with the `fuze` command. A key must never be pasted into a chat; ... Nothing was changed."
+   coins, confidence_min, daily_loss_frac, markets, max_adds, max_balance_usd, max_position_usd, max_x, risk_per_trade,
+   trail. This tool cannot change the mode, the server, or any key, and cannot resume or unflatten: the user does that in a
+   terminal with the `fuze` command. A key must never be pasted into a chat; ... Nothing was changed."
 ```
 
 **No agent in the server's folder.** When the folder the server looks at (`FUZE_HOME`, default `~/.fuze`) has no
@@ -40,36 +41,39 @@ when the AI tool starts the server without your `FUZE_HOME`.
 ## status
 
 The agent's state: whether it is running, the folder it reads, mode in words, the exchange, your account's public
-explorer link (testnet and mainnet), whether API keys are "set" or "missing", balance and positions, and per coin **what
+explorer link (testnet and mainnet), whether API keys are "set" or "missing", balance and positions, and per market **what
 the agent aims for and what you hold, in dollars** (`positions_usd`, `positions_in_words`), with the smallest change the
 agent makes and a note when a difference is under it; the calls your horizon follows as the signal carries them
-(`calls`: at horizon 1 our short-term calls with coin, id, side, confidence, price, take profit, stop loss and repeats;
-at horizon 10 our slow calls with coin, id, side, confidence, price and trailing stop), which ones in words
+(`calls`: at horizon 1 our short-term calls with their market, id, side, confidence, price, take profit, stop loss and
+repeats; at horizon 10 our slow calls with their market, id, side, confidence, price and trailing stop), which ones in words
 (`calls_followed`), how many were left out because they are on a type of market you do not follow (`calls_not_followed`), and
 each call it skips and why (a call opened at an activity outside your range or a confidence
 under your lowest, a stop loss too far from the price, an add past your adds per call, too little room left under your
-caps beside what you hold, a coin not among your coins, a coin the exchange does not list, a coin held by an agent
+caps beside what you hold, a market you do not follow, one the exchange does not list, one held by an agent
 before 0.16.0 at a horizon above 1 until its own take profit or stop loss); your limits, `risk_per_trade`, `max_adds`,
-`horizon`, `coins`, `activity_min`, `activity_max` and `confidence_min`, each coin's activity score as the signal
-carries it (`activity`; a coin whose activity it does not carry is left out), and `waiting`: a plain sentence for each
+`horizon`, `markets`, `activity_min`, `activity_max` and `confidence_min`, each market's activity score as the signal
+carries it (`activity`; a market whose activity it does not carry is left out), and `waiting`: a plain sentence for each
 call waiting for its price (your short-term wait); your sizing in words with the worked example and your horizon, the
 pause and flatten flags, and the agent's last reason. It adds a REAL MONEY warning in mainnet. `sharing` says `private`
 or `public` and `reporting` says in one line where the reports go ([What your agent reports](sharing.md)); no tool
 changes them: the user does, with `fuze share` in a terminal.
 
+In these answers a market is called `coin`, whatever it is: `BTC`, or `XAU` for gold. `coins` is the earlier name of
+`markets`: `status` gives the setting under both, and `lower_limits` takes either.
+
 ```text
 status()
 -> {"mode": "simulation", "mode_in_words": "simulation (a simulated account, no money)", "exchange": "Lighter",
-    "account": {"balance": 1000.04, "positions": {"BTC": -0.015393}, "brackets": {"BTC": 4411}},
-    "risk_per_trade": 2.0, "max_adds": 3, "horizon": 1, "coins": ["BTC", "ETH", "HYPE", "LIT", "SOL", "ZEC"],
+    "account": {"balance": 999.86, "positions": {"BTC": -0.015393}, "brackets": {"BTC": 4411}},
+    "risk_per_trade": 2.0, "max_adds": 3, "horizon": 1, "markets": ["BTC", "ETH", "HYPE", "LIT", "SOL", "ZEC"],
     "add_at_loss": true, "add_from_bps": 1000.0, "add_by_confidence": false, "trail": true,
     "activity_min": 30, "activity_max": 100, "confidence_min": 0.51,
-    "activity": {"BTC": 12, "ETH": 41, "HYPE": 23, "LIT": 9, "SOL": 64, "ZEC": 37},
+    "activity": {"BTC": 58, "ETH": 41, "HYPE": 23, "LIT": 9, "SOL": 64, "ZEC": 37},
     "calls": [{"coin": "BTC", "id": 4411, "side": "short", "confidence": 0.54, "px": 90950.0,
-               "tp": 89131.0, "sl": 92769.0, "repeats": 1, "opened": 1795859100, "activity": 71}],
+               "tp": 89131.0, "sl": 92769.0, "repeats": 1, "opened": 1798911900, "activity": 71}],
     "calls_followed": "our short-term calls",
     "waiting": [],
-    "reason": "Following revision 5; nothing to change.", "running": true,
+    "reason": "Following revision 57; nothing to change.", "running": true,
     "positions_in_words": ["BTC: the agent aims for short $1,400, you hold short $1,400"],
     "flags": {"pause": false, "flatten": false},
     "api_key": {"testnet": "missing", "mainnet": "missing"},
@@ -89,11 +93,11 @@ signal()
 -> {"signal": {"v": 5, "rev": 57, "state": "live", "source": "paper",
                "prices": {"BTC": 90950.0, "ETH": 3010.5, ...},
                "calls": [{"coin": "BTC", "id": 4411, "side": "short", "confidence": 0.54, "px": 90950.0,
-                          "tp": 89131.0, "sl": 92769.0, "repeats": 1, "opened": 1795859100}],
-               "slow": [{"coin": "SOL", "id": 1795420800, "side": "short", "confidence": 0.5, "px": 61.4,
-                         "stop": 0.15, "repeats": 1, "opened": 1795420800}],
+                          "tp": 89131.0, "sl": 92769.0, "repeats": 1, "opened": 1798911900}],
+               "slow": [{"coin": "SOL", "id": 1798473600, "side": "short", "confidence": 0.5, "px": 61.4,
+                         "stop": 0.15, "repeats": 1, "opened": 1798473600}],
                "why": "Our algorithm calls a short on Bitcoin (call 4411, confidence 0.54, made once): ..."},
-    "received_at": 1795605824.44}
+    "received_at": 1798912801.12}
 ```
 
 ## trades
@@ -103,7 +107,7 @@ account's page: an order has no page of its own there).
 
 ```text
 trades(n=2)
--> [{"t": 1795605802.93, "coin": "BTC", "units": -0.00145, "px": 58748.62, "kind": "market", "pnl": 0.0}]
+-> [{"t": 1798912801.12, "coin": "BTC", "units": -0.015393, "px": 90940.91, "kind": "market", "pnl": 0.0}]
 ```
 
 `kind` is `market`, `stop_loss` or `take_profit` in simulation. `n` outside 1 to 500 is refused.
@@ -160,11 +164,13 @@ flatten()
 
 Lowers one or more limits. `risk_per_trade` (percent of the balance one entry loses at its stop loss) and `max_adds`
 can only go down; `max_position_usd` and `max_balance_usd` (the balance ceiling) can be added or lowered, never removed
-or raised; `daily_loss_frac` is a fraction (0.05 = 5%); `coins` is a list that can only drop coins and types of other markets (`["BTC", "ETH"]`),
-never add one; `activity_min` can only go up and `activity_max` only down, so the range of activity in which the agent
-opens can only be narrowed; `confidence_min` can only go up. `add_at_loss` can only be turned off, `add_from_bps` only raised (adds later in profit), and
-`trail` (the moving stop) only turned on. `add_by_confidence` is not one of its settings: `fuze limits` changes it. Anything that would raise risk, widening that range included, is refused. A running agent
-applies a lowered cap to what you hold within seconds, and a lowered risk per trade or adds per call to its next entry.
+or raised; `daily_loss_frac` is a fraction (0.05 = 5%); `markets` is the list to keep following, coins by name and other
+markets by type (`["BTC", "ETH"]` or `["BTC", "commodity"]`), and can only get shorter; `activity_min` can only go up and
+`activity_max` only down, so the range of activity in which the agent opens can only be narrowed; `confidence_min` can only
+go up. `add_at_loss` can only be turned off, `add_from_bps` only raised (adds later in profit), and `trail` (the moving stop)
+only turned on. `add_by_confidence` is not one of its settings: `fuze limits` changes it. Anything that would raise risk,
+adding a market or widening that range included, is refused. A running agent applies a lowered cap to what you hold within
+seconds, and a lowered risk per trade or adds per call to its next entry.
 
 ```text
 lower_limits(risk_per_trade=0.5)
@@ -174,8 +180,8 @@ lower_limits(risk_per_trade=0.5)
     "With $1,000, a call at confidence 0.52 with its stop loss 2% away opens $300 of Bitcoin; if that stop loss fills
     it loses $6.00, 0.60% of the balance."]}
 
-lower_limits(coins=["BTC", "ETH"])
--> {"coins": ["BTC", "ETH"], ...}   # the running agent closes what it holds of HYPE, LIT, SOL and ZEC
+lower_limits(markets=["BTC", "ETH"])
+-> {"markets": ["BTC", "ETH"], ...}   # the running agent closes what it holds of any other market
 
 lower_limits(activity_min=30)
 -> {"activity_min": 30, ...}   # the agent stays out of quiet hours; nothing held is closed
@@ -184,7 +190,7 @@ lower_limits(confidence_min=0.54)
 -> {"confidence_min": 0.54, ...}   # only calls at 0.54 or more are opened; nothing held is closed
 
 lower_limits(max_x=5)
--> error: "This would raise exposure cap from 3 times your balance to 5 times your balance. This server can only lower
+-> error: "This would raise exposure cap (now 3 times your balance, then 5 times your balance). This server can only lower
    limits. If the user asked for this raise, run `fuze limits --max-x 5 --confirm RAISE`; or the user types
    `fuze limits --max-x 5` in a terminal and types RAISE."
 ```

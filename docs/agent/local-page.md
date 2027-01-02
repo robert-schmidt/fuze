@@ -17,26 +17,26 @@ starts the page first if it is not running.
 ## What it shows
 
 - Whether the agent is running, paused or stopped, and since when, and its last step in its own words: what it aims
-  for on each coin and why.
+  for on each market and why.
 - The mode and the exchange, with real money impossible to miss.
 - Your balance and today's result; what you hold in all, as a multiple of your balance; the margin all positions tie
   up; and how much of today's loss stop is used.
-- **Each position**, with the call it is held under: its size in coins and dollars, its margin (its value at the entry
+- **Each position**, with the call it is held under: its size in the market's own units (for Bitcoin, in bitcoins) and in dollars, its margin (its value at the entry
   over its market's leverage, "at 50× leverage" under the amount), its entry, the price now, its result so far, the
   take profit and stop loss it has placed (at the call's distances at horizon 1; the wider pair an agent before 0.16.0
   placed at a horizon above 1) with how far each is from the price, its entries and adds, and what it loses at its stop
   in percent of your balance. A line between the take profit and the stop loss shows where the price is, and an
   emergency stop is shown when one rests. A position on one of our slow calls has no take profit or stop loss of its
   own: the page says the emergency stop covers it and that it closes when the call ends.
-- **Our calls**, the ones your horizon follows: at horizon 1, per coin, the side, call number, confidence, repeats,
+- **Our calls**, the ones your horizon follows: at horizon 1, per market, the side, call number, confidence, repeats,
   the call's price, take profit, stop loss and the activity it opened at; at horizon 10 our slow calls, with the side,
   call number, confidence, the price it opened at and its trailing stop. For each, what your agent does with it at
-  your settings: holds it, does not open it (and why: your activity allowed, your lowest confidence, your coins, its stop loss too far, too
+  your settings: holds it, does not open it (and why: your activity allowed, your lowest confidence, your markets, its stop loss too far, too
   little room under your caps, under the smallest change), waits for its price, or closed it. The signal carries no
   size: your agent decides from your own settings.
-- The signal itself: state, which calls your horizon follows, each coin's activity now, revision, age, whether the
+- The signal itself: state, which calls your horizon follows, each market's activity now, revision, age, whether the
   signature checked out, and the mode our own account runs in (`source`).
-- **Your settings**, one per line: risk per trade, adds per call, horizon, coins, activity allowed, lowest confidence, cap per position,
+- **Your settings**, one per line: risk per trade, adds per call, horizon, markets, activity allowed, lowest confidence, cap per position,
   exposure cap, balance counted, daily loss stop, close after no signal, short-term wait, and what one Bitcoin entry
   would be at your balance.
 - Recent orders, with explorer links in testnet and mainnet.

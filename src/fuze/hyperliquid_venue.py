@@ -33,7 +33,7 @@ import urllib.request
 from fuze import __version__, keys
 from fuze.follow import GUARD_FRAC
 from fuze.lighter_venue import Pace, _num
-from fuze.protocol import COINS, NAMES
+from fuze.protocol import COINS, NAMES, label
 from fuze.sizing import TAKER_FEE
 from fuze.venue import HYPERLIQUID_HOSTS, SLIP_REDUCE, TESTNET_SLIP, LeverageRefused, Venue, account_link, check_book
 
@@ -543,7 +543,7 @@ class HyperliquidVenue(Venue):
                 self.sure[coin] = mk["id"]
             if not right:
                 log.info("Hyperliquid %s: the %s market is set to %d times leverage, cross margin, the highest Hyperliquid "
-                         "allows there.", self.net, coin, mk["lev"])
+                         "allows there.", self.net, label(coin), mk["lev"])
         except Exception as e:  # refused, or no answer: either way no order on this market until it is set
             raise LeverageRefused(
                 f"Hyperliquid did not set the {NAMES[coin]} market to {mk['lev']} times leverage in cross margin "

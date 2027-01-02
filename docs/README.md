@@ -1,16 +1,20 @@
 # FUZE
 
-FUZE publishes signed trading calls on Bitcoin, Ether, HYPE, LIT, Solana (SOL) and Zcash (ZEC) perpetual futures. The
-list of coins changes over time: some are added, some removed. Each call is one coin, long or short, with a confidence
-from 0.50 to 1, the price it opened at, the take profit and stop loss it set then, and how many times our algorithm has
-made it; never an amount, and nothing of any account. Since 18 December 2026 it also publishes our slow calls: per coin,
-the side our slow trend rule holds, for days to weeks. This page says what FUZE is, who it is for, what can go wrong,
-and how the rest of these docs are laid out.
+FUZE publishes signed trading calls on ten onchain markets: Bitcoin, Ether, HYPE, LIT, Solana, Zcash, gold, silver, WTI
+oil and the Nasdaq 100. All ten are traded as onchain perpetual futures on Lighter and Hyperliquid, around the clock. A
+perpetual future is a contract without an end date that follows a price. The list of markets changes over time; the
+current one is on [The markets it carries](signal/README.md#the-markets-it-carries).
 
-Our algorithm makes the calls, and each call's own result, time-stamped in a Bitcoin block, is the public record. We
-also run agents of our own in public, on practice money, marked as run by FUZE in the [FUZE Fellowship](https://fuze.trade/fellowship): one,
-FUZE standard, has the standard settings, and twenty tests each have something set differently. Your agent reads each call and decides by your own settings whether to
-open, add, turn or close, how big, and where its own take profit and stop loss rest.
+Each call is one market, long or short, with a confidence from 0.50 to 1, the price it opened at, the take profit and
+stop loss it set then, and how many times our algorithm has made it; never an amount, and nothing of any account. These
+are our short-term calls. On the six coins (Bitcoin, Ether, HYPE, LIT, Solana and Zcash) we also publish **slow calls**:
+the side our slow trend rule holds, for days to weeks.
+
+Our algorithm makes the calls, and each short-term call's own result, time-stamped in a Bitcoin block, is the public
+record. Your agent reads each call and decides by your own settings whether to open, add, turn or close, how big, and
+where its own take profit and stop loss rest. We also run agents of our own in public, on practice money, marked as run by
+FUZE in the [FUZE Fellowship](https://fuze.trade/fellowship): FUZE standard has the standard settings, apart from two
+exceptions, and twenty tests each have something set differently.
 
 The name stands for **F**utures signals, **U**ser-side, **Z**ero-custody **E**xecution: we publish the calls, your own
 computer does the trading, and nobody but you holds your money or your keys.
@@ -26,9 +30,9 @@ own terminal, or asked of your AI tool.
 
 | Part | What it is | Where |
 |---|---|---|
-| The signal | Our calls (side, confidence, the price it opened at, take profit, stop loss, how many times it was made; never a size), published every few seconds with a digital signature, free and public | [The signal](signal/README.md) |
-| The track record | Where the calls come from and how their results are kept: our algorithm makes them on Bitcoin, Ether, HYPE, LIT, Solana (SOL) and Zcash (ZEC) perpetual futures, each with a take profit and stop loss fixed when it opens, and each call's opening and end are time-stamped. Our own agents run in public on practice money, one of them with the standard settings | [The calls and our own agents](account/README.md), [The public record](record/README.md) |
-| The agent | A small program on your computer that checks the signature and decides on each call on your own account: it opens, adds, turns and closes, sizing each entry from your own risk per trade, inside the limits you set, on Lighter or Hyperliquid, as a scalper on our short-term calls or slow on our slow calls (its horizon). An MCP server lets your AI coding tool watch it and make it safer; raising risk is your call, typed yourself or asked of your AI tool | [Part 2](agent/README.md) |
+| The signal | Our calls, published every few seconds with a digital signature, free and public | [The signal](signal/README.md) |
+| The track record | Where the calls come from, how each call's opening, end and result are time-stamped and kept, and how our own agents do on practice money | [The calls and our own agents](account/README.md), [The public record](record/README.md) |
+| The agent | A small program on your computer that checks the signature and decides on each call on your own account, on Lighter or Hyperliquid. It sizes each entry from your own risk per trade, inside the limits you set, and follows our short-term calls or our slow calls (its horizon). It starts with the six coins; gold, silver, oil and the Nasdaq 100 it follows when you choose their type. An MCP server lets your AI coding tool watch it and make it safer; raising risk is your call, typed yourself or asked of your AI tool | [Part 2](agent/README.md) |
 
 ## What it costs
 
@@ -49,11 +53,11 @@ situation.
 
 - **The calls can lose, and so can you.** Your agent decides on our calls by your own settings, so your result is your
   own. When the calls lose, the ones your agent followed lose too.
-- **Our own tests say the short-term trades lose a little after costs.** On three years of history no short-term rule
-  we tried beat trading costs. Only the slow trend made money in those tests, on the history its settings were chosen
-  on; the signal carries it as our slow calls since 18 December 2026, and FUZE standard, our own agent with the
-  standard settings, does not follow them. Past
-  results promise nothing.
+- **Our own tests say the short-term trades lose a little after costs.** On three years of history of coins no short-term
+  rule we tried beat trading costs. Only the slow trend made money in those tests, on the history its settings were
+  chosen on; our slow calls carry it, and FUZE standard does not follow them. Past results promise nothing.
+- **Gold, silver, oil and the Nasdaq 100 can jump.** The markets behind them close at night and on weekends. When they
+  reopen, the price can jump past your stop loss.
 - **Futures use leverage.** You can lose everything you put in, and faster than you expect.
 - **Start small, in order.** Simulation first, then your exchange's testnet with small sizes; mainnet, with real
   money, is your own choice after that, and stays locked on each machine until that machine has passed the testnet

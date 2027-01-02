@@ -10,6 +10,7 @@ the tools; the AI picks them.
 | "Install the FUZE agent from github.com/robert-schmidt/fuze and set it up in simulation, risking 0.5% of my balance per trade, with a $300 cap per position and a 5% daily loss stop." | It installs it with `uv tool install` (or `pipx install`) from that address, runs `fuze init --yes --risk-per-trade 0.5 --max-position-usd 300 --daily-loss 5`, then shows you the worked example. It asks first where you want to trade, Lighter or [Hyperliquid](../../hyperliquid-setup.md), and passes `--exchange` |
 | "Trade on Hyperliquid instead." | When it has a shell and you are in simulation with the agent stopped, it may run `fuze exchange hyperliquid`; otherwise it tells you the steps. No MCP tool changes the exchange |
 | "Connect FUZE to this tool." | It adds the server, using what `fuze mcp-config` prints when `fuze` is not on its PATH or you use another folder, as on [the setup that works](README.md#the-setup-that-works) |
+| "Also follow gold and oil." | They are followed by type: with a shell, it runs `fuze limits --markets all,commodity --confirm RAISE` because you asked. That type is gold, silver and oil, and every commodity our signal carries later. For the Nasdaq 100 it adds `index` (see [Limits: Markets](../limits.md#markets)) |
 | "Start following in simulation." | It may run `fuze run` for you in simulation |
 | "Make my agent slow." / "Make it a scalper again." | When it has a shell, it runs `fuze limits --horizon 10 --confirm RAISE` (the agent then follows our slow calls, held for days under the emergency stop alone, so it is a raise, made because you asked) / `fuze limits --horizon 1`, which needs nothing and goes back to our short-term calls. From the signal's next revision, what is held on the calls the agent no longer follows is closed (see [Limits: Horizon](../limits.md#horizon)) |
 
@@ -30,7 +31,8 @@ the tools; the AI picks them.
 |---|---|
 | "Risk only 0.5% of my balance per trade." | `lower_limits` with risk_per_trade = 0.5; the running agent sizes its next entry on it |
 | "Stop adding to trades." | `lower_limits` with max_adds = 0 |
-| "Never hold more than $200 of one coin." | `lower_limits` with max_position_usd = 200 |
+| "Never hold more than $200 of anything." | `lower_limits` with max_position_usd = 200 |
+| "Follow only Bitcoin and Ether." | `lower_limits` with markets = BTC, ETH; what is held of the others is closed |
 | "Something looks wrong: stop opening trades." | `pause` |
 | "Close everything." | `flatten` |
 

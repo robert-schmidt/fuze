@@ -14,8 +14,8 @@ from pathlib import Path
 
 from fuze import __version__, config, keys, modes, report
 from fuze.checks import setup_report
-from fuze.protocol import COINS, TYPES
-from fuze.sizing import LABELS, counted, describe, example, fmt, raised, types_words
+from fuze.protocol import COINS, TYPES, TYPES_SAY, label
+from fuze.sizing import LABELS, NEW_ALL, counted, describe, example, fmt, raised, types_words
 
 
 UNDO = {"PAUSE": ("resume", "The agent follows the signal again: it may open or add to positions at once."),
@@ -177,7 +177,7 @@ def _warn_too_small(cfg, bal: float) -> None:
     asked = {c: v for c, v in asked_usd(sig, cfg, bal).items() if abs(v) >= 0.005}
     tol = min_change(counted(cfg, bal))
     if asked and all(abs(v) < tol for v in asked.values()):
-        print("Warning: at the current signal this asks for " + ", ".join(f"{c} ${abs(v):,.0f}" for c, v in
+        print("Warning: at the current signal this asks for " + ", ".join(f"{label(c)} ${abs(v):,.0f}" for c, v in
                                                                          asked.items())
               + f", each under ${tol:,.0f}, the smallest change the agent makes (the larger of $10 and 2% of your "
               "balance). Nothing would be opened at this size.")
@@ -299,7 +299,7 @@ def cmd_status(args) -> int:
             print("  " + line)
     else:
         held = {c: u for c, u in (a.get("positions") or {}).items() if u}
-        print("Positions: " + (", ".join(f"{c} {u:+g}" for c, u in held.items()) or "none"))
+        print("Positions: " + (", ".join(f"{label(c)} {u:+g}" for c, u in held.items()) or "none"))
     for line in (s.get("waiting") or {}).values() if isinstance(s.get("waiting"), dict) else ():
         print("  Waiting: " + str(line))  # a call waiting for its price (scalp_wait, follow.decide)
     stops = {c: g for c, g in (a.get("guards") or {}).items() if isinstance(g, dict)
@@ -309,19 +309,19 @@ def cmd_status(args) -> int:
         isinstance(p.get(k), num) and not isinstance(p.get(k), bool) for k in ("units", "tp", "sl"))}
     if pairs:
         print("Take profit and stop loss (each call held): "
-              + ", ".join(f"{c} {p['units']:+g}, take profit {p['tp']:,.2f}, stop loss {p['sl']:,.2f}"
+              + ", ".join(f"{label(c)} {p['units']:+g}, take profit {p['tp']:,.2f}, stop loss {p['sl']:,.2f}"
                           + (f" (opened at horizon {p['h']} by an agent before 0.16.0: held until one of them fills)"
                              if p.get("h", 1) > 1 else "")
                           for c, p in pairs.items()))
     if stops:
         print("Emergency stops (for what has no take profit or stop loss of its own): "
-              + ", ".join(f"{c} {g['units']:+g} at {g['stop']:,.2f}" for c, g in stops.items()))
+              + ", ".join(f"{label(c)} {g['units']:+g} at {g['stop']:,.2f}" for c, g in stops.items()))
     if sig:
         src = modes.SOURCE_NAMES.get(sig.get("source"), sig.get("source"))
         print(f"Signal: revision {sig['rev']}, {sig['state']}; our own account trades {src}. Why (data from the server): "
               f"{sig['why']}")
         if cfg["horizon"] > 1:  # the agent follows our slow calls instead of the short-term ones (follow.for_horizon)
-            slow = [f"{k['coin']} {k['side']} (slow call {k['id']}, opened at {k['px']:,.6g}, its trailing stop "
+            slow = [f"{label(k['coin'])} {k['side']} (slow call {k['id']}, opened at {k['px']:,.6g}, its trailing stop "
                     f"{k['stop'] * 100:g}% behind its best price)" for k in sig.get("slow") or []
                     if isinstance(k, dict) and all(isinstance(k.get(f), num) for f in ("id", "px", "stop"))
                     and k.get("coin") and k.get("side")]
@@ -329,17 +329,17 @@ def cmd_status(args) -> int:
                 sig.get("slow"), list) else "this message carries none, so the agent holds what it has and opens "
                                             "nothing new."))
         else:
-            calls = [f"{k['coin']} {k['side']} (call {k['id']}, confidence {k['confidence']:.2f}, made "
+            calls = [f"{label(k['coin'])} {k['side']} (call {k['id']}, confidence {k['confidence']:.2f}, made "
                      f"{'once' if k['repeats'] == 1 else str(k['repeats']) + ' times'})" for k in sig.get("calls") or []
                      if isinstance(k, dict) and all(k.get(f) is not None for f in ("coin", "side", "id", "confidence",
                                                                                    "repeats"))]
             print("Our calls: " + (", ".join(calls) or "none")
                   + f". You allow confidence {cfg['confidence_min']:.2f} or more.")
         if left:
-            print(f"Our calls on types of market you do not follow: {left}, left out here.")
-        busy = [f"{c} {v}" for c, v in (sig.get("activity") or {}).items() if isinstance(v, int)]
+            print(f"Our calls on types of market you do not follow: {left}, left out here (`fuze limits --markets` adds a type).")
+        busy = [f"{label(c)} {v}" for c, v in (sig.get("activity") or {}).items() if isinstance(v, int)]
         if busy:
-            print("Activity now (0 is a coin's quietest hour of its last six days, 100 its busiest): "
+            print("Activity now (0 is a market's quietest hour of its last six days, 100 its busiest): "
                   + ", ".join(busy) + f". You allow {cfg['activity_min']} to {cfg['activity_max']}.")
     else:
         print("Signal: none received yet")
@@ -906,8 +906,8 @@ def _live_account(cfg, net: str):
                  "only that amount. Either way, only money you can afford to lose completely."))
         print(f"  2. Open {APP[net]}/apikeys with that account selected, press Generate API key, choose index 4, "
               "leave Maker only off" + ("" if net == "testnet" else ", and restrict the key to the markets "
-                                        "of the coins you follow (BTC, ETH, HYPE, LIT, SOL, ZEC), and of the other markets "
-                                        "if you follow a type of them") + ". Your wallet signs it.")
+                                        "you follow: the six coins (BTC, ETH, HYPE, LIT, SOL, ZEC), and the other markets "
+                                        "of each type you follow") + ". Your wallet signs it.")
         print("  3. The page shows the private key once, and your account index. Type both here. The key is hidden "
               "as you type, stored on this computer only, and never shown again. Never type your wallet's own key "
               "or recovery phrase anywhere.")
@@ -984,8 +984,9 @@ def cmd_go_live(args) -> int:
     return switch_mode(cfg, "mainnet")
 
 
-FEES = ("Lighter takes no trading fee from a standard account; Hyperliquid takes about 0.045% of each order's value, 0.09% "
-        "to open and close, at its base rate.")
+FEES = ("Lighter takes no trading fee from a standard account; Hyperliquid takes about 0.045% of each order's value on the six "
+        "coins, 0.09% to open and close, at its base rate. On other markets its fee differs: the agent says so when opening and "
+        "closing one costs more than 0.1%.")
 
 
 def _ask_exchange(default: str) -> str:
@@ -1028,7 +1029,7 @@ def _interview(cfg) -> dict:
     ask("Scalper or slow? Horizon 1 or 10. 1, the scalper: the agent follows our short-term calls, each held under its "
         "take profit and stop loss from your own average entry; it adds by your add rule when the call is made again, "
         "turns when the call turns and closes when it ends. 10, slow: the agent follows our slow calls instead, the "
-        "side our slow trend rule holds on a coin for days to weeks: one entry each, sized on the call's trailing "
+        "side our slow trend rule holds for days to weeks, on the six coins only: one entry each, sized on the call's trailing "
         "stop, under the emergency stop alone, closed when the call ends.", f"{cfg['horizon']}",
         lambda t: {"horizon": _whole(t, "horizon")})
     ask("Risk per trade: how much of your balance may one entry lose if its stop loss fills, in percent (0.1 to 10, "
@@ -1042,21 +1043,25 @@ def _interview(cfg) -> dict:
         "only at a loss from its own average entry (change with --add-at-loss and --add-from-bps)", f"{cfg['max_adds']}",
         lambda t: {"max_adds": _whole(t, "max_adds")})
     cap = cfg["max_position_usd"]
-    ask("Largest position on one coin, in dollars, or none", "none" if cap is None else f"{cap:g}",
+    ask("Largest position on one market, in dollars, or none", "none" if cap is None else f"{cap:g}",
         lambda t: {"max_position_usd": _cap(t)})
-    ask("Most you hold across coins, as a multiple of your balance (0.1 to 25)", f"{cfg['max_x']:g}",
+    ask("Most you hold across all markets, as a multiple of your balance (0.1 to 25)", f"{cfg['max_x']:g}",
         lambda t: {"max_x": _num(t)})
     ask("Daily loss stop, in percent of the balance (1 to 50)", f"{cfg['daily_loss_frac'] * 100:g}",
         lambda t: {"daily_loss_frac": _loss(_num(t))})
-    ask("Which coins? BTC, ETH, HYPE, LIT, SOL, ZEC, standard all six", ",".join(cfg["coins"]),
+    ask(f"Which markets should the agent follow? Type all for the six coins, the standard: {', '.join(COINS)}. Or name only "
+        "the ones you want, such as BTC,ETH. Our signal also carries other markets, and you follow those by type: "
+        f"{TYPES_SAY}. A type means every market of it that our signal carries, also one it starts to carry later, and all of "
+        f"these markets together are held at no more than {NEW_ALL:g} times your balance. For the six coins with gold, silver, "
+        "oil and the Nasdaq 100, type all,commodity,index", ",".join(cfg["coins"]),
         lambda t: {"coins": _coins(t)})
-    ask("Lowest activity at which the agent opens? 0 to 100, standard 0 (any hour). A coin's activity score says how "
-        "busy its market is now against its own last six days: 0 is its quietest hour, 100 its busiest. 30 keeps the "
+    ask("Lowest activity at which the agent opens? 0 to 100, standard 0 (any hour). A market's activity score says how "
+        "busy it is now against its own last six days: 0 is its quietest hour, 100 its busiest. 30 keeps the "
         "agent from opening in the quietest hours.", f"{cfg['activity_min']}",
         lambda t: {"activity_min": _whole(t, "activity")})
     ask("Highest activity at which the agent opens? 0 to 100, standard 100 (any hour)", f"{cfg['activity_max']}",
         lambda t: {"activity_max": _whole(t, "activity")})
-    ask("Lowest confidence at which the agent opens a call? 0.50 to 1, standard 0.51 (about five calls a day); 0.50 "
+    ask("Lowest confidence at which the agent opens a call? 0.50 to 1, standard 0.51 (about five calls a day on the six coins); 0.50 "
         "opens every call. A call's confidence is the chance that it wins, as our model measured it when the call "
         "opened. Few calls are over 0.56 and almost none reach 0.60; in our test on history calls at 0.53 or more did "
         "not win more often than those at 0.52.", fmt("confidence_min", cfg["confidence_min"]),
@@ -1256,18 +1261,21 @@ def _sizing_args(p) -> None:
                         "average entry its stop loss keeps 25 bps, at 80 it keeps 50, then 30 more every 30 bps; "
                         "not on a call opened in a busy, fast market (its activity and speed both 50 or more)")
     p.add_argument("--max-position-usd", dest="max_position_usd",
-                   help='largest position on one coin in dollars, or "off"')
-    p.add_argument("--max-x", dest="max_x", type=float, help="most you hold across coins, times your balance")
+                   help='largest position on one market in dollars, or "off"')
+    p.add_argument("--max-x", dest="max_x", type=float, help="most you hold across all markets, times your balance")
     p.add_argument("--max-balance-usd", dest="max_balance_usd",
                    help='balance ceiling: the most of the account the agent counts as your balance, or "off"')
     p.add_argument("--daily-loss", dest="daily_loss", type=float, help="daily loss stop in percent, 1 to 50")
-    p.add_argument("--coins", help='what to follow: coins among BTC, ETH, HYPE, LIT, SOL, ZEC ("BTC,ETH", or "all" for the '
-                                   'six), and types of other markets the signal may carry: crypto, commodity, index, stock, '
-                                   'fx ("all,commodity,index"). Following a type includes every market of that type the '
-                                   'signal carries later; all of them together hold at most 1 times your balance')
+    which = p.add_mutually_exclusive_group()  # one setting, two names: giving both is an error
+    which.add_argument("--markets", dest="coins", metavar="LIST",
+                       help=f'the markets to follow: coins among {", ".join(COINS)} ("BTC,ETH", or "all" for the six, the '
+                            f'standard), and other markets by type: {TYPES_SAY}. "all,commodity,index" follows the six coins, '
+                            'gold, silver, oil and the Nasdaq 100. A type includes every market of it the signal carries '
+                            f'later; all of them together hold at most {NEW_ALL:g} times your balance')
+    which.add_argument("--coins", dest="coins", metavar="LIST", help="the same as --markets, its earlier name")
     p.add_argument("--activity-min", dest="activity_min", type=int,
-                   help="0 to 100 (standard 0): the agent opens a call only when its coin's activity score was at "
-                        "or above this when we opened it; 0 is the coin's quietest hour of its last six days, 100 its "
+                   help="0 to 100 (standard 0): the agent opens a call only when its market's activity score was at "
+                        "or above this when we opened it; 0 is the market's quietest hour of its last six days, 100 its "
                         "busiest (horizon 1 only)")
     p.add_argument("--activity-max", dest="activity_max", type=int,
                    help="0 to 100 (standard 100): ... and at or under this")
@@ -1279,7 +1287,7 @@ def _sizing_args(p) -> None:
     p.add_argument("--horizon", type=int,
                    help="1 or 10 (standard 1): 1 is the scalper, following our short-term calls (each held under its "
                         "own take profit and stop loss from your average entry, added to by your add rule, turned and "
-                        "closed with the call); 10 is slow, following our slow calls instead (one entry each, sized on "
+                        "closed with the call); 10 is slow, following our slow calls instead (on the six coins only: one entry each, sized on "
                         "the call's trailing stop, under the emergency stop alone, closed when the call ends). From "
                         "the signal's next revision, what is held on the calls it no longer follows is closed")
     p.add_argument("--scalp-wait", dest="scalp_wait", type=float,
@@ -1289,8 +1297,9 @@ def _sizing_args(p) -> None:
 
 
 def main(argv=None) -> int:
-    p = argparse.ArgumentParser(prog="fuze", description="Follow the FUZE signal on Lighter or Hyperliquid: "
-                                                         "simulation, testnet or mainnet.")
+    p = argparse.ArgumentParser(prog="fuze", description="Follow the FUZE signal on onchain markets (six coins, "
+                                                         "and others such as gold, oil and the Nasdaq 100), on Lighter or "
+                                                         "Hyperliquid: simulation, testnet or mainnet.")
     p.add_argument("--version", action="version", version=__version__)
     sub = p.add_subparsers(dest="cmd", required=True)
     init = sub.add_parser("init", help=f"create {config.home()} and set how big your positions are")

@@ -42,7 +42,7 @@ key, the switch. `fuze init` does the same when you answer `mainnet` to its ques
    version of FUZE asks for a new testnet rehearsal before mainnet unlocks again.
 
 > **Warning:** on mainnet the protection for your money is on the exchange side: an account of its own holding only
-> what you can lose, and on Lighter an API key restricted to the markets of the coins you follow (Hyperliquid's API
+> what you can lose, and on Lighter an API key restricted to the markets you follow (Hyperliquid's API
 > wallets cannot be restricted to markets). See [Security model](../security.md).
 
 ## Rules that apply to every switch

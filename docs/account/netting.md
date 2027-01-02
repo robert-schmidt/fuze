@@ -2,8 +2,9 @@
 
 This page describes how our account traded until 12 December 2026, when a program of its own traded it and the signal
 described its positions. Since then our algorithm's calls are kept on their own, with no money, and our account is
-traded by FUZE standard, the agent with the standard settings (see [The calls and our own agents](README.md)). This account's trades and
-their proofs stay in the public record as history.
+traded by FUZE standard, an agent we run ourselves (see [The calls and our own agents](README.md)). This account's trades
+and their proofs stay in the public record as history. It held coins only: Bitcoin and Ether, from 28 November also HYPE, LIT
+and Monero (XMR), whose place Solana took on 6 December.
 
 ## One position per coin
 

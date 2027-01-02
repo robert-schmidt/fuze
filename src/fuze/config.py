@@ -46,7 +46,9 @@ DEFAULTS = {
     "max_balance_usd": None,  # the most of the account's balance the agent counts; None: all of it
     "daily_loss_frac": 0.1,
     "stale_flat_min": None,
-    "coins": ["BTC", "ETH", "HYPE", "LIT", "SOL", "ZEC"],  # the coins followed, in COINS order; any other: held at 0
+    # The markets followed (`fuze limits --markets`; the name `coins` is older than the other markets and stays, as saved
+    # files carry it): the coins, in COINS order; any other: held at 0
+    "coins": ["BTC", "ETH", "HYPE", "LIT", "SOL", "ZEC"],
     # ... and a type in that list (protocol.TYPES, such as "commodity") follows every market of that type the signal
     # describes, also one it starts to describe later
     # When the agent opens: a coin's activity score (0 to 100: how busy its market is now against its own last six
@@ -290,13 +292,14 @@ def coins(v) -> list:
     other markets followed (protocol.TYPES)."""
     from fuze.protocol import COINS, TYPES
     if isinstance(v, str) or not isinstance(v, (list, tuple)) or not all(isinstance(c, str) for c in v):
-        raise ValueError("coins must be a list such as [\"BTC\", \"ETH\"]")
+        raise ValueError("markets must be a list such as [\"BTC\", \"ETH\"]")
     bad = [c for c in v if c not in COINS + TYPES]
     if bad:
-        raise ValueError(f"coins must be among {', '.join(COINS)} or the types of other markets, "
-                         f"{', '.join(TYPES)}, not {', '.join(sorted(set(bad)))}")
+        raise ValueError(f"markets must be among {', '.join(COINS)} or the types of other markets, "
+                         f"{', '.join(TYPES)}, not {', '.join(sorted(set(bad)))}. Markets outside the six coins are "
+                         "followed by their type: gold, silver and oil by commodity, the Nasdaq 100 by index")
     if not v:
-        raise ValueError(f"coins needs at least one of {', '.join(COINS)}")
+        raise ValueError(f"markets needs at least one of {', '.join(COINS)}, or a type of other markets")
     return [c for c in COINS + TYPES if c in v]
 
 

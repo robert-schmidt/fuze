@@ -1,15 +1,15 @@
 # Market context
 
-This page describes the non-exchange data the account reads: stock-market and volatility indices, the economic
-calendar, market mood, and a few daily flow readings. The economic calendar, the US stock index
-futures and the US stock-market session can change a call; the rest cannot.
+This page describes the other data we read: the economic calendar, stock-market and volatility indices, market mood, and a
+few daily flow readings. The economic calendar can change a call on every market; the US stock index futures and the US
+stock-market session can change one on the six coins; the rest cannot.
 
 ## Can change a call
 
 | Source | What it is | How it is used |
 |---|---|---|
-| Economic calendar (a public weekly feed of scheduled releases) | Dates, times and expected impact of releases such as US inflation or jobs data | No new short-term entry within 10 minutes of a high-impact release; the next release is part of the [look at all six coins](../account/short-term/algorithm.md#all-six-coins-at-once) |
-| US stock index futures (S&P 500 and Nasdaq-100) | How the US stock market moves, also at night | Part of the same look |
+| Economic calendar (a public weekly feed of scheduled releases) | Dates, times and expected impact of releases such as US inflation or jobs data | On every market no call opens, and none is made again, from 15 minutes before to 15 minutes after a US release rated high impact. Releases rated lower, such as the weekly report on US oil stocks, hold nothing back. On the six coins the next release is part of the [look at all six coins](../account/short-term/algorithm.md#all-six-coins-at-once) |
+| US stock index futures (S&P 500 and Nasdaq 100) | How the US stock market moves, also at night | Part of the same look |
 | US stock-market session | Whether US stocks are open, closed, or only futures trade | Part of the same look |
 
 ## Context only

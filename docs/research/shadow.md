@@ -10,8 +10,8 @@ A machine-learning model that learns from the account's own short-term triggers.
 
 - **The model**: LightGBM (gradient-boosted decision trees).
 - **When it learns**: it is retrained every night at 04:00 UTC.
-- **What it learns from**: the per-second recordings of the market around each trigger. They go back to
-  early November 2026.
+- **What it learns from**: the per-second recordings of the market around each trigger. They go back to early November
+  2026.
 - **Where it runs**: in a container of its own, with no network access.
 - **When it starts answering**: once it has 1,000 graded triggers to learn from. On 25 December 2026 it had 2,059,
   and it logs a call for each new Bitcoin trigger.

@@ -45,7 +45,7 @@ import logging
 from pathlib import Path
 
 from fuze.config import EXCHANGES, read_json
-from fuze.protocol import COINS
+from fuze.protocol import COINS, label
 from fuze.sizing import TAKER_FEE
 
 log = logging.getLogger("fuze")
@@ -195,7 +195,7 @@ class Venue:
             except Exception as e:
                 bad = bad or e
         if bad or never:
-            raise bad or RuntimeError(f"{' and '.join(never)}: the exchange does not answer, so what you hold of it was not closed")
+            raise bad or RuntimeError(f"{' and '.join(map(label, never))}: the exchange does not answer, so what you hold of it was not closed")
         return out
 
 

@@ -139,7 +139,7 @@ def test_switching_a_type_on_says_what_it_includes_and_needs_raise(fuze_home, ca
     capsys.readouterr()
     assert main(["limits", "--coins", "all,commodity,index", "--confirm", "RAISE"]) == 0
     out = capsys.readouterr().out
-    assert "every market of that type our signal carries, also one it starts to carry later, without asking you again" in out
+    assert "every market of those types our signal carries, also one it starts to carry later, without asking you again" in out
     assert "at most 1 times your balance" in out and "add these to it" in out  # a Lighter key may be restricted to markets
     assert config.load()["coins"] == [*COINS, "commodity", "index"]
 
@@ -196,7 +196,7 @@ def test_gold_opens_under_its_pair_and_closes_when_the_call_ends(fake, signer):
     a = agent(fake, signer, c)
     send(a, signer, c, k("XAU"))
     assert fake.pos[92] == pytest.approx(1000 * sizing.NEW_ALL / 3570, rel=1e-3) and fake.levs[-1][1:3] == (92, 25)  # 1.2x asked, 1x taken
-    assert [o["type"] for o in fake.active_orders(92)] == ["take-profit-limit", "stop-loss-limit"] and "XAU long" in a.last_reason
+    assert [o["type"] for o in fake.active_orders(92)] == ["take-profit-limit", "stop-loss-limit"] and "Gold (XAU) long" in a.last_reason
     send(a, signer, c, rev=2)
     assert not fake.pos[92] and not fake.active_orders(92)
 
@@ -337,7 +337,7 @@ def test_simulation_pays_each_markets_own_fee_and_needs_the_list(signer, monkeyp
         raise OSError("no answer")
     monkeypatch.setattr("fuze.dry.public", down)
     c.t += 400
-    assert "WTI call 51 is not opened: its exchange does not answer" in send(a, signer, c, k("XAU"), k("WTI", id=51), rev=2)
+    assert "WTI oil call 51 is not opened: its exchange does not answer" in send(a, signer, c, k("XAU"), k("WTI", id=51), rev=2)
     assert a.acct["positions"]["XAU"] > 0 and "WTI" not in a.acct["positions"]
 
 
@@ -486,14 +486,18 @@ def test_orders_are_read_exchange_by_exchange_when_one_request_does_not_give_the
 
 @pytest.mark.parametrize("where", ["simulation", "lighter", "hyperliquid"])
 def test_without_the_field_the_agent_does_byte_for_byte_what_0_28_0_did(where, monkeypatch):
-    """Orders, state.json, status.json, the log and every sentence, with three saved configs (upgrade.py)."""
+    """Orders, state.json, status.json, the log and every sentence, with three saved configs (upgrade.py). Since 0.30.0 one
+    sentence says markets where it said coins: with that word put back, every byte is the same."""
+    import hashlib
+
     import upgrade
     from pathlib import Path
     monkeypatch.setenv("FUZE_HOME", "")  # the run sets its own
     was = json.loads((Path(__file__).parent / "upgrade.json").read_text())
     for i, saved in enumerate(upgrade.SAVED):
         for n, (got, want) in enumerate(zip(upgrade.run(where, saved), was[f"{where} {i}"], strict=True)):
-            assert got["said"] == want["said"] and got["sha"] == want["sha"], f"step {n} of {saved}: {got['_']}"
+            said, whole = (got[x].replace("is not among your markets", "is not among your coins") for x in ("said", "_"))
+            assert said == want["said"] and hashlib.sha256(whole.encode()).hexdigest() == want["sha"], f"step {n} of {saved}: {whole}"
 
 
 
@@ -530,6 +534,49 @@ def test_the_page_shows_a_new_market(fake, signer):
     send(a, signer, c, k("XAU"))
     d = ui.snapshot(now=c.t)
     assert [p["coin"] for p in d["positions"]] == ["XAU"] and d["positions"][0]["lev"] == 25 and d["signal"]["calls"][0]["agent"]["do"] == "held"
+    assert d["positions"][0]["name"] == d["signal"]["calls"][0]["name"] == d["trades"][0]["name"] == "Gold"
+    assert d["limits"]["labels"]["coins"] == "markets" and d["limits"]["types_words"].startswith("Following commodity and index means")
+    config.save({**a.cfg, "coins": ["BTC"]})
+    st = config.read_json(a.home / "status.json")
+    config.write_json(a.home / "status.json", {**st, "account": {**st["account"], "positions": {}, "brackets": {}}})  # not held
+    d = ui.snapshot(now=c.t)
+    assert d["signal"]["calls"][0]["agent"]["why"] == "does not follow it: Gold is a market of the type commodity, a type you do not follow."
+
+
+def test_markets_have_names_for_people_and_any_other_is_called_by_its_symbol():
+    from fuze.protocol import NAMES, label
+    assert [NAMES[c] for c in ("XAU", "XAG", "WTI", "US100", "NEW")] == ["Gold", "Silver", "WTI oil", "Nasdaq 100", "NEW"]
+    assert [label(c) for c in ("BTC", "XAU", "WTI", "US100", "NEW")] == ["BTC", "Gold (XAU)", "WTI oil", "Nasdaq 100 (US100)", "NEW"]
+
+
+@pytest.mark.parametrize("cmd", [["init"], ["limits", "--confirm", "RAISE"]])
+def test_markets_and_coins_are_two_names_of_one_setting(fuze_home, capsys, cmd):
+    from fuze.cli import main
+    saved = []
+    for flag in ("--coins", "--markets"):
+        config.ensure_home()
+        (fuze_home / "config.json").unlink(missing_ok=True)
+        if cmd[0] == "limits":
+            config.save(config.validate({"coins": ["BTC"]}))
+        capsys.readouterr()
+        assert main([*cmd, flag, "all, Commodity"]) == 0
+        saved.append(((fuze_home / "config.json").read_text(), capsys.readouterr().out))
+    assert saved[0] == saved[1] and config.load()["coins"] == [*COINS, "commodity"]  # the file keeps its key
+    for both in (["--coins", "BTC", "--markets", "BTC"], ["--markets", "BTC", "--coins", "ETH"]):
+        with pytest.raises(SystemExit) as e:
+            main([*cmd, *both])
+        assert e.value.code == 2 and "not allowed with argument" in capsys.readouterr().err
+    assert (fuze_home / "config.json").read_text() == saved[1][0]
+
+
+def test_adding_a_type_with_markets_needs_raise_too(fuze_home, monkeypatch, capsys):
+    from fuze.cli import main
+    config.ensure_home()
+    config.save(config.validate({}))
+    assert main(["limits", "--markets", "all,index"]) == 2 and config.load()["coins"] == list(COINS)
+    assert "You are RAISING: markets BTC, ETH, HYPE, LIT, SOL, ZEC -> BTC, ETH, HYPE, LIT, SOL, ZEC, index" in capsys.readouterr().out
+    assert main(["limits", "--markets", "gold"]) == 2
+    assert "not GOLD. Markets outside the six coins are followed by their type: gold, silver and oil by commodity" in capsys.readouterr().out
 
 
 def test_an_ai_tool_can_take_a_type_away_and_not_add_one(fuze_home):
@@ -539,8 +586,13 @@ def test_an_ai_tool_can_take_a_type_away_and_not_add_one(fuze_home):
     config.ensure_home()
     config.save(config.validate({"coins": ["BTC", "commodity", "index"]}))
     from test_mcp import call as tool
-    tool("lower_limits", coins=["btc", "Commodity"])
-    assert config.load()["coins"] == ["BTC", "commodity"]
+    from mcp.server.mcpserver.exceptions import ToolError
+    with pytest.raises(ToolError, match="markets and coins are the same setting: give one of them. Nothing was changed"):
+        tool("lower_limits", coins=["BTC"], markets=["BTC"])
+    assert config.load()["coins"] == ["BTC", "commodity", "index"]
+    assert tool("lower_limits", markets=["btc", "Commodity", "index"])["markets"] == ["BTC", "commodity", "index"]
+    assert tool("lower_limits", coins=["btc", "Commodity"])["coins"] == ["BTC", "commodity"] == config.load()["coins"]
+    assert tool("status")["markets"] == tool("status")["coins"] == ["BTC", "commodity"]
 
 
 def test_a_slow_call_on_a_builder_market_rests_under_the_emergency_stop_and_flatten_closes_it(hyper, signer):
@@ -603,7 +655,7 @@ def test_gold_is_kept_while_its_exchange_is_silent_and_followed_again_after(hype
     gold = hyper.pos["xyz:GOLD"]
     back = silence(hyper)
     said = send(a, signer, c, k("BTC", id=9), rev=2)  # the gold call ended meanwhile
-    assert hyper.pos["xyz:GOLD"] == gold and "XAU: its exchange does not answer; what you hold of it is kept as it is" in said
+    assert hyper.pos["xyz:GOLD"] == gold and "Gold: its exchange does not answer; what you hold of it is kept as it is" in said
     back()
     send(a, signer, c, k("BTC", id=9), rev=2)
     assert set(hyper.pos) == {"BTC"} and not [o for o in hyper.orders.values() if o["coin"] == "xyz:GOLD"]
@@ -664,7 +716,7 @@ def test_a_market_the_message_leaves_out_is_kept_for_a_day_and_then_closed(fake,
     send(a, signer, c, k("XAU"))
     gold = fake.pos[92]
     said = send(a, signer, c, rev=2, markets={}, prices={"BTC": 60000.0})
-    assert fake.pos[92] == gold and "XAU: this message gives no price of it; what you hold of it is kept as it is" in said
+    assert fake.pos[92] == gold and "Gold: this message gives no price of it; what you hold of it is kept as it is" in said
     assert [o["type"] for o in fake.active_orders(92)] == ["take-profit-limit", "stop-loss-limit"]
     c.t += 86400
     send(a, signer, c, rev=2, markets={}, prices={"BTC": 60000.0})
@@ -690,12 +742,12 @@ def test_hold_keeps_what_is_held_and_opens_nothing(fake, signer):
     gold, n = fake.pos[92], len(fake.sent)
     fake.px["XAU"] = 3540.0  # at a loss, and the call repeated: it would add
     said = send(a, signer, c, k("XAU", repeats=2), k("WTI", id=51), markets=hold, prices={**PX, "XAU": 3540.0})
-    assert "XAU: our signal has it on hold; what you hold of it is kept as it is" in said
-    assert "The WTI call 51 is not opened: our signal has it on hold" in said and len(fake.sent) == n
+    assert "Gold: our signal has it on hold; what you hold of it is kept as it is" in said
+    assert "The WTI oil call 51 is not opened: our signal has it on hold" in said and len(fake.sent) == n
     send(a, signer, c, markets=hold)  # the call ends: still kept
     assert fake.pos[92] == gold and len(fake.sent) == n
     send(a, signer, c, k("WTI", id=51))  # the hold is lifted at the same revision
-    assert not fake.pos[92] and not fake.pos.get(145) and "The WTI call 51 waits until what is held of XAU" in a.last_reason
+    assert not fake.pos[92] and not fake.pos.get(145) and "The WTI oil call 51 waits until what is held of Gold" in a.last_reason
     send(a, signer, c, k("WTI", id=51))  # gold is seen closed: its room is free
     assert fake.pos[145] > 0
 
@@ -759,7 +811,7 @@ def test_a_market_that_costs_more_than_a_tenth_of_a_percent_is_said_once(hyper, 
     c = hyper.clock_
     hyper.flags["xyz:GOLD"] = {"growthMode": "disabled"}
     a = hyper.make(signer)
-    line = "Opening and closing XAU costs 0.18% of the position's value on Hyperliquid."
+    line = "Opening and closing Gold (XAU) costs 0.18% of the position's value on Hyperliquid."
     with caplog.at_level(logging.INFO, "fuze"):
         for _ in range(3):
             send(a, signer, c, k("XAU"))
@@ -937,7 +989,7 @@ def test_the_limits_hold_while_gold_cannot_be_closed(fake, signer):
     send(a, signer, c, k("XAU"))
     stuck(fake, 92)
     send(a, signer, c, rev=2)  # the gold call ended, and its close finds nobody
-    assert "The WTI call 51 waits until what is held of XAU and not wanted any more is closed" in send(a, signer, c, k("WTI", id=51), rev=3)
+    assert "The WTI oil call 51 waits until what is held of Gold and not wanted any more is closed" in send(a, signer, c, k("WTI", id=51), rev=3)
     for _ in range(4):
         send(a, signer, c, k("WTI", id=51), k("BTC", id=9), rev=4)
     assert others(fake) <= 1010 and others(fake) + fake.pos[1] * PX["BTC"] <= 1515 and fake.pos[1]
@@ -989,7 +1041,7 @@ def test_a_gap_past_the_stop_loss_is_closed_also_on_hold(fake, signer, kw):
     send(a, signer, c, k("XAU"))
     fake.px["XAU"] = 3391.5
     said = send(a, signer, c, **kw)
-    assert not fake.pos[92] and "XAU: the price there is far past its stop loss, which could not fill" in said
+    assert not fake.pos[92] and "Gold: the price there is far past its stop loss, which could not fill" in said
 
 
 def test_an_add_that_was_not_seen_to_fill_gets_the_pair_for_all_of_it_also_on_hold(hyper, signer):
@@ -1048,13 +1100,13 @@ def test_closing_everything_after_a_restart_never_calls_closed_what_is_not_seen(
     send(a, signer, c, k("XAU"), k("BTC", id=9))
     silence(hyper, "i_clearinghouseState", "i_allMids", "i_frontendOpenOrders")
     b = hyper.make(signer)
-    with pytest.raises(RuntimeError, match="XAU: the exchange does not answer, so what you hold of it was not closed"):
+    with pytest.raises(RuntimeError, match=r"Gold \(XAU\): the exchange does not answer, so what you hold of it was not closed"):
         b.ex.flatten()  # `fuze flatten`, in a process of its own
     assert "BTC" not in hyper.pos
     b = hyper.make(signer)
     (b.home / "FLATTEN").touch()
     real, hyper.post = hyper.post, lambda path, body: (_ for _ in ()).throw(OSError("no order taken")) if path == "/exchange" else real(path, body)
-    assert "XAU: its exchange does not answer; what you hold of it could not be closed yet" in send(b, signer, c)
+    assert "Gold (XAU): its exchange does not answer; what you hold of it could not be closed yet" in send(b, signer, c)
     hyper.post = real
     for _ in range(3):
         send(b, signer, c)  # orders are taken again, the reads still fail
@@ -1184,7 +1236,7 @@ def test_a_market_at_its_price_limit_is_never_called_a_wrong_key(hyper, signer, 
         raise RuntimeError("Hyperliquid refused the market order: Order price too far from oracle")
     monkeypatch.setattr(a.ex, "market", refused)
     said = send(a, signer, c, k("XAU"))
-    assert "XAU is at its price limit on Hyperliquid and nobody trades within it" in said and "key" not in said + caplog.text
+    assert "Gold (XAU) is at its price limit on Hyperliquid and nobody trades within it" in said and "key" not in said + caplog.text
 
 
 def test_a_message_read_in_part_is_said_and_a_signer_checks_strictly(fake, signer, caplog):
@@ -1216,7 +1268,7 @@ def test_the_status_of_a_user_of_the_six_coins_shows_nothing_of_the_others(fake,
     assert main(["status"]) == 0
     out = capsys.readouterr().out
     assert "XAU" not in out and "US100" not in out and "Our calls: BTC long" in out
-    assert "Our calls on types of market you do not follow: 1, left out here." in out
+    assert "Our calls on types of market you do not follow: 1, left out here (`fuze limits --markets` adds a type)." in out
     pytest.importorskip("mcp")
     from test_mcp import call as tool
     got = tool("status")
@@ -1262,7 +1314,7 @@ def test_a_step_that_sends_nothing_reads_the_account_once(request, signer, where
     assert a.acct["positions"]["XAU"] and "XAU" in a.acct["brackets"]
     n.clear()
     for i in range(11):
-        assert "XAU orders wait" in step(a, signer, c, 5, rev=2) and len(n) == i + 1
+        assert "Gold orders wait" in step(a, signer, c, 5, rev=2) and len(n) == i + 1
     step(a, signer, c, 5, rev=2)  # the next try: an order was sent, so the account is read after it
     assert len(n) > 13
 
@@ -1394,7 +1446,7 @@ def test_a_market_that_stays_shut_is_tried_less_and_less_often_under_its_pair(hy
         assert hyper.pos["xyz:GOLD"] and len(rests(hyper)) == 2  # at the end of every step, and so until the next try
     gaps = [round(y[0] - x[0]) for x, y in zip(tried, tried[1:])]
     assert gaps[:2] == [60, 60] and gaps[2:5] == [120, 240, 480] and set(gaps[5:]) == {900} and len(tried) < 14
-    assert caplog.text.count("XAU: 3 orders in a row to close it did not go through. The tries now come further apart, up to 15 minutes") == 1
+    assert caplog.text.count("Gold (XAU): 3 orders in a row to close it did not go through. The tries now come further apart, up to 15 minutes") == 1
     assert "orders to close it did not go through; the next try is at " in said
     back()
     for _ in range(91):
@@ -1495,7 +1547,7 @@ def test_the_simulation_asks_again_soon_for_a_list_that_did_not_answer(signer, m
     send(a, signer, c)
     now["down"] = True
     c.t += 0 if first else 300
-    assert "XAU call 50 is not opened: its exchange does not answer" in step(a, signer, c, 5, k("XAU"), rev=2)
+    assert "Gold call 50 is not opened: its exchange does not answer" in step(a, signer, c, 5, k("XAU"), rev=2)
     now["down"] = False
     for _ in range(7):
         step(a, signer, c, 5, k("XAU"), rev=2)
@@ -1549,7 +1601,7 @@ def test_a_call_that_waits_for_a_shut_market_is_opened_soon_after_it_trades_agai
         w.step(10, rev=2)
     assert w.a.shut["XAU"][0] > 5 and w.held() > 0
     coin, one = {"a turn": ("XAU", k("XAU", id=60, side="short")), "Bitcoin": ("BTC", k("BTC", id=9)), "oil": ("WTI", k("WTI", id=51))}[who]
-    assert "waits until what is held of XAU and not wanted any more is closed" in w.step(10, one, rev=3)
+    assert "waits until what is held of Gold and not wanted any more is closed" in w.step(10, one, rev=3)
     for _ in range(12):
         w.step(10, one, rev=3)
         assert w.held() > 0 and "XAU" in w.a.acct["brackets"]  # shut: it rests under its pair between these tries too
@@ -1785,7 +1837,7 @@ def test_a_close_the_exchange_refuses_is_not_said_to_have_found_nobody(fake, sig
     fake.refuse[92] = RuntimeError("market order refused by Lighter: API key may not trade this market")
     for _ in range(60):
         said = step(a, signer, c, 5, rev=2)
-    assert "XAU: the last 4 orders to close it did not go through; the next try is at " in said
+    assert "Gold (XAU): the last 4 orders to close it did not go through; the next try is at " in said
     assert "API key may not trade this market" in caplog.text and "nobody" not in caplog.text
 
 
@@ -1801,7 +1853,7 @@ def test_a_call_that_waits_for_room_is_still_waiting_after_gold_was_not_seen_for
     for _ in range(40):
         w.step(5, rev=2)
     for _ in range(3):
-        assert "waits until what is held of XAU and not wanted any more is closed" in w.step(5, one, rev=3)
+        assert "waits until what is held of Gold and not wanted any more is closed" in w.step(5, one, rev=3)
     if fault == "one lost answer":
         name = "active_orders" if w.li else "i_clearinghouseState"
         real, lost = getattr(w.x, name), []
@@ -1818,7 +1870,7 @@ def test_a_call_that_waits_for_room_is_still_waiting_after_gold_was_not_seen_for
     else:
         kw = [{"markets": {"WTI": OIL}, "prices": {c: p for c, p in PX.items() if c not in ("XAU", "US100")}}]
     for x in kw:
-        assert "waits until what is held of XAU and not wanted any more is closed" in w.step(5, one, rev=4, **x)
+        assert "waits until what is held of Gold and not wanted any more is closed" in w.step(5, one, rev=4, **x)
     assert w.held() and not w.held("BTC") and (fault != "one lost answer" or lost)
     for _ in range(5):
         w.step(5, one, rev=5)

@@ -11,7 +11,7 @@ version of the repository's `SECURITY.md`.
 |---|---|
 | A forged signal | Every message is signed (Ed25519) and checked against a key built into the agent's code. The key is never fetched from the server; a new one comes only in a new release |
 | A replayed or delayed signal | The timestamp of the newest accepted message is kept on disk (`guard.json`); anything not newer is dropped, also after a restart. Expired messages, messages that claim to live longer than 60 seconds, and messages from the future are dropped |
-| A malformed signal | After the signature, every field is checked: types, finite numbers, prices above 0, well-formed coin names (at most 32), at most one call and one slow call per coin, a side, a confidence from 0.5 to 1, the take profit on the winning side of the stop loss, a slow call's trailing stop from 1% to 50%, activity scores 0 to 100 when present, known states; one malformed part on the six coins drops the whole message. A coin other than BTC, ETH, HYPE, LIT, SOL and ZEC is then ignored, never opened, unless the message describes it and you follow its type (see [Limits](limits.md#other-markets-by-type)); an entry for such a market that cannot be used drops that market, and a malformed price, activity or call of one leaves the six coins to be read alone, until the next good message. A message of an earlier version is refused. A call whose stop is on the wrong side or more than 2.5% away is not opened. The signal carries no size: what the agent holds is sized from your own settings and bounded by your caps |
+| A malformed signal | After the signature, every field is checked against [the protocol's rules](../PROTOCOL.md#rules): types, finite numbers, prices above 0, well-formed market names (at most 32), at most one call and one slow call per market, a side, a confidence from 0.5 to 1, the take profit on the winning side of the stop loss, a slow call's trailing stop from 1% to 50%, activity scores 0 to 100 when present, known states; one malformed part on the six coins drops the whole message. Any other market is ignored, never opened, unless the message describes it and you follow its type (see [Limits](limits.md#other-markets-by-type)); an entry for such a market that cannot be used drops that market, and a malformed price, activity or call of one leaves the six coins to be read alone, until the next good message. A message of an earlier version is refused. A call whose stop is on the wrong side or more than 2.5% away is not opened. The signal carries no size: what the agent holds is sized from your own settings and bounded by your caps |
 | A compromised FUZE server or signing key | A valid signature proves who signed, not that the trade is wise. Your limits bound the damage: risk per trade, adds per call, cap per position, exposure cap against your real balance, daily loss stop. The signal carries no size and cannot loosen them. The agent's reports carry no key and no balance, and nothing the server answers reaches a decision, so it cannot read your account |
 | A network attacker | HTTPS with certificate checks always on; redirects refused; responses size-limited |
 | The signal goes quiet | No valid message for 60 seconds: hold and open nothing new; optionally close everything after `stale_flat_min`. On the exchange each position rests under its take profit and stop loss |
@@ -45,8 +45,9 @@ this, and well-behaved ones follow it; it is a rule, not a barrier.
 - a Lighter **account of its own**, holding only the money you want to trade and can afford to lose: a wallet used
   for nothing else, or a sub-account. The agent's balance ceiling (`fuze limits --max-balance-usd`) keeps positions
   small when an account holds more, but only an account that holds no more is a hard limit;
-- an API key **restricted to the markets you follow** (BTC, ETH, HYPE, LIT, SOL, ZEC, and others only if you chose their type). Per Lighter's documentation such a key can only create, modify
-  and cancel orders in those markets; withdrawals and transfers fail;
+- an API key **restricted to the markets you follow** (the six coins, and others only if you chose their type). Per
+  Lighter's documentation such a key can only create, modify and cancel orders in those markets; withdrawals and transfers
+  fail;
 - never your wallet's private key or recovery phrase anywhere near FUZE or a chat.
 
 With that setup, the worst a misbehaving program on your machine can do is trade that account's money away in
@@ -75,7 +76,8 @@ its smart contracts and circuits: https://docs.lighter.xyz/security/security-aud
 - A stop loss triggers on the mark price. Its order price is the worst price it may fill at once triggered, and what
   cannot fill at that price or better is cancelled. On Lighter the short-term stop loss may fill up to 2% past its
   trigger, the emergency stop up to 4%; on Hyperliquid both up to 10%. In a faster move it does not fill and the
-  position stays open.
+  position stays open. Gold, silver, oil and the Nasdaq 100 can move that far at once, when the exchange behind them opens
+  again after a night or a weekend.
 - Your limits bound the size of a loss; they do not prevent one.
 - The rehearsal lock checks that the order path worked on testnet from your account, confirmed by that exchange's
   testnet. It cannot prove that this copy or version of FUZE sent those orders, and `fuze run` re-checks only the local

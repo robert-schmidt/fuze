@@ -43,14 +43,20 @@ If the signature is wrong, `verify` raises `InvalidSignature` and nothing after 
    old message. (The agent keeps it in its `guard.json` file.)
 4. Now is before `expires`, and `ts` is not more than 30 seconds in the future.
 
-Then check every field's type and range, and the rules of [the protocol](../PROTOCOL.md#rules): well-formed coin names (at
-most 32), prices above 0, at most one call per coin and only on a coin with a price, a side of long or short, a
-confidence from 0.5 to 1, the take profit on the winning side of the stop loss, at most one slow call per coin and
-only on a coin with a price, each with a side, a confidence from 0.5 to 1, a price above 0 and a trailing stop from
-0.01 to 0.5, no call or slow call when the state is flat or offline, activity and speed scores that are whole numbers from 0 to
-100. Anything that fails is dropped without acting. A well-formed coin you do not trade is not a
-reason to drop the message: ignore that coin (see
-[Coins an agent does not know](../PROTOCOL.md#coins-an-agent-does-not-know)).
+Then check every field's type and range by the rules of [the protocol](../PROTOCOL.md#rules):
+
+- at most 32 markets, with well-formed names and prices above 0;
+- at most one call per market, only on a market with a price: a side of long or short, a confidence from 0.5 to 1, the
+  take profit on the winning side of the call's price and the stop loss on the losing side;
+- at most one slow call per market, only on a market with a price: a side, a confidence from 0.5 to 1, a price above 0 and
+  a trailing stop from 0.01 to 0.5;
+- no call or slow call when the state is flat or offline;
+- activity and speed scores that are whole numbers from 0 to 100.
+
+Anything that fails is dropped without acting. A well-formed market you do not trade is no reason to drop the message:
+ignore that market (see [Markets an agent does not know](../PROTOCOL.md#markets-an-agent-does-not-know)). What each market
+outside the six coins is stands in the signed field `markets`: read it there, never guess it from the name (see
+[Markets the message describes](../PROTOCOL.md#markets-the-message-describes)).
 
 ## What a signature does and does not prove
 

@@ -8,7 +8,7 @@ every agent reports its trades and results to the FUZE server. There is no switc
 sees the reports:
 
 - **Private** (the default): only FUZE sees them, in a private dashboard. They count in the combined figures on the
-  homepage (how many agents have traded, their middle result, wins and losses by coin), where no single agent can be
+  homepage (how many agents have traded, their middle result, wins and losses by market), where no single agent can be
   told apart.
 - **Public**: the agent is listed on the site in the **FUZE Fellowship**, with your handle.
 
@@ -53,7 +53,7 @@ and the agent's public key with the signature.
 | `settings.max_adds` | Your adds per call, 0 to 10 |
 | `settings.max_x` | Your exposure cap, as a multiple of your balance |
 | `settings.daily_loss_frac` | Your daily loss stop (0.1 is 10%) |
-| `settings.coins` | The coins you follow, and the types of other markets, for example `["BTC", "ETH", "HYPE", "LIT", "SOL", "ZEC"]` or `["BTC", "commodity"]` |
+| `settings.coins` | The markets you follow: coins by name and other markets by type, for example `["BTC", "ETH", "HYPE", "LIT", "SOL", "ZEC"]` or `["BTC", "commodity"]` |
 | `settings.activity_min`, `settings.activity_max` | Your activity allowed, each 0 to 100 (see [Limits](limits.md#activity-allowed)) |
 | `settings.confidence_min` | Your lowest confidence, 0.50 to 1 (see [Limits](limits.md#lowest-confidence)); agents from 0.23.0 |
 | `settings.horizon` | Your horizon, 1 (scalper: our short-term calls) or 10 (slow: our slow calls); agents 0.10.0 to 0.15.1 report 1 to 10 (see [Limits](limits.md#horizon)) |
@@ -75,7 +75,7 @@ filled on the exchange.
 
 | Field | What it is |
 |---|---|
-| `coin` | `BTC`, `ETH`, `HYPE`, `LIT`, `SOL` or `ZEC` |
+| `coin` | The market's name in the signal: `BTC`, `ETH`, `HYPE`, `LIT`, `SOL` or `ZEC`, or one you follow by type, such as `XAU` (gold) |
 | `side` | `buy` or `sell` |
 | `why` | `open`, `add`, `reduce`, `close`, `tp` (take profit), `sl` (stop loss), `stop` (emergency stop) or `flatten`. When the agent cannot tell a take profit from a stop loss it says `close` |
 | `part` | `scalp`: the order is on one of our short-term calls the agent follows (opening, adding to, turning or closing it); `trend`: on one of our slow calls, at horizon 10. Left out for an emergency stop |
@@ -94,9 +94,9 @@ number and a read-only token that lasts one minute.
 ### How the result leaves out deposits and withdrawals
 
 The agent keeps a result index on your computer (`equity.json`) that starts at 1.0. At each step it works out the
-change the prices explain: the coins held at the last step times the price change. When the balance changed by more
+change the prices explain: the units held at the last step times the price change. When the balance changed by more
 than that, and the difference is more than $5 or 2% of the balance, it is counted as a deposit or withdrawal and left
-out. Anything smaller counts in full: fees, funding and slippage are part of the result. When the coins held changed
+out. Anything smaller counts in full: fees, funding and slippage are part of the result. When the units held changed
 since the last step, a trade filled in between (a take profit, a stop loss, an order of the agent's) at a price the two
 steps do not show, so the whole change counts. A new mode (simulation, testnet, mainnet) starts its own index at 1.0:
 a result in simulation is never carried into real money. The index and the multiples are worked out on the whole
@@ -104,7 +104,7 @@ account balance, also when you set a balance ceiling.
 
 ## What is never sent
 
-- No dollar amount, no number of coins and no balance.
+- No dollar amount, no number of units (such as bitcoins or ounces) and no balance.
 - No key: not your Lighter API key or Hyperliquid API wallet key, not the agent's own private key.
 - Nothing about your computer: no name, no folder, no system details.
 - Your Lighter account number only with `fuze share prove`, and it is shown only while the agent is public.

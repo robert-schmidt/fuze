@@ -23,7 +23,9 @@ the point.
 
 - **Candles**: Bitcoin and Ether candles back to 2017 for the trend, and every busy 5-minute candle from February 2023 to
   October 2026 (about 68,000 triggers) for the short-term rules, replayed on 1-minute candles.
-- **Logged live calls**: every trigger the account saw, with the answer it got.
+- **Gold, silver, oil and stock indices**: Binance's futures candles, up to 387 days to 1 January 2027; there is no longer
+  history of these futures.
+- **Logged live calls**: every trigger our algorithm saw, with the answer it gave.
 - **The tape**: second-by-second order-book, flow and liquidation data recorded since early November 2026 (see
   [Research recorders](../data/recorders.md)).
 
@@ -34,5 +36,5 @@ Results are written up with their scripts and data, and the dead ends are listed
 
 ## What a pass allows
 
-A pass earns a forward test, nothing more. It runs alongside the account, logged, before it may change a trade. Nothing
-short-term has reached that stage.
+A pass earns a forward test, nothing more. It runs alongside the calls, logged, before it may change one. No short-term
+rule has reached that stage.

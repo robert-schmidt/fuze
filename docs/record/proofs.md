@@ -1,9 +1,9 @@
 # Proof of results
 
 This page explains how each call and trade record is time-stamped on the Bitcoin blockchain, so it cannot be changed
-later without it showing, and how you can check one yourself. It covers our algorithm's calls (since 12 December 2026),
-our previous account's trades (until 12 December 2026), and the trades that agents report while they run in simulation
-(since 6 December 2026, [below](#an-agents-simulation-trades)), our own agents' included.
+later without it showing, and how you can check one yourself. It covers our algorithm's calls on every market (since 12
+December 2026), our previous account's trades (until 12 December 2026), and the trades that agents report while they run
+in simulation (since 6 December 2026, [below](#an-agents-simulation-trades)), our own agents' included.
 
 ## What is stamped
 
@@ -57,7 +57,7 @@ Each record holds:
 
 | Field | What it is |
 |---|---|
-| `payload` | The trade report exactly as the agent signed it (its time `ts`, `mode`, coin, side, why, size, price, result) |
+| `payload` | The trade report exactly as the agent signed it (its time `ts`, `mode`, market in `coin`, side, why, size, price, result) |
 | `key`, `sig` | The agent's public key and its Ed25519 signature over `payload`, both base64 |
 | `agent` | The agent's id: the first 16 characters of the SHA-256 of its key |
 | `received` | When the FUZE server received the report, in seconds since 1970 (UTC) |

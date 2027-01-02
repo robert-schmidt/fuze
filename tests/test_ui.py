@@ -118,7 +118,7 @@ def test_what_the_agent_does_with_each_call(fuze_home):
     hype = verdicts()["HYPE"]
     assert hype == {"do": "skipped", "why": "does not open it: it opened at activity 12, under your lowest of 20."}
     assert verdicts(activity_min=0, coins=["BTC", "ETH", "LIT"])["HYPE"]["why"] == \
-        "does not follow it: HYPE is not among your coins."
+        "does not follow it: HYPE is not among your markets."
     assert verdicts(coins=["BTC", "ETH", "HYPE", "LIT", "SOL", "ZEC"])["HYPE"] == {
         "do": "", "why": "does not hold it right now; its last step, at the top of this page, says why."}
     assert verdicts(confidence_min=0.53)["HYPE"] == {  # the call carries 0.52
@@ -407,7 +407,7 @@ def test_every_term_has_its_help(fuze_home):
     tips = dict(re.findall(r"^  (\w+): \"([^\"]+)\",$", js, re.M))
     for k in ("conf", "act", "speed", "risk", "adds", "horizon", "size", "margin", "entry", "tpsl", "entries", "repeats",
               "callpx", "calltpsl", "addrule", "trail",
-              "res", "riskstop", "maxx", "daily", "ceiling", "cap", "coins", "actrange", "stale", "wait", "held",
+              "res", "riskstop", "maxx", "daily", "ceiling", "cap", "markets", "actrange", "stale", "wait", "held",
               "margins", "rev", "guard", "aim", "confmin"):
         assert len(tips.get(k, "")) > 60, k
         assert re.search(rf'(?:help\("{k}"|"{k}"[,\]])', js), f"{k} is never shown"

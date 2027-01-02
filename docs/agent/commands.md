@@ -1,13 +1,13 @@
 # Command reference
 
-This page lists every `fuze` command with its options, as printed by `fuze --help` in version 0.29.0. Commands marked
+This page lists every `fuze` command with its options, as printed by `fuze --help` in version 0.30.0. Commands marked
 "terminal only" refuse to run when input is not a terminal.
 
 | Command | What it does | Terminal only |
 |---|---|---|
 | `fuze init` | Create the FUZE folder and set how big your positions are | Asks questions at a terminal; `--yes` takes flags and safe defaults |
 | `fuze run` | Run the agent in the mode set with `fuze mode` | |
-| `fuze status` | What the agent holds and why: per coin, what the agent aims for and what you hold, in dollars; the calls your horizon follows (at 1 our calls: side, call number, confidence, repeats; at 10 our slow calls: side, call number, the price it opened at, its trailing stop); each coin's activity score; each call it skips or waits for and why; a line for each take profit and stop loss pair (marked when an agent before 0.16.0 opened it at a horizon above 1) and each emergency stop | |
+| `fuze status` | What the agent holds and why: per market, what the agent aims for and what you hold, in dollars; the calls your horizon follows (at 1 our calls: side, call number, confidence, repeats; at 10 our slow calls: side, call number, the price it opened at, its trailing stop); each market's activity score; each call it skips or waits for and why; a line for each take profit and stop loss pair (marked when an agent before 0.16.0 opened it at a horizon above 1) and each emergency stop | |
 | `fuze check` | Check the local setup; in testnet or mainnet also reads your account (no order) | |
 | `fuze limits` | Show or change your sizing and limits | Raising asks you to type `RAISE`, or takes `--confirm RAISE` |
 | `fuze pause` / `fuze resume` | Hold with no new orders / undo | Undoing: yes, type `RESUME` |
@@ -33,7 +33,7 @@ fuze init [--risk-per-trade RISK_PER_TRADE] [--max-adds MAX_ADDS]
           [--add-by-confidence on|off] [--trail on|off]
           [--max-position-usd MAX_POSITION_USD] [--max-x MAX_X]
           [--max-balance-usd MAX_BALANCE_USD] [--daily-loss DAILY_LOSS]
-          [--coins COINS] [--activity-min ACTIVITY_MIN]
+          [--markets LIST | --coins LIST] [--activity-min ACTIVITY_MIN]
           [--activity-max ACTIVITY_MAX]
           [--confidence-min CONFIDENCE_MIN] [--horizon HORIZON]
           [--scalp-wait SCALP_WAIT] [--exchange {lighter,hyperliquid}]
@@ -49,16 +49,16 @@ fuze init [--risk-per-trade RISK_PER_TRADE] [--max-adds MAX_ADDS]
 | `--add-from-bps` | 0 to 1,000, standard 1,000 (never in profit): an add goes into a position in profit only from this many bps from its own average entry; nothing in between |
 | `--add-by-confidence` | on or off, standard off: in place of the two above, an add goes in when the repeat itself was measured at 0.50 or more, at a loss or less than 100 bps in profit, sized by the repeat's own confidence (see [Sizing: Adds](sizing.md#adds)) |
 | `--trail` | on or off, standard on: the moving stop. Once 50 bps in profit from its own average entry the stop loss keeps 25 bps, at 80 keeps 50, then 30 more every 30 bps; never back. Not on a call opened in a busy, fast market (its activity and speed both 50 or more) |
-| `--max-position-usd` | Largest position on one coin in dollars, or `off` |
-| `--max-x` | Most you hold across coins, times your balance |
+| `--max-position-usd` | Largest position on one market in dollars, or `off` |
+| `--max-x` | Most you hold across all markets, times your balance |
 | `--max-balance-usd` | Balance ceiling: the most of the account the agent counts as your balance, or `off` |
 | `--daily-loss` | Daily loss stop in percent, 1 to 50 |
-| `--coins` | What to follow: coins among BTC, ETH, HYPE, LIT, SOL, ZEC (`BTC,ETH`, or `all` for the six, the standard), and types of other markets the signal may carry: `crypto`, `commodity`, `index`, `stock`, `fx` (`all,commodity,index`). Following a type includes every market of that type the signal carries later; all of them together hold at most 1 times your balance (see [Limits](limits.md#other-markets-by-type)) |
-| `--activity-min` | 0 to 100, standard 0: the agent opens a call only when its coin's activity score was at or above this when we opened it (see [Limits](limits.md#activity-allowed)) |
+| `--markets` | The markets to follow: coins among BTC, ETH, HYPE, LIT, SOL, ZEC (`BTC,ETH`, or `all` for the six, the standard), and other markets by type: `commodity` (such as gold, silver and oil), `index` (such as the Nasdaq 100), `stock`, `fx` (currencies) and `crypto` (other coins). `all,commodity,index` follows the six coins, gold, silver, oil and the Nasdaq 100. A type includes every market of it the signal carries later; all of them together hold at most 1 times your balance (see [Limits: Markets](limits.md#markets)). `--coins` is the earlier name of this option and still works; give one of the two |
+| `--activity-min` | 0 to 100, standard 0: the agent opens a call only when its market's activity score was at or above this when we opened it (see [Limits](limits.md#activity-allowed)) |
 | `--activity-max` | 0 to 100, standard 100: ... and at or under this; not under `--activity-min` |
 | `--confidence-min` | 0.50 to 1, at most two decimals, standard 0.51 (0.50: every call): the agent opens a short-term call only when its confidence is this or more (see [Limits](limits.md#lowest-confidence)) |
 | `--scalp-wait` | 0 to 10 percent, standard 0: open a call only once the price has moved this far against it from the call's price (see [Limits](limits.md#the-short-term-wait)) |
-| `--horizon` | 1 or 10, standard 1: 1 is the scalper, following our short-term calls (each held at its distances from your own average entry, added to by your add rule, turned and closed with the call); 10 is slow, following our slow calls instead (one entry each, sized on the call's trailing stop, under the emergency stop alone, closed when the call ends). 2 to 9 count as 10 (see [Limits](limits.md#horizon)) |
+| `--horizon` | 1 or 10, standard 1: 1 is the scalper, following our short-term calls (each held at its distances from your own average entry, added to by your add rule, turned and closed with the call); 10 is slow, following our slow calls instead (on the six coins only: one entry each, sized on the call's trailing stop, under the emergency stop alone, closed when the call ends). 2 to 9 count as 10 (see [Limits](limits.md#horizon)) |
 | `--exchange` | Where to trade, `lighter` (default) or `hyperliquid`; the signal is the same on both. `--force` without it keeps the saved one |
 | `--yes` | Ask no questions; use the flags and the safe defaults. With `--mode testnet` or `mainnet` at a terminal, the steps to that mode still ask |
 | `--confirm RAISE` | Confirms a raise without typing it, when you asked your AI tool to make it |
@@ -69,10 +69,11 @@ At a terminal it first asks "Where do you want to trade: lighter or hyperliquid?
 which money: simulation (no money), testnet (test money) or mainnet (real money)?" (Enter keeps simulation). Then the
 sizing: "Scalper or slow? Horizon 1 or 10." with what 1 and 10 mean (Enter keeps 1), then "Risk
 per trade: how much of your balance may one entry lose if its stop loss fills, in percent (0.1 to 10, standard 2)?",
-the adds per call, the cap per position, the exposure cap, the daily loss stop, "Which coins? BTC, ETH, HYPE, LIT,
-SOL, ZEC, standard all six", two questions for the activity allowed: "Lowest activity at which the agent opens" and
-"Highest activity at which the agent opens" (Enter keeps 0 and 100: the agent opens at any activity), and "Lowest
-confidence at which the agent opens a call?" (Enter keeps 0.51, about five calls a day; 0.50 opens every call).
+the adds per call, the cap per position, the exposure cap, the daily loss stop, "Which markets should the agent follow?"
+(Enter keeps the six coins; `all,commodity,index` adds gold, silver, oil and the Nasdaq 100), two questions for the activity
+allowed: "Lowest activity at which the agent opens?" and "Highest activity at which the agent opens?" (Enter keeps 0 and
+100: the agent opens at any activity), and "Lowest confidence at which the agent opens a call?" (Enter keeps 0.51, about
+five calls a day on the six coins; 0.50 opens every call).
 
 It never replaces an existing config without `--force`, and without a terminal it always saves `simulation`, on Lighter
 unless `--exchange` says otherwise. It says
@@ -100,7 +101,7 @@ fuze limits [--risk-per-trade RISK_PER_TRADE] [--max-adds MAX_ADDS]
             [--add-by-confidence on|off] [--trail on|off]
             [--max-position-usd MAX_POSITION_USD] [--max-x MAX_X]
             [--max-balance-usd MAX_BALANCE_USD] [--daily-loss DAILY_LOSS]
-            [--coins COINS] [--activity-min ACTIVITY_MIN]
+            [--markets LIST | --coins LIST] [--activity-min ACTIVITY_MIN]
             [--activity-max ACTIVITY_MAX]
             [--confidence-min CONFIDENCE_MIN] [--horizon HORIZON]
             [--scalp-wait SCALP_WAIT] [--confirm RAISE]
@@ -108,10 +109,14 @@ fuze limits [--risk-per-trade RISK_PER_TRADE] [--max-adds MAX_ADDS]
 ```
 
 With no options it shows your sizing with the worked example at your current balance. `--stale-flat-min` takes minutes
-or `off`. Raising `--risk-per-trade`, `--max-adds` or `--horizon`, adding a coin or a type to `--coins`, lowering
-`--activity-min`, raising `--activity-max` or lowering `--confidence-min` counts as raising. Narrowing the activity allowed applies at once:
-`fuze limits --confidence-min 0.54` follows only calls at 0.54 or more, `fuze limits --activity-min 30` keeps the agent out of quiet hours, `fuze limits --activity-max 40` opens only in quiet
-hours. `fuze limits --horizon 10` makes the agent follow our slow calls instead of the short-term ones (it asks you to
+or `off`. Raising `--risk-per-trade`, `--max-adds` or `--horizon`, adding a coin or a type to `--markets`, lowering
+`--activity-min`, raising `--activity-max` or lowering `--confidence-min` counts as raising.
+
+`fuze limits --markets all,commodity,index` follows gold, silver, oil and the Nasdaq 100 beside the six coins, and
+`fuze limits --markets all` goes back to the six: what is held of the others is then closed.
+`fuze limits --confidence-min 0.54` follows only calls at 0.54 or more, `fuze limits --activity-min 30` keeps the agent out
+of quiet hours, `fuze limits --activity-max 40` opens only in quiet hours; narrowing applies at once.
+`fuze limits --horizon 10` makes the agent follow our slow calls instead of the short-term ones (it asks you to
 type `RAISE`; `fuze limits --horizon 1` goes back and does not): from the signal's next revision, what it holds on the
 calls it no longer follows is closed. A running agent cuts what you hold to a lowered cap within seconds (a position
 an agent before 0.16.0 opened at a horizon above 1 stays as it was opened); a raised cap only leaves more room for the
@@ -137,7 +142,7 @@ account's balance and asks for a balance ceiling when none is set. See
 fuze exchange [{lighter,hyperliquid}]
 ```
 
-With no argument: the exchange the agent trades on, and each exchange's trading fee. With one: changes it, only in
+With no argument: the exchange the agent trades on, and the exchanges' trading fees. With one: changes it, only in
 simulation and with the agent stopped, so nothing is left open on the other one. Your settings stay; the simulated
 account then uses that exchange's trading fee and highest leverage. It needs no terminal: an AI tool may run it in
 simulation when you ask. Test or real money there needs that exchange's own account, key and rehearsal.

@@ -36,7 +36,7 @@ from pathlib import Path
 
 from fuze import keys
 from fuze.config import read_json, write_json
-from fuze.protocol import COINS, NAMES
+from fuze.protocol import COINS, NAMES, label
 from fuze.sizing import MAX_LEVERAGE
 from fuze.venue import CHAIN_ID, HOSTS, SLIP_ADD, SLIP_REDUCE, TESTNET_SLIP, LeverageRefused, Venue, account_link, check_book
 
@@ -389,7 +389,7 @@ class LighterVenue(Venue):
         self.levs[coin] = {**want, "t": self.clock(), "tx": tx}
         write_json(self.lpath, self.levs)
         log.info("Lighter %s: the %s market is set to %d times leverage, cross margin, the highest Lighter allows "
-                 "there.", self.net, coin, lev)
+                 "there.", self.net, label(coin), lev)
 
     def flatten(self) -> list:
         self.m_t = -math.inf  # a close is priced from a price read now, not one up to PRICE_EVERY_S old
@@ -500,7 +500,7 @@ class LighterVenue(Venue):
             self.lev_said.add(coin)
             log.warning("Lighter shows the %s market at another leverage or margin mode than the agent set (%s%%, "
                         "margin mode %s): it is set to the highest Lighter allows, cross margin, again before the "
-                        "next order that opens or adds there.", coin, p.get("initial_margin_fraction"),
+                        "next order that opens or adds there.", label(coin), p.get("initial_margin_fraction"),
                         p.get("margin_mode"))
 
     def link(self):

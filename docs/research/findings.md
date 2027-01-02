@@ -1,7 +1,8 @@
 # What the tests found
 
-This page lists the verdicts of our tests of trading rules, direction by direction, in plain numbers. Nearly all of them are failures,
-and they are published because they are the most useful thing we know.
+This page lists the verdicts of our tests of trading rules, direction by direction, in plain numbers. Nearly all of them
+are failures, and they are published because they are the most useful thing we know. All the tests are on coins, unless a
+section says otherwise.
 
 ## Short-term: nothing beats costs
 
@@ -43,9 +44,9 @@ The rules of our algorithm replayed on 68,440 triggers from February 2023 to Oct
 | The slow trend's side on every trigger | -8.3 bps | -9.2 bps | -7.4 bps |
 | Against the slow trend on every trigger | -10.7 bps | -10.3 bps | -11.3 bps |
 
-At Lighter's costs (no trading fee on a standard account, only the spread) the same rules come to about -1 bps a trade: close to zero, still not positive. Stacking
-entries does not change the result per dollar; it changes how many dollars are traded, and so how fast a balance moves
-in either direction.
+At Lighter's costs (no trading fee on a standard account, only the spread) the same rules come to about -1 bps a trade:
+close to zero, still not positive. Stacking entries does not change the result per dollar; it changes how many dollars are
+traded, and so how fast a balance moves in either direction.
 
 Two short stretches of November 2026:
 
@@ -54,6 +55,27 @@ Two short stretches of November 2026:
   the week does not show that they find good trades.
 - **Live, 16 to 24 November 2026**: every position was a short in a falling market, and our practice
   money was made and lost on the trend.
+
+## Gold, silver, oil and stock indices
+
+Before our calls on these markets became public on 2 January 2027 we asked three questions of history.
+
+- **Does our algorithm read them?** We replayed its rules on gold, silver, WTI oil, an S&P 500 fund and a Nasdaq 100 fund,
+  up to 387 days to 1 January 2027: 1,798 calls, 51% won, +2.7 bps a call before costs, give or take 4.3 (one standard
+  error). That cannot be told from zero.
+- **Does the confidence mean anything there?** The model learned on coins only. Trained on earlier dates alone and tried on
+  ten markets over nine months, its answers at 0.51 or more came out 12 bps better than those under 0.50, give or take 5.
+  On stock indices alone it did nothing: 48% won at 0.51 or more.
+- **Should each market have its own distances?** We tried a typical day's movement in place of 2%. It did no better on our
+  coins and failed the mark set before on gold and the Nasdaq 100. So 2% and 24 hours hold on every market.
+
+We also tested choosing markets by how much is traded, on 947 of Binance's futures since 2022, the closed ones included.
+The 6 busiest made 3.7 bps a call after costs, give or take 1.6: less sure than we had asked for, so it is undecided. The
+12 and the 24 busiest failed. The 12 whose volume had jumped most lost 6.9 bps a call, and lost in every year. None of our
+ten markets was chosen this way.
+
+One year and five markets that often move together is little. None of this says that the calls make money there. Their
+results from 2 January 2027 on, in [the public record](../record/README.md), are the real test.
 
 ## A high win rate is not an edge
 
@@ -72,18 +94,15 @@ Rule: every 4 hours, the average sign of the 14, 30 and 60-day returns, sized by
   ones carried the result.
 - Weaknesses: its lookbacks sit on a peak of past results, Bitcoin and Ether were picked after another coin failed, and
   over the last three years the result is not statistically solid.
-
 - On hourly prices from 2023 to 13 December 2026, as the slow calls run it (three quarters of the balance per coin on
   our five coins, a 15% trailing stop, 1 bp a fill), it made about 134 percentage points of the balance a year before
   funding. 2025 was about flat, almost all of the result came from longs, a third of its positions won, and the worst
   month lost about 47 points. This is a test on the history the rule's settings were chosen on, so the future will be
   worse than that.
 
-Since 6 December 2026 our account holds no slow position: an exchange account holds one position per coin, and the
-slow position and the short-term trades kept netting against each other (see
-[The slow trend and our slow calls](../account/trend.md#why-it-stopped)). Since 18 December 2026 the signal carries its
-side on each coin as our slow calls, which an agent follows at horizon 10, on its own account and apart from the
-short-term calls.
+Our own account holds no slow position since 6 December 2026: it kept netting against the short-term trades on the same
+coin (see [Why it stopped](../account/trend.md#why-it-stopped)). Since 18 December 2026 the signal carries the rule's side
+on each of the six coins as our slow calls, which an agent follows at horizon 10, apart from the short-term calls.
 
 Past results promise nothing about the future.
 

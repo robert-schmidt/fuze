@@ -1,8 +1,32 @@
 # Changes
 
 What changed in each version of the FUZE agent. Every new version asks for a new testnet rehearsal (`fuze rehearse`)
-before mainnet unlocks on a computer again; the entries say whether it changes how orders are sent. A change to our calls
+before mainnet unlocks on a computer again, also when nothing changes in how orders are sent: the rehearsal is recorded with
+the version that passed it. An agent that already trades real money starts again after an update only once the rehearsal
+has passed with the new version. The entries say whether a version changes how orders are sent. A change to our calls
 themselves is listed too, by its date: it reaches every agent through the signal.
+
+## 0.30.0 (2 January 2027)
+
+**Our signal now carries calls on gold, silver, WTI oil and the Nasdaq 100,** beside the six coins, and the agent's own texts
+say markets.
+
+- **Your agent follows the new calls only when you chose their types.** Gold (XAU), silver (XAG) and WTI oil (WTI) are of
+  the type `commodity`, the Nasdaq 100 (US100) of the type `index`. To follow all four beside the six coins:
+  `fuze limits --markets all,commodity,index`, which asks for `RAISE`. An agent of 0.29.0 with these types in its settings
+  follows them too. Everyone else's agent goes on as before.
+- **The same rules on every market:** take profit and stop loss 2% from the call's price, and a call ends after 24 hours at
+  the latest. Our slow calls stay on the six coins, so at horizon 10 the agent opens nothing on the four others.
+- **`--markets` is a second name for `--coins`** in `fuze init` and `fuze limits`. Both set the same setting; giving both at
+  once is an error. For AI tools, `lower_limits` takes `markets` or `coins` in the same way, and `status` shows the setting
+  under both names. In `config.json` the setting keeps its name, `coins`.
+- **The setup question says what you can follow:** the six coins, which stay the standard, and the types of other markets,
+  with examples and with what a type includes.
+- **Names instead of symbols:** the agent and its local page say Gold, Silver, WTI oil and Nasdaq 100. A market without a
+  name of its own is called by its symbol. The list of recent orders on the page names the market too.
+- **Choosing a type now also says** that the price of such a market can jump past a stop loss when the exchange behind it
+  opens again after a night or a weekend.
+- **An update changes no setting,** and there is no change to how orders are sent, on any market.
 
 ## 0.29.0 (2 January 2027)
 
@@ -30,7 +54,7 @@ other coins that the signal may carry.
   the six coins to be read alone until the next good message, and the agent says so.
 - **What you hold yourself in such a market** on the agent's account is taken for the agent's and is closed, also in a market
   added later.
-- **On 2 January 2027 the signal carries the six coins alone.** New markets are listed in
+- **When this version came out, the signal carried the six coins alone.** What it carries now is listed in
   [The signal](docs/signal/README.md#the-markets-it-carries).
 - **The signal:** one optional field, `markets`, in the same version 5 message: see [the protocol](docs/PROTOCOL.md#markets-the-message-describes).
   Older agents do not read it.

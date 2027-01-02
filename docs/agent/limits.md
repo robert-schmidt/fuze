@@ -17,41 +17,31 @@ typed at a terminal, or `--confirm RAISE` when you ask your AI tool to do it.
 | Adds by confidence | `--add-by-confidence` | on or off | off | In place of the two above: an add goes in when the repeat itself was measured at 0.50 or more, at a loss or less than 100 bps in profit, sized by the repeat's own confidence. Our account's rule. Turning it on or off asks for `RAISE` |
 | Moving stop | `--trail` | on or off | on | Once 50 bps in profit from its own average entry the stop loss keeps 25 bps, at 80 keeps 50, then 30 more every 30 bps; never back (horizon 1 only). Not on a call opened in a busy, fast market (its activity and speed both 50 or more) |
 | Horizon | `--horizon` | 1 or 10 | 1 | Scalper or slow: 1 follows our short-term calls, 10 our slow calls (below) |
-| Cap per position | `--max-position-usd` | off, or 10 to 1,000,000 | off | No coin larger than this, in dollars |
+| Cap per position | `--max-position-usd` | off, or 10 to 1,000,000 | off | No position larger than this, in dollars |
 | Exposure cap | `--max-x` | 0.1 to 25 | 3 | Everything together at most this many times your real balance |
 | Balance ceiling | `--max-balance-usd` | off, or 10 and up | off | The agent counts no more than this as your balance, whatever the account holds (below) |
 | Daily loss stop | `--daily-loss` | 1 to 50 (percent) | 10 | If the balance falls this much in a UTC day, everything closes until the next UTC day |
 | Close after no signal | `--stale-flat-min` | off, or minutes | off | Close everything after this long without a live signal (`fuze limits` only) |
-| Activity allowed | `--activity-min`, `--activity-max` | 0 to 100, whole numbers, lowest not above highest | 0 and 100 | The agent opens a call only when the activity its coin had when the call opened is in this range (below) |
+| Activity allowed | `--activity-min`, `--activity-max` | 0 to 100, whole numbers, lowest not above highest | 0 and 100 | The agent opens a call only when the activity its market had when the call opened is in this range (below) |
 | Lowest confidence | `--confidence-min` | 0.50 to 1, at most two decimals | 0.51 (0.50 on an agent set up before 0.24.0, 0.52 on one set up before 0.28.0) | The agent opens a short-term call only when its confidence is this or more (below) |
 | Short-term wait | `--scalp-wait` | 0 to 10 (percent) | 0 | A call is opened only once the price has moved this far against it from the call's price (below) |
-| Coins | `--coins` | among BTC, ETH, HYPE, LIT, SOL, ZEC, or `all`, and the types of other markets: crypto, commodity, index, stock, fx | all six coins | What the agent follows; anything else is closed and never opened (below) |
+| Markets | `--markets` | among BTC, ETH, HYPE, LIT, SOL, ZEC, or `all` for the six, and the types of other markets: commodity, index, stock, fx, crypto | all six coins | What the agent follows; anything else is closed and never opened (below) |
 
 The caps bound what the agent opens and adds, never what it holds: a new call or an add takes the room left beside what
 you hold, and is not taken at all when that room is less than half of what the caps would allow it with nothing held (see
-[Sizing: Then your caps](sizing.md#then-your-caps)). Only when you lower a cap is what you hold cut to it, every coin
+[Sizing: Then your caps](sizing.md#then-your-caps)). Only when you lower a cap is what you hold cut to it, every position
 in proportion. When a cap cuts an entry or a position, its take profit and stop loss are sized to what is held. The
 signal can never loosen any of these: it carries no size at all, only our algorithm's calls. The standard values are
 the rules our own account runs (FUZE standard in the Fellowship).
 
 More limits come from the exchange you chose and are not settings:
 
-- **Each coin's highest leverage.** No coin is held at more than the highest leverage the exchange allows on its market
-  times your counted balance. With test or real money the agent reads it from the exchange's market list, so it follows
-  the exchange's changes. The lists gave:
-
-  | Coin | Lighter (25 December 2026) | Hyperliquid (1 January 2027) |
-  |---|---|---|
-  | Bitcoin | 50 | 40 |
-  | Ether | 50 | 25 |
-  | HYPE | 20 | 10 |
-  | LIT | 5 | 5 |
-  | Solana (SOL) | 25 | 20 |
-  | Zcash (ZEC) | 20 | 10 |
-
-  When this cuts a coin, `fuze status` says, for example, "Cut LIT to 5 times your balance, the highest leverage Lighter
-  allows on it."
-- **The margin of everything together.** A position's margin is its value divided by its coin's highest leverage
+- **Each market's highest leverage.** No position is larger than the highest leverage the exchange allows on its market
+  times your counted balance: on 2 January 2027 from 5 times on LIT to 50 times on Bitcoin. With test or real money the
+  agent reads it from the exchange's market list, so it follows the exchange's changes. The figure for every market on both
+  exchanges is on [Sizing](sizing.md#each-market-on-each-exchange). When this cuts an entry, `fuze status` says, for example,
+  "Cut LIT to 5 times your balance, the highest leverage Lighter allows on it."
+- **The margin of everything together.** A position's margin is its value divided by its market's highest leverage
   ($1,000 of LIT holds $200, $1,000 of Bitcoin $20). All of them together are kept within 90% of your counted balance:
   a new entry takes only the margin left, and `fuze status` says "Scaled down so the margin Lighter holds for all
   positions together stays within 90% of your balance" (or Hyperliquid). At an exposure cap of 4.5 or less it never
@@ -60,11 +50,84 @@ More limits come from the exchange you chose and are not settings:
 One more is fixed in the agent: **all markets outside the six coins together** are held at no more than 1 times your
 counted balance, inside your exposure cap (see [Other markets, by type](#other-markets-by-type)).
 
-For this the agent sets each market on your account to its highest leverage, in cross margin, before its first order
-that opens or adds there (on Lighter a market nobody set runs at a lower default: Bitcoin and Ether 20 times, HYPE and
-Zcash 15). If the exchange refuses that, nothing is opened on that coin, the other coins carry on, and `fuze status`
-says why; see [Sizing: Leverage and margin on Lighter](sizing.md#leverage-and-margin-on-lighter) and
+The agent sets each market on your account to its highest leverage, in cross margin, before its first order that opens or
+adds there. If the exchange refuses that, nothing is opened on that market, the others carry on, and `fuze status` says
+why; see [Sizing: Leverage and margin on Lighter](sizing.md#leverage-and-margin-on-lighter) and
 [on Hyperliquid](sizing.md#leverage-and-margin-on-hyperliquid).
+
+## Markets
+
+This is the place to choose what your agent follows. `fuze init` asks for it, and you change it here at any time:
+
+```sh
+fuze limits --markets all                       # the six coins: the standard for a new agent
+fuze limits --markets BTC,ETH                   # only these two
+fuze limits --markets all,commodity,index       # the six coins, and gold, silver, oil and the Nasdaq 100
+fuze limits --markets commodity                 # only gold, silver and oil
+```
+
+- **The six coins by name:** BTC, ETH, HYPE, LIT, SOL (Solana) and ZEC (Zcash), or `all` for the six.
+- **Every other market by its type:** `commodity` (today gold, silver and WTI oil), `index` (today the Nasdaq 100), `stock`,
+  `fx` (currencies) and `crypto` (other coins). A type includes every market of it the signal carries later. Read
+  [Other markets, by type](#other-markets-by-type) before you add one.
+
+Commas or spaces, in any case. `--coins` is the earlier name of `--markets` and still works; the settings file keeps the name
+`coins`, and the MCP tools take either.
+
+What you leave out is wanted at 0: the agent never opens it, and closes what it holds of it. `fuze status` says "HYPE is not
+among your markets: what you hold of it is closed." Leaving something out needs no confirmation; adding a coin or a type
+asks you to type `RAISE`.
+
+Which markets the signal carries, and since when: [The markets it carries](../signal/README.md#the-markets-it-carries). When
+the exchange you trade on has no market for one of the six coins (Lighter testnet lists no HYPE, LIT or ZEC market; on
+Hyperliquid's testnet HYPE takes isolated margin only and ZEC is delisted), the agent says, for example, "The exchange lists
+no LIT market here: LIT is not traded." and follows the others. Gold, silver, oil and the Nasdaq 100 trade in simulation and
+on mainnet only.
+
+**An update never adds a market to your settings.** A file that lists BTC, ETH, HYPE, LIT and SOL follows those five after
+an update, and `fuze limits --markets all` adds Zcash. A file with no `coins` at all (written before 0.6.0) keeps BTC, ETH,
+HYPE and LIT. One that lists Monero (XMR), which FUZE no longer calls since 6 December 2026, is read with Solana in its
+place; that is not a raise. If your Lighter API key is restricted to some markets, allow the new ones first (Zcash is market
+90), or their orders are refused and the other markets carry on.
+
+### Other markets, by type
+
+Gold, silver, oil and the Nasdaq 100 follow the same rules as the coins: the same calls, the same 2% take profit and stop
+loss, sized from the same risk per trade. Read this before you add a type.
+
+> **A type includes what comes later.** Following `commodity` means every commodity our signal carries, also one it starts
+> to carry months from now, without asking you again. If you want to decide on each market, leave the type out.
+
+> **Use an account of its own.** What you hold yourself in such a market on this account is taken for the agent's and is
+> closed, also in a market added later.
+
+- **The price can jump past your stop loss.** These markets trade around the clock on Lighter and Hyperliquid. The gold, oil
+  or stock exchange behind them closes at night and on weekends, and when it reopens the price can jump. That is why **all of
+  them together are held at no more than 1 times your balance**, inside your exposure cap. One whose call ended counts until
+  it is closed: if it cannot be closed yet, a new call that has no room beside it waits, and the agent says so.
+- **WTI oil changes its futures contract every month.** The exchanges move the price over to the next contract in about five
+  days.
+- **No slow calls.** Our slow calls are on the six coins only: at [horizon](#horizon) 10 nothing is opened on other markets.
+- **Your own exchange decides whether a market is opened.** The agent opens and adds nothing unless the exchange lists it
+  open for trading in cross margin, at least $1,000,000 was traded there in 24 hours and as much is open, a market order
+  costs at most 0.1% of its value, its price is within 1% of the signal's, and the best bid and offer are at most 0.2%
+  apart. `fuze status` says which of these it was. What you hold is never closed because of them.
+- **The trading fee differs per market.** Lighter takes none from a Standard account. On Hyperliquid gold costs 0.18% of the
+  position's value to open and close, silver, oil and the Nasdaq 100 0.018%. The agent says so in one line when it is more
+  than 0.1%, for example "Opening and closing Gold (XAU) costs 0.18% of the position's value on Hyperliquid." See
+  [Sizing](sizing.md#each-market-on-each-exchange).
+- **On Hyperliquid they are on a builder exchange** inside it, `xyz`, which needs your account in Unified mode:
+  see [Hyperliquid account and API wallet](../hyperliquid-setup.md#other-markets-and-the-builder-exchange-xyz). On Lighter,
+  an API key restricted to markets has to allow the new ones too: see
+  [Lighter account and API key](../lighter-setup.md#other-markets).
+- **A fault never stops the six coins.** When a market cannot be traded, its exchange does not answer, or an order there
+  does not fill, that market waits and the six coins trade on. What you hold of it stays under its take profit and stop loss;
+  when an order that closes it does not go through, they are placed again until the next try, which comes after 60 seconds, and
+  after several in a row later each time, up to 15 minutes, unless a new call waits for that close.
+- **A price far past the stop loss closes it.** When a market opens again so far away that its stop loss cannot fill, the
+  agent closes what you hold of it at the market price, also while it is on hold.
+- **We can put one on hold.** The agent then keeps what it holds of it and opens and adds nothing: "Gold: our signal has it
+  on hold; what you hold of it is kept as it is."
 
 ## Horizon
 
@@ -76,9 +139,10 @@ saved by an agent before 0.16.0, counts as 10.
   stop loss at the call's distances from your own average entry, moved by your add rule and the moving stop: the agent
   adds by your add rule when the call is made again (up to your adds per call), turns when the call turns, and closes
   when it ends.
-- **10, slow:** the agent follows our slow calls instead: the side our slow trend rule holds on a coin, for days to
-  weeks (see [The slow trend and our slow calls](../account/trend.md)). When a slow call is live on one of your coins
-  and the agent holds nothing there, it opens one entry at the market, sized from your risk per trade on the call's
+- **10, slow:** the agent follows our slow calls instead, which are on the six coins only: the side our slow trend rule
+  holds on a coin, for days to weeks (see [The slow trend and our slow calls](../account/trend.md)). On gold, silver, oil and
+  the Nasdaq 100 nothing is opened. When a slow call is live on one of your coins and the agent holds nothing there, it
+  opens one entry at the market price, sized from your risk per trade on the call's
   15% trailing stop: with $1,000 and the standard 2%, $133.33 per coin, which loses $20 if the call ends 15% from your
   entry. The position rests under no take profit or stop loss of its own; the emergency stop, 20% from the price,
   rests on the exchange for it. The agent closes it when the call ends and turns it when a slow call on the other side
@@ -100,15 +164,15 @@ coins with a 15% trailing stop and 1 bp a fill, made about 134 percentage points
 2025 was about flat, almost all of it came from longs, a third of its positions won, and the worst month lost about 47
 points. That is a test on the history the rule's settings were chosen on, so the future will be worse than that, and
 at the standard 2% an agent holds under a fifth of that size. A slow position is held for days to weeks, so funding
-is a cost. Our own account stays at horizon 1. Nothing here is a promise of profit.
+is a cost; while the agent is off, only the emergency stop limits it. Our own account stays at horizon 1. Nothing here is a
+promise of profit.
 
 ## Activity allowed
 
-The signal carries an activity score for each coin, from 0 to 100: how busy that coin's market is now, compared with
-its own last six days. It is the share, in percent, of the coin's closed hours in about the last six days that traded
-fewer dollars than its last hour. 0 means the last hour was quieter than every one of those hours, 100 busier than
-every one. Each coin is ranked against its own hours only, so a quiet coin and a busy coin both use the whole range.
-Each call also carries the activity its coin had when we opened it, fixed for that call.
+The signal can carry an activity score for each market, from 0 to 100: how busy it is now, compared with its own last six
+days. 0 means its last hour was quieter than every one of those hours, 100 busier than every one. A call carries the
+activity its market had when we opened it, fixed for that call. How it is worked out:
+[What the activity score means](../PROTOCOL.md#what-the-activity-score-means).
 
 The activity allowed is two settings: `activity_min` (standard 0) and `activity_max` (standard 100), whole numbers from
 0 to 100, the lowest not above the highest. It says **when the agent opens calls**: our short-term calls, at horizon
@@ -132,7 +196,7 @@ Each skip is said in plain words, in `fuze status`, the MCP `status` tool and th
 - "The Bitcoin call opened at activity 91, above your highest of 60: not followed."
 - "The Bitcoin call opened at activity not known, and you allow only 30 to 100: not followed."
 
-`fuze status` and the local page also show your range and each coin's activity as the signal carries it.
+`fuze status` and the local page also show your range and each market's activity as the signal carries it.
 
 Narrowing the range (raising `activity_min` or lowering `activity_max`) applies at once. Widening it (lowering
 `activity_min` or raising `activity_max`) lets the agent open more, so it counts as raising risk: it asks you to type
@@ -143,12 +207,13 @@ opens. A narrower range opens fewer calls: it skips their losses and their gains
 
 ## Lowest confidence
 
-A short-term call's confidence is the chance that it wins, as our model measured it when the call opened, learned from
-six years of our algorithm's calls. A call wins when it ends in its own direction. Our algorithm makes every call it
-finds, about fifteen to twenty a day over the six coins; few are over 0.56 and almost none reach 0.60.
+A short-term call's confidence is the chance that it wins, as our model measured it when the call opened (see
+[The confidence](../signal/README.md#the-confidence)). A call wins when it ends in its own direction. Our algorithm makes
+every call it finds, about fifteen to twenty a day over the six coins and about seven more on gold, silver, oil and the
+Nasdaq 100; few are over 0.56 and almost none reach 0.60.
 
 `confidence_min` is the lowest confidence at which your agent opens a call: from 0.50 to 1 with at most two decimals.
-The standard for a new agent, 0.51, is about five calls a day; 0.50 follows every call. Set it with
+The standard for a new agent, 0.51, is about five calls a day on the six coins; 0.50 follows every call. Set it with
 `fuze limits --confidence-min 0.54`. An agent set up before version 0.24.0 keeps opening every call unless you chose a
 value yourself, and so does our own account. One set up with 0.24.0 to 0.27.0 stays at the standard of then, 0.52; since
 1 January 2027 a call at 0.51 is no longer replaced by a surer one, so an agent at 0.52 gets 35% fewer
@@ -160,9 +225,9 @@ calls than before in our replay since 2022, and 43% fewer in 2026 alone. To take
 - **Nothing is ever closed, cut or dropped because of it**, also when you raise it while your order is still on its way.
   Adds to a call you hold go on by your add rule.
 - **Slow calls** are not measured and are always followed.
-- **A call that gives way to a surer one.** A call at 0.51 or more ends an open call under 0.51 on its coin and opens
+- **A call that gives way to a surer one.** A call at 0.51 or more ends an open call under 0.51 on its market and opens
   with a new id. If you hold the ended one (your setting is under 0.51), your agent handles it as any new call: see
-  [How following works](following.md#3-choose-what-to-do-on-each-coin).
+  [How following works](following.md#3-choose-what-to-do-on-each-market).
 
 A higher setting opens far fewer calls: about two a week at 0.53 in 2026. **It does not mean more wins:** in our test on history
 since 2022, on five of our coins, calls at 0.53, 0.54 or 0.55 and more won 52% to 53%, as those at 0.52 and more did, and
@@ -173,73 +238,6 @@ calls the share won can be anywhere from about 45% to 59%.
 Raising the setting applies at once. Lowering it lets the agent open more, so it counts as raising risk: it asks you to
 type `RAISE`. If a call that was skipped is still open when you lower it, the agent may open that call then, at the
 price of that moment.
-
-## Coins
-
-`coins` lists the coins the agent follows, among BTC, ETH, HYPE, LIT, SOL (Solana) and ZEC (Zcash); the standard is all
-six. Give them with commas or spaces, in any case: `fuze limits --coins BTC,ETH`, or `--coins all`. A coin left out is
-wanted at 0: the agent never opens it, and closes what it holds of it. `fuze status` says "HYPE is not among your coins:
-what you hold of it is closed."
-
-Removing a coin lowers risk and needs no confirmation; adding one back asks you to type `RAISE`. When the exchange you
-trade on has no market for a coin that the agent can trade (Lighter testnet lists no HYPE, LIT or ZEC market; on
-Hyperliquid's testnet HYPE takes isolated margin only and ZEC is delisted), the agent says, for example, "The exchange
-lists no LIT market here: LIT is not traded." and follows the others.
-
-A settings file that already lists its coins keeps them: an agent set up with 0.6.x to follow BTC, ETH, HYPE and LIT
-still follows those four, and adding Solana and Zcash is `fuze limits --coins all` (it asks you to type `RAISE`). An
-update never adds a coin to such a file: a file that lists BTC, ETH, HYPE, LIT and SOL follows those five after the
-update to 0.19.0, and Zcash is added by `fuze limits --coins all` or `--coins BTC,ETH,HYPE,LIT,SOL,ZEC`, both a raise
-you confirm with `RAISE`. If your Lighter API key is restricted to some markets, add Zcash (market 90) to it first, or
-its orders are refused (the other coins carry on). A Hyperliquid API wallet cannot be restricted to markets. A settings
-file with no `coins` at all (written before 0.6.0) keeps
-the four 0.6.x followed for it: BTC, ETH, HYPE and LIT. Only a new setup follows all six. A settings file that lists
-Monero (XMR), which FUZE no longer calls since 6 December 2026, is read with Solana (SOL) in its place (0.13.0); that is
-not a raise.
-
-## Other markets, by type
-
-The signal may carry other markets beside the six coins: commodities, indices, stocks, currencies, other coins. You
-choose them by type, with the same setting:
-
-```sh
-fuze limits --coins all,commodity,index     # the six coins, and every commodity and index the signal carries
-```
-
-The types are `crypto`, `commodity`, `index`, `stock` and `fx`. A new agent starts with the six coins, and an update never
-adds a type to yours. Adding one asks you to type `RAISE`; taking one away does not, and closes what is held of it.
-
-> **A type includes what comes later.** Following `commodity` means every commodity our signal carries, also one it starts
-> to carry months from now, without asking you again. If you want to decide on each market, leave the type out.
-
-> **Use an account of its own.** What you hold yourself in such a market on this account is taken for the agent's and is
-> closed, also in a market added later.
-
-Which markets the signal carries now: [The signal: The markets it carries](../signal/README.md#the-markets-it-carries).
-
-What limits them, beside everything on this page:
-
-- **All of them together are held at no more than 1 times your balance**, inside your exposure cap. These markets can be
-  shut at night or over a weekend and open again far past a stop loss. One whose call ended counts until it is closed: if it
-  cannot be closed yet, a new call that has no room beside it waits, and the agent says so.
-- **Your own exchange decides whether a market is opened.** The agent opens and adds nothing unless the exchange lists it
-  open for trading in cross margin, at least $1,000,000 was traded there in 24 hours and as much is open, a market order
-  costs at most 0.1% of its value, its price is within 1% of the signal's, and the best bid and offer are at most 0.2%
-  apart. `fuze status` says which of these it was. What you hold is never closed because of them.
-- **The trading fee can be higher.** When opening and closing a market costs more than 0.1% of the position's value, the
-  agent says so in one line, for example "Opening and closing XAU costs 0.18% of the position's value on Hyperliquid."
-- **On Hyperliquid they can be on a builder exchange** inside it (today `xyz`), which needs your account in Unified mode:
-  see [Hyperliquid account and API wallet](../hyperliquid-setup.md#other-markets-and-the-builder-exchange-xyz). On Lighter,
-  an API key restricted to markets has to allow the new ones too: see
-  [Lighter account and API key](../lighter-setup.md#other-markets).
-- **A fault never stops the six coins.** When a market cannot be traded, its exchange does not answer, or an order there
-  does not fill, that market waits and the six coins trade on. What you hold of it stays under its take profit and stop loss;
-  when an order that closes it does not go through, they are placed again until the next try, which comes after 60 seconds, and
-  after several in a row later each time, up to 15 minutes, unless a new call waits for that close.
-- **A price far past the stop loss closes it.** When a market opens again so far away that its stop loss cannot fill, the
-  agent closes what you hold of it at the market, also while it is on hold.
-- **We can put one on hold.** The agent then keeps what it holds of it and opens and adds nothing: "XAU: our signal has it
-  on hold; what you hold of it is kept as it is."
 
 ## The balance ceiling
 
@@ -265,7 +263,7 @@ it any time with `fuze limits --max-balance-usd 1000`; raising or removing it as
 | Lower the risk per trade or the adds per call; add later | `fuze limits --risk-per-trade 0.5`, `--max-adds 2`, `--add-at-loss off` or `--add-from-bps 80`, or your AI tool's `lower_limits` tool. Applies to the next entry |
 | Turn the moving stop on | `fuze limits --trail on`, or `lower_limits` |
 | Lower a cap, add a cap per position | `fuze limits --max-x 2` or `--max-position-usd 500`, or `lower_limits`. The running agent cuts what you hold within seconds, on the same signal revision |
-| Remove a coin, narrow the activity allowed, raise the lowest confidence | `fuze limits --coins BTC,ETH`, `--activity-min 30` or `--confidence-min 0.54`, or `lower_limits` |
+| Remove a coin or a type of market, narrow the activity allowed, raise the lowest confidence | `fuze limits --markets BTC,ETH`, `--activity-min 30` or `--confidence-min 0.54`, or `lower_limits` |
 | Lower the horizon | `fuze limits --horizon 1`, no `RAISE`. The next time it acts, the agent closes what it holds on slow calls and follows the short-term calls |
 | Raise the risk per trade, adds per call, horizon, `max_x`, daily loss stop or `stale_flat_min`; add at a loss again or from a lower profit; turn the moving stop off; add a coin or a type of market; widen the activity allowed; lower the lowest confidence; raise or remove the cap per position or the balance ceiling | `fuze limits ...` in a terminal, then type `RAISE`; or ask your AI tool, which runs `fuze limits ... --confirm RAISE` |
 | Replace the whole config | `fuze init --force`; if it raises anything, you type `RAISE` (or add `--confirm RAISE`) |
@@ -288,8 +286,8 @@ raising a limit. They are files in your FUZE folder (`PAUSE`,
 
 ## When a size is too small to trade
 
-The agent skips any change smaller than the larger of $10 and 2% of your balance (unless it closes the coin). On a
-$1,000 balance that is $20. `fuze status`, the MCP `status` tool and the local page show, per coin, what the agent aims
+The agent skips any change smaller than the larger of $10 and 2% of your balance (unless it closes the position). On a
+$1,000 balance that is $20. `fuze status`, the MCP `status` tool and the local page show, per market, what the agent aims
 for and what you hold, and say when the difference is under that step. `fuze limits` warns when the sizing you choose
 can never open anything on the calls in the signal now.
 

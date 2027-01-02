@@ -16,17 +16,24 @@ standard settings at work.
 Everything else is the `fuze` command in your terminal: setup, modes, keys and limits. See
 [Command reference](commands.md).
 
+## What it trades
+
+Onchain perpetual futures: contracts on an onchain exchange that follow the price of something, trade around the clock and
+never expire. Our signal carries ten markets: six coins (Bitcoin, Ether, HYPE, LIT, Solana and Zcash), gold, silver, WTI oil
+and the Nasdaq 100. A new agent follows the six coins, and the others when you choose their type:
+[Limits: Markets](limits.md#markets).
+
 ## What it costs
 
 Nothing. The signal is free and public, the agent is open source (MIT licence), and FUZE takes no fee and no share. What
-you pay is your own: exchange fees and funding on your trades (at the time of writing Lighter's standard account charges
-no trading fee; Hyperliquid's base rate is 0.045% of each order's value), and, if you use one, your AI tool's
-subscription.
+you pay is your own: exchange fees and funding on your trades, and, if you use one, your AI tool's subscription. Lighter
+takes no trading fee from a Standard account. Hyperliquid's base rate is 0.045% of each order's value on the six coins, 0.09%
+on gold and 0.009% on silver, oil and the Nasdaq 100 (see [Sizing](sizing.md#each-market-on-each-exchange)).
 
 ## Where it trades
 
-On Lighter (the standard) or [Hyperliquid](../hyperliquid-setup.md), as you choose. The signal is the same on both.
-`fuze init` asks first; `fuze exchange` changes it later, in simulation with the agent stopped.
+On Lighter (the standard) or [Hyperliquid](../hyperliquid-setup.md), as you choose. The signal is the same on both, and both
+trade all ten markets. `fuze init` asks first; `fuze exchange` changes it later, in simulation with the agent stopped.
 
 | Mode | Where | Money | How it unlocks |
 |---|---|---|---|
@@ -42,14 +49,16 @@ On Lighter (the standard) or [Hyperliquid](../hyperliquid-setup.md), as you choo
 - **Your money and keys.** Nobody else holds them. The agent reports its trades and results to our server as
   multiples of your balance and percent, never an amount, a balance or a key; private unless you choose public. See
   [What your agent reports](sharing.md).
-- **Your limits.** You set them, and you can raise or lower them at any time. The signal can never loosen them. Your AI tool can raise one when you ask it to; through the MCP server it can only lower them.
+- **Your limits.** You set them, and you can raise or lower them at any time. The signal can never loosen them. Your AI tool
+  can raise one when you ask it to; through the MCP server it can only lower them.
 - **The risky switches.** Resuming, unflattening, changing the mode and entering a key are done by you, in your own
-  terminal. A raise is confirmed with `RAISE`, typed by you or passed as `--confirm RAISE` by your AI tool when you ask. That stops your AI tool's MCP server and mistakes; it is not a barrier against a program
-  that runs with your own shell access (see [Security model](security.md)).
+  terminal. A raise is confirmed with `RAISE`, typed by you or passed as `--confirm RAISE` by your AI tool when you ask. That
+  stops your AI tool's MCP server and mistakes; it is not a barrier against a program that runs with your own shell access
+  (see [Security model](security.md)).
 
 ## Version
 
-Version 0.29.0 ([what changed in each version](https://github.com/robert-schmidt/fuze/blob/main/CHANGELOG.md)). It runs
+Version 0.30.0 ([what changed in each version](https://github.com/robert-schmidt/fuze/blob/main/CHANGELOG.md)). It runs
 on macOS and Linux, and on Windows inside WSL; its installer fetches Python (3.10 or newer) by itself. It is installed
 from its repository, https://github.com/robert-schmidt/fuze: see [Install](start/install.md).
 

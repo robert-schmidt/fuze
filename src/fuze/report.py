@@ -53,13 +53,13 @@ SENT = [
     "Every report: the agent's id (from a key it made on this computer), the time, a counter, the kind of report, the "
     "FUZE version, the mode (simulation, testnet or mainnet), and whether you chose public.",
     "At start and when a setting changes: the exchange, the risk per trade in percent, the adds per call, the horizon, the exposure "
-    "cap as a multiple of the balance, the daily loss stop in percent, the coins and types of markets followed, the activity allowed (its "
+    "cap as a multiple of the balance, the daily loss stop in percent, the markets followed (the coins by name, the others by type), the activity allowed (its "
     "lowest and highest), the lowest confidence, and yes or no for a balance ceiling and for a cap per position (never "
     "their amounts).",
     "Every 5 minutes: the result since the start as a multiple (1.02 is 2% up, with deposits and withdrawals left "
     "out), each position as a multiple of the balance, and what the agent is doing (following, paused, flat, stopped "
     "for the day, no signal).",
-    "After each order that filled, and when a take profit, stop loss or emergency stop filled: the coin, buy or sell, "
+    "After each order that filled, and when a take profit, stop loss or emergency stop filled: the market, buy or sell, "
     "why (open, add, reduce, close, take profit, stop loss, emergency stop, flatten), its size as a multiple of the "
     "balance, the price, the signal's price and revision, the seconds between the signal and the order, "
     "what the position loses at its stop loss in percent of the balance, and on a closing trade its result in percent "
@@ -71,7 +71,7 @@ PUBLIC_ADDS = ("Public adds your handle (an X or GitHub profile link) to the hel
                "exchange's leverage. The site then lists the agent in the FUZE Fellowship: its handle, mode, settings, "
                "how long it has been running, its result in percent, its positions and its trades. On Lighter testnet or mainnet, after `fuze share prove`, also its account "
                "number.")
-NEVER = ("Never sent: a dollar amount, a number of coins, your balance, any key, or anything about this computer. The "
+NEVER = ("Never sent: a dollar amount, the number of units you hold, your balance, any key, or anything about this computer. The "
          "Lighter account number is sent only by `fuze share prove`, and shown only while the agent is public; a "
          "Hyperliquid address is never sent. Like "
          "any web request, a report reaches the server from your internet address: the server keeps it in memory only, "
@@ -79,7 +79,7 @@ NEVER = ("Never sent: a dollar amount, a number of coins, your balance, any key,
 DISCLOSURE = ("This agent reports its trades and results to the FUZE server. Sizes are sent as multiples of your "
               "balance and results in percent: no dollar amount, no balance and no key. Private (the default): only "
               "FUZE sees them, and they count in the combined figures on fuze.trade (how many agents, their middle "
-              "result, wins and losses by coin), where no single agent can be told apart. Public: the agent is listed in the FUZE Fellowship on fuze.trade with your X or GitHub "
+              "result, wins and losses by market), where no single agent can be told apart. Public: the agent is listed in the FUZE Fellowship on fuze.trade with your X or GitHub "
               "link, its positions with their entry, take profit and stop loss prices, and its trades. `fuze share` shows exactly what is sent, and changes it.")
 
 

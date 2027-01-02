@@ -149,7 +149,7 @@ def test_init_asks_on_a_terminal(fuze_home, monkeypatch, capsys):
         == (0.5, 2, None, 3.0, 0.05)
     assert cfg["coins"] == ["BTC", "ETH", "HYPE", "LIT", "SOL", "ZEC"] and cfg["confidence_min"] == 0.54
     out = capsys.readouterr().out
-    assert "$350 of Bitcoin" in out and "Risk per trade: 0.5%." in out and "Coins: BTC, ETH, HYPE, LIT, SOL, ZEC." in out
+    assert "$350 of Bitcoin" in out and "Risk per trade: 0.5%." in out and "Markets: BTC, ETH, HYPE, LIT, SOL, ZEC." in out
 
 
 def test_init_asks_risk_per_trade_adds_and_coins_in_one_plain_sentence_each(fuze_home, monkeypatch, capsys):
@@ -162,11 +162,15 @@ def test_init_asks_risk_per_trade_adds_and_coins_in_one_plain_sentence_each(fuze
     assert any(q.startswith("Risk per trade: how much of your balance may one entry lose if its stop loss fills")
                and q.endswith("[2]: ") for q in asked)
     assert any(q.startswith("Adds per call:") and q.endswith("[3]: ") for q in asked)
-    assert "Which coins? BTC, ETH, HYPE, LIT, SOL, ZEC, standard all six [BTC,ETH,HYPE,LIT,SOL,ZEC]: " in asked
+    which, = {q for q in asked if q.startswith("Which markets should the agent follow?")}
+    assert "Type all for the six coins, the standard: BTC, ETH, HYPE, LIT, SOL, ZEC." in which
+    assert "commodity (such as gold, silver and oil), index (such as the Nasdaq 100)" in which
+    assert "also one it starts to carry later" in which and "no more than 1 times your balance" in which
+    assert which.endswith("type all,commodity,index [BTC,ETH,HYPE,LIT,SOL,ZEC]: ")
     assert not any("risk score" in q or "share of your balance" in q for q in asked)
     out = capsys.readouterr().out
     assert "between 0.1 and 10" in out and "max_adds must be a whole number from 0 to 10" in out
-    assert "coins must be among" in out and "confidence_min must have at most two decimals" in out
+    assert "markets must be among" in out and "confidence_min must have at most two decimals" in out
 
 
 def test_init_asks_again_after_a_bad_answer_and_can_be_declined(fuze_home, monkeypatch, capsys):

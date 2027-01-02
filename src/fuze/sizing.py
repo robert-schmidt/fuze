@@ -9,8 +9,8 @@ profit and stop loss (a slow call: how far its trailing stop follows instead). T
   its trailing stop follows the price),
   times the confidence factor (conf_factor: a quarter at confidence 0.50, 0.6 at 0.51, 1.2 at 0.52, rising to 2 at 0.60
   and above; 1 on a slow call, which is not measured).
-Then the caps (fit): `max_position_usd` on any one coin, the highest leverage the exchange allows on that coin's market
-× the counted balance, `max_x` × the counted balance across coins, and the margin: cross margin holds each position's
+Then the caps (fit): `max_position_usd` on any one market, the highest leverage the exchange allows on that market
+× the counted balance, `max_x` × the counted balance across all markets, and the margin: cross margin holds each position's
 value over its market's leverage, and all of it together must stay within MARGIN_USE of the counted balance. The markets
 outside the six coins (protocol.markets) together also stay within NEW_ALL × the counted balance.
 The agent sets every market it opens on to the highest leverage the exchange allows there (lighter_venue,
@@ -54,7 +54,7 @@ LABELS = {"risk_per_trade": "risk per trade", "max_adds": "adds per call", "add_
           "add_from_bps": "adds in profit", "add_by_confidence": "adds by confidence", "trail": "moving stop",
           "max_position_usd": "cap per position", "max_x": "exposure cap", "max_balance_usd": "balance ceiling",
           "daily_loss_frac": "daily loss stop",
-          "stale_flat_min": "close after no signal for", "coins": "coins",
+          "stale_flat_min": "close after no signal for", "coins": "markets",
           "activity_min": "lowest activity allowed", "activity_max": "highest activity allowed",
           "confidence_min": "lowest confidence",
           "scalp_wait": "short-term wait", "horizon": "horizon"}
@@ -131,7 +131,7 @@ def fit(usd: dict, cfg, bal: float, taken: dict | None = None, lev: dict | None 
         f = {c: x * k for c, x in f.items()}
         notes.append(f"Scaled down so the margin {where} holds for all positions together stays within "
                      f"{MARGIN_USE:.0%} of your balance (a position's margin is its value divided by the highest "
-                     f"leverage {where} allows on its coin).")
+                     f"leverage {where} allows on its market).")
     return f, notes
 
 
@@ -193,8 +193,8 @@ def horizon_words(cfg) -> str:
                 "stop loss, at the call's distances from your own average entry: the agent adds by your add rule "
                 "when our algorithm repeats the call, moves its stop by your moving stop, turns when the call turns, "
                 "and closes when the call ends.")
-    return (f"Horizon: {h}, slow. The agent follows our slow calls, not the short-term ones: the side our slow trend "
-            "rule holds on a coin, for days to weeks. It opens one entry when a slow call is live, sized so that it "
+    return (f"Horizon: {h}, slow. The agent follows our slow calls, not the short-term ones: on the six coins, the side our slow trend "
+            "rule holds for days to weeks; on other markets there are none. It opens one entry when a slow call is live, sized so that it "
             "loses about your risk per trade if the call ends its trailing stop's distance from your entry, and "
             "closes it when the call ends. The position rests under no take profit or stop loss of its own: the "
             f"emergency stop, {GUARD_FRAC:.0%} from the price, rests on the exchange for it. It does not add, and "
@@ -242,8 +242,10 @@ def types_words(types: list) -> str:
     """What following a type of market means, in plain words; empty for none."""
     if not types:
         return ""
-    return (f" Following {' and '.join(types)} means every market of that type our signal carries, also one it starts to carry "
-            f"later, without asking you again; all of them together at most {NEW_ALL:g} times your balance. What you hold "
+    return (f" Following {' and '.join(types)} means every market of {'that type' if len(types) == 1 else 'those types'} our signal carries, also one it starts to carry "
+            f"later, without asking you again; all of them together at most {NEW_ALL:g} times your balance. They trade around "
+            "the clock, and when the exchange behind one (for gold, oil or an index, say) opens again after a night or a "
+            "weekend, the price can jump past a stop loss. What you hold "
             "yourself in such a market on this account is taken for the agent's and is closed, also in a market added later.")
 
 
@@ -252,9 +254,9 @@ def activity_words(cfg) -> str:
     lo, hi = cfg["activity_min"], cfg["activity_max"]
     if (lo, hi) == (0, 100):
         return "Activity allowed: any (0 to 100). The agent opens at any hour, busy or quiet."
-    return (f"Activity allowed: {lo} to {hi}. A coin's activity score says how busy its market is now against its own "
+    return (f"Activity allowed: {lo} to {hi}. A market's activity score says how busy it is now against its own "
             "last six days: 0 is its quietest hour, 100 its busiest. The agent opens or enlarges a position only "
-            "while the coin's score is in that range. Outside it, it keeps what it holds and still closes with the "
+            "while the market's score is in that range. Outside it, it keeps what it holds and still closes with the "
             "signal. The score says nothing about how likely a trade is to win."
             + (" Horizon 1 only: our slow calls are opened at any activity." if cfg.get("horizon", 1) > 1 else ""))
 
@@ -266,7 +268,7 @@ def confidence_words(cfg) -> str:
         return "Lowest confidence: 0.50. The agent opens our calls whatever their confidence."
     return (f"Lowest confidence: {lo:.2f}. A call's confidence is the chance that it wins, as our model measured it when "
             f"the call opened. The agent opens a call only at {lo:.2f} or more; what it holds is kept. The standard is "
-            "0.51, about five calls a day; 0.50 opens every call. Few calls are over 0.56 and almost none reach 0.60. "
+            "0.51, about five calls a day on the six coins; 0.50 opens every call. Few calls are over 0.56 and almost none reach 0.60. "
             "In our test on history calls at 0.53 or more did not win more often than those at 0.52."
             + (" Horizon 1 only: our slow calls are not measured." if cfg.get("horizon", 1) > 1 else ""))
 
@@ -285,13 +287,13 @@ def describe(cfg, bal: float) -> list:
             f"{'trailing stop' if slow else 'stop loss'} and your balance.",
             f"Adds per call: {fmt('max_adds', cfg['max_adds'])}. {add_words(cfg)}",
             trail_words(cfg),
-            f"Largest position on one coin: {fmt('max_position_usd', cap)}.",
-            f"Most you hold across coins: {cfg['max_x']:g} times your balance.",
+            f"Largest position on one market: {fmt('max_position_usd', cap)}.",
+            f"Most you hold across all markets: {cfg['max_x']:g} times your balance.",
             f"Daily loss stop: {cfg['daily_loss_frac']:.0%} of the balance in a UTC day closes everything.",
             *([f"Balance ceiling: ${top:,.0f}. The agent counts no more than this as your balance, whatever the "
                "account holds."] if top else []),
             horizon_words(cfg),
-            f"Coins: {', '.join(cfg['coins'])}. Any other coin is not opened, and what is held of it is closed."
+            f"Markets: {', '.join(cfg['coins'])}. Any other market is not opened, and what the agent holds of it is closed."
             + types_words([c for c in cfg["coins"] if c in TYPES]),
             activity_words(cfg),
             confidence_words(cfg),

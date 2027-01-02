@@ -17,6 +17,11 @@
    "kid": "test"
   }
  ],
+ "markets": {
+  "payload": "{\"v\":5,\"seq\":4,\"rev\":3,\"ts\":1008.0,\"expires\":1068.0,\"source\":\"paper\",\"state\":\"live\",\"prices\":{\"BTC\":60000.0,\"ETH\":2000.0,\"XAU\":4300.0},\"activity\":{\"XAU\":41},\"markets\":{\"XAU\":{\"type\":\"commodity\",\"lighter\":\"XAU\",\"hyperliquid\":\"xyz:GOLD\"}},\"calls\":[{\"coin\":\"BTC\",\"id\":8,\"side\":\"short\",\"confidence\":0.55,\"px\":60000.0,\"tp\":59400.0,\"sl\":60420.0,\"repeats\":1,\"opened\":1008},{\"coin\":\"XAU\",\"id\":1,\"side\":\"long\",\"confidence\":0.52,\"px\":4290.0,\"tp\":4375.8,\"sl\":4204.2,\"repeats\":1,\"opened\":1008,\"activity\":41,\"speed\":17}],\"why\":\"Our algorithm calls a short on Bitcoin (call 8, confidence 0.55, made once): take profit 59,400, stop loss 60,420; a long on gold (call 1, confidence 0.52, made once): take profit 4,376, stop loss 4,204.\"}",
+  "sig": "nqnhUqhWOKbjEHXs4BTaRysUiW2K94s8V2WoMFdDrXFh8JIo+EKsFCro5Sy8ZvwRpPYgC/fYXbo1SXhYMNoaDw==",
+  "kid": "test"
+ },
  "tampered": {
   "payload": "{\"v\":5,\"seq\":1,\"rev\":1,\"ts\":1000.0,\"expires\":1060.0,\"source\":\"paper\",\"state\":\"live\",\"prices\":{\"BTC\":60000.0,\"ETH\":2000.0},\"calls\":[{\"coin\":\"BTC\",\"id\":7,\"side\":\"long\",\"confidence\":0.55,\"px\":60000.0,\"tp\":59400.0,\"sl\":60420.0,\"repeats\":1,\"opened\":990}],\"why\":\"Our algorithm calls a short on Bitcoin (call 7, confidence 0.55, made once): take profit 59,400, stop loss 60,420.\"}",
   "sig": "ekeII5BJQHwAxSRH/CQFBKQCllrCLymY0XDzu2Qmi5wtThunTayUZyZ95vzDssEt2N+zD+vT2B/wT37si3NjCg==",

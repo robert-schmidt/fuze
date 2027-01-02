@@ -18,6 +18,10 @@ offline) ask a follower to do.
 | `flat` | We stopped the calls by hand and are staying out (an emergency stop) | Close everything and stay out |
 | `offline` | The server has no fresh calls or prices | Hold what you have, open nothing new |
 
+The state is that of our signal, not of a market. While the exchange behind gold, oil or the Nasdaq 100 is closed, at night
+or on a weekend, the message stays `live`. To stop one market alone we put it
+[on hold](../PROTOCOL.md#markets-the-message-describes).
+
 ## Why "offline" means hold, not close
 
 If our side stops, closing everything at once would turn a technical problem into a market order at a bad moment, for

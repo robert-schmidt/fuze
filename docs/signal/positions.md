@@ -16,15 +16,15 @@ take profit 89,131, stop loss 92,769, made twice". A follower compares that with
 difference: a call it does not hold is opened, a higher `repeats` may be an add (by its own add rule), a new call on
 the other side is a turn, a call that is gone is closed.
 If it starts late, reconnects or misses messages, the next message brings it to the same calls. A repeated message
-changes nothing. Our slow calls work the same way: "the slow call on Solana is short, opened at 61.40, its trailing
-stop 15%".
+changes nothing. Our slow calls, on the six coins, work the same way: "the slow call on Solana is short, opened at 61.40,
+its trailing stop 15%".
 
 ## No size at all
 
-The signal carries no amount, no number of coins, no multiple of a balance, no leverage and no entry of any account. A
-size would tie a follower's money to an account's: how big it is, how much leverage it took, how it sized an add. Each follower instead
-sizes from its own settings, its **risk per trade**: how much of its balance one entry loses if the call's stop loss
-fills.
+The signal carries no amount, no number of units, no multiple of a balance, no leverage and no entry of any account. A
+size would tie a follower's money to an account's: how big it is, how much leverage it took, how it sized an add. Each
+follower instead sizes from its own settings, its **risk per trade**: how much of its balance one entry loses if the
+call's stop loss fills.
 
 | The call | Follower | One entry |
 |---|---|---|
@@ -32,25 +32,32 @@ fills.
 | The same | $5,000 balance, risk per trade 2% | short $6,000; a full stop loss loses $120 |
 | The same | $5,000 balance, risk per trade 0.5% | short $1,500; a full stop loss loses $30 |
 
-So any balance follows the same calls, whichever mode our own account runs in (practice, test or real), and no
-account's dollar amounts are ever needed. See [Sizing](../agent/sizing.md).
+It is the same on gold or the Nasdaq 100 as on Bitcoin. So any balance follows the same calls, whichever mode our own
+account runs in (practice, test or real), and no account's dollar amounts are ever needed. See
+[Sizing](../agent/sizing.md).
 
 ## The call travels with its bracket
 
-Each coin can have one call, with its price and the take profit and stop loss it set then, in Lighter's prices. So a
+Each market can have one call, with its price and the take profit and stop loss it set then, in Lighter's prices. So a
 follower can place its own take profit and stop loss on its own exchange, at the call's distances from its own entry,
-sized to what it holds, one pair per coin, and stay protected even if its agent or our signal goes down. A follower at
+sized to what it holds, one pair per market, and stay protected even if its agent or our signal goes down. A follower at
 [horizon](../agent/limits.md#horizon) 10 follows our slow calls instead, which have no bracket: it places no pair, and
 its emergency stop, 20% from the price, rests on the exchange.
 
 ## Calls are followed whole
 
-Each call is opened whole or not at all: the agent opens it when its coin is among the user's coins, its activity is in
-the user's range, its confidence is at or over the user's lowest confidence, and its stop loss and take profit pass the agent's checks. A repeat adds one entry by the user's add
-rule, up to the user's adds per call. The user's caps can make an entry smaller, and an entry with too little room
-left beside what the agent holds is not taken at all. On Hyperliquid, whose prices are its own, it also opens nothing on a
-coin whose price there is more than 1% from the call's (see [Hyperliquid](../hyperliquid-setup.md)). A call's confidence
-is the chance that it wins, as our model measured it when the call opened; it also sets the size of an entry.
+Each call is opened whole or not at all. The agent opens it when:
+
+- its market is among those the user follows,
+- its activity is in the user's range and its confidence at or over the user's lowest confidence,
+- its stop loss and take profit pass the agent's checks,
+- the price on the user's exchange is within 1% of the signal's (see [Hyperliquid](../hyperliquid-setup.md), whose prices
+  are its own), and for a market outside the six coins the exchange
+  [trades it well enough](../agent/limits.md#other-markets-by-type).
+
+A repeat adds one entry by the user's add rule, up to the user's adds per call. The user's caps can make an entry smaller,
+and an entry with too little room left beside what the agent holds is not taken at all. A call's confidence is the chance
+that it wins, as our model measured it when the call opened; it also sets the size of an entry.
 
 ## Why a follower closes when the call ends
 

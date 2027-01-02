@@ -1,7 +1,7 @@
 {
   "name": "fuze",
-  "version": "0.29.0",
-  "description": "MCP server for the FUZE agent, which follows signed trading calls on Bitcoin, Ether, HYPE, LIT, Solana (SOL) and Zcash (ZEC): status, the verified signal, the address of the local read-only page (`fuze ui`), and tools that can only reduce risk. Starts the command `fuze`, as installed by `uv tool install` or `pipx install` from https://github.com/robert-schmidt/fuze, with the default folder ~/.fuze. For a virtualenv install or another folder, use `fuze mcp-config`.",
+  "version": "0.30.0",
+  "description": "MCP server for the FUZE agent, which follows signed trading calls on onchain markets (gold, silver, WTI oil, the Nasdaq 100 and six coins): status, the verified signal, the address of the local read-only page (`fuze ui`), and tools that can only reduce risk. Starts the command `fuze`, as installed by `uv tool install` or `pipx install` from https://github.com/robert-schmidt/fuze, with the default folder ~/.fuze. For a virtualenv install or another folder, use `fuze mcp-config`.",
   "author": {
     "name": "FUZE"
   },
@@ -13,15 +13,18 @@
     "trading agent",
     "copy trading",
     "signal",
+    "onchain markets",
     "perpetual futures",
+    "gold",
+    "silver",
+    "oil",
+    "nasdaq 100",
     "bitcoin",
     "ether",
     "hype",
     "lit",
     "solana",
-    "sol",
     "zcash",
-    "zec",
     "lighter", "hyperliquid",
     "mcp",
     "self-custody"
@@ -30,7 +33,9 @@
     "hosts": [
       "fuze.trade",
       "api.testnet.lighter.xyz",
-      "mainnet.zklighter.elliot.ai"
+      "mainnet.zklighter.elliot.ai",
+      "api.hyperliquid-testnet.xyz",
+      "api.hyperliquid.xyz"
     ]
   },
   "mcpServers": {

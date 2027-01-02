@@ -1,7 +1,8 @@
 # The bracket: take profit, stop loss, time limit
 
-This page explains how every call ends. A **bracket** is the pair of exit levels set around a call the moment it opens:
-a take profit above (for a long) and a stop loss below, or the other way round for a short.
+This page explains how every short-term call ends, on all ten markets alike. A **bracket** is the pair of exit levels set
+around a call the moment it opens: a take profit above (for a long) and a stop loss below, or the other way round for a
+short.
 
 ## The exits
 
@@ -12,9 +13,14 @@ a take profit above (for a long) and a stop loss below, or the other way round f
 | **Time limit** | Neither has been touched | 24 hours after the call opened |
 
 Whichever comes first ends the call, as does our manual stop. A call under 0.51 also ends when a call at 0.51 or more
-takes its place on the coin. The **call's price** (`px`) is Lighter's mid price when
-it opened. The take profit and stop loss are fixed from it for the call's whole life: a repeat of the call changes
-neither them nor its end, and they never move.
+takes its place on the market. The **call's price** (`px`) is Lighter's mid price when it opened. The take profit and stop
+loss are fixed from it for the call's whole life: a repeat of the call changes neither them nor its end, and they never
+move.
+
+Where a market usually moves less than 2% in a day, most calls end by time. In our replay of up to 387 days that was 68% of
+the calls on gold and 72% on a Nasdaq 100 fund, against 23% on silver, 24% on oil and 28% on Bitcoin. On those four
+markets the price can also jump past a level when the exchange behind them reopens; the call then ends at the price of
+that moment ([Risks](../../risks.md#gold-silver-oil-and-the-nasdaq-100)).
 
 Until 27 December 2026 the take profit was 1.5% away, the stop loss 1% and the time limit 8 hours, and a burst (a call
 against the slow trend) had its stop loss at 0.8% and ended after 60 minutes if it was losing then. A call that was open
@@ -40,25 +46,26 @@ the price was expected to go). The code then:
 3. never let the stop sit more than 1% from the call's price;
 4. used the default distance for a level that is missing or on the wrong side of the price.
 
-Since then no call names levels: each one uses the default bracket.
+Since then no call names levels: each one uses the bracket above.
 
 ## Each agent's own bracket
 
 A call's levels are measured from its price; an agent holds its own entries. At horizon 1 an agent rests its own take
-profit and stop loss at the call's distances from its own average entry, and closes when the call ends. With the moving
-stop on (the standard), once its position is 50 bps in profit its stop loss keeps 25 bps, at 80 bps it keeps 50, then
-30 more every 30 bps, and it never moves back; a call opened in a busy, fast market has no moving stop. At horizon 10 an agent follows our slow calls instead, which have no
-bracket: their own 15% trailing stop ends them, and the agent's emergency stop rests on the exchange. See
-[How following works](../../agent/following.md#5-take-profit-stop-loss-and-your-horizon).
+profit and stop loss at the call's distances from its own average entry, and closes when the call ends. With the
+moving stop on (the standard), once its position is 50 bps in profit its stop loss keeps 25 bps, at 80 bps it keeps
+50, then 30 more every 30 bps, and it never moves back; a call opened in a busy, fast market has no moving stop. At
+horizon 10 an agent follows our slow calls instead, which have no bracket: their own 15% trailing stop ends them, and
+the agent's emergency stop rests on the exchange. See [How following
+works](../../agent/following.md#5-take-profit-stop-loss-and-your-horizon).
 
-What the moving stop costs: in our tests on 2023 to 2026 it did not add money. A trade earned 0.5 to 1.5 bps less on
+What the moving stop costs: in our tests on coins, 2023 to 2026, it did not add money. A trade earned 0.5 to 1.5 bps less on
 average, because some trades that would have reached their take profit are closed on the way. What it changes is how
 trades end: 59% of them closed in profit instead of 43%.
 
 Since agent 0.18.0 (25 December 2026) the moving stop does not run on a call that opened in a busy, fast market: its
-coin's activity and speed both 50 or more, which is about half of the calls. There the moving stop closed many trades
-early that went on to their take profit. The standard agent replayed on six years of our algorithm's calls (January 2021
-to December 2026), five coins on one account, the test written down before it ran:
+market's activity and speed both 50 or more, which was about half of the calls on coins. There the moving stop closed
+many trades early that went on to their take profit. The standard agent replayed on six years of our algorithm's calls
+(January 2021 to December 2026), five coins on one account, the test written down before it ran:
 
 | | Moving stop on every call | None on a call opened in a busy, fast market |
 |---|---|---|
