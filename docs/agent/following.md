@@ -293,12 +293,13 @@ These hold with test or real money, on Lighter and on Hyperliquid.
   [Limits: Other markets, by type](limits.md#other-markets-by-type).
   - What goes wrong on one of them makes only that market wait: 60 seconds after an order that was refused or did not fill, and
     until its exchange answers when it does not.
-  - When an order that closes one finds nobody, its take profit and stop loss are placed again. From the third such order in a
-    row the agent waits longer before the next, up to 15 minutes, with both resting meanwhile. It keeps trying every 60 seconds
-    while everything is being closed, when they do not rest, or when the price is past the stop loss.
+  - When an order that closes one does not go through, because nobody takes it or the exchange refuses it, its take profit and
+    stop loss are placed again. From the third order in a row that closes one and does not go through, the agent waits longer
+    before the next, up to 15 minutes, with both resting meanwhile. It keeps trying every 60 seconds while a new call waits for
+    that close, while everything is being closed, when they do not rest, or when the price is past the stop loss.
   - A call that was not opened because of what the exchange said of its market, or because of its price there, is looked at
     again as soon as that is over. It is opened then if it is still open and the price still between its take profit and stop
-    loss.
+    loss, and with a [short-term wait](limits.md#the-short-term-wait) only at your point.
   - What the signal leaves out or puts on hold is kept under its take profit and stop loss too, unless the price is so far past
     the stop loss that it cannot fill: then the agent closes it.
   - Their requests count toward the exchange's limit too. In a busy minute the agent's reads wait, and the take profit and stop

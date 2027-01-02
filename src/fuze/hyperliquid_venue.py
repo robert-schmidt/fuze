@@ -372,9 +372,10 @@ class HyperliquidVenue(Venue):
         """What rests on these exchanges, each order with our name of its market (`coin`, None: not one of ours). It is the
         heaviest read, so a builder exchange's is asked for only while something is held there: what rests is reduce-only.
         Several exchanges are asked in one request (ALL); when that fails, or shows no order at all for something that is held,
-        each is asked by itself: nothing that is held is taken for unprotected because of that request."""
+        each is asked by itself: nothing that is held is taken for unprotected because of that request. So it is while something
+        is held with no orders seen to rest for it (`loose`), or one that does not answer would be waited for twice."""
         rows = None
-        if len(dexes) > 1 and not self.down.keys() & dexes:
+        if len(dexes) > 1 and not self.down.keys() & dexes and not self.loose:
             try:
                 rows = self.c.info("frontendOpenOrders", user=self.index, dex=ALL)
                 there = {o["coin"] for o in rows}

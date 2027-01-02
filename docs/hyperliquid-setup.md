@@ -138,11 +138,11 @@ FUZE trades one of them, `xyz`; a new one comes only with a new version of the a
 - **How many agents fit behind one internet address.** Hyperliquid answers requests worth 1,200 points a minute from one
   address. An agent on the six coins uses about 350, one that follows other types about 440. So there is room for three agents
   on the six coins, or for two that follow other types while all goes well. While a position on another market cannot be
-  closed, its agent asks for more: in our tests about 740 in the busiest minute with one such market, and about 440 again once
-  its tries are 15 minutes apart. With several markets it can reach 1,000, where the agent makes its own reads wait, and while
-  everything is being closed (`FLATTEN`, your daily loss stop, a flat signal) it does not come down. Two agents behind one
-  address can then pass the limit together, and Hyperliquid refuses some requests, also those for the six coins. An internet
-  address of its own for each agent that follows other types avoids that.
+  closed, its agent asks for more: in our tests about 700 in the busiest minute with one such market, and about 440 again once
+  its tries are 15 minutes apart. With several markets it can reach 1,000, where the agent makes its own reads wait. While a new
+  call waits for that close, or everything is being closed (`FLATTEN`, your daily loss stop, a flat signal), it does not come
+  down. Two agents behind one address can then pass the limit together, and Hyperliquid refuses some requests, also those for the
+  six coins. An internet address of its own for each agent that follows other types avoids that.
 
 ## 6. Rehearse, then follow on testnet
 

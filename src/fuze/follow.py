@@ -295,7 +295,8 @@ def wait_check(signal, cfg, m, opened, px) -> tuple:
     reached) and m["seen"]; returns ({coin: point price not reached yet}, a point was reached on this step).
 
     The price is checked at each step, so a wick between two steps is not seen (ponytail: a resting limit order on the
-    exchange would catch it; add one if the steps prove too coarse). A call held already is never held back."""
+    exchange would catch it; add one if the steps prove too coarse). A call held already is never held back. One outside
+    COINS that was refused at its point (m["strange"]) waits for it again once the price has left it."""
     w = (cfg.get("scalp_wait") or 0.0) if cfg.get("horizon", 1) == 1 else 0.0  # a slow call is never waited on
     live = {k["coin"]: k for k in signal["calls"]}
     seen = {c: v for c, v in (m.get("seen") or {}).items() if c in live and live[c]["id"] == v[0]}
@@ -305,14 +306,15 @@ def wait_check(signal, cfg, m, opened, px) -> tuple:
         if c not in px:
             continue
         seen.setdefault(c, [k["id"], px[c]])
-        if not w or opened.get(c) == k["id"] or armed.get(c) == k["id"]:
+        if not w or opened.get(c) == k["id"] or armed.get(c) == k["id"] != (m.get("strange") or {}).get(c):
             continue
         s = 1 if k["side"] == "long" else -1
         point = k["px"] * (1 - s * w / 100)
         if s * (px[c] - point) <= 0:
-            armed[c], new = k["id"], True
+            armed[c], new = k["id"], new or c not in armed
         else:
             late[c] = point
+            armed.pop(c, None)
     m["seen"], m["armed"] = seen, armed
     return late, new
 
@@ -429,11 +431,12 @@ def guard_plan(held: float, covered: float, px: float, resting, now: float, foll
 def decide(signal, received_at, now, account, cfg, flags, memory) -> Decision:
     m = migrate(memory)
     real, held = account["balance"], account["positions"]
-    for c, cur in (m.get("calls") or {}).items():  # a slow position seen on the account, at any step: `on`
-        if cur.get("slow") and held.get(c, 0.0) * cur["units"] > 0:
-            cur["on"] = True
     shown = account.get("brackets") or {}  # coin -> the id of the pair the exchange shows resting
     unread = account.get("unread") or {}  # markets outside COINS whose exchange does not answer now (Agent.read)
+    # a slow position, and any outside COINS, seen on the account at any step: `on` (not one that only the memory tells of)
+    for c, cur in (m.get("calls") or {}).items():
+        if (cur.get("slow") or c not in COINS and not unread.get(c)) and held.get(c, 0.0) * cur["units"] > 0:
+            cur["on"] = True
     bal = counted(cfg, real)  # what sizes are worked out on: never more than the user's balance ceiling
     # COINS, then every other market named in the signal, held, or still in the memory of a call
     coins = (*COINS, *sorted({*((signal or {}).get("prices") or {}), *held, *(m.get("calls") or {}), *(m.get("prots") or {}),
@@ -611,10 +614,13 @@ def decide(signal, received_at, now, account, cfg, flags, memory) -> Decision:
     stops = {c: cur.get("stop") for c, cur in before.items()}  # the moving stops before this step
     for c in coins:
         k, cur = calls.get(c), mine.get(c)
-        if cur and cur.get("on") and not held.get(c, 0.0) * cur["units"] > 0:  # a slow position rests under no
-            done[c] = cur["id"]  # pair: once seen on the account and then gone, that call is over here
-            notes.append(f"{NAMES[c]}: the position on slow call {cur['id']} is no longer on the exchange (its "
-                         "emergency stop filled, or it was closed there): that call is not opened again.")
+        # a slow position rests under no pair, and the answer to placing another's can be lost: once seen on the account and
+        # then gone, that call is over here (unless we closed it ourselves: nothing is `last` set then)
+        if cur and cur.get("on") and (cur.get("slow") or last.get(c)) and not held.get(c, 0.0) * cur["units"] > 0:
+            done[c] = cur["id"]
+            if cur.get("slow"):
+                notes.append(f"{NAMES[c]}: the position on slow call {cur['id']} is no longer on the exchange (its "
+                             "emergency stop filled, or it was closed there): that call is not opened again.")
         if cur and done.get(c) == cur["id"]:  # its own take profit or stop loss filled: that call is over here
             mine.pop(c)
             cur = None

@@ -234,8 +234,8 @@ What limits them, beside everything on this page:
   [Lighter account and API key](../lighter-setup.md#other-markets).
 - **A fault never stops the six coins.** When a market cannot be traded, its exchange does not answer, or an order there
   does not fill, that market waits and the six coins trade on. What you hold of it stays under its take profit and stop loss;
-  when an order that closes it finds nobody, they are placed again until the next try, which comes after 60 seconds, and after
-  several in a row later each time, up to 15 minutes.
+  when an order that closes it does not go through, they are placed again until the next try, which comes after 60 seconds, and
+  after several in a row later each time, up to 15 minutes, unless a new call waits for that close.
 - **A price far past the stop loss closes it.** When a market opens again so far away that its stop loss cannot fill, the
   agent closes what you hold of it at the market, also while it is on hold.
 - **We can put one on hold.** The agent then keeps what it holds of it and opens and adds nothing: "XAU: our signal has it
@@ -312,7 +312,8 @@ is opened only once the price has bounced up that far from the call's price, a l
 - The point is measured from the call's `px` in the signal: the price when the call opened.
 - A call that reaches its take profit, or ends, before the price comes back is never opened. A wait
   as far as the call's stop loss or beyond never opens it.
-- Once the point is reached the agent follows the call as usual. A call already held is never held back.
+- Once the point is reached the agent follows the call as usual. A call already held is never held back. One on
+  [another market](#other-markets-by-type) that your exchange says is not fit to trade at that moment waits for the point again.
 - It applies at horizon 1 only: a slow call is opened at once.
 - The agent checks the price at each step, every few seconds: a wick between two steps is not seen.
 
