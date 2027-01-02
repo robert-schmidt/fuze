@@ -16,7 +16,8 @@ from fuze.follow import apart
 from fuze.venue import Venue, public
 
 LIST_S = 300.0  # that list is read again this often ...
-LIST_AGAIN_S = 30.0  # ... or after this long, as on Lighter, when a price in it is no longer near the signal's: both may have moved
+LIST_AGAIN_S = 30.0  # ... or after this long, as on Lighter, when it did not answer, or a price in it is no longer near the
+#                      signal's: both may have moved
 SLIPPAGE = 0.0001  # 0.01% worse than the reference price on every market fill
 
 
@@ -63,7 +64,7 @@ class DryExchange(Venue):
 
     def account(self, fresh: bool = False) -> dict:
         now = self.s["marks"]
-        if self.extra and self.clock() - self.tried > (LIST_AGAIN_S if any(
+        if self.extra and self.clock() - self.tried > (LIST_AGAIN_S if self.silent or any(
                 c in now and apart(f["mark"], now[c]) for c, f in self.m.items()) else LIST_S):
             self.relist()
         upnl = sum(p["units"] * (self.s["marks"].get(c, p["entry"]) - p["entry"]) for c, p in self.s["pos"].items())

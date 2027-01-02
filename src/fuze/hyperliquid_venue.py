@@ -65,7 +65,8 @@ MARKET, TP, SL, GUARD = 0, 1, 2, 3
 # in a release, as a signing key does, never over the network
 DEXES = ("xyz",)
 DOWN_S = 30.0  # one that does not answer is asked again only this much later: each try can take 10 s from the six coins ...
-DOWN_MAX_S = 300.0  # ... and after twice as long each time it still does not, up to this
+DOWN_MAX_S = 300.0  # ... and after twice as long each time it still does not, up to this, while all that is held there is known to
+#                     rest under its take profit and stop loss (`loose`)
 ALL = "ALL_DEXS"  # asks for the open orders of every exchange at once. Not in Hyperliquid's documentation (it answered on
 #                   2 January 2027), so an answer without it, or one that misses what is held, is not relied on (_orders)
 NO_MATCH = "could not immediately match"  # an order nothing was found for within its worst price: not filled, no refusal
@@ -262,8 +263,8 @@ class HyperliquidVenue(Venue):
         self.px, self.held, self.seen, self.fills, self.levs, self.last_ms = {}, {}, {}, {}, set(), 0
         self.bal = 0.0
         self.was = {}  # the pairs at the last account read, also after an order dropped the cache
-        self.last, self.down = {}, {}  # (read, builder exchange) -> its last answer; one that does not answer -> until when
-        self.wait, self.did = {}, {}  # builder exchange -> how long it was left alone; market there -> what our orders filled
+        self.last, self.down = {}, {}  # (read, builder exchange) -> its last answer; one that does not answer -> since when
+        self.wait, self.did = {}, {}  # builder exchange -> how long it is left alone; market there -> what our orders filled
         #                               since its state was last read, by the exchange's own answers to them [(units, price)]
         self.sure = {}  # market outside COINS -> its order number, once that was seen to act on it (_leverage)
         self._markets()
@@ -341,7 +342,7 @@ class HyperliquidVenue(Venue):
     def _fails(self, dex: str) -> None:
         if dex not in self.down:
             self.wait[dex] = min(DOWN_MAX_S, 2 * self.wait[dex]) if dex in self.wait else DOWN_S
-            self.down[dex] = self.clock() + self.wait[dex]
+            self.down[dex] = self.clock()
 
     def _state(self) -> dict:
         """The account's perps state, its positions on every exchange read together, never an older one than was already seen
@@ -413,9 +414,11 @@ class HyperliquidVenue(Venue):
         now = self.clock()
         if self.cache and not fresh and now - self.cache_t < READ_EVERY_S:
             return self.cache
-        if now - self.m_t > MODE_EVERY_S:
+        soon = {c: dex_of(s) for s, c in self.names.items() if c in self.loose}
+        self.down = {d: t for d, t in self.down.items() if t + (DOWN_S if d in soon.values() else self.wait[d]) > now}
+        blind = self.silent and not self.down and soon.keys() - self.m.keys()  # no order there before its list was read
+        if now - self.m_t > (DOWN_S if blind else MODE_EVERY_S):
             self._markets()
-        self.down = {d: t for d, t in self.down.items() if t > now}
         self.px = self._mids()
         st = self._state()
         pos = self._positions(st)

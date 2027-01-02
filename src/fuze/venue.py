@@ -119,6 +119,7 @@ class Venue:
     live, settle_s, slip, net, index = False, 0.0, (SLIP_ADD, SLIP_REDUCE), None, None
     extra, m = {}, {}  # the markets outside COINS, as Agent.learn keeps them; what the exchange says of each market
     silent, tried = False, 0.0  # its list did not answer for them the last time; when that was
+    loose = frozenset()  # of those, the ones held with no take profit and stop loss seen (Agent.loose, before every read)
 
     @property
     def coins(self) -> tuple:

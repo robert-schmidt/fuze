@@ -129,13 +129,20 @@ FUZE trades one of them, `xyz`; a new one comes only with a new version of the a
   cross margin and does not open them.
 - **If `xyz` stops answering,** the agent keeps what you hold there as it is, under the take profit and stop loss that rest
   on the exchange, opens nothing there, and asks again after 30 seconds, then less and less often, at least every 5 minutes.
-  The six coins carry on.
+  While it has not seen a take profit and stop loss for something you hold there, or may have just bought, it keeps asking
+  every 30 seconds, so that they are placed soon after `xyz` answers again. The six coins carry on; each request that
+  `xyz` leaves without an answer can hold them up for 10 seconds.
 - **Order numbers.** Hyperliquid numbers these markets by their place in its lists. Before the agent's first opening on one
   since it started, and whenever the number changed, it changes the leverage there and reads back that the change reached the
   market it meant; if not, it sends no order.
 - **How many agents fit behind one internet address.** Hyperliquid answers requests worth 1,200 points a minute from one
-  address. An agent on the six coins uses about 350, one that follows other types about 440: so three agents, or two that
-  follow other types. With more, Hyperliquid refuses some of their requests.
+  address. An agent on the six coins uses about 350, one that follows other types about 440. So there is room for three agents
+  on the six coins, or for two that follow other types while all goes well. While a position on another market cannot be
+  closed, its agent asks for more: in our tests about 740 in the busiest minute with one such market, and about 440 again once
+  its tries are 15 minutes apart. With several markets it can reach 1,000, where the agent makes its own reads wait, and while
+  everything is being closed (`FLATTEN`, your daily loss stop, a flat signal) it does not come down. Two agents behind one
+  address can then pass the limit together, and Hyperliquid refuses some requests, also those for the six coins. An internet
+  address of its own for each agent that follows other types avoids that.
 
 ## 6. Rehearse, then follow on testnet
 

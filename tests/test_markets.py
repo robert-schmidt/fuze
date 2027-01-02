@@ -1232,3 +1232,271 @@ def test_a_type_our_signal_does_not_carry_is_said_once(fake, signer, caplog):
         for _ in range(3):
             send(a, signer, c, k("BTC", id=9), markets={}, prices={"BTC": 60000.0})
     assert caplog.text.count(line) == 1 and line in config.read_json(a.home / "status.json")["note"]
+
+
+# --- what the last check before the release found -------------------------------------------------------------------------
+
+def shut(hyper, *ids):
+    """Nobody takes an order at market on these markets; a take profit and a stop loss still rest."""
+    real = hyper.one
+    hyper.one = lambda o: {"error": f"Order could not immediately match against any resting orders. asset={o['a']}"} \
+        if o["a"] in (ids or (110003,)) and "limit" in o["t"] else real(o)
+    return lambda: setattr(hyper, "one", real)
+
+
+@pytest.mark.parametrize("where", ["lighter", "hyperliquid"])
+def test_a_step_that_sends_nothing_reads_the_account_once(request, signer, where):
+    """A market that cannot be closed is acted on at every step: that took a second read each time, and the limit with it."""
+    c, n = Clock(), []
+    if where == "lighter":
+        x = request.getfixturevalue("fake")
+        a, name = agent(x, signer, c), "account"
+    else:
+        x = request.getfixturevalue("hyper")
+        a, c, name = x.make(signer), x.clock_, "i_spotClearinghouseState"
+    real = getattr(x, name)
+    setattr(x, name, lambda *b: n.append(c.t) or real(*b))
+    send(a, signer, c, k("XAU"))
+    stuck(x, 92) if where == "lighter" else shut(x)
+    step(a, signer, c, 5, rev=2)
+    assert a.acct["positions"]["XAU"] and "XAU" in a.acct["brackets"]
+    n.clear()
+    for i in range(11):
+        assert "XAU orders wait" in step(a, signer, c, 5, rev=2) and len(n) == i + 1
+    step(a, signer, c, 5, rev=2)  # the next try: an order was sent, so the account is read after it
+    assert len(n) > 13
+
+
+@pytest.mark.parametrize("lost", [("i_allMids",), ("i_frontendOpenOrders",), ("i_clearinghouseState",), ("i_metaAndAssetCtxs",), READS])
+def test_gold_without_its_stop_loss_gets_it_soon_after_its_exchange_answers_again(hyper, signer, lost):
+    """Bought, and the agent is stopped before it reads that; it starts again while the exchange does not answer for 6 minutes."""
+    class Kill(BaseException):
+        pass
+    c = hyper.clock_
+    a = hyper.make(signer)
+    send(a, signer, c)
+    real = hyper.exchange
+
+    def killed(b):
+        real(b)
+        if b["action"]["type"] == "order":
+            hyper.exchange = real
+            raise Kill
+        return {"status": "ok", "response": {"type": "default"}}
+    hyper.exchange = killed
+    with pytest.raises(Kill):
+        step(a, signer, c, 5, k("XAU"), rev=2)
+    assert hyper.pos["xyz:GOLD"] and not rests(hyper)
+    back, t0 = silence(hyper, *lost), c.t
+    a = hyper.make(signer)
+    while c.t - t0 < 360:
+        step(a, signer, c, 5, k("XAU"), rev=2)
+    back()
+    while not rests(hyper) and c.t - t0 < 900:
+        step(a, signer, c, 5, k("XAU"), rev=2)
+    assert len(rests(hyper)) == 2 and c.t - t0 <= 360 + 30 + 10
+
+
+def test_an_exchange_that_hangs_is_left_alone_longer_while_gold_rests_under_its_pair(hyper, signer):
+    c, asked = hyper.clock_, []
+    a = hyper.make(signer)
+    send(a, signer, c, k("XAU"))
+    for n in READS:
+        def f(b, real=getattr(hyper, n)):
+            if b.get("dex"):
+                asked.append(c.t)
+                raise OSError("timed out")
+            return real(b)
+        setattr(hyper, n, f)
+    for _ in range(360):
+        step(a, signer, c, 5, k("XAU"))
+    assert 290 <= asked[-1] - asked[-2] <= 310 and hyper.pos["xyz:GOLD"] and len(rests(hyper)) == 2
+
+
+def thin(fake, on):
+    fake.more[92] = {"daily_quote_token_volume": 5e5} if on else {}
+
+
+def no_list(fake, on, real=[]):
+    def down():
+        raise OSError("list down")
+    if on:
+        real.append(fake.markets)
+    fake.markets = down if on else real.pop()
+
+
+@pytest.mark.parametrize("fault", [thin, no_list])
+def test_a_call_refused_for_a_passing_reason_is_opened_once_it_has_passed(fake, signer, fault):
+    """At the same revision: the signal raises it only when a call opens, repeats or ends."""
+    c = Clock()
+    a = agent(fake, signer, c)
+    send(a, signer, c)
+    fault(fake, True)
+    for _ in range(3):
+        send(a, signer, c, k("XAU"), rev=2)
+    assert not fake.pos.get(92) and "nothing to change" in a.last_reason
+    fault(fake, False)
+    send(a, signer, c, k("XAU"), rev=2)
+    assert fake.pos[92] > 0 and "strange" not in a.memory
+    n = len(fake.sent)
+    for _ in range(3):
+        send(a, signer, c, k("XAU"), rev=2)
+    assert len(fake.sent) == n
+
+
+def test_a_price_that_was_apart_for_one_read_keeps_no_call_shut(hyper, signer):
+    c = hyper.clock_
+    a = hyper.make(signer)
+    send(a, signer, c)
+    hyper.px["xyz:GOLD"] = 3570 * 1.012
+    assert "more than 1% from the signal's" in step(a, signer, c, 5, k("XAU"), rev=2) and not hyper.pos
+    hyper.px["xyz:GOLD"] = 3570.0
+    step(a, signer, c, 5, k("XAU"), rev=2)
+    assert hyper.pos["xyz:GOLD"] > 0
+
+
+@pytest.mark.parametrize("calls,px,why", [((), 3570.0, ""), ((k("XAU"),), 3497.0, "the price is past its stop loss"),
+                                          ((k("XAU"),), 3645.0, "the price is past its take profit")])
+def test_a_refused_call_is_not_opened_late_when_it_ended_or_its_price_is_gone(fake, signer, calls, px, why):
+    c = Clock()
+    a = agent(fake, signer, c)
+    send(a, signer, c)
+    thin(fake, True)
+    send(a, signer, c, k("XAU"), rev=2)
+    thin(fake, False)
+    fake.px["XAU"] = px
+    said = ""
+    for _ in range(3):
+        said += send(a, signer, c, *calls, rev=2, prices={**PX, "XAU": px})
+    assert why in said and not fake.markets_sent()
+
+
+def closes(hyper):
+    """Keeps (time, orders resting on gold) of every order that closes gold."""
+    out, real = [], hyper.one
+
+    def one(o):
+        if o["a"] == 110003 and "limit" in o["t"] and o["r"]:
+            out.append((hyper.clock_.t, len(rests(hyper))))
+        return real(o)
+    hyper.one = one
+    return out
+
+
+def test_a_market_that_stays_shut_is_tried_less_and_less_often_under_its_pair(hyper, signer, caplog):
+    c = hyper.clock_
+    a = hyper.make(signer)
+    send(a, signer, c, k("XAU"))
+    back = shut(hyper)
+    tried = closes(hyper)
+    while c.t < 1050 + 7200:
+        said = step(a, signer, c, 10, rev=2)
+        assert hyper.pos["xyz:GOLD"] and len(rests(hyper)) == 2  # at the end of every step, and so until the next try
+    gaps = [round(y[0] - x[0]) for x, y in zip(tried, tried[1:])]
+    assert gaps[:2] == [60, 60] and gaps[2:5] == [120, 240, 480] and set(gaps[5:]) == {900} and len(tried) < 14
+    assert caplog.text.count("XAU: 3 orders in a row to close it found nobody. The tries now come further apart, up to 15 minutes") == 1
+    assert "orders to close it found nobody; the next try is at " in said
+    back()
+    for _ in range(91):
+        step(a, signer, c, 10, rev=2)
+    assert not hyper.pos and not hyper.orders and not a.shut  # open again: closed at the next try, and the count starts anew
+
+
+def test_a_pair_that_was_lost_while_the_market_is_shut_is_placed_again(fake, signer):
+    """One request without an answer, at the moment the pair is put back: it stood under the emergency stop alone until somebody
+    took the close."""
+    c = Clock()
+    a = agent(fake, signer, c)
+    send(a, signer, c, k("XAU"))
+    stuck(fake, 92)
+    real = fake.tp_sl
+
+    def once_down(*x):
+        fake.tp_sl = real
+        raise OSError("no answer")
+    fake.tp_sl = once_down
+    step(a, signer, c, 5, rev=2)
+    assert fake.pos[92] > 0 and not stops(fake) and fake.tp_sl is real
+    for _ in range(12):
+        step(a, signer, c, 5, rev=2)
+    assert fake.pos[92] > 0 and stops(fake) == [pytest.approx(3498.6)] and not a.memory["lost"]
+
+
+def test_a_slow_position_in_a_shut_market_waits_under_its_emergency_stop(hyper, signer):
+    one = {"coin": "XAU", "id": 1700000000, "side": "long", "confidence": 0.5, "px": 3570.0, "stop": 0.15, "opened": 900.0}
+    c = hyper.clock_
+    a = hyper.make(signer, horizon=10)
+    send(a, signer, c, slow=[one])
+    shut(hyper)
+    tried = closes(hyper)
+    while c.t < 1050 + 3600:
+        step(a, signer, c, 10, slow=[], rev=2)
+        assert len(rests(hyper)) == 1
+    assert [round(y[0] - x[0]) for x, y in zip(tried, tried[1:])] == [60, 60, 120, 240, 480, 900, 900]
+
+
+@pytest.mark.parametrize("why", ["FLATTEN", "daily loss", "flat", "a gap past the stop loss", "no pair"])
+def test_what_has_to_be_closed_now_is_tried_every_minute_as_before(hyper, signer, why):
+    c = hyper.clock_
+    a = hyper.make(signer)
+    send(a, signer, c, k("XAU"))
+    shut(hyper)
+    tried, kw = closes(hyper), {"rev": 2}
+    while len(tried) < 6:  # the next try is now 900 s away
+        step(a, signer, c, 10, **kw)
+    for _ in range(7):
+        step(a, signer, c, 10, **kw)
+    n = len(tried)
+    assert n == 6
+    if why == "FLATTEN":
+        (a.home / "FLATTEN").touch()
+    elif why == "daily loss":
+        hyper.cash -= 150
+    elif why == "flat":
+        kw["state"] = "flat"
+    elif why == "no pair":  # cancelled on the exchange, and a new one is refused
+        hyper.orders.clear()
+        hyper.refuse[("xyz:GOLD", "sl")] = "no"
+    else:
+        hyper.px["xyz:GOLD"] = 3390.0
+        kw["prices"] = {**PX, "XAU": 3390.0}
+    for _ in range(20):
+        step(a, signer, c, 10, **kw)
+    times = sorted({t for t, _ in tried[n:]})
+    assert len(times) == 4 and [y - x for x, y in zip(times, times[1:])] == [60, 60, 60]
+
+
+def test_a_market_that_cannot_be_closed_never_keeps_the_next_call_on_it_shut(fake, signer):
+    """Shut for hours; then a new call on the same side takes what is held for its own, and what is missing is bought at once."""
+    c, low = Clock(), {**k("XAU"), "confidence": 0.51}
+    a = agent(fake, signer, c)
+    send(a, signer, c, low)
+    was, real = fake.pos[92], fake.market_order
+    stuck(fake, 92)
+    for _ in range(40):
+        send(a, signer, c, rev=2)
+    fake.market_order = real
+    for _ in range(3):
+        step(a, signer, c, 30, k("XAU", id=51), rev=3)
+    assert fake.pos[92] > was and a.acct["brackets"] == {"XAU": 51} and not a.shut
+
+
+@pytest.mark.parametrize("first", [True, False])
+def test_the_simulation_asks_again_soon_for_a_list_that_did_not_answer(signer, monkeypatch, fuze_home, first):
+    now = {"down": first}
+
+    def public(ex, names):
+        if now["down"]:
+            raise OSError("no answer")
+        return {"XAU": {"lev": 25, "off": "", "vol": 5e6, "oi": 5e6, "fee": 0.0, "mark": 3570.0}}
+    monkeypatch.setattr("fuze.dry.public", public)
+    c = Clock()
+    a = Agent(config.validate({"coins": ["BTC", "commodity"]}), home=config.ensure_home(), keys=signer.keys, clock=c, sleep=lambda s: None)
+    send(a, signer, c)
+    now["down"] = True
+    c.t += 0 if first else 300
+    assert "XAU call 50 is not opened: its exchange does not answer" in step(a, signer, c, 5, k("XAU"), rev=2)
+    now["down"] = False
+    for _ in range(7):
+        step(a, signer, c, 5, k("XAU"), rev=2)
+    assert a.acct["positions"]["XAU"] > 0

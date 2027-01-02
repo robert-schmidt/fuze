@@ -289,12 +289,20 @@ These hold with test or real money, on Lighter and on Hyperliquid.
   reduce or close (the signal's price on Lighter, Hyperliquid's own on Hyperliquid). On testnet, whose order books are
   thin, the bounds are 3% and 4%.
 - Sizes and prices are rounded to the decimals and smallest order the exchange publishes.
-- **Markets outside the six coins**, when you follow their type, come after the coins in every step. What goes wrong on
-  one of them (an order refused or not filled, its exchange not answering) makes that market wait 60 seconds, or until it
-  answers, and nothing else. When an order that closes one finds nobody, its take profit and stop loss are placed again. What
-  the signal leaves out or puts on hold is kept under them too, unless the price is so far past the stop loss that it cannot
-  fill: then the agent closes it. See
+- **Markets outside the six coins**, when you follow their type, come after the coins in every step. See
   [Limits: Other markets, by type](limits.md#other-markets-by-type).
+  - What goes wrong on one of them makes only that market wait: 60 seconds after an order that was refused or did not fill, and
+    until its exchange answers when it does not.
+  - When an order that closes one finds nobody, its take profit and stop loss are placed again. From the third such order in a
+    row the agent waits longer before the next, up to 15 minutes, with both resting meanwhile. It keeps trying every 60 seconds
+    while everything is being closed, when they do not rest, or when the price is past the stop loss.
+  - A call that was not opened because of what the exchange said of its market, or because of its price there, is looked at
+    again as soon as that is over. It is opened then if it is still open and the price still between its take profit and stop
+    loss.
+  - What the signal leaves out or puts on hold is kept under its take profit and stop loss too, unless the price is so far past
+    the stop loss that it cannot fill: then the agent closes it.
+  - Their requests count toward the exchange's limit too. In a busy minute the agent's reads wait, and the take profit and stop
+    loss of one of the six coins can then come some seconds after its order.
 - **When everything is closed at once** (`FLATTEN`, your daily loss stop, a flat signal), a coin whose order does not fill
   never keeps the others open.
 - If a coin's take profit and stop loss cannot be seen on the exchange after placing them, that position is closed with

@@ -19,9 +19,12 @@ other coins that the signal may carry.
 - **On Lighter and on Hyperliquid,** there also on the builder exchange `xyz`, with the account in Unified mode. Your agent
   tells you in one line when opening and closing a market costs more than 0.1%. A Lighter API key restricted to markets has to
   allow the new ones.
-- **The six coins never wait for them.** An order that does not fill, an exchange that does not answer or a mistake in the
-  message on one of these markets never stops them. What you hold of it stays under its take profit and stop loss, also when an
-  order that closes it finds nobody.
+- **The six coins come first.** An order that does not fill, an exchange that does not answer or a mistake in the message on
+  one of these markets never stops them. They can be held up for a moment: 10 seconds by each request that stays without
+  an answer, and up to about a minute when several of these markets on Hyperliquid cannot be closed at once, because the agent
+  keeps its reads under the exchange's limit.
+- **What you hold of such a market stays under its take profit and stop loss,** also when an order that closes it finds nobody.
+  The agent then tries again every 60 seconds, and after several in a row later each time, up to 15 minutes.
 - **A mistake in a message:** an entry that cannot be used drops that market; a malformed price, activity or call of one leaves
   the six coins to be read alone until the next good message, and the agent says so.
 - **What you hold yourself in such a market** on the agent's account is taken for the agent's and is closed, also in a market

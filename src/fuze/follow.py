@@ -572,16 +572,21 @@ def decide(signal, received_at, now, account, cfg, flags, memory) -> Decision:
     naked = bool(bare) and now >= m.setdefault("bare_at", now + BARE_S)
     if naked:
         m["bare_at"], m["bare"] = now + BARE_AGAIN_S, bare
-    late = m.pop("late", False)  # a call waits for the room of a market that is being closed: looked at again at every step
-    # (`back`: a pair that was cancelled and is not placed again yet, agent.apply)
-    if not (drift or changed or reached or moved or naked or eased or late or jumped or thin or m.get("back")) and same:
-        return hold(f"Following revision {rev}; nothing to change.")
 
     def strange(c):
         """Empty for one of COINS; for any other market why it is not opened or added to now: what its exchange says of it
         (venue.unfit), or a price there that is not the signal's."""
         return brake.get(c) or blocked.get(c) or (far(c) and far(c) + ": it may be another market under that name, or one "
                                                                      "priced in another unit")
+
+    # a call that was not opened for such a reason, which is over now: looked at again, with every other check
+    again = any(k and k["id"] == i and c not in still and not strange(c)
+                for c, i in (m.get("strange") or {}).items() for k in [call_of(signal, c)])
+    late = m.pop("late", False)  # a call waits for the room of a market that is being closed: looked at again at every step
+    # (`back`: a pair that was cancelled and is not placed again yet, agent.apply)
+    if not (drift or changed or reached or moved or naked or eased or late or jumped or thin or again or m.get("back")) and same:
+        return hold(f"Following revision {rev}; nothing to change.")
+    m.pop("strange", None)
 
     notes = [f"{NAMES[c]}: the price there is far past its stop loss, which could not fill; what you hold of it is closed."
              for c in jumped]
@@ -653,6 +658,8 @@ def decide(signal, received_at, now, account, cfg, flags, memory) -> Decision:
                        strange(c) or apart(px[c], called[c]) or call_problem(k, called[c]))
             if problem:
                 notes.append(f"The {NAMES[c]} call {k['id']} is not opened: {problem}.")
+                if k["id"] != passed.get(c) and strange(c):
+                    m.setdefault("strange", {})[c] = k["id"]
                 continue
             h = cfg["horizon"]
             cur = mine[c] = {"id": k["id"], "side": k["side"], "h": h, "seen": k["repeats"], "adds": 0,

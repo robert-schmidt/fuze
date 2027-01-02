@@ -233,8 +233,9 @@ What limits them, beside everything on this page:
   an API key restricted to markets has to allow the new ones too: see
   [Lighter account and API key](../lighter-setup.md#other-markets).
 - **A fault never stops the six coins.** When a market cannot be traded, its exchange does not answer, or an order there
-  does not fill, only that market waits. What you hold of it stays under its take profit and stop loss; when an order that
-  closes it finds nobody, they are placed again until the next try.
+  does not fill, that market waits and the six coins trade on. What you hold of it stays under its take profit and stop loss;
+  when an order that closes it finds nobody, they are placed again until the next try, which comes after 60 seconds, and after
+  several in a row later each time, up to 15 minutes.
 - **A price far past the stop loss closes it.** When a market opens again so far away that its stop loss cannot fill, the
   agent closes what you hold of it at the market, also while it is on hold.
 - **We can put one on hold.** The agent then keeps what it holds of it and opens and adds nothing: "XAU: our signal has it
