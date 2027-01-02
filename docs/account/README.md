@@ -53,9 +53,9 @@ exchanges, not the coins LIT and HYPE. In simulation that means the exchange's t
 signal's prices. They run on the server that signs the signal, so each message reaches them a few milliseconds sooner than
 it reaches you.
 
-**All of them follow the six coins or some of these**, and none follows another type of market. So their results say
-nothing about our calls on gold, silver, oil and the Nasdaq 100: those are in
-[the record of the calls](../record/README.md).
+**Tests 21 to 26 follow only the markets outside the six coins**: gold, silver, WTI oil and the Nasdaq 100. All the others
+follow the six coins or some of these, so their results say nothing about our calls on those four markets. Every call, on
+every market, is in [the record of the calls](../record/README.md).
 
 - **[FUZE standard](https://fuze.trade/fellowship/db43d9fdd2eb5c41)** trades what these docs call *our own account*.
   It runs the agent, version 0.30.0, with the standard settings below, except two: it was set up before the lowest
@@ -65,8 +65,9 @@ nothing about our calls on gold, silver, oil and the Nasdaq 100: those are in
   risk, fewer coins, no adds, no moving stop, only busy or only quiet markets, a wait for a better price, the slow calls.
   Their results are there to be compared with FUZE standard's.
 - **FUZE test 11: calls only** (since 29 December 2026) opens each short-term call once and holds it to the call's
-  take profit, stop loss or end: no adds, no moving stop. It risks 1% a trade, so each position is half its balance,
-  which is 10% margin at 5x, and it holds at most five times its balance. To set yours the same way:
+  take profit, stop loss or end: no adds, no moving stop. It risks 1% a trade, times the factor for the call's
+  confidence, so a position is 0.3 times its balance at 0.51 and 0.6 times at 0.52, and it holds at most five times
+  its balance. To set yours the same way:
   `fuze limits --risk-per-trade 1 --max-adds 0 --trail off --max-x 5`.
 - **FUZE test 12: surer calls only** (since 31 December 2026) opens a short-term call only at a confidence of 0.52 or
   more. Until 1 January 2027 it asked for 0.53, which no call had reached since we began to measure them on 31
@@ -85,6 +86,12 @@ nothing about our calls on gold, silver, oil and the Nasdaq 100: those are in
   confidence. For their first 40 minutes they asked for 0.53 or more, which no call had reached since we began to
   measure them on 31 December, so they had opened none. In a replay of our calls since 2022, Hyperliquid's fee makes
   all six lose when they open every call, so **expect them to lose**: they show what the fee does live.
+- **FUZE test 21 to 26** (since 2 January 2027) follow only our calls on gold, silver, WTI oil and the Nasdaq 100, and hold
+  at most 1 times their balance in them together, as every agent does. Test 21 has the settings a new agent starts with,
+  except for its markets; test 22 opens every call; test 23 opens every call once, small (0.5% a trade), with no adds and
+  no moving stop; test 24 follows the commodities alone, test 25 the index alone; test 26 is test 21 on Hyperliquid, whose
+  fee there is about 0.18% to open and close in gold and 0.02% in the others. To follow these markets alone with yours:
+  `fuze limits --markets commodity,index`. Six weeks bring too few calls to show a profit or its absence.
 - **The short-term calls they follow changed on 27 December 2026**: take profit and stop loss 2% away, before 1.5% and
   1%. No balance was reset, so each result spans both rules (test 10 follows the slow calls, which did not change).
 - **Their risk per trade went up on 29 December 2026**: 2% for FUZE standard and tests 3 to 10 (1% before), and 10%

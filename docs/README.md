@@ -14,7 +14,7 @@ Our algorithm makes the calls, and each short-term call's own result, time-stamp
 record. Your agent reads each call and decides by your own settings whether to open, add, turn or close, how big, and
 where its own take profit and stop loss rest. We also run agents of our own in public, on practice money, marked as run by
 FUZE in the [FUZE Fellowship](https://fuze.trade/fellowship): FUZE standard has the standard settings, apart from two
-exceptions, and twenty tests each have something set differently.
+exceptions, and twenty-six tests each have something set differently.
 
 The name stands for **F**utures signals, **U**ser-side, **Z**ero-custody **E**xecution: we publish the calls, your own
 computer does the trading, and nobody but you holds your money or your keys.
