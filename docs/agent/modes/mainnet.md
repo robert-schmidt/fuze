@@ -44,8 +44,8 @@ Or by hand:
 fuze keys mainnet      # Lighter: account index, key index, then the key (hidden)
                        # Hyperliquid: the account's address, then the API wallet's key (hidden)
 fuze check             # reads the mainnet account; sends no order
-fuze mode mainnet      # stop the agent first. It closes what is open in the current mode (on an exchange after
-                       # you type CLOSE), asks the exchange's testnet to confirm the rehearsal, shows the
+fuze mode mainnet      # stop the agent first. It asks the exchange's testnet to confirm the rehearsal, closes
+                       # what is open in the current mode (on an exchange after you type CLOSE), shows the
                        # account's balance, then you type RAISE and REAL MONEY
 fuze run
 ```

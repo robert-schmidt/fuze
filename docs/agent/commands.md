@@ -60,10 +60,10 @@ fuze init [--risk-per-trade RISK_PER_TRADE] [--max-adds MAX_ADDS]
 | `--scalp-wait` | 0 to 10 percent, standard 0: open a call only once the price has moved this far against it from the call's price (see [Limits](limits.md#the-short-term-wait)) |
 | `--horizon` | 1 or 10, standard 1: 1 is the scalper, following our short-term calls (each held at its distances from your own average entry, added to by your add rule, turned and closed with the call); 10 is slow, following our slow calls instead (one entry each, sized on the call's trailing stop, under the emergency stop alone, closed when the call ends). 2 to 9 count as 10 (see [Limits](limits.md#horizon)) |
 | `--exchange` | Where to trade, `lighter` (default) or `hyperliquid`; the signal is the same on both. `--force` without it keeps the saved one |
-| `--yes` | Ask no questions; use the flags and the safe defaults |
+| `--yes` | Ask no questions; use the flags and the safe defaults. With `--mode testnet` or `mainnet` at a terminal, the steps to that mode still ask |
 | `--confirm RAISE` | Confirms a raise without typing it, when you asked your AI tool to make it |
 | `--force` | Replace an existing config (raising anything asks you to type `RAISE`, or takes `--confirm RAISE`) |
-| `--mode` | With which money (default simulation); testnet and mainnet ask you to confirm at a terminal |
+| `--mode` | With which money (default simulation); testnet and mainnet ask you to confirm at a terminal, and mainnet leads through the steps of `fuze go-live` |
 
 At a terminal it first asks "Where do you want to trade: lighter or hyperliquid?" (Enter keeps lighter), then "With
 which money: simulation (no money), testnet (test money) or mainnet (real money)?" (Enter keeps simulation). Then the

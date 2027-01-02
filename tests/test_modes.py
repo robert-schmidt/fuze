@@ -304,6 +304,9 @@ DECLINED = (["no"], "Real money stays locked until the rehearsal passes")  # go-
     (lambda f: keys.delete("mainnet"), (), "no Lighter mainnet API key stored",  # they ask for it: a bad one is no key
      (["mainnet", "", ""], "64 hexadecimal characters")),
     (lambda f: f["mainnet"].pos.update({1: 0.01}), (), "already holds positions or orders that FUZE did not open", None),
+    (lambda f: f["mainnet"].pos.update({12: 3.0}), (), "already holds positions or orders that FUZE did not open", None),
+    (lambda f: f["mainnet"].orders.update({7: {"market_index": 1, "type": "limit"}}), (), "already holds positions or orders", None),
+    (lambda f: f["mainnet"].orders.update({7: {"market_index": 12, "type": "stop-loss"}}), (), "already holds positions or orders", None),
     (lambda f: None, ("all", "raise"), "Not changed.", None),
     (lambda f: None, ("all", "RAISE", "real money"), "Not changed.", None),
     (lambda f: None, ("all", "RAISE", ""), "Not changed.", None),

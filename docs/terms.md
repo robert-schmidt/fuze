@@ -64,4 +64,4 @@ This page defines the terms used in these docs, in alphabetical order.
 | Trigger | A 5-minute candle that closes on unusually high volume, which makes our algorithm take a look |
 | VWAP | The day's average price weighted by volume |
 | x | A position's value divided by the balance. Negative is short. The agents' reports use it; the signal carries no size |
-| Win rate (public) | The share of calls won among those whose chance of winning our model measured at 0.51 or more when they opened (measured since 31 December 2026; the limit was 0.52 until 1 January 2027, and the calls since 31 December were counted again). The other calls stay listed and are counted apart. The real-money lock judges every proven call |
+| Win rate (public) | The share of calls won among those whose chance of winning our model measured at 0.51 or more when they opened (measured since 31 December 2026; the limit was 0.52 until 1 January 2027, and the calls since 31 December were counted again). The other calls stay listed and are counted apart. The record's `proven` counts every proven call, at any confidence |

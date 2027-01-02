@@ -468,7 +468,14 @@ class LighterVenue(Venue):
                 # removes it or places its own in its stead (unguard cancels every stop of ours on the coin)
                 guards[coin] = {"units": 0.0, "stop": _num(stop[0].get("trigger_price")), "ref": 0.0, "t": 0.0}
         self.held = pos
-        self.cache, self.cache_t = {"balance": _num(a.get("total_asset_value")), "positions": pos,
+        # what is there that is not ours, for a mode change (cli.switch_mode): positions in markets the agent does not know and,
+        # while none of our own rest, any order. Lighter does not document what each count holds, so any of them above 0 counts
+        rows = a.get("positions") or []
+        others = sum(1 for p in rows if _num(p.get("position")) and p.get("market_id") not in ids)
+        if not brackets and not guards:
+            others += int(sum(_num(x.get(f)) for x in (a, *rows) for f in ("total_order_count", "pending_order_count",
+                                                                           "open_order_count", "position_tied_order_count")))
+        self.cache, self.cache_t = {"balance": _num(a.get("total_asset_value")), "positions": pos, "others": others,
                                     "brackets": brackets, "guards": guards, "absent": list(self.absent),
                                     "leverage": {c: self.top(c) for c in self.m}, **self.beside(),
                                     **({"unread": unread} if unread else {})}, now

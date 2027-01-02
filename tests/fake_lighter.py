@@ -65,7 +65,8 @@ class FakeLighter:
 
     def account(self):
         held = {**{m: 0.0 for m in self.imf}, **self.pos}  # Lighter lists a market once its leverage is set
-        return {"total_asset_value": f"{self.bal:.6f}",
+        waits = sum(1 for o in self.orders.values() if o["type"] != "limit")  # for their trigger price
+        return {"total_asset_value": f"{self.bal:.6f}", "total_order_count": len(self.orders) - waits, "pending_order_count": waits,
                 "positions": [{"market_id": m, "position": f"{abs(u):.8f}", "sign": -1 if u < 0 else 1,
                                "initial_margin_fraction": f"{self.imf.get(m, DEF_IMF.get(m, 500)) / 100:.2f}",
                                "margin_mode": self.mode.get(m, 0)}

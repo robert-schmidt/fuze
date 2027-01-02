@@ -130,8 +130,8 @@ practice money, `fuze status`, `fuze check` and the MCP `status` tool say so in 
   down).
 - **Real money is your own choice**, at `fuze init` or later: no record of ours opens or closes it. You can lose everything
   on the account the agent trades, and past results of our calls (https://fuze.trade/calls) promise no profit. At the
-  switch the agent shows that account's balance, asks how many dollars of it may count as yours and takes your `RAISE` and
-  `REAL MONEY`. An update never changes your mode.
+  switch the agent shows that account's balance, asks how many dollars of it may count as yours (when you have set no
+  balance ceiling yet) and takes your `RAISE` and `REAL MONEY`. An update never changes your mode.
 - **`fuze check`** in testnet or mainnet reads your key and account (balance, positions, protective orders) and sends
   no order.
 - **Same rules everywhere**: your sizing, cap per position, exposure cap, daily loss stop and stale-signal behaviour work
