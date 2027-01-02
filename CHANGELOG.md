@@ -586,7 +586,7 @@ call and sizes it from your own risk per trade. Like every version it asks for a
 - **Signal version 4: calls, never sizes.** FUZE publishes signed trading calls at `/v4/signal` and `/v4/stream`: per
   coin, long or short, a confidence from 0.50 to 1, the entries, the average entry, the take profit and the stop loss,
   in our account's prices, with each coin's price. No amount, no multiple of our balance, no leverage, nothing about any
-  follower. Our algorithm and an AI make the calls, and our account trades each one first, as its track record. Versions
+  follower. Our algorithm makes the calls, and our account trades each one first, as its track record. Versions
   1 to 3 are no longer served (their paths answer 404), and this agent refuses a message of any of them in plain words:
   "a version 3 message: this agent reads version 4 of the signal (/v4/signal)". Every check is in
   [the protocol](docs/PROTOCOL.md).

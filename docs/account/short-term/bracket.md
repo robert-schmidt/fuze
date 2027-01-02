@@ -30,17 +30,17 @@ A short call opens at 60,000 with the default bracket:
 
 Its result is 200 bps at the take profit, -200 bps at the stop loss, or the move from 60,000 to the price at its end.
 
-## When the decider names levels
+## Named levels, until 11 December 2026
 
-The AI may name a stop level (the level whose loss proves it wrong) and a target level (where it expects the price to
-go). The AI is paused; when it decided, until 11 December 2026, the code then:
+Until 11 December 2026 a trade could name a stop level (the level whose loss proves it wrong) and a target level (where
+the price was expected to go). The code then:
 
 1. put the stop a few bps beyond the named level and the take profit a few bps in front of its target level;
 2. kept the stop between 60 and 100 bps from the price, and the target between 100 and 400 bps;
 3. never let the stop sit more than 1% from the call's price;
 4. used the default distance for a level that is missing or on the wrong side of the price.
 
-Our algorithm names no levels, so its calls always use the default bracket.
+Since then no call names levels: each one uses the default bracket.
 
 ## Each agent's own bracket
 

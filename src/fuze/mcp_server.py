@@ -52,7 +52,7 @@ DOCS = {
     "following": "FUZE publishes our algorithm's calls, signed, never a size and nothing of any account: per coin "
                  "(BTC, ETH, HYPE, LIT, SOL, ZEC) at most one call, with its side (long or short), its confidence "
                  "(0.50 to 1: the chance that it wins, as our model measured it when it opened, learned from six years "
-                 "of our algorithm's calls; our algorithm makes every call its rules find, and the agent takes those "
+                 "of our algorithm's calls; our algorithm makes every call it finds, and the agent takes those "
                  "at confidence_min or more; 0.50 means measured at 0.50 or under, or not measured), the price it "
                  "opened at (px), the take profit and stop loss it set then (fixed for the call), how many times our "
                  "algorithm has made it (repeats), and each coin's price. Our own account runs this same agent in "

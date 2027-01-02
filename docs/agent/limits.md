@@ -144,8 +144,8 @@ opens. A narrower range opens fewer calls: it skips their losses and their gains
 ## Lowest confidence
 
 A short-term call's confidence is the chance that it wins, as our model measured it when the call opened, learned from
-six years of our algorithm's calls. A call wins when it ends in its own direction. Our algorithm makes every call its
-rules find, about fifteen to twenty a day over the six coins; few are over 0.56 and almost none reach 0.60.
+six years of our algorithm's calls. A call wins when it ends in its own direction. Our algorithm makes every call it
+finds, about fifteen to twenty a day over the six coins; few are over 0.56 and almost none reach 0.60.
 
 `confidence_min` is the lowest confidence at which your agent opens a call: from 0.50 to 1 with at most two decimals.
 The standard for a new agent, 0.51, is about five calls a day; 0.50 follows every call. Set it with

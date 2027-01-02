@@ -10,7 +10,7 @@ standard settings at work.
 
 | Program | Command | What it does |
 |---|---|---|
-| The agent | `fuze run` | Reads the signal, checks every signature, and follows our calls on your account: it opens, adds, turns and closes, each entry sized from your own risk per trade, inside your limits. Plain code: no AI decides an order |
+| The agent | `fuze run` | Reads the signal, checks every signature, and follows our calls on your account: it opens, adds, turns and closes, each entry sized from your own risk per trade, inside your limits. Plain code that you can read |
 | The MCP server | `fuze mcp` | Lets an AI coding tool (Claude Code, Codex, GitHub Copilot, Cursor) read the agent's status and make it safer: pause, flatten, lower limits. It cannot raise risk |
 
 Everything else is the `fuze` command in your terminal: setup, modes, keys and limits. See

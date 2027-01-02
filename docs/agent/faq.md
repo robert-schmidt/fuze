@@ -68,7 +68,7 @@ at 0.50. We measured it on 1.4 million answers of our algorithm on 36 coins our 
 since 2022 fell 52% at its worst with these sizes, against 86% with the sizes before 0.25.0. In 2025 and 2026 alone the
 bigger sizes earned more, with a deeper fall.
 
-**Why does my agent open so few calls?** Our algorithm makes every call its rules find, about fifteen to twenty a day
+**Why does my agent open so few calls?** Our algorithm makes every call it finds, about fifteen to twenty a day
 over the six coins. Your agent opens those at its lowest confidence or more: the standard for a new agent, 0.51, is about five a day.
 
 **Can I follow only calls with a higher confidence?** Yes, since agent 0.23.0: `fuze limits --confidence-min 0.54`. The

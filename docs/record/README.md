@@ -24,7 +24,7 @@ account's history, and the time-stamped proofs that the record was not changed a
 | `https://fuze.trade/v1/record` | The record as JSON: the latest calls with their results and proofs, the lock's figures, the balance figures (see [Balance and test periods](balance.md)) |
 
 **Which calls the win rate counts:** the calls whose chance of winning, measured by our model as they opened, was 0.51 or
-more: about five a day. On 1 January 2027 we lowered this limit from 0.52 and counted the calls since 31 December again. Our algorithm makes every call its rules find, and the others are
+more: about five a day. On 1 January 2027 we lowered this limit from 0.52 and counted the calls since 31 December again. Our algorithm makes every call it finds, and the others are
 listed too and counted apart. The number is in the time-stamped opening, and a later change of the limit holds only for the calls opened after it, so whether a call counts is settled before
 anyone knows how it ends. A call counts from the minute it ends; the page says how many of them still wait for a Bitcoin
 block to confirm their stamp, which takes a few hours. The real-money lock judges every proven call, old and new, and

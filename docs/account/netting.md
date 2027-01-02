@@ -22,7 +22,7 @@ books and sent one market order for the difference between each coin's target an
 | Rule | Value |
 |---|---|
 | Size | each entry set aside a fixed share of the balance as margin |
-| Leverage | from the confidence: Bitcoin and Ether 20x at 0.50 to 40x at 0.60 and above (30x at 0.55, our algorithm's answer); HYPE 20x, LIT 5x, Solana 25x |
+| Leverage | from the confidence: Bitcoin and Ether 20x at 0.50 to 40x at 0.60 and above (30x at 0.55); HYPE 20x, LIT 5x, Solana 25x |
 | Entries | up to 4, added on a same-side call when the position was at least 50 bps in profit, and from 11 December 2026 also at a loss |
 | Take profit / stop loss | 150 / 100 bps from the average entry, set again after each add |
 | Time limit | 8 hours after the last entry |

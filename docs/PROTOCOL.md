@@ -3,7 +3,7 @@
 This page is the authoritative specification of the signal. For the same thing in plain words, see
 [The signal](signal/README.md); to check a message yourself, see [Verifying a message yourself](signal/verify.md).
 
-FUZE publishes **signed trading calls** made by our algorithm, and since 1 January 2027 a few times a day by an AI model (`why` then says "Opus calls"; no field changes): per coin, long or short, a confidence
+FUZE publishes **signed trading calls** made by our algorithm: per coin, long or short, a confidence
 (the chance that the call wins, as our model measured it when the call opened), the price the call opened at, the take profit and stop loss it set then, how many times our algorithm has
 made the call, and each coin's price. Since 18 December 2026 it also carries our **slow calls**: per coin, the side our
 slow trend rule holds, for days to weeks (see [Slow calls](#slow-calls)). The signal carries **nothing of any
@@ -30,7 +30,7 @@ agent is in the signal.
 | `/v5/signal` | the current envelope |
 | `/v5/stream` | Server-Sent Events: the current envelope at once, then each new one (`id:` is `seq`). A stream is closed after an hour; reconnect |
 | `/v1/key` | `{"kid", "public_key"}`, for information only. **Agents must not trust it**: the key is pinned in the agent's source |
-| `/v1/record` | unsigned public numbers for the website: our latest calls with who made each, their results and proofs, the figures behind the real-money lock, and the balance figures |
+| `/v1/record` | unsigned public numbers for the website: our algorithm's latest calls with their results and proofs, the figures behind the real-money lock, and the balance figures |
 
 ## Envelope
 
@@ -104,9 +104,10 @@ calls:
 
 A call opens when our algorithm calls a side on a coin that has no open call, at Lighter's mid price then (`px`). It is
 not opened when another coin opened a call on the same side less than 15 minutes earlier: one bet per call (a call at
-0.51 or more is held back only by another such call). Since 31 December 2026 our model measures the chance that each new call wins; it learned that chance from six years of our
+0.51 or more is held back only by another such call, and the calls of a
+[look at all six coins](account/short-term/algorithm.md#all-six-coins-at-once) by none). Since 31 December 2026 our model measures the chance that each new call wins; it learned that chance from six years of our
 algorithm's calls. The number, 0.5 at the least, is the call's `confidence` and part of its time-stamped opening. Every
-call our rules find is made, about fifteen to twenty a day over the six coins; each agent takes those at its own lowest
+call our algorithm finds is made, about fifteen to twenty a day over the six coins; each agent takes those at its own lowest
 confidence or more. Its take profit and stop loss are set from `px` and fixed for its whole life: both 200 bps from `px`
 (until 27 December 2026: take profit 150 bps, stop loss 100 bps, and 80 bps for a burst, a call against the slow trend).
 Each later call on the same side adds 1 to `repeats` and changes neither its levels nor its end; on an open call at 0.51

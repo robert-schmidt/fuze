@@ -55,7 +55,7 @@ DEFAULTS = {
     "activity_min": 0,
     "activity_max": 100,
     # The lowest confidence at which the agent opens a short-term call: since 31 December 2026 a call carries the chance
-    # that it wins, as our model measured it when it opened. Our algorithm makes every call its rules find (0.50 to 1)
+    # that it wins, as our model measured it when it opened. Our algorithm makes every call it finds (0.50 to 1)
     # and the agent takes those at this or more: 0.51 is about five a day, 0.50 every call. For a new setup (0.52 before 0.28.0): a saved
     # config that names none keeps opening every call (EVERY_CALL, in load). What is held is kept and added to whatever
     # it carries; our slow calls are not measured and always pass.

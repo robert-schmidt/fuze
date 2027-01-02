@@ -11,7 +11,7 @@ can also trade on it: see [Hyperliquid account and API wallet](../hyperliquid-se
 | Data | What it is | Used for |
 |---|---|---|
 | Candles, 1 minute to 1 month | Open, high, low, close and volume per period | Triggers, price-action summaries, levels, the slow trend's returns and volatility |
-| Order book near the price | Orders waiting to buy (bids) and sell (asks) | The book imbalance in the AI's snapshot |
+| Order book near the price | Orders waiting to buy (bids) and sell (asks) | The book imbalance in the snapshot |
 | Trades and mark price | Every trade, and the price used for margin and stop losses | Prices, flow, stale-data checks |
 | Funding and premium | The hourly payment between longs and shorts, and the gap between the perpetual and its spot index | Context in the snapshot |
 | Open interest | The value of all open positions | Context in the snapshot |
@@ -40,7 +40,7 @@ Three large futures exchanges, read through their public streams:
 | Long/short account ratios, open interest | Positioning context |
 | Order books | The research tape |
 
-Together with Hyperliquid these make the **positioning** block of the AI's snapshot.
+Together with Hyperliquid these make the **positioning** block of the snapshot.
 
 ## How fresh
 

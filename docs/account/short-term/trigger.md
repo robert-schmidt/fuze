@@ -18,8 +18,11 @@ On Bitcoin, roughly 50 triggers a day, more on busy days and fewer at weekends. 
 
 ## What a trigger is not
 
-A trigger is not a call. Most triggers end in "skip". It only means the decider is asked, with a fresh snapshot of the
-market, whether to call a side now.
+A trigger is not a call. Most triggers end in "skip". It only means our algorithm is asked, with a fresh snapshot
+of the market, whether to call a side now.
+
+A call can also come from a busy candle on another coin: at most once every two hours, one such candle makes our
+algorithm look at all six coins at once (see [All six coins at once](algorithm.md#all-six-coins-at-once)).
 
 ## What the trigger candle carries
 
@@ -31,4 +34,4 @@ Along with the volume, the snapshot describes the trigger candle itself:
 - textbook situations it created, stated as facts: it swept a level and closed back, broke a level, retested a level,
   traded heavy volume in a small range (absorption), broke out of a tight range, or made a new high on net selling.
 
-How the deciders use this is on [What the AI is shown and asked](ai.md) and [Our own algorithm](algorithm.md).
+How our algorithm uses this is on [Our algorithm](algorithm.md).

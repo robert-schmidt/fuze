@@ -10,7 +10,7 @@ FUZE publishes signed trading calls on Bitcoin, Ether, HYPE, LIT, Solana (SOL) a
 list of coins changes over time: some are added, some removed. Each call is one coin, long or short, with a confidence
 from 0.50 to 1, the price it opened at, the take profit and stop loss it set then, and how many times our algorithm has
 made it; never an amount, and nothing of any account. A short-term call's confidence is the chance that it wins, as
-our model measured it when the call opened. Our algorithm makes every call its rules find, about fifteen to twenty a
+our model measured it when the call opened. Our algorithm makes every call it finds, about fifteen to twenty a
 day over the six coins, and your agent decides which it takes: with the standard lowest confidence of 0.51 that is
 about five a day. Since 18 December 2026 the signal also carries our slow calls: per coin, the side our slow trend rule
 holds, for days to weeks. The signal may also carry other markets, such as commodities or indices, which your agent

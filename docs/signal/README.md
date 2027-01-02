@@ -3,7 +3,7 @@
 This section explains what FUZE publishes: signed trading calls, every few seconds and at every change. It is free,
 public and read-only: anyone can read it, nobody needs an account, and reading it sends us nothing.
 
-Our algorithm makes the calls, and a few times a day an AI model does (see [The short-term calls](../account/short-term/README.md)), and each call's own
+Our algorithm makes the calls (see [The short-term calls](../account/short-term/README.md)), and each call's own
 result, time-stamped, is the public record (see [The public record](../record/README.md)). We also run
 agents of our own in public, marked as run by FUZE in the [FUZE Fellowship](https://fuze.trade/fellowship). Your agent reads each call and decides by its own settings whether to open,
 add, turn or close, how big, and where its own take profit and stop loss rest.
@@ -36,7 +36,7 @@ market of it: "You follow commodity; our signal carries no such market now."
 Each short-term call carries a confidence from 0.50 to 1: the chance that the call wins, as our model measures it when
 the call opens, learned from six years of our algorithm's calls. A call wins when it ends in its own direction. With
 take profit and stop loss both 2% away that is close to a coin flip: few calls are over 0.56 and almost none reach 0.60.
-Our algorithm makes every call its rules find, about fifteen to twenty a day over the six coins; a call measured at 0.50
+Our algorithm makes every call it finds, about fifteen to twenty a day over the six coins; a call measured at 0.50
 or under carries 0.50. The number is fixed for the call's `id` and is part of its time-stamped opening. Slow calls are
 not measured and carry 0.50, as did the short-term calls opened from 18 to 30 December 2026.
 

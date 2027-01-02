@@ -1,6 +1,6 @@
 # What the tests found
 
-This page lists the verdicts of our tests, direction by direction, in plain numbers. Nearly all of them are failures,
+This page lists the verdicts of our tests of trading rules, direction by direction, in plain numbers. Nearly all of them are failures,
 and they are published because they are the most useful thing we know.
 
 ## Short-term: nothing beats costs
@@ -10,8 +10,6 @@ the loss is the cost.
 
 | Direction | What was tested | Verdict |
 |---|---|---|
-| The AI's reads | 1,914 logged calls | Its 15-minute probability had no skill from 1 minute to 8 hours. 90% of its directional calls followed the last 15 minutes and were right 45% of the time |
-| The AI's choice of trades | Every trigger in a falling week | Its shorts did no better than shorting every trigger, and the triggers it skipped did as well as the ones it took |
 | Liquidations, open interest, order books, premium | 1,560 variants | Following a liquidation wave: 54% wins and -5.4 bps a trade over a year. Fading a high premium: -10.6 bps |
 | Copying the best traders on the leaderboard | 528 variants | Wallets picked on past profit carried no information from 5 minutes to 1 day |
 | Altcoins lagging Bitcoin | 5,050 variants | The lag is mostly gone within the minute; what is left is smaller than the costs |
@@ -34,9 +32,9 @@ the loss is the cost.
 
 In all, about 10,000 rule variants, plus the machine-learning study.
 
-## Our own algorithm over three years
+## Our algorithm's rules over three years
 
-The algorithm replayed on 68,440 triggers from February 2023 to October 2026, with Hyperliquid's costs:
+The rules of our algorithm replayed on 68,440 triggers from February 2023 to October 2026, with Hyperliquid's costs:
 
 | Rules | 2023-02 to 2025-10 | 2025-11 to 2026-04 | 2026-05 to 2026-10 |
 |---|---|---|---|
@@ -45,9 +43,17 @@ The algorithm replayed on 68,440 triggers from February 2023 to October 2026, wi
 | The slow trend's side on every trigger | -8.3 bps | -9.2 bps | -7.4 bps |
 | Against the slow trend on every trigger | -10.7 bps | -10.3 bps | -11.3 bps |
 
-At Lighter's costs (no trading fee on a standard account, only the spread) the same algorithm comes to about -1 bps a trade: close to zero, still not positive. Stacking
+At Lighter's costs (no trading fee on a standard account, only the spread) the same rules come to about -1 bps a trade: close to zero, still not positive. Stacking
 entries does not change the result per dollar; it changes how many dollars are traded, and so how fast a balance moves
 in either direction.
+
+Two short stretches of November 2026:
+
+- **One week in replay** (10 to 16 November 2026, Bitcoin falling from about 74,000 to 64,000): shorting every trigger did
+  as well as our algorithm's rules, and buying every trigger lost almost the whole balance. The rules can handle a trend;
+  the week does not show that they find good trades.
+- **Live, 16 to 24 November 2026**: every position was a short in a falling market, and our practice
+  money was made and lost on the trend.
 
 ## A high win rate is not an edge
 
