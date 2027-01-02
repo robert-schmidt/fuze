@@ -475,9 +475,10 @@ class LighterVenue(Venue):
         if not brackets and not guards:
             others += int(sum(_num(x.get(f)) for x in (a, *rows) for f in ("total_order_count", "pending_order_count",
                                                                            "open_order_count", "position_tied_order_count")))
-        self.cache, self.cache_t = {"balance": _num(a.get("total_asset_value")), "positions": pos, "others": others,
+        self.cache, self.cache_t = {"balance": _num(a.get("total_asset_value")), "positions": pos,
                                     "brackets": brackets, "guards": guards, "absent": list(self.absent),
                                     "leverage": {c: self.top(c) for c in self.m}, **self.beside(),
+                                    **({"others": others} if others else {}),
                                     **({"unread": unread} if unread else {})}, now
         return self.cache
 

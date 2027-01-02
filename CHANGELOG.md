@@ -47,9 +47,9 @@ waits until our proven calls have made money after costs, and the agent no longe
   leads through the same steps as `fuze go-live`: a testnet account, the rehearsal, your real account, the switch.
 - **Everything else that guards real money stays:** the testnet rehearsal on this machine with this version, the switch only
   in a terminal, with the agent stopped and nothing open, the question for a balance ceiling, `RAISE` and `REAL MONEY`.
+  Simulation stays the standard, and an update changes nobody's mode.
 - **On Lighter the switch now also refuses** an account with a position in a market the agent does not know, or with any open
   order that is not the agent's. Before, it saw only positions in its own markets.
-  Simulation stays the standard, and an update changes nobody's mode.
 - **At the switch** the agent says, as before, that you can lose everything you put on the account, and now also that past
   results of our calls promise no profit.
 - **The entries of 0.6.1, 0.16.1 and 0.27.0 below** describe the lock as it was then. Agents before 0.29.0 keep it.
