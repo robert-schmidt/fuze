@@ -21,13 +21,14 @@ Details: [Exchange feeds](exchanges.md), [Market context](context.md), [Research
 
 ## What decides a trade, and what is only context
 
-Only a few inputs can change what our algorithm calls:
+These inputs can change what our algorithm calls:
 
 - **Short-term calls**: the trigger candle and its shape, the slow trend, the 1-hour, 4-hour and 1-day structure, an
   economic release within 10 minutes, stale data, and liquidations against the trade. When our algorithm
   [looks at all six coins at once](../account/short-term/algorithm.md#all-six-coins-at-once), it also weighs daily,
-  4-hour and 1-hour candles, funding, open interest, positioning, US stock index futures, whether US stocks are open and
-  the next economic release.
+  4-hour and 1-hour candles, recent price moves and volatility, funding and the premium, open interest, positioning, how
+  the coin behaved over one to two years and how its last calls ended, US stock index futures, whether US stocks are open
+  and the next economic release.
 - **Slow trend** (an input of the short-term calls, and since 18 December 2026 the side of our slow calls; our account
   holds no slow position since 6 December 2026): Hyperliquid's hourly candles, for the 14, 30 and 60-day returns.
 
