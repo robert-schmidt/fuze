@@ -159,7 +159,7 @@ flatten()
 
 Lowers one or more limits. `risk_per_trade` (percent of the balance one entry loses at its stop loss) and `max_adds`
 can only go down; `max_position_usd` and `max_balance_usd` (the balance ceiling) can be added or lowered, never removed
-or raised; `daily_loss_frac` is a fraction (0.05 = 5%); `coins` is a list that can only drop coins (`["BTC", "ETH"]`),
+or raised; `daily_loss_frac` is a fraction (0.05 = 5%); `coins` is a list that can only drop coins and types of other markets (`["BTC", "ETH"]`),
 never add one; `activity_min` can only go up and `activity_max` only down, so the range of activity in which the agent
 opens can only be narrowed; `confidence_min` can only go up. `add_at_loss` can only be turned off, `add_from_bps` only raised (adds later in profit), and
 `trail` (the moving stop) only turned on. `add_by_confidence` is not one of its settings: `fuze limits` changes it. Anything that would raise risk, widening that range included, is refused. A running agent

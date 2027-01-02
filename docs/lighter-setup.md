@@ -110,6 +110,15 @@ What Lighter's docs say (https://docs.lighter.xyz/developers/integration-guides/
 - Only your wallet can set or loosen a key's restrictions, "so someone who holds only the API private key cannot loosen
   the limits".
 
+### Other markets
+
+If you follow a type of other markets (see [Limits: Other markets, by type](agent/limits.md#other-markets-by-type)), a key
+restricted to the six coins cannot trade them: Lighter refuses their orders, the agent says so, and the six coins carry on.
+Add the markets to the key on Lighter's **API keys** page; your wallet signs the change. A market the signal carries later has
+to be added again when it comes. `fuze status` names each market of a type you follow, and Lighter's public list gives its
+number (https://mainnet.zklighter.elliot.ai/api/v1/orderBookDetails). An unrestricted key trades them at once, and can trade
+everything else on that account as well.
+
 ### Creating and registering one
 
 **In the app (the simple route).** Open the **API keys** page, https://testnet.app.lighter.xyz/apikeys on testnet and

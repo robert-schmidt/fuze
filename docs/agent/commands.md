@@ -1,6 +1,6 @@
 # Command reference
 
-This page lists every `fuze` command with its options, as printed by `fuze --help` in version 0.28.0. Commands marked
+This page lists every `fuze` command with its options, as printed by `fuze --help` in version 0.29.0. Commands marked
 "terminal only" refuse to run when input is not a terminal.
 
 | Command | What it does | Terminal only |
@@ -53,7 +53,7 @@ fuze init [--risk-per-trade RISK_PER_TRADE] [--max-adds MAX_ADDS]
 | `--max-x` | Most you hold across coins, times your balance |
 | `--max-balance-usd` | Balance ceiling: the most of the account the agent counts as your balance, or `off` |
 | `--daily-loss` | Daily loss stop in percent, 1 to 50 |
-| `--coins` | The coins to follow, among BTC, ETH, HYPE, LIT, SOL, ZEC: `BTC,ETH`, or `all` (standard) |
+| `--coins` | What to follow: coins among BTC, ETH, HYPE, LIT, SOL, ZEC (`BTC,ETH`, or `all` for the six, the standard), and types of other markets the signal may carry: `crypto`, `commodity`, `index`, `stock`, `fx` (`all,commodity,index`). Following a type includes every market of that type the signal carries later; all of them together hold at most 1 times your balance (see [Limits](limits.md#other-markets-by-type)) |
 | `--activity-min` | 0 to 100, standard 0: the agent opens a call only when its coin's activity score was at or above this when we opened it (see [Limits](limits.md#activity-allowed)) |
 | `--activity-max` | 0 to 100, standard 100: ... and at or under this; not under `--activity-min` |
 | `--confidence-min` | 0.50 to 1, at most two decimals, standard 0.51 (0.50: every call): the agent opens a short-term call only when its confidence is this or more (see [Limits](limits.md#lowest-confidence)) |
@@ -108,7 +108,7 @@ fuze limits [--risk-per-trade RISK_PER_TRADE] [--max-adds MAX_ADDS]
 ```
 
 With no options it shows your sizing with the worked example at your current balance. `--stale-flat-min` takes minutes
-or `off`. Raising `--risk-per-trade`, `--max-adds` or `--horizon`, adding a coin to `--coins`, lowering
+or `off`. Raising `--risk-per-trade`, `--max-adds` or `--horizon`, adding a coin or a type to `--coins`, lowering
 `--activity-min`, raising `--activity-max` or lowering `--confidence-min` counts as raising. Narrowing the activity allowed applies at once:
 `fuze limits --confidence-min 0.54` follows only calls at 0.54 or more, `fuze limits --activity-min 30` keeps the agent out of quiet hours, `fuze limits --activity-max 40` opens only in quiet
 hours. `fuze limits --horizon 10` makes the agent follow our slow calls instead of the short-term ones (it asks you to

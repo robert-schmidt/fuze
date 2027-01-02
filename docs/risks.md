@@ -8,7 +8,7 @@ install anything.
 - **You follow one source of calls.** Our algorithm makes the calls, and an AI model some of them since 1 January 2027; the agents we run ourselves follow the same ones. There
   is no second opinion on a call and no hedge: when the calls lose, the ones your
   agent followed lose too. What your agent follows is set by you (risk per trade, adds per call, add rule, moving stop,
-  horizon, coins, activity allowed, lowest confidence, daily loss stop), so your result is your own and can be better or worse than the
+  horizon, coins and types of other markets, activity allowed, lowest confidence, daily loss stop), so your result is your own and can be better or worse than the
   calls' and than our own agents'.
 - **The short-term trades have no proven edge.** About 10,000 rule variants and a machine-learning study found nothing
   short-term that beats trading costs. On three years of history the short-term trades lost a little after costs.
@@ -56,6 +56,26 @@ install anything.
   (https://hyperliquid.gitbook.io/hyperliquid-docs/trading/liquidations). As a last safeguard it closes positions on
   the other side, ranked by unrealized profit and leverage (auto-deleveraging,
   https://hyperliquid.gitbook.io/hyperliquid-docs/trading/auto-deleveraging).
+
+## Other markets, if you follow a type of them
+
+Commodities, indices, stocks and currencies are not followed unless you choose their type. They carry risks the six coins do
+not:
+
+- **What they follow can be shut.** Stocks, commodities and indices trade on exchanges that close at night, at weekends and on
+  holidays. The order books on Lighter and Hyperliquid can be thin in those hours, and the price can jump when the real
+  market opens. A stop loss can then fill far past its price, or not at all. That is why all of them together are held at no
+  more than 1 times your balance.
+- **They can change under you.** An exchange can close a market, settle it, or list it again under another number, as after a
+  stock split. A position is then closed at the exchange's price, not at yours.
+- **On Hyperliquid they belong to a builder exchange**, run by others inside Hyperliquid, who define its markets, set the
+  prices they are measured by and can settle them
+  (https://hyperliquid.gitbook.io/hyperliquid-docs/hyperliquid-improvement-proposals-hips/hip-3-builder-deployed-perpetuals).
+  If it stops, what you hold there cannot be closed until it goes on.
+- **The fee can be much higher:** up to 0.18% to open and close on a market the agent trades, twice that of Hyperliquid's
+  main list. On short-term calls that is a lot.
+- **A type includes markets the signal carries later,** without asking you again.
+- **The record of the six coins says nothing about them.** The tests and results on these pages are about the six coins.
 
 ## Fees and keys
 

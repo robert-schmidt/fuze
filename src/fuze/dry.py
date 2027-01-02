@@ -1,4 +1,5 @@
-"""The simulated account (mode "simulation"). No money, no keys, no network. The interface is in venue.py.
+"""The simulated account (mode "simulation"). No money, no keys; no network, but for the public list of the exchange it
+stands in for when the user follows markets outside COINS (venue.public). The interface is in venue.py.
 
 Fills market orders at the signal's price plus SLIPPAGE, takes the trading fee of the exchange the user chose on every
 fill, and checks its take profit / stop loss pairs and its emergency stops on every price it is shown (mark).
@@ -11,15 +12,16 @@ import time
 from pathlib import Path
 
 from fuze.config import read_json, write_json
-from fuze.sizing import TAKER_FEE
-from fuze.venue import Venue
+from fuze.venue import Venue, public
 
+LIST_S = 300.0  # that list is read again this often
 SLIPPAGE = 0.0001  # 0.01% worse than the reference price on every market fill
 
 
 class DryExchange(Venue):
-    def __init__(self, home: Path, start_balance: float, clock=time.time, exchange: str = "lighter"):
-        self.exchange, self.fee = exchange, TAKER_FEE[exchange]  # the fee: of each fill's value
+    def __init__(self, home: Path, start_balance: float, clock=time.time, exchange: str = "lighter", extra=None):
+        self.exchange, self.extra, self.m = exchange, dict(extra or {}), {}
+        self.fee = self.taker("")  # of each fill's value, on one of COINS
         self.path, self.log, self.clock = Path(home) / "dry.json", Path(home) / "trades.jsonl", clock
         self.s = read_json(self.path) or {"cash": start_balance, "pos": {}, "marks": {}, "brackets": {}}
         self.fills = {}  # (coin, kind) -> the price of its last fill, for the trade report (agent: fill)
@@ -36,7 +38,7 @@ class DryExchange(Venue):
             self.s["cash"] += pnl
             u -= closed
             units += closed
-        self.s["cash"] -= self.fee * abs(orig) * px
+        self.s["cash"] -= self.taker(coin) * abs(orig) * px
         if units:  # adding to (or opening) a position: new average entry
             entry = (entry * u + px * units) / (u + units) if u else px
             u += units
@@ -49,14 +51,23 @@ class DryExchange(Venue):
         self.s["marks"].setdefault(coin, px)
         with open(self.log, "a", encoding="utf-8") as f:
             f.write(json.dumps({"t": self.clock(), "coin": coin, "units": orig,
-                                "px": px, "kind": kind, "pnl": round(pnl - self.fee * abs(orig) * px, 6)}) + "\n")
+                                "px": px, "kind": kind, "pnl": round(pnl - self.taker(coin) * abs(orig) * px, 6)}) + "\n")
+
+    def _markets(self) -> None:
+        """The exchange's public list, read without a key and only for the markets outside COINS (none followed: no
+        request)."""
+        self.m = public(self.exchange, {s: c for s, c in self.symbols().items() if c in self.extra}) if self.extra else {}
+        self.silent = False
 
     def account(self, fresh: bool = False) -> dict:
+        if self.extra and self.clock() - self.tried > LIST_S:
+            self.relist()
         upnl = sum(p["units"] * (self.s["marks"].get(c, p["entry"]) - p["entry"]) for c, p in self.s["pos"].items())
         return {"balance": self.s["cash"] + upnl,
                 "positions": {c: p["units"] for c, p in self.s["pos"].items() if p["units"]},
                 "brackets": {c: b["id"] for c, b in self.s["brackets"].items()},
-                "guards": {c: dict(g) for c, g in (self.s.get("guards") or {}).items()}}
+                "guards": {c: dict(g) for c, g in (self.s.get("guards") or {}).items()},
+                **({"leverage": {c: f["lev"] for c, f in self.m.items()}, **self.beside()} if self.extra else {})}
 
     def fill(self, coin: str, kind: str) -> float | None:
         return self.fills.pop((coin, kind), None)

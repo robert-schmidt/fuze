@@ -111,6 +111,27 @@ signed on your machine with Hyperliquid's own signing code. More in [Keys](agent
   more than 1% apart it opens and adds nothing on that coin and says so; on testnet, with its own thin market, that happens.
 - **The smallest position** it opens is $15 (Hyperliquid's smallest order is $10).
 
+### Other markets, and the builder exchange xyz
+
+Only when you follow a type of other markets (see [Limits: Other markets, by type](agent/limits.md#other-markets-by-type)).
+Commodities, indices, stocks and currencies are not on Hyperliquid's main list: they are on **builder exchanges**, run by
+others inside Hyperliquid, each with its own markets
+(https://hyperliquid.gitbook.io/hyperliquid-docs/hyperliquid-improvement-proposals-hips/hip-3-builder-deployed-perpetuals).
+FUZE trades one of them, `xyz`; a new one comes only with a new version of the agent.
+
+- **Your account has to be in Unified mode**, the app's standard. There one USDC balance stands behind everything. In
+  Standard mode each builder exchange has a balance of its own, which the agent does not count: it opens nothing there and
+  tells you to switch. The six coins are traded in both modes.
+- **The fee differs per market.** On 2 January 2027 a market order cost 0.009% of its value on 147 of the 153 markets of
+  `xyz`, and 0.09% on six, gold among them: 0.18% to open and close. The agent opens nothing where it is over 0.1%, and
+  tells you in one line when opening and closing a market you follow costs more than 0.1%.
+- **Many markets there take isolated margin only** (131 of the 153 on that day, most of the stocks). The agent trades in
+  cross margin and does not open them.
+- **If `xyz` stops answering,** the agent keeps what you hold there as it is, under the take profit and stop loss that rest
+  on the exchange, opens nothing there, and asks again every 30 seconds. The six coins carry on.
+- **Order numbers.** Hyperliquid numbers these markets by their place in its lists. Before the agent opens on one it
+  reads back that its leverage change reached the market it meant; if not, it sends no order.
+
 ## 6. Rehearse, then follow on testnet
 
 ```sh
@@ -123,7 +144,9 @@ fuze run
 The rehearsal counts for the exchange it was done on: one on Lighter does not unlock Hyperliquid, nor the other way round.
 
 On Hyperliquid's testnet the agent does not trade HYPE, which takes isolated margin only there, nor Zcash, which is delisted
-there (1 January 2027). All six coins trade on mainnet.
+there (1 January 2027). All six coins trade on mainnet. Markets of `xyz` are on testnet too, with thin order
+books: on 2 January 2027 gold had no seller there, and two stocks (META and GOOGL) had a few hundred dollars at the best price.
+The agent opens none of them there, because too little is traded, and says so for a market you follow by its type.
 
 ## 7. Mainnet: the same, with real money
 
@@ -157,7 +180,9 @@ Stop FUZE and leave mainnet first, then withdraw in Hyperliquid's app with your 
 Tested on 1 January 2027: reading the market list, prices, balances and positions from Hyperliquid's public API on accounts in
 each mode; that Hyperliquid recovers the right signer from every kind of order FUZE sends (on testnet, with a key made for the
 test, which it then refused as unknown); and the whole order path against a stand-in for the exchange that checks each
-signature, price and size by Hyperliquid's rules.
+signature, price and size by Hyperliquid's rules. On 2 January 2027 the same for the builder exchange `xyz`: its market list,
+fees, prices and order books were read from Hyperliquid on both networks, and every step of the rehearsal passed on one of its
+markets against the stand-in.
 
 Not tried by us: an order accepted by the real exchange, on testnet or mainnet; a deposit, the faucet or a withdrawal; the API
 page's buttons; a sub-account. The rehearsal does the first of these on your own testnet account, with test money.

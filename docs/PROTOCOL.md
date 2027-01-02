@@ -79,6 +79,7 @@ calls:
 | `state` | `live`: follow `calls` (an agent at horizon 10: `slow`). `flat`: we stopped the calls by hand and are staying out (an emergency stop); close and stay out. `offline`: the server has no fresh calls or prices; hold what you have, open nothing new |
 | `prices` | one price per coin, keyed by its symbol (BTC, ETH, HYPE, LIT, SOL, ZEC), in Lighter's prices, the prices the calls' levels are set in. A coin is present when the server has its price; an `offline` message may carry none |
 | `activity` | optional: per coin, a whole number from 0 to 100, how busy the coin's market is now against its own last six days (see [What the activity score means](#what-the-activity-score-means)). It moves with the hour and makes no new `rev`. A coin is left out when the server does not know it |
+| `markets` | optional, since agent 0.29.0: what each market in `prices` beyond the six coins is, and its name on each exchange. See [Markets the message describes](#markets-the-message-describes) |
 | `calls` | the calls open now: a list, possibly empty, at most one per coin |
 | `calls[i].coin` | the coin's symbol, one that has a price in `prices` |
 | `calls[i].id` | a whole number, new for every call. The same `id` with a higher `repeats` is the same call made again |
@@ -141,6 +142,59 @@ A slow call has no take profit, no stop loss price and no repeats, and its confi
 not. A live message without the `slow` key says nothing about the slow calls; `"slow": []` says none is open. See
 [The slow trend and our slow calls](account/trend.md).
 
+## Markets the message describes
+
+The signal may carry other markets beside the six coins: a commodity, an index, a stock, a currency pair, another coin.
+The message then says what each of them is, in `markets`, signed with everything else. For example:
+
+```json
+"markets": {"XAU": {"type": "commodity", "lighter": "XAU", "hyperliquid": "xyz:GOLD"}}
+```
+
+| Field | Meaning |
+|---|---|
+| the key | the market's name in `prices`, `activity`, `calls` and `slow`: 1 to 20 ASCII letters and digits, never with a colon |
+| `type` | `crypto`, `commodity`, `index`, `stock` or `fx`. Users follow these markets by type |
+| `lighter`, `hyperliquid` | the market's own name on that exchange, at least one of the two. A market of a builder exchange on Hyperliquid carries that exchange's name, as in `xyz:GOLD`. Both must be priced in the same unit as the message's price |
+| `hold` | optional: `true` puts the market on hold. An agent then keeps what it holds of it, under its take profit and stop loss, and opens and adds nothing. Anything but `false` or `null` counts as `true` |
+
+The entry says which market is meant and nothing else. Leverage, decimals, smallest order, fee and whether it is open for
+trading are never in the signal: each agent reads them from its own exchange.
+
+**An entry that cannot be used is left out, and the message stays good:** one whose name has no price in the message, a
+malformed one, an entry for one of the six coins, one that gives the market of one of the six coins, and every entry of a
+market that two names give. When the price, activity or call of a market outside the six coins breaks a rule below, the
+agent reads the six coins of that message alone. Both hold only after the signature is verified, so nobody but FUZE can
+cause them, and both only make an agent do less: a mistake on one market never stops the six coins. What a message says of
+the six coins is checked as before, and a mistake there refuses it whole. A message without `markets` is read exactly as
+before 0.29.0.
+
+**Following is by type.** An agent follows such a market only when its user chose the type (`coins`, for example
+`all,commodity,index`). Choosing a type includes every market of that type the signal carries later: nobody is asked again
+when one is added. A market of a type the agent does not know is ignored, and the agent says so once.
+
+**What the agent's own exchange must say** before anything is opened or added there:
+
+- it lists the market open for trading, in cross margin, and takes more than closing orders on it;
+- at least $1,000,000 was traded there in the last 24 hours, and as much is open;
+- a market order costs at most 0.1% of its value;
+- its price is within 1% of the message's, so that another market under the same name, or one priced in another unit, is
+  never traded;
+- the best bid and the best offer are at most 0.2% apart, read just before the order.
+
+On Hyperliquid the agent trades the main list and the builder exchanges named in its own code: today `xyz`. All markets
+outside the six coins together are held at no more than 1 times the balance, inside the exposure cap.
+
+**While something is held.** What a name stands for never changes while the agent holds it: another description waits
+until the position is closed. A market that a message leaves out is no longer a call that ended: the agent keeps what it
+holds under its take profit and stop loss, and closes it once 24 hours went by without a word of it, the longest a call
+lives. A market that is named with a price and has no call has ended, and is closed. When the exchange that lists the
+market does not answer, the agent keeps what it holds there, opens nothing, and the six coins carry on. `FLATTEN`, the
+daily loss stop and a `flat` state close everything, on hold or not.
+
+Agents before 0.29.0 do not read `markets` and ignore every name they do not know. They refuse a message of more than 32
+names, a name with a colon in it, and a malformed call on any market, so none of these is ever sent.
+
 ## Rules
 
 An agent refuses a message that breaks any of these, as it refuses a message with a bad signature.
@@ -165,11 +219,13 @@ An agent refuses a message that breaks any of these, as it refuses a message wit
 - `state: "flat"` and `state: "offline"` carry no call and no slow call.
 
 These rules hold for every coin in the message, known to the agent or not: a message with one malformed coin is
-refused whole, and so is a message with a malformed `slow`, as with a malformed call.
+refused whole, and so is a message with a malformed `slow`, as with a malformed call. One exception, since agent 0.29.0: in
+a message with `markets`, a mistake on a market outside the six coins leaves the six coins to be read alone (see
+[Markets the message describes](#markets-the-message-describes)).
 
 ## Coins an agent does not know
 
-A coin in `prices` that is not among the coins the agent trades is not a reason to refuse the message. The agent checks
+A coin in `prices` that is not among the coins the agent trades, and that `markets` does not describe, is not a reason to refuse the message. The agent checks
 it with every rule above (its name, its price, its activity, its call, its slow call), so a malformed message is still
 refused whole. Then it ignores that coin: it is left out of what the agent follows, the agent wants 0 of it and never
 opens it, and its call and slow call are ignored with it. The agent says so once per coin while it runs, for example: "The signal names DOGE, which this
@@ -215,13 +271,14 @@ fast market, gets no moving stop. Like activity, it does not say how likely a tr
 
 ## How an agent uses it
 
-This is how agent 0.28.0 uses it. It trades on Lighter or on Hyperliquid, by the user's setting `exchange`; the signal
+This is how agent 0.29.0 uses it. It trades on Lighter or on Hyperliquid, by the user's setting `exchange`; the signal
 is the same for both. Everything about the follower's money is decided in the agent, from its own settings:
 `risk_per_trade` (0.1 to 10, in percent of its balance, standard 2), `max_adds` (0 to 10, standard 3, so at most 4
 entries), the add rule (`add_at_loss`, standard on, and `add_from_bps`, 0 to 1,000, standard 1,000: never in profit;
 `add_by_confidence`, standard off, in place of both), the moving stop (`trail`, standard on), `horizon` (1, the scalper,
 follows `calls`; 10, slow, follows `slow`; standard 1; a 2 to 9 saved by an earlier agent counts as 10), `coins` (among
-BTC, ETH, HYPE, LIT, SOL, ZEC, standard all six), the activity allowed (`activity_min` and `activity_max`, 0 to 100,
+BTC, ETH, HYPE, LIT, SOL, ZEC, standard all six, and the types of other markets: `crypto`, `commodity`, `index`, `stock`,
+`fx`), the activity allowed (`activity_min` and `activity_max`, 0 to 100,
 standard 0 and 100), the lowest confidence (`confidence_min`, 0.50 to 1, standard 0.51) and its caps. The standard
 settings are the rules our own account runs, except that it opens every call (`confidence_min` 0.50), as every agent set
 up before 0.24.0 does, and adds by the repeat's confidence (`add_by_confidence`).
@@ -235,7 +292,7 @@ simulation the agent uses the signal's prices, with the chosen exchange's tradin
 At horizon 1, for each coin:
 
 - **not known to the agent:** ignored, as above; the agent wants 0 of it and never opens it.
-- **not in `coins`:** the agent wants 0 of it: it never opens it, closes what it holds of it, and ignores its call.
+- **not in `coins`** (for a market outside the six: its type is not): the agent wants 0 of it: it never opens it, closes what it holds of it, and ignores its call.
 - **a call the agent does not hold:** opened with one entry, when its activity is inside the activity allowed (with the
   standard range, always), its `confidence`, to two decimals, is at or over `confidence_min`, the price is still between its `tp` and `sl`, and its `sl` is at most 2.5% from its `px` (1.5% before agent 0.21.0).
   A call that already closed at the agent's own take profit or stop loss is never opened again. An agent that first
@@ -260,7 +317,7 @@ trade of 2%, 0.5% at confidence 0.50, 1.2% at 0.51, 2.4% at 0.52, 2.8% at 0.54 a
 A position is the sum of its entries, each fixed when taken. Then the agent's caps: cap per position, the highest
 leverage the exchange allows on each coin's market (from its market list; Lighter on 25 December 2026: BTC and ETH 50,
 HYPE 20, LIT 5, SOL 25, ZEC 20; Hyperliquid on 1 January 2027: BTC 40, ETH 25, HYPE 10, LIT 5, SOL 20, ZEC 10), the
-exposure cap `max_x` across coins, the margin of all positions together (each one's value over
+exposure cap `max_x` across coins, 1 times the balance for all markets outside the six coins together, the margin of all positions together (each one's value over
 that leverage) within 90% of the balance, the balance ceiling, the daily loss stop and the smallest order. The caps
 bound what the agent opens and adds, never what it holds: a new call or an add takes the room left beside what is
 held, and is not taken at all when less than half of what the caps would allow it with nothing held fits there (a
@@ -320,7 +377,8 @@ Anything that fails is dropped without acting. With no valid message for 60 s th
 
 Agents 0.14.0 to 0.15.1 read version 5 too. They do not read `slow`, and follow the calls as before at every horizon, so
 they keep working unchanged on the same signal. Agents 0.14.0 to 0.17.0 do not read a call's `speed`: with `trail` on
-they run the moving stop on every call. Agents before 0.26.0 do not read `repeat_confidence`. An update to 0.19.0 keeps the coins a settings file already lists: Zcash is
+they run the moving stop on every call. Agents before 0.26.0 do not read `repeat_confidence`. Agents before 0.29.0 do not
+read `markets`, and trade the six coins as before. An update to 0.19.0 keeps the coins a settings file already lists: Zcash is
 added with `fuze limits --coins all`, a raise you confirm. Agents before 0.19.0 do not know `ZEC` (Zcash, called since
 25 December 2026): they ignore it, say so once in the log and trade the other coins as before.
 

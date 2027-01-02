@@ -70,7 +70,7 @@ BTC_GUARD = ("stop", 1, 30, False, 720000, 748800)  # ... so it rests under an e
 
 def test_markets_decimals_and_minimums_come_from_the_exchange(fake):
     v = venue(fake)
-    assert v.m["BTC"] == {"id": 1, "sd": 5, "pd": 1, "min_base": 0.0002, "min_quote": 10.0, "imf": 200, "px": 60000.0}
+    assert v.m["BTC"].items() >= {"id": 1, "sd": 5, "pd": 1, "min_base": 0.0002, "min_quote": 10.0, "imf": 200, "px": 60000.0}.items()
     assert v.round("BTC", -1.8 * 0.1 * 1000 / 60000) == -0.003 and v.round("BTC", -0.0012345) == -0.00123
     assert v.round("ETH", 0.12349) == 0.1234
     assert v.tradable("BTC", 0.0002, 60000.0) and not v.tradable("BTC", 0.00019, 60000.0)
@@ -682,8 +682,8 @@ def test_an_unprotected_position_is_closed_on_its_own_coin_only(fake, signer):
 def test_sol_is_found_by_its_symbol_and_sized_on_lighters_grid(fake):
     """On mainnet Lighter lists SOL as market 2: 3 size and 3 price decimals, smallest 0.055 SOL and $10, 25 times."""
     v = LighterVenue(fake, config.ensure_home() / "lighter-mainnet.json", Clock(), net="mainnet", index=77)
-    assert v.absent == [] and v.m["SOL"] == {"id": 2, "sd": 3, "pd": 3, "min_base": 0.055, "min_quote": 10.0,
-                                             "imf": 400, "px": 100.0}
+    assert v.absent == [] and v.m["SOL"].items() >= {"id": 2, "sd": 3, "pd": 3, "min_base": 0.055, "min_quote": 10.0,
+                                             "imf": 400, "px": 100.0}.items()
     assert v.top("SOL") == 25 and "XMR" not in v.m  # Monero is listed, but no longer a coin FUZE trades
     assert v.round("SOL", 0.123456) == 0.123 and v.round("SOL", -0.0999999999) == -0.1 and v.round("SOL", 0.0009) == 0
     assert not v.tradable("SOL", 0.054, 2000.0)  # under the smallest size, whatever the price
@@ -711,8 +711,8 @@ def test_the_agent_trades_sol_with_its_own_pair(fake, signer):
 def test_zec_is_found_by_its_symbol_and_sized_on_lighters_grid(fake):
     """On mainnet Lighter lists ZEC as market 90: 3 size and 3 price decimals, smallest 0.004 ZEC and $10, 20 times."""
     v = LighterVenue(fake, config.ensure_home() / "lighter-mainnet.json", Clock(), net="mainnet", index=77)
-    assert v.absent == [] and v.m["ZEC"] == {"id": 90, "sd": 3, "pd": 3, "min_base": 0.004, "min_quote": 10.0,
-                                             "imf": 500, "px": 819.0}
+    assert v.absent == [] and v.m["ZEC"].items() >= {"id": 90, "sd": 3, "pd": 3, "min_base": 0.004, "min_quote": 10.0,
+                                             "imf": 500, "px": 819.0}.items()
     assert v.top("ZEC") == 20
     assert v.round("ZEC", 0.123456) == 0.123 and v.round("ZEC", -0.0999999999) == -0.1 and v.round("ZEC", 0.0009) == 0
     assert not v.tradable("ZEC", 0.003, 9000.0)  # under the smallest size, whatever the price

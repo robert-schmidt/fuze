@@ -14,7 +14,8 @@ from pathlib import Path
 
 from fuze import __version__, config, keys, modes, report
 from fuze.checks import setup_report
-from fuze.sizing import LABELS, counted, describe, example, fmt, raised
+from fuze.protocol import COINS, TYPES
+from fuze.sizing import LABELS, counted, describe, example, fmt, raised, types_words
 
 
 UNDO = {"PAUSE": ("resume", "The agent follows the signal again: it may open or add to positions at once."),
@@ -82,10 +83,9 @@ def _loss(value: float) -> float:
 
 
 def _coins(text: str) -> list:
-    """BTC,ETH (or "all") as a list of coins; commas or spaces between them, any case."""
-    from fuze.protocol import COINS
-    words = [w for w in text.replace(",", " ").upper().split() if w]
-    return list(COINS) if words == ["ALL"] else config.coins(words)
+    """BTC,ETH, "all" (the six) or "all,commodity" as the setting `coins`; commas or spaces between them, any case."""
+    words = [w.lower() if w.lower() in TYPES else w.upper() for w in text.replace(",", " ").split()]
+    return config.coins([c for w in words for c in (COINS if w == "ALL" else (w,))])
 
 
 def _asked(args) -> dict:
@@ -120,6 +120,9 @@ def _confirm_raise(cur, new, up, bal: float, confirm: str | None = None) -> int:
     Nothing is saved here."""
     print("You are RAISING: " + "; ".join(f"{LABELS[k]} {fmt(k, cur[k])} -> {fmt(k, new[k])}" for k in up))
     print("After the change: " + example(new, bal))
+    if more := [c for c in new["coins"] if c in TYPES and c not in cur["coins"]]:
+        print(types_words(more).strip() + (" If your Lighter API key may trade only chosen markets, add these to it."
+                                           if new["exchange"] == "lighter" else ""))
     print("This lets the agent take more risk with your money.")
     if confirm is not None:
         if confirm != "RAISE":
@@ -484,7 +487,9 @@ def cmd_keys(args) -> int:
 
 
 def _held(a) -> bool:
-    return bool(a["brackets"] or a.get("guards")) or any(abs(v) > 1e-12 for v in a["positions"].values())
+    """Also true when a part of the exchange has not answered yet: what is held there cannot be seen, so it counts as held."""
+    return (bool(a["brackets"] or a.get("guards")) or any(abs(v) > 1e-12 for v in a["positions"].values())
+            or any((a.get("unread") or {}).values()))
 
 
 def _close_first(cfg, cur: str, a, why="A mode change never strands a position.") -> int:
@@ -906,7 +911,8 @@ def _live_account(cfg, net: str):
                  "only that amount. Either way, only money you can afford to lose completely."))
         print(f"  2. Open {APP[net]}/apikeys with that account selected, press Generate API key, choose index 4, "
               "leave Maker only off" + ("" if net == "testnet" else ", and restrict the key to the markets "
-                                        "of the coins you follow (BTC, ETH, HYPE, LIT, SOL, ZEC)") + ". Your wallet signs it.")
+                                        "of the coins you follow (BTC, ETH, HYPE, LIT, SOL, ZEC), and of the other markets "
+                                        "if you follow a type of them") + ". Your wallet signs it.")
         print("  3. The page shows the private key once, and your account index. Type both here. The key is hidden "
               "as you type, stored on this computer only, and never shown again. Never type your wallet's own key "
               "or recovery phrase anywhere.")
@@ -1278,7 +1284,10 @@ def _sizing_args(p) -> None:
     p.add_argument("--max-balance-usd", dest="max_balance_usd",
                    help='balance ceiling: the most of the account the agent counts as your balance, or "off"')
     p.add_argument("--daily-loss", dest="daily_loss", type=float, help="daily loss stop in percent, 1 to 50")
-    p.add_argument("--coins", help='the coins to follow, among BTC, ETH, HYPE, LIT, SOL, ZEC: "BTC,ETH", or "all"')
+    p.add_argument("--coins", help='what to follow: coins among BTC, ETH, HYPE, LIT, SOL, ZEC ("BTC,ETH", or "all" for the '
+                                   'six), and types of other markets the signal may carry: crypto, commodity, index, stock, '
+                                   'fx ("all,commodity,index"). Following a type includes every market of that type the '
+                                   'signal carries later; all of them together hold at most 1 times your balance')
     p.add_argument("--activity-min", dest="activity_min", type=int,
                    help="0 to 100 (standard 0): the agent opens a call only when its coin's activity score was at "
                         "or above this when we opened it; 0 is the coin's quietest hour of its last six days, 100 its "

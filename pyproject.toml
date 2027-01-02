@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "fuze-agent"
-version = "0.28.0"
+version = "0.29.0"
 description = "Vibe trading, with your limits: tell your AI coding tool to follow the signed FUZE position signal on Bitcoin, Ether, HYPE, LIT, Solana (SOL) and Zcash (ZEC), and it sets up this agent on your own account (simulation, or Lighter or Hyperliquid, testnet or mainnet). No promise of profit."
 keywords = ["vibe trading", "trading agent", "copy trading", "signal", "perpetual futures", "bitcoin", "ether", "hype", "lit", "solana", "sol", "zcash", "zec", "lighter", "hyperliquid", "mcp", "ai coding tool", "claude code", "codex", "self-custody"]
 readme = "README.md"

@@ -289,6 +289,12 @@ These hold with test or real money, on Lighter and on Hyperliquid.
   reduce or close (the signal's price on Lighter, Hyperliquid's own on Hyperliquid). On testnet, whose order books are
   thin, the bounds are 3% and 4%.
 - Sizes and prices are rounded to the decimals and smallest order the exchange publishes.
+- **Markets outside the six coins**, when you follow their type, come after the coins in every step. What goes wrong on
+  one of them (an order refused or not filled, its exchange not answering) makes that market wait 60 seconds, or until it
+  answers, and nothing else. What the signal leaves out or puts on hold is kept under its take profit and stop loss. See
+  [Limits: Other markets, by type](limits.md#other-markets-by-type).
+- **When everything is closed at once** (`FLATTEN`, your daily loss stop, a flat signal), a coin whose order does not fill
+  never keeps the others open.
 - If a coin's take profit and stop loss cannot be seen on the exchange after placing them, that position is closed with
   a reduce-only order. If that order is refused too, or the account cannot be read at that moment, the agent looks again
   at every step and tries again every 60 seconds until the position is protected or closed.

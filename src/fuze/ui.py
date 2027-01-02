@@ -33,7 +33,7 @@ from urllib.parse import urlsplit
 
 from fuze import __version__, config, keys, modes, sizing
 from fuze.checks import setup_report
-from fuze.protocol import COINS, NAMES, PATHS, PINNED, VERSION, clean, verify
+from fuze.protocol import COIN_NAME, COINS, NAMES, PATHS, PINNED, VERSION, clean, verify
 from fuze.sizing import LABELS, counted, example, fmt
 from fuze.venue import EXPLORER, HYPERLIQUID_EXPLORER, account_link
 
@@ -117,7 +117,7 @@ def _tail(path, n: int = 20) -> list:
             r = json.loads(line.replace("\0", ""))  # zero bytes a hard stop of the computer left
         except ValueError:
             continue
-        if not isinstance(r, dict) or r.get("coin") not in COINS:
+        if not isinstance(r, dict) or not _coin(r.get("coin")):
             continue
         out.append({"t": _num(r.get("t")), "coin": r["coin"], "units": _num(r.get("units")),
                     "asked": _num(r.get("asked")), "px": _num(r.get("px")), "worst": _num(r.get("worst")),
@@ -128,13 +128,20 @@ def _tail(path, n: int = 20) -> list:
     return out
 
 
+def _coin(c) -> bool:
+    """A market's name as a message may give it: one of COINS, or one a message described."""
+    return isinstance(c, str) and COIN_NAME.fullmatch(c) is not None
+
+
 def _signal(sig, slow: bool = False) -> dict | None:
     """The fields of a verified, cleaned signal that the page shows. slow: the user's horizon is above 1, so the calls
     shown are the ones the agent follows there, our slow calls (`no_slow`: the message carries none)."""
     if not isinstance(sig, dict):
         return None
+    kinds = {c: d["type"] for c, d in (sig.get("markets") or {}).items()}  # as protocol.clean passed them
+    known = {*COINS, *kinds}
     got = sig.get("slow" if slow else "calls")
-    calls = [k for k in got if isinstance(k, dict) and k.get("coin") in COINS] if isinstance(got, list) else []
+    calls = [k for k in got if isinstance(k, dict) and k.get("coin") in known] if isinstance(got, list) else []
     prices = sig.get("prices") if isinstance(sig.get("prices"), dict) else {}
     act = sig.get("activity") if isinstance(sig.get("activity"), dict) else {}
 
@@ -148,13 +155,13 @@ def _signal(sig, slow: bool = False) -> dict | None:
             "source": sig.get("source") if sig.get("source") in modes.SOURCE_RANK else None,
             "why": _text(sig.get("why"), 600),
             "prices": [{"coin": c, "name": NAMES[c], "px": _num(v), "activity": score(act.get(c))}
-                       for c, v in prices.items() if c in COINS],
+                       for c, v in prices.items() if c in known],
             "follows": "slow" if slow else "short-term", "no_slow": slow and not isinstance(got, list),
             "calls": [{"coin": k["coin"], "name": NAMES[k["coin"]], "side": k.get("side") if k.get("side") in
                        ("long", "short") else None, "confidence": _num(k.get("confidence")),
                        "repeats": score(k.get("repeats")), "open_px": _num(k.get("px")), "tp": _num(k.get("tp")),
                        "sl": _num(k.get("sl")), "id": score(k.get("id")), "activity": score(k.get("activity")),
-                       "speed": score(k.get("speed")),
+                       "speed": score(k.get("speed")), **({"type": kinds[k["coin"]]} if k["coin"] in kinds else {}),
                        "opened": _num(k.get("opened")), **({"stop": _num(k.get("stop"))} if slow else {})}
                       for k in calls]}
 
@@ -190,8 +197,9 @@ def _verdict(k: dict, cfg: dict, state: str, fresh: bool, held: dict, mine: dict
                                                                   + (" No moving stop: the call opened in a busy, "
                                                                      "fast market." if cfg["trail"] and fast(k)
                                                                      else ""))}
-    if c not in cfg["coins"]:
-        return {"do": "skipped", "why": f"does not follow it: {name} is not among your coins."}
+    if not config.follows(cfg, c, {c: k}):
+        return {"do": "skipped", "why": f"does not follow it: {name} is not among your coins." if c in COINS else
+                f"does not follow it: {name} is a market of the type {k.get('type')}, which is not among your coins."}
     if c in absent:
         return {"do": "skipped", "why": f"does not follow it: the exchange lists no {c} market here."}
     if held.get(c) and (cur.get("h") or 1) > 1 and not cur.get("slow") and cur.get("id") is not None:
@@ -303,30 +311,30 @@ def snapshot(now: float | None = None, peeker: Peeker | None = None) -> dict:
     a = s.get("account") if isinstance(s.get("account"), dict) else {}
     bal = _num(a.get("balance"))
     held = a.get("positions") if isinstance(a.get("positions"), dict) else {}
-    held = {c: _num(v) for c, v in held.items() if c in COINS and _num(v)}
-    brackets = {c: b for c, b in a["brackets"].items() if c in COINS and isinstance(b, int)} \
+    held = {c: _num(v) for c, v in held.items() if _coin(c) and _num(v)}
+    brackets = {c: b for c, b in a["brackets"].items() if _coin(c) and isinstance(b, int)} \
         if isinstance(a.get("brackets"), dict) else {}
     book = s.get("book") if isinstance(s.get("book"), dict) else {}
     guards = a.get("guards") if isinstance(a.get("guards"), dict) else {}
-    absent = [c for c in a.get("absent") or [] if c in COINS] if isinstance(a.get("absent"), list) else []
+    absent = [c for c in a.get("absent") or [] if _coin(c)] if isinstance(a.get("absent"), list) else []
     levs = a.get("leverage") if isinstance(a.get("leverage"), dict) else {}  # the exchange's highest, per market
     prots = s.get("protected") if isinstance(s.get("protected"), dict) else {}
     if "coin" in prots:  # a status.json written by agent 0.5.0: one pair, and the ids the exchange showed as a list
-        prots = {prots["coin"]: prots} if prots.get("coin") in COINS else {}
+        prots = {prots["coin"]: prots} if _coin(prots.get("coin")) else {}
         if isinstance(a.get("brackets"), list):
             brackets = {c: p.get("id") for c, p in prots.items() if p.get("id") in a["brackets"]}
-    prots = {c: p for c, p in prots.items() if c in COINS and isinstance(p, dict)}
+    prots = {c: p for c, p in prots.items() if _coin(c) and isinstance(p, dict)}
     mem = _read(h / "state.json")
     ours = mem.get("mode") == s.get("mode") and bool(s)
     mine, done, passed = {}, {}, {}
     for c, k in (mem.get("calls") if ours and isinstance(mem.get("calls"), dict) else {}).items():
-        if c in COINS and isinstance(k, dict) and _int(k.get("id")) is not None:
+        if _coin(c) and isinstance(k, dict) and _int(k.get("id")) is not None:
             mine[c] = {"id": k["id"], "h": _int(k.get("h"), 1, 10) or 1, "adds": _int(k.get("adds")),
                        "risk": _num(k.get("risk")), "moved": _num(k.get("stop")) is not None or k.get("be") is True,
                        "slow": k.get("slow") is True}
     for key, into in (("done", done), ("passed", passed)):  # closed by its own pair; passed over for room
         for c, i in (mem.get(key) if ours and isinstance(mem.get(key), dict) else {}).items():
-            if c in COINS and _int(i) is not None:
+            if _coin(c) and _int(i) is not None:
                 into[c] = i
     for c, p in prots.items():  # no memory of it (an agent before 0.11.0): the pair says which call it holds
         if c not in mine and _int(p.get("id")) is not None:
@@ -339,7 +347,7 @@ def snapshot(now: float | None = None, peeker: Peeker | None = None) -> dict:
     sig_calls = {k["coin"]: k for k in (sig or {}).get("calls", [])}
     cfg_adds = cfg["max_adds"]
     positions = []
-    for c in COINS:
+    for c in sorted(held, key=lambda c: (c not in COINS, c)):
         units = held.get(c)
         if not units:
             continue
@@ -377,7 +385,7 @@ def snapshot(now: float | None = None, peeker: Peeker | None = None) -> dict:
     rows, tol = from_status(s) if running else ([], None)
     late = s.get("waiting") if running and isinstance(s.get("waiting"), dict) else {}  # calls held back by the wait
     waiting = {c.split(" ")[0]: _text(x, 400) for c, x in late.items()
-               if isinstance(c, str) and c.split(" ")[0] in COINS and isinstance(x, str)}
+               if isinstance(c, str) and c.split(" ")[0] in sig_px and isinstance(x, str)}
     shown = [r for r in rows if abs(r["asked_usd"]) >= 0.005 or abs(r["held_usd"]) >= 0.005]  # coins with something
     asked = {"rows": rows, "lines": [_text(x, 400) for x in describe_compare(shown, tol)], "waiting": waiting,
              "min_change": _num(tol) or None}

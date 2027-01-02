@@ -122,7 +122,7 @@ def test_an_api_wallet_near_its_end_is_said_once_a_day(fake, wallet, clock, capl
 # --- the account ----------------------------------------------------------------------------------------------------
 
 def test_markets_come_from_the_list_of_this_network(fake, ex):
-    assert ex.m == {"BTC": {"id": 3, "sd": 5, "lev": 40}, "ETH": {"id": 4, "sd": 4, "lev": 25},
+    assert {c: {k: v for k, v in f.items() if k != "sym"} for c, f in ex.m.items()} == {"BTC": {"id": 3, "sd": 5, "lev": 40}, "ETH": {"id": 4, "sd": 4, "lev": 25},
                     "SOL": {"id": 0, "sd": 2, "lev": 10}, "LIT": {"id": 201, "sd": 0, "lev": 5}}
     a = ex.account()
     assert a["absent"] == ["HYPE", "ZEC"] and a["leverage"]["BTC"] == 40  # isolated margin only, and delisted

@@ -11,6 +11,9 @@ clean() returns and named in its `ignored` list, so a newer coin needs no new ve
 Since 18 December 2026 a message may also carry our slow calls (`slow`): per coin the side our slow trend rule holds,
 the price it opened at and how far its trailing stop follows (`stop`). An agent at a horizon above 1 follows those
 and not the short-term calls (follow.decide); an agent before 0.16.0 does not read the field.
+
+A message may also describe markets outside COINS (`markets`, agent 0.29.0): what kind of market each is and its name on
+each exchange. Who does not follow such a type trades nothing of it; an agent before 0.29.0 does not read the field.
 """
 
 from __future__ import annotations
@@ -33,8 +36,21 @@ PINNED = {"k1": "4YwkvSXI90nvycvuDte8h9N1ULf00v+PM95Yj3+8iNU="}
 VERSION = 5
 PATHS = ("/v5/signal", "/v5/stream")  # one message, and the same messages as server-sent events
 COINS = ("BTC", "ETH", "HYPE", "LIT", "SOL", "ZEC")  # the coins this agent trades, in this order everywhere
-NAMES = {"BTC": "Bitcoin", "ETH": "Ether", "HYPE": "HYPE", "LIT": "LIT", "SOL": "Solana",
-         "ZEC": "Zcash"}  # in plain words
+
+
+class _Names(dict):
+    """In plain words; a market this release has no words for is called by its name."""
+    def __missing__(self, c):
+        return c
+
+
+NAMES = _Names({"BTC": "Bitcoin", "ETH": "Ether", "HYPE": "HYPE", "LIT": "LIT", "SOL": "Solana", "ZEC": "Zcash"})
+# What kind of thing a market outside COINS follows. The user follows such markets by type (setting `coins`)
+TYPES = ("crypto", "commodity", "index", "stock", "fx")
+TYPE = re.compile(r"[A-Za-z]{1,20}")  # a type a message gives, known or not
+# A market's own name on each exchange, as the exchange's public list spells it (a builder exchange before a ":")
+SYMBOLS = {"lighter": re.compile(r"[A-Za-z0-9]{1,20}"),
+           "hyperliquid": re.compile(r"(?:[a-z0-9]{1,10}:)?[A-Za-z0-9]{1,20}")}
 COIN_NAME = re.compile(r"[A-Za-z0-9]{1,20}")  # any coin a message names, known or not (checked with fullmatch)
 MAX_COINS = 32  # the most coins one message may name
 OLDER = (1, 2, 3, 4)  # versions older agents read; this agent refuses them in plain words
@@ -92,7 +108,46 @@ def _score(v) -> bool:
     return isinstance(v, int) and not isinstance(v, bool) and 0 <= v <= MAX_SCORE
 
 
-def clean(msg: dict) -> dict | None:
+def markets(msg: dict) -> dict:
+    """The markets outside COINS a message describes: {name: {"type", its name on each exchange that lists it[, "hold":
+    True]}}.
+
+    An entry that cannot be used is left out and the message stays good: one with no price beside it (an offline message
+    has none), a malformed one, one for a coin of COINS, and every name of a market that two names claim (it would be held
+    twice, past the cap on it). That is safe because the signature was checked before: the mistake is our own, nobody
+    else can put an entry here or take one away, and a name left out only makes an agent do less. Nothing is opened on
+    it, and what is held of it stays under its own take profit and stop loss (follow.decide). The six coins never depend
+    on this field: a message cannot say what Bitcoin is."""
+    got, out, six = msg.get("markets"), {}, [(x, c) for x in SYMBOLS for c in COINS]
+    for name, d in got.items() if isinstance(got, dict) else ():
+        if name in COINS + TYPES or name not in msg["prices"] or not isinstance(d, dict):
+            continue
+        at = {x: d[x] for x in SYMBOLS if d.get(x) is not None}
+        if at and all(isinstance(s, str) and SYMBOLS[x].fullmatch(s) for x, s in at.items()) \
+                and isinstance(d.get("type"), str) and TYPE.fullmatch(d["type"]):
+            # anything but false is a hold: the careful side
+            out[name] = {"type": d["type"], **at, **({"hold": True} if d.get("hold") not in (None, False) else {})}
+    used = six + [(x, d[x]) for d in out.values() for x in SYMBOLS if x in d]
+    return {c: d for c, d in out.items() if all(used.count((x, d[x])) == 1 for x in SYMBOLS if x in d)}
+
+
+def _six(msg: dict) -> dict:
+    """The message with everything about a market outside COINS taken out."""
+    return {**msg, "markets": {},
+            **{f: {c: v for c, v in msg[f].items() if c in COINS} for f in ("prices", "activity")
+               if isinstance(msg.get(f), dict)},
+            **{f: [k for k in msg[f] if not isinstance(k, dict) or not isinstance(k.get("coin"), str) or k["coin"] in COINS]
+               for f in ("calls", "slow") if isinstance(msg.get(f), list)}}
+
+
+def clean(msg: dict, known=()) -> dict | None:
+    """_clean(), and when a message that describes other markets breaks a rule, _clean() of its six coins alone: a wrong
+    price or call on another market never stops them (why that is safe: markets()). Without the field nothing changed:
+    one malformed coin, known or not, refuses the message."""
+    return _clean(msg, known) or (_clean(_six(msg)) if "markets" in msg else None)
+
+
+def _clean(msg: dict, known=()) -> dict | None:
     """Strict shape check of a verified v5 payload, every rule of docs/PROTOCOL.md. Returns only the known fields, or
     None. Every coin is checked by every rule, known or not; a coin not in COINS is then left out of `prices`,
     `activity` and `calls` (the agent wants 0 of it and never opens it) and named in `ignored`, so the agent can say so.
@@ -101,6 +156,8 @@ def clean(msg: dict) -> dict | None:
     its take profit and stop loss as prices, the take profit on the winning side of that price and the stop loss on
     the losing side; repeats, a whole number from 1 to MAX_REPEATS; when it opened; optionally the activity and
     the speed its coin had then, and repeat_confidence, the chance that its latest repeat wins (0 to 1).
+
+    A market outside COINS is known when the message describes it (markets(), `markets`) or did before (`known`).
 
     A slow call (`slow`, an optional list; None here when the message has none): one per coin, for a coin that has a
     price; its id, side and confidence; the price it opened at; `stop`, how far behind its best price since then it
@@ -126,6 +183,8 @@ def clean(msg: dict) -> dict | None:
         return None
     if msg["state"] == "live" and not prices:
         return None
+    new = markets(msg)
+    known = {*COINS, *known, *new}
     out = []
     for k in calls:
         if not isinstance(k, dict) or not isinstance(k.get("coin"), str) or k["coin"] not in prices \
@@ -159,16 +218,16 @@ def clean(msg: dict) -> dict | None:
                 return None
         slow = [{"coin": k["coin"], "id": k["id"], "side": k["side"], "confidence": float(k["confidence"]),
                  "px": float(k["px"]), "stop": float(k["stop"]), "repeats": 1, "opened": float(k["opened"])}
-                for k in slow if k["coin"] in COINS]
+                for k in slow if k["coin"] in known]
     if msg["state"] != "live" and (out or slow):  # flat and offline carry no call
         return None
     why = "".join(ch for ch in why if ch.isprintable())
-    ignored = [c for c in prices if c not in COINS]  # well formed, but not a coin this agent trades
+    ignored = [c for c in prices if c not in known]  # well formed, but not a coin this agent trades
     return {"v": VERSION, "seq": msg["seq"], "rev": msg["rev"], "ts": float(ts), "expires": float(exp),
             "source": msg["source"], "state": msg["state"],
-            "prices": {c: float(v) for c, v in prices.items() if c in COINS},
-            "activity": {c: v for c, v in act.items() if c in COINS},
-            "calls": [k for k in out if k["coin"] in COINS], "slow": slow, "why": why, "ignored": ignored}
+            "prices": {c: float(v) for c, v in prices.items() if c in known},
+            "activity": {c: v for c, v in act.items() if c in known}, **({"markets": new} if "markets" in msg else {}),
+            "calls": [k for k in out if k["coin"] in known], "slow": slow, "why": why, "ignored": ignored}
 
 
 def call_of(signal, coin: str) -> dict | None:
@@ -183,6 +242,7 @@ class Guard:
         self.path, self.keys = Path(path), keys
         last = (read_json(self.path, {}) or {}).get("ts", 0.0)
         self.last_ts = float(last) if _num(last, 0) else 0.0
+        self.known = ()  # markets outside COINS an earlier message described (Agent.learn)
         self.why = ""  # why the last envelope was dropped, in plain words
 
     def _drop(self, why: str) -> None:
@@ -198,7 +258,7 @@ class Guard:
             older = v in OLDER and isinstance(v, int) and not isinstance(v, bool)
             return self._drop(f"a version {v} message: this agent reads version {VERSION} of the signal ({PATHS[0]})"
                               if older else "unknown protocol version")
-        msg = clean(msg)  # signed but malformed is still dropped
+        msg = clean(msg, self.known)  # signed but malformed is still dropped
         if msg is None:
             return self._drop("signed message with a bad shape")
         if msg["ts"] == self.last_ts:  # the message already accepted, sent again when the stream reconnects (hourly)

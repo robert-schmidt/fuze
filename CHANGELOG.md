@@ -4,6 +4,29 @@ What changed in each version of the FUZE agent. Every new version asks for a new
 before mainnet unlocks on a computer again; the entries say whether it changes how orders are sent. A change to our calls
 themselves is listed too, by its date: it reaches every agent through the signal.
 
+## 0.29.0 (2 January 2027)
+
+**Your agent can follow other markets beside the six coins, by their type:** commodities, indices, stocks, currencies and
+other coins that the signal may carry.
+
+- **Nothing changes until you ask.** An update keeps your coins, and a new agent starts with the six. To add types:
+  `fuze limits --coins all,commodity,index`, which asks for `RAISE`.
+- **A type includes what comes later:** every market of that type our signal carries, also one it starts to carry in the
+  future, without asking you again.
+- **Limits of their own.** All of them together are held at no more than 1 times your balance, inside your exposure cap.
+  The agent opens one only when your own exchange lists it open in cross margin, with at least $1,000,000 traded in 24 hours
+  and as much open, a fee of at most 0.1% a side, a narrow order book and a price within 1% of the signal's.
+- **On Lighter and on Hyperliquid,** there also on the builder exchange `xyz`, with the account in Unified mode. Your agent
+  tells you in one line when opening and closing a market costs more than 0.1%. A Lighter API key restricted to markets has to
+  allow the new ones.
+- **The six coins never wait for them.** An order that does not fill, an exchange that does not answer or a mistake in the
+  message on one of these markets stops that market alone. What you hold of it stays under its take profit and stop loss.
+- **The signal:** one optional field, `markets`, in the same version 5 message: see [the protocol](docs/PROTOCOL.md#markets-the-message-describes).
+  Older agents do not read it.
+- **Closing everything is surer.** With `fuze flatten`, the daily loss stop or a flat signal, a coin whose order does not fill
+  no longer keeps the others open until the next try.
+- **Orders on the six coins are sent as before.** Without one of the new types the agent does what 0.28.0 did, step by step.
+
 ## 0.28.0 (1 January 2027)
 
 **The standard lowest confidence is now 0.51**, 0.52 before: a new agent opens about five of our calls a day instead of two.

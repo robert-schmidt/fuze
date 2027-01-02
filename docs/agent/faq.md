@@ -37,6 +37,13 @@ that your agent does not know is ignored and said once in its log, so a coin add
 agent trades it. You can follow fewer with `fuze limits --coins BTC,ETH`; a coin you leave out is closed and never
 opened. On Hyperliquid's testnet HYPE and Zcash are not traded. See [Limits: Coins](limits.md#coins).
 
+**Can my agent follow gold, oil, indices or stocks?**
+The signal may carry other markets beside the six coins, and from version 0.29.0 your agent can follow them, by type:
+`fuze limits --coins all,commodity,index`, which asks you to type `RAISE`. Nothing is added to your agent without that.
+A type includes every market of it the signal carries later. All of them together are held at no more than 1 times your
+balance, and only where your own exchange trades them well enough. See
+[Limits: Other markets, by type](limits.md#other-markets-by-type).
+
 **How big are my trades?**
 You choose your risk per trade: how much of your balance one entry loses if its stop loss fills (standard 2%, from 0.1
 to 10). The agent sizes each entry from it and the call's stop loss: with $1,000 at 2% and a stop loss 2% away, an

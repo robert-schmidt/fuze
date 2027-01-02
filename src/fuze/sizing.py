@@ -11,7 +11,8 @@ profit and stop loss (a slow call: how far its trailing stop follows instead). T
   and above; 1 on a slow call, which is not measured).
 Then the caps (fit): `max_position_usd` on any one coin, the highest leverage the exchange allows on that coin's market
 × the counted balance, `max_x` × the counted balance across coins, and the margin: cross margin holds each position's
-value over its market's leverage, and all of it together must stay within MARGIN_USE of the counted balance.
+value over its market's leverage, and all of it together must stay within MARGIN_USE of the counted balance. The markets
+outside the six coins (protocol.markets) together also stay within NEW_ALL × the counted balance.
 The agent sets every market it opens on to the highest leverage the exchange allows there (lighter_venue,
 hyperliquid_venue), so a position's margin is its value over that leverage.
 
@@ -23,6 +24,7 @@ not opened while the activity it opened at is outside `activity_min` to `activit
 from __future__ import annotations
 
 from fuze.config import ADD_NEVER, DEFAULTS, title
+from fuze.protocol import COINS, TYPES
 
 STOP_FLOOR = 0.005  # ponytail: an entry is sized as if its stop were at least 0.5% away, so a stop moved close to the
 #                     price (our stop ladder) never makes a huge entry; the caps bound the rest
@@ -46,6 +48,9 @@ LEVERAGE = {"lighter": MAX_LEVERAGE,
 TAKER_FEE = {"lighter": 0.0, "hyperliquid": 0.00045}
 # Headroom: the price moves between sizing and the fill, and a small loss must not bring maintenance margin near
 MARGIN_USE = 0.9  # the margin of all positions together stays within 90% of the counted balance
+# The most held of all markets outside COINS together, as a multiple of the balance, inside max_x: such a market can be
+# shut for a night or a weekend and open again far past a stop loss
+NEW_ALL = 1.0
 LABELS = {"risk_per_trade": "risk per trade", "max_adds": "adds per call", "add_at_loss": "add at a loss",
           "add_from_bps": "adds in profit", "add_by_confidence": "adds by confidence", "trail": "moving stop",
           "max_position_usd": "cap per position", "max_x": "exposure cap", "max_balance_usd": "balance ceiling",
@@ -95,12 +100,13 @@ def fit(usd: dict, cfg, bal: float, taken: dict | None = None, lev: dict | None 
     taken: {coin: dollars} held outside `usd` (what the agent already holds: `usd` is then what a new call or an add
     would put on, follow.decide): counted against every cap first, and never cut here.
     lev: {coin: the highest leverage the exchange allows on its market} as the venue read it (account "leverage");
-    LEVERAGE for any coin it does not give.
+    LEVERAGE for any coin it does not give, and 1 for a market that is in neither.
 
     Returns (factors, notes).
     """
     cap, bal, taken = cfg.get("max_position_usd"), counted(cfg, bal), taken or {}
-    lev = {**LEVERAGE[cfg.get("exchange", "lighter")], **{c: x for c, x in (lev or {}).items() if x and x > 0}}
+    lev = {**dict.fromkeys((*usd, *taken), 1.0), **LEVERAGE[cfg.get("exchange", "lighter")],
+           **{c: x for c, x in (lev or {}).items() if x and x > 0}}
     where = title(cfg)
     own = {c: abs(taken.get(c, 0.0)) for c in usd}  # what is held of the same coin counts in that coin's own caps
     f = {c: max(0.0, cap - own[c]) / abs(v) if cap and abs(v) + own[c] > cap else 1.0 for c, v in usd.items()}
@@ -108,6 +114,11 @@ def fit(usd: dict, cfg, bal: float, taken: dict | None = None, lev: dict | None 
     for c in [c for c, v in usd.items() if abs(v) * f[c] + own[c] > lev[c] * bal]:
         f[c] = max(0.0, lev[c] * bal - own[c]) / abs(usd[c])
         notes.append(f"Cut {c} to {lev[c]:g} times your balance, the highest leverage {where} allows on it.")
+    new = [c for c in usd if c not in COINS]
+    room = max(0.0, NEW_ALL * bal - sum(abs(v) for c, v in taken.items() if c not in COINS))
+    if new and (ask := sum(abs(usd[c]) * f[c] for c in new)) > room:
+        f.update({c: f[c] * room / ask for c in new})
+        notes.append(f"Cut to {NEW_ALL:g} times your balance, the most held of all markets outside the six coins together.")
     held = sum(abs(v) for v in taken.values())
     total = sum(abs(v) * f[c] for c, v in usd.items())
     if total and total > cfg["max_x"] * bal - held:  # only what is new is cut: what is held stays as it is
@@ -228,6 +239,14 @@ def trail_words(cfg) -> str:
             "take profit and stop loss. Horizon 1 only.")
 
 
+def types_words(types: list) -> str:
+    """What following a type of market means, in plain words; empty for none."""
+    if not types:
+        return ""
+    return (f" Following {' and '.join(types)} means every market of that type our signal carries, also one it starts to carry "
+            f"later, without asking you again; all of them together at most {NEW_ALL:g} times your balance.")
+
+
 def activity_words(cfg) -> str:
     """The activity range in plain words: when the agent opens."""
     lo, hi = cfg["activity_min"], cfg["activity_max"]
@@ -272,7 +291,8 @@ def describe(cfg, bal: float) -> list:
             *([f"Balance ceiling: ${top:,.0f}. The agent counts no more than this as your balance, whatever the "
                "account holds."] if top else []),
             horizon_words(cfg),
-            f"Coins: {', '.join(cfg['coins'])}. Any other coin is not opened, and what is held of it is closed.",
+            f"Coins: {', '.join(cfg['coins'])}. Any other coin is not opened, and what is held of it is closed."
+            + types_words([c for c in cfg["coins"] if c in TYPES]),
             activity_words(cfg),
             confidence_words(cfg),
             *([f"Short-term wait: {cfg['scalp_wait']:g}%. A call is opened only once the price has moved "
@@ -297,7 +317,7 @@ def raised(cur, new, bal: float) -> list:
     for k in ("max_position_usd", "max_balance_usd", "stale_flat_min"):  # None (no cap, never) is the riskiest
         if cur.get(k) is not None and (new.get(k) is None or new[k] > cur[k]):
             up.append(k)
-    if set(new["coins"]) - set(cur["coins"]):  # one more coin can be held
+    if set(new["coins"]) - set(cur["coins"]):  # one more coin, or type of market, can be held
         up.append("coins")
     if new["activity_min"] < cur["activity_min"]:  # the agent then opens in quieter hours too
         up.append("activity_min")

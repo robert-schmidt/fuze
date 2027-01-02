@@ -13,7 +13,8 @@ made it; never an amount, and nothing of any account. A short-term call's confid
 our model measured it when the call opened. Our algorithm makes every call its rules find, about fifteen to twenty a
 day over the six coins, and your agent decides which it takes: with the standard lowest confidence of 0.51 that is
 about five a day. Since 18 December 2026 the signal also carries our slow calls: per coin, the side our slow trend rule
-holds, for days to weeks.
+holds, for days to weeks. The signal may also carry other markets, such as commodities or indices, which your agent
+follows only if you choose their type.
 
 Our algorithm makes the calls. Each call opens at Lighter's mid price with a take profit and stop loss fixed for its
 whole life, both 2% away since 27 December 2026, and ends at one of them, after 24 hours, or, when it is under 0.51,
@@ -394,6 +395,7 @@ least a call the standard agent opens carries, and 2.4% at 0.52. Slow calls are 
 | Daily loss stop | `--daily-loss 10` (percent, 1 to 50) | if the balance falls 10% in a UTC day, everything closes until the next UTC day | |
 | Horizon | `--horizon 1` (1 or 10, standard 1) | 1, the scalper: our short-term calls, each held at its distances from your own entry. 10, slow: our slow calls, held for days to weeks under the emergency stop alone | at horizon 10, a slow call: $133.33, which loses $20 if the call ends 15% from your entry |
 | Coins | `--coins BTC,ETH` (or `all`, standard) | only these coins are followed; any other is closed | |
+| Other markets | `--coins all,commodity,index` (types: crypto, commodity, index, stock, fx) | also every market of these types the signal carries, now or later, all of them together at most 1 times your balance | at most $1,000 in all of them |
 | Activity allowed | `--activity-min 30`, `--activity-max 100` (0 to 100, standard 0 and 100) | the agent opens a call only when the activity its coin had when it opened is in this range | |
 | Lowest confidence | `--confidence-min 0.54` (0.50 to 1, standard 0.51) | the agent opens a short-term call only when its confidence is this or more; what it holds is kept | a call at 0.52 is not opened |
 | Short-term wait | `--scalp-wait 0.3` (0 to 10 percent, standard 0) | a call opens only once the price has moved this far against it from the call's price | |
@@ -417,7 +419,7 @@ stop loss are sized to what is held. More in [docs/agent/sizing.md](docs/agent/s
 | `daily_loss_frac` | 1% – 50% | 10% | if the balance falls this much in a UTC day, close everything until the next UTC day |
 | `stale_flat_min` | off, or minutes | off | close everything after this long without a live signal |
 | `horizon` | 1 or 10 | 1 | 1, the scalper: our short-term calls, each held at its distances from your own average entry. 10, slow: our slow calls, one entry each, under the emergency stop alone, closed when the call ends. 2 to 9 count as 10. A change closes, at the signal's next revision, what was opened on the other kind of call |
-| `coins` | among BTC, ETH, HYPE, LIT, SOL, ZEC | all six | the coins followed; any other is wanted at 0 |
+| `coins` | among BTC, ETH, HYPE, LIT, SOL, ZEC, and the types crypto, commodity, index, stock, fx | all six coins | what is followed; anything else is wanted at 0. A type follows every market of it the signal carries, also one it starts to carry later |
 | `activity_min`, `activity_max` | 0 – 100, the lowest not above the highest | 0 and 100 | the activity allowed: a coin's activity score (how busy its market is now against its own last six days) when a call opened must be in this range for the agent to open it. Nothing held is closed because of it. The standard opens at any activity |
 | `confidence_min` | 0.50 – 1, at most two decimals | 0.51 | the lowest confidence: a short-term call is opened only at this or more. Nothing held is closed because of it; slow calls are not measured. 0.50 follows every call, 0.51 about five a day. An agent set up before 0.24.0 keeps 0.50 unless you chose a value |
 | `scalp_wait` | 0 – 10 percent | 0 | open a call only once the price has moved this far against it from the call's price |
@@ -427,7 +429,7 @@ stop loss are sized to what is held. More in [docs/agent/sizing.md](docs/agent/s
 within seconds; a position an agent before 0.16.0 opened at a horizon above 1 stays as it was opened). Anything that can raise risk asks you to
 type `RAISE` at a terminal, or takes `--confirm RAISE` on the command line, for example when you ask your AI tool to
 raise it (it also applies without a restart): a higher risk per trade, adds per call, horizon, `max_x`, daily loss stop
-or `stale_flat_min`; adding a coin; a lower `activity_min` or a higher `activity_max`; a lower `confidence_min`; removing or raising the cap per
+or `stale_flat_min`; adding a coin or a type of market; a lower `activity_min` or a higher `activity_max`; a lower `confidence_min`; removing or raising the cap per
 position or the balance ceiling. `fuze init --force` replaces an existing config under the same rule. Emergency
 controls: `fuze pause` (hold, no new orders), `fuze flatten` (close all and stay out); `fuze resume` and
 `fuze unflatten` undo them, only at a terminal and after you type `RESUME` or `UNFLATTEN`, like raising. The signal can

@@ -34,7 +34,8 @@ from fuze import __version__, keys
 from fuze.follow import GUARD_FRAC
 from fuze.lighter_venue import Pace, _num
 from fuze.protocol import COINS, NAMES
-from fuze.venue import HYPERLIQUID_HOSTS, SLIP_REDUCE, TESTNET_SLIP, LeverageRefused, Venue, account_link
+from fuze.sizing import TAKER_FEE
+from fuze.venue import HYPERLIQUID_HOSTS, SLIP_REDUCE, TESTNET_SLIP, LeverageRefused, Venue, account_link, check_book
 
 log = logging.getLogger("fuze")
 
@@ -42,7 +43,7 @@ log = logging.getLogger("fuze")
 # (the state 2, the prices 2, the open orders 20) or 26 (Unified: the spot state 2). One every 5 s is about 300.
 READ_EVERY_S = 5.0
 MODE_EVERY_S = 60.0  # the account mode and the market list, 20 each: read again this often
-WEIGHT = {"clearinghouseState": 2, "spotClearinghouseState": 2, "allMids": 2, "orderStatus": 2, "userRole": 60}  # else 20
+WEIGHT = {"clearinghouseState": 2, "spotClearinghouseState": 2, "allMids": 2, "l2Book": 2, "orderStatus": 2, "userRole": 60}  # else 20
 WEIGHT_CAP = 1000  # a read waits while this much went out in the last minute, so orders always have the rest
 EXPIRES_MS = 15_000  # an action that reaches the exchange later than this is refused there ...
 OPEN_MS = 4_000  # ... and an order that can add to a position after this: about when agent.read_back calls it not filled, so
@@ -58,6 +59,10 @@ BORROWS = ("your Hyperliquid account is in portfolio margin, which can borrow ag
            "Standard in Hyperliquid's app (the account mode, at the top right of the order form)")
 TAG = 0xF02E  # in front of every client order id of ours
 MARKET, TP, SL, GUARD = 0, 1, 2, 3
+# The builder exchanges this release trades on, beside Hyperliquid's own list. Each sets its own prices, so a new one comes
+# in a release, as a signing key does, never over the network
+DEXES = ("xyz",)
+DOWN_S = 30.0  # one that does not answer is asked again only this much later: each try can take 10 s from the six coins
 NO_MATCH = "could not immediately match"  # an order nothing was found for within its worst price: not filled, no refusal
 NO_ORDER = "never placed, already canceled, or filled"  # a cancel that came late
 
@@ -204,19 +209,55 @@ def confirm(net: str, address: str, secret: str) -> None:
     HyperliquidClient(net, address, secret)
 
 
+def dex_of(sym: str) -> str:
+    """The builder exchange in a market's name there ("xyz:GOLD"), "" for Hyperliquid's own list."""
+    return sym.split(":")[0] if ":" in sym else ""
+
+
+def facts(d: dict, x: dict, number: int, collateral=0) -> dict:
+    """One market of Hyperliquid's public lists (its entry and its figures), to judge and trade a market outside COINS. A
+    builder's market pays twice the fee at the usual `deployerFeeScale` of 1, and a tenth of that in growth mode
+    (Hyperliquid's fee page)."""
+    sym, px = d["name"], _num(x.get("markPx"))
+    share = _num(d.get("deployerFeeScale"), 1.0)
+    scale = (1 + share if share < 1 else 2 * share) if dex_of(sym) else 1
+    return {"id": number, "sym": sym, "sd": int(d["szDecimals"]), "lev": int(d["maxLeverage"]),
+            "off": ("it is closed for trading there" if d.get("isDelisted") else
+                    "it takes isolated margin only" if d.get("onlyIsolated") or d.get("marginMode") else
+                    "it is not held in USDC" if collateral else ""),
+            "mark": _num(x.get("midPx")) or px, "vol": _num(x.get("dayNtlVlm")),
+            "oi": _num(x.get("openInterest")) / 2 * px,  # halved: whether it counts both sides is not documented
+            "fee": TAKER_FEE["hyperliquid"] * scale * (0.1 if d.get("growthMode") == "enabled" else 1)}
+
+
+def lists(info, symbols: dict) -> dict:
+    """{our name: facts} of these markets ({Hyperliquid's name: ours}) from its public lists. info: (what, **params)."""
+    out, dexes, offset = {}, {dex_of(s) for s in symbols}, {"": 0}
+    if dexes - {""}:  # a builder exchange's order numbers start at 100,000 + 10,000 x its place in this list
+        offset.update({d["name"]: 100_000 + 10_000 * i for i, d in enumerate(info("perpDexs")) if d and d["name"] in DEXES})
+    for dex in sorted(dexes & set(offset)):
+        meta, ctxs = info("metaAndAssetCtxs", **({"dex": dex} if dex else {}))
+        for i, (d, x) in enumerate(zip(meta["universe"], ctxs)):
+            if d["name"] in symbols:
+                out[symbols[d["name"]]] = facts(d, x, offset[dex] + i, _num(meta.get("collateralToken")))
+    return out
+
+
 class HyperliquidVenue(Venue):
     exchange = "hyperliquid"
     live, settle_s = True, 1.0  # a block is well under a second; the state read follows it
 
-    def __init__(self, client, clock=time.time, net="testnet"):
+    def __init__(self, client, clock=time.time, net="testnet", extra=None):
+        self.extra = dict(extra or {})
         self.c, self.clock, self.net, self.index = client, clock, net, client.address
         if net == "testnet":
             self.slip = TESTNET_SLIP
         self.m, self.absent, self.unified, self.m_t, self.warned = {}, [], False, 0.0, -math.inf
-        self.cache, self.cache_t, self.rows, self.state_ms = None, 0.0, [], 0
+        self.cache, self.cache_t, self.rows, self.state_ms = None, 0.0, [], {}
         self.px, self.held, self.seen, self.fills, self.levs, self.last_ms = {}, {}, {}, {}, set(), 0
         self.bal = 0.0
         self.was = {}  # the pairs at the last account read, also after an order dropped the cache
+        self.last, self.down = {}, {}  # (read, builder exchange) -> its last answer; one that does not answer -> until when
         self._markets()
         if self.absent:
             log.warning("Hyperliquid %s has no %s market the agent can trade in cross margin: it does not trade %s there.",
@@ -230,7 +271,7 @@ class HyperliquidVenue(Venue):
         m = {}
         for i, d in enumerate(self.c.info("meta").get("universe") or []):
             if d.get("name") in COINS and not (d.get("isDelisted") or d.get("onlyIsolated") or d.get("marginMode")):
-                m[d["name"]] = {"id": i, "sd": int(d["szDecimals"]), "lev": int(d["maxLeverage"])}
+                m[d["name"]] = {"id": i, "sym": d["name"], "sd": int(d["szDecimals"]), "lev": int(d["maxLeverage"])}
         if not m:
             raise RuntimeError(f"Hyperliquid's market list has none of the markets FUZE trades ({', '.join(COINS)})")
         mode = self.c.info("userAbstraction", user=self.index)
@@ -239,8 +280,23 @@ class HyperliquidVenue(Venue):
             raise RuntimeError(BORROWS)
         # a market once found stays known, so that a position on it never drops out of the account; `absent` opens none
         # ponytail: not across a restart, where it counts among `others`; read flagged markets too if one ever is flagged
-        self.m, self.absent = {**self.m, **m}, [c for c in COINS if c not in m]
+        self.absent = [c for c in COINS if c not in m]
         self.unified = self.borrows or mode == "unifiedAccount"  # portfolio margin keeps its balance there as well
+        mine = {s: c for s, c in self.symbols().items() if c in self.extra and dex_of(s) in ("", *DEXES)}
+        more = {c: f for c, f in self.m.items() if c in self.extra}
+        try:
+            more = {**{c: {**f, "off": "this exchange no longer lists it"} for c, f in more.items()},
+                    **(lists(self.c.info, mine) if mine else {})}
+            self.silent = False
+        except Exception as e:  # the six coins carry on, and what was known of the others stays
+            self.quiet(e)
+        for f in more.values():  # in Standard mode a builder exchange has a balance of its own, which the agent does not count
+            if dex_of(f["sym"]) and not self.unified and not f["off"]:
+                f["off"] = ("your Hyperliquid account is in Standard mode, where this market has a balance of its own: switch "
+                            "it to Unified in Hyperliquid's app")
+        self.m = {**{c: f for c, f in self.m.items() if c in COINS}, **m, **more}
+        self.names = {**{c: c for c in self.m if c in COINS}, **mine}
+        self.dexes = sorted({dex_of(s) for s in self.names} | {""})
         now = self.m_t = self.clock()
         if self.c.expires and self.c.expires - now < EXPIRY_NEAR_S and now - self.warned >= 86400:
             self.warned = now
@@ -248,26 +304,65 @@ class HyperliquidVenue(Venue):
                         "enter it with `fuze keys %s`. Without it the agent cannot trade, nor close what it holds.",
                         self.net, max(0.0, (self.c.expires - now) / 86400), self.net)
 
+    def _ask(self, what: str, dex: str, good=lambda r: True, **params):
+        """One read on this exchange ("": Hyperliquid's own list), asked up to three times for an answer that is `good`. A
+        builder exchange that does not answer never stops the six coins: its last answer stands (None without one), and
+        account() says so ("unread"), so nothing is opened, added or closed there on old figures."""
+        for _ in range(0 if dex in self.down else 3):
+            try:
+                r = self.c.info(what, **params, **({"dex": dex} if dex else {}))
+                if dex and not isinstance(r, list if what == "frontendOpenOrders" else dict):
+                    raise ValueError(f"an odd answer to {what}")
+                if good(r):
+                    self.last[what, dex] = r
+                    return r
+            except Exception:
+                if not dex:
+                    raise
+                break
+        if not dex:
+            raise RuntimeError("Hyperliquid answers with an older state of the account than before")
+        self.down.setdefault(dex, self.clock() + DOWN_S)
+        return self.last.get((what, dex))
+
     def _state(self) -> dict:
-        """The account's perps state, never an older one than was already seen (two servers can answer in turn)."""
-        for _ in range(3):
-            st = self.c.info("clearinghouseState", user=self.index)
-            ms = int(_num(st.get("time")))
-            if ms >= self.state_ms:
-                self.state_ms, self.c.skew_ms = ms, ms - self.clock() * 1000 if ms else 0
-                return st
-        raise RuntimeError("Hyperliquid answers with an older state of the account than before")
+        """The account's perps state, its positions on every exchange read together, never an older one than was already seen
+        (two servers can answer in turn)."""
+        rows = []
+        for dex in self.dexes:
+            st = self._ask("clearinghouseState", dex, lambda r: int(_num(r.get("time"))) >= self.state_ms.get(dex, 0),
+                           user=self.index) or {}
+            ms = self.state_ms[dex] = int(_num(st.get("time")))
+            if not dex:
+                out, self.c.skew_ms = st, ms - self.clock() * 1000 if ms else 0
+            rows += st.get("assetPositions") or []
+        return {**out, "assetPositions": rows}
+
+    def _mids(self) -> dict:
+        got = {}
+        for dex in self.dexes:
+            got.update(self._ask("allMids", dex) or {})
+        return {c: _num(got.get(s)) for s, c in self.names.items() if _num(got.get(s)) > 0}
+
+    def _dex(self, coin: str) -> str:
+        return dex_of(self._market(coin)["sym"])
+
+    def _orders(self, dexes) -> list:
+        """What rests on these exchanges, each order with our name of its market (`coin`, None: not one of ours). It is the
+        heaviest read, so a builder exchange's is asked for only while something is held there: what rests is reduce-only."""
+        rows = [o for dex in sorted(dexes) for o in self._ask("frontendOpenOrders", dex, user=self.index) or []]
+        return [{**o, "coin": self.names.get(o.get("coin"))} for o in rows]
 
     def _positions(self, st: dict) -> dict:
         pos, self.seen = {}, {}
         for p in (x.get("position") or {} for x in st.get("assetPositions") or []):
-            coin, units = p.get("coin"), _num(p.get("szi"))
-            if coin in self.m and units:
+            coin, units = self.names.get(p.get("coin")), _num(p.get("szi"))
+            if coin and units:
                 pos[coin] = units
                 self.seen[coin] = {"entry": _num(p.get("entryPx")) or None,
                                    "mark": _num(p.get("positionValue")) / abs(units) or self.px.get(coin)}
                 lev = p.get("leverage") or {}
-                if (lev.get("type"), lev.get("value")) != ("cross", self.m[coin]["lev"]):
+                if (lev.get("type"), lev.get("value")) != ("cross", (self.m.get(coin) or {}).get("lev")):
                     self.levs.discard(coin)  # changed in Hyperliquid's app: set again before the next order that opens
         return pos
 
@@ -277,11 +372,11 @@ class HyperliquidVenue(Venue):
             return self.cache
         if now - self.m_t > MODE_EVERY_S:
             self._markets()
-        mids = self.c.info("allMids")
-        self.px = {c: _num(mids.get(c)) for c in self.m if _num(mids.get(c)) > 0}
+        self.down = {d: t for d, t in self.down.items() if t > now}
+        self.px = self._mids()
         st = self._state()
         pos = self._positions(st)
-        self.rows = self.c.info("frontendOpenOrders", user=self.index)
+        self.rows = self._orders({"", *(dex_of(s) for s, c in self.names.items() if c in pos)})
         pairs, guards = self._resting(pos)
         if any(c not in pairs and pos.get(c) and pos.get(c) == self.held.get(c) for c in self.was):
             pos = self._positions(self._state())  # a pair gone while its position did not move: the position was read
@@ -298,11 +393,15 @@ class HyperliquidVenue(Venue):
             if self.unified != unified:
                 return self.account(fresh=True)
         others = sum(1 for o in self.rows if not untag(o.get("cloid"))) + sum(
-            1 for x in st.get("assetPositions") or [] if (x.get("position") or {}).get("coin") not in self.m)
+            1 for x in st.get("assetPositions") or [] if (x.get("position") or {}).get("coin") not in self.names)
+        unread = {c: ("clearinghouseState", d) not in self.last or c in pos and ("frontendOpenOrders", d) not in self.last
+                  for c, d in ((c, dex_of(s)) for s, c in self.names.items())
+                  if d in self.down or self.silent and c not in self.m}  # its place in the list, which orders need, is not known
         self.held, self.was = pos, pairs
         self.cache, self.cache_t = {"balance": bal, "positions": pos, "brackets": pairs, "guards": guards,
                                     "absent": list(self.absent), "leverage": {c: d["lev"] for c, d in self.m.items()},
-                                    "prices": dict(self.px), "others": others}, now
+                                    "prices": dict(self.px), "others": others, **self.beside(),
+                                    **({"unread": unread} if unread else {})}, now
         return self.cache
 
     def _resting(self, pos: dict) -> tuple:
@@ -312,7 +411,7 @@ class HyperliquidVenue(Venue):
         for o in sorted(self.rows, key=lambda o: _num(o.get("timestamp"))):
             t, c = untag(o.get("cloid")), o.get("coin")
             long = o.get("side") == "A"  # a long is closed by selling
-            if not t or c not in self.m or pos.get(c, 0.0) * (1 if long else -1) <= 0:
+            if not t or pos.get(c, 0.0) * (1 if long else -1) <= 0:
                 continue
             if t[0] in (TP, SL):
                 halves.setdefault(c, {})[t[0]] = t[1]
@@ -324,8 +423,7 @@ class HyperliquidVenue(Venue):
 
     def price(self, coin: str, fresh: bool = False) -> float | None:
         if coin in self.m and (fresh or coin not in self.px or self.clock() - self.cache_t > 2 * READ_EVERY_S):
-            mids = self.c.info("allMids")
-            self.px = {c: _num(mids.get(c)) for c in self.m if _num(mids.get(c)) > 0}
+            self.px = self._mids()
         return self.px.get(coin)
 
     def link(self):
@@ -381,9 +479,13 @@ class HyperliquidVenue(Venue):
         if coin in self.levs and self.held.get(coin):  # while flat, a change in the app shows nowhere else
             return
         try:
-            now = self.c.info("activeAssetData", user=self.index, coin=coin).get("leverage") or {}
+            now = self.c.info("activeAssetData", user=self.index, coin=mk["sym"]).get("leverage") or {}
             if (now.get("type"), now.get("value")) != ("cross", mk["lev"]):
                 self.c.leverage(mk["id"], mk["lev"])
+                if coin in self.extra:  # the order number is worked out from a list: see it act on the market it is meant for
+                    now = self.c.info("activeAssetData", user=self.index, coin=mk["sym"]).get("leverage") or {}
+                    if (now.get("type"), now.get("value")) != ("cross", mk["lev"]):
+                        raise RuntimeError(f"the change does not show on {mk['sym']}")
                 log.info("Hyperliquid %s: the %s market is set to %d times leverage, cross margin, the highest Hyperliquid "
                          "allows there.", self.net, coin, mk["lev"])
         except Exception as e:  # refused, or no answer: either way no order on this market until it is set
@@ -401,6 +503,9 @@ class HyperliquidVenue(Venue):
         if not reduce_only:
             if self.borrows:
                 raise RuntimeError(BORROWS)
+            if coin in self.extra:
+                book = self.c.info("l2Book", coin=self.m[coin]["sym"]).get("levels") or [[], []]
+                check_book(coin, *(_num((side or [{}])[0].get("px")) for side in book))
             self._leverage(coin)
         if worst is None:
             worst = self.worst(ref_px or self.price(coin, fresh=True), units, reduce_only)
@@ -440,15 +545,15 @@ class HyperliquidVenue(Venue):
         self._drop(coin, (TP, SL), keep=ids)  # a half left over from before
         return ids[1]
 
-    def _drop(self, coin: str | None, kinds: tuple, keep: tuple = ()) -> bool:
-        """Cancel our resting orders of these kinds on this coin (None: on every coin), but never `keep`. True when one
-        rested. The orders of the last account read are used while nothing was sent since."""
-        rows = self.rows if self.cache else self.c.info("frontendOpenOrders", user=self.index)
-        mine = [o for o in rows if o.get("coin") in self.m and coin in (None, o["coin"]) and o.get("cloid") not in keep
+    def _drop(self, coin: str, kinds: tuple, keep: tuple = ()) -> bool:
+        """Cancel our resting orders of these kinds on this coin, but never `keep`. True when one rested. The orders of the
+        last account read are used while nothing was sent since."""
+        rows = self.rows if self.cache else self._orders({self._dex(coin)})
+        mine = [o for o in rows if o.get("coin") == coin and o.get("cloid") not in keep
                 and (untag(o.get("cloid")) or (None,))[0] in kinds]
         if mine:
             self.cache = None
-            self.c.cancel([{"a": self.m[o["coin"]]["id"], "o": int(o["oid"])} for o in mine])
+            self.c.cancel([{"a": self._market(coin)["id"], "o": int(o["oid"])} for o in mine])
         return bool(mine)
 
     def cancel(self, coin: str) -> None:
@@ -465,8 +570,9 @@ class HyperliquidVenue(Venue):
     def unguard(self, coin: str) -> bool:
         return self._drop(coin, (GUARD,))
 
-    def clear(self) -> None:
-        self._drop(None, (TP, SL, GUARD))
+    def clear(self, coin: str) -> None:
+        if coin in self.m:
+            self._drop(coin, (TP, SL, GUARD))
 
     def mark(self, prices: dict) -> None:
         pass

@@ -47,6 +47,8 @@ DEFAULTS = {
     "daily_loss_frac": 0.1,
     "stale_flat_min": None,
     "coins": ["BTC", "ETH", "HYPE", "LIT", "SOL", "ZEC"],  # the coins followed, in COINS order; any other: held at 0
+    # ... and a type in that list (protocol.TYPES, such as "commodity") follows every market of that type the signal
+    # describes, also one it starts to describe later
     # When the agent opens: a coin's activity score (0 to 100: how busy its market is now against its own last six
     # days) must be from activity_min to activity_max. Outside it nothing is opened or enlarged on that coin; what is
     # held is kept and still closes with the signal. 0 and 100: at any activity (follow.outside).
@@ -284,16 +286,27 @@ def migrate(cfg: dict) -> dict:
 
 
 def coins(v) -> list:
-    """A non-empty list among BTC, ETH, HYPE, LIT, SOL and ZEC, returned in that fixed order without repeats."""
-    from fuze.protocol import COINS
+    """A non-empty list of BTC, ETH, HYPE, LIT, SOL and ZEC, returned in that fixed order without repeats, then the types of
+    other markets followed (protocol.TYPES)."""
+    from fuze.protocol import COINS, TYPES
     if isinstance(v, str) or not isinstance(v, (list, tuple)) or not all(isinstance(c, str) for c in v):
         raise ValueError("coins must be a list such as [\"BTC\", \"ETH\"]")
-    bad = [c for c in v if c not in COINS]
+    bad = [c for c in v if c not in COINS + TYPES]
     if bad:
-        raise ValueError(f"coins must be among {', '.join(COINS)}, not {', '.join(sorted(set(bad)))}")
+        raise ValueError(f"coins must be among {', '.join(COINS)} or the types of other markets, "
+                         f"{', '.join(TYPES)}, not {', '.join(sorted(set(bad)))}")
     if not v:
         raise ValueError(f"coins needs at least one of {', '.join(COINS)}")
-    return [c for c in COINS if c in v]
+    return [c for c in COINS + TYPES if c in v]
+
+
+def follows(cfg, coin: str, markets: dict) -> bool:
+    """Whether the user follows it: one of COINS by its name, any other market by its type, one this release knows."""
+    from fuze.protocol import COINS, TYPES
+    if coin in COINS:
+        return coin in cfg["coins"]
+    kind = (markets.get(coin) or {}).get("type")
+    return kind in TYPES and kind in cfg["coins"]
 
 
 def validate(cfg) -> dict:

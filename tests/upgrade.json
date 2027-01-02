@@ -1,0 +1,452 @@
+{
+ "simulation 0": [
+  {
+   "said": "Following revision 1: the agent aims for BTC none, ETH none, HYPE none, LIT none, SOL none, ZEC none.",
+   "sha": "fa31fe7757d665da10f053aedb50ee8c01e096c79e80a5a84b063dc924effcba"
+  },
+  {
+   "said": "Following revision 2: the agent aims for BTC long $360 (call 1, 0.72% of the balance at its stop loss), ETH short $360 (call 2, 0.72% of the balance at its stop loss), HYPE long $360 (call 6, 0.72% of the balance at its stop loss), LIT long $360 (call 5, 0.72% of the balance at its stop loss), SOL long $360 (call 3, 0.72% of the balance at its stop loss), ZEC long $75 (call 4, 0.15% of the balance at its stop loss).",
+   "sha": "fc113e2a71084b9f1b1598458eadc805c0fad63217559f4eec3203455c927f89"
+  },
+  {
+   "said": "Following revision 2: the agent aims for BTC long $363 (call 1, its stop loss now in profit), ETH short $360 (call 2, 0.71% of the balance at its stop loss), HYPE long $360 (call 6, 0.71% of the balance at its stop loss), LIT long $360 (call 5, 0.71% of the balance at its stop loss), SOL long $360 (call 3, 0.71% of the balance at its stop loss), ZEC long $75 (call 4, 0.15% of the balance at its stop loss). Bitcoin: the moving stop sets the stop loss at 60,306.",
+   "sha": "4efe26e635642d032da6f973d292f8dd8598076dffd7bf3c0de5ffccdadd51d6"
+  },
+  {
+   "said": "Following revision 3: the agent aims for BTC none, ETH short $360 (call 2, 0.72% of the balance at its stop loss), HYPE long $360 (call 6, 0.72% of the balance at its stop loss), LIT long $360 (call 5, 0.72% of the balance at its stop loss), SOL long $716 (call 3, 1.19% of the balance at its stop loss), ZEC long $75 (call 4, 0.15% of the balance at its stop loss). Bitcoin: the agent's position on call 1 already closed at its own stop loss or take profit; that call is not opened again. Solana: our algorithm repeated call 3; the agent adds one entry (1 of your 3).",
+   "sha": "ab8efbbe032de9cb4cb04d68ae0720d975d1e1d552c99e6a4ccc3c33b7c62bc8"
+  },
+  {
+   "said": "Following revision 4: the agent aims for BTC short $361 (call 7, 0.72% of the balance at its stop loss), ETH none, HYPE none, LIT none, SOL long $722 (call 3, 1.68% of the balance at its stop loss), ZEC none. Ether: call 2 ended; its position is closed. HYPE: call 6 ended; its position is closed. LIT: call 5 ended; its position is closed. Zcash: call 4 ended; its position is closed.",
+   "sha": "8ddee08c2b41c4db72b87930eb0b7a4fc1689fc79ba5fddb3339b9d1967d2900"
+  },
+  {
+   "said": "Following revision 5: the agent aims for BTC short $361 (call 7, 0.72% of the balance at its stop loss), ETH none, HYPE none, LIT none, SOL none, ZEC none. Solana: call 3 ended; its position is closed.",
+   "sha": "7b429a5cec7e6d08cbc9dd79d8590f004a952cb526dc484a5d3d2e20a6eea387"
+  },
+  {
+   "said": "Following revision 6: the agent aims for BTC none, ETH long $361 (call 9, 0.72% of the balance at its stop loss), HYPE none, LIT none, SOL none, ZEC none. Bitcoin: call 7 ended; its position is closed.",
+   "sha": "34ca95d0221bd74a1dee5259a5f162ed97ba4fdaecf3605fc7ca79f64a5686c9"
+  },
+  {
+   "said": "Following revision 6; nothing to change.",
+   "sha": "b5d75b70c0ff4f07c9da5f3c99000717197f5e3158dc196442811f0c54b7c219"
+  },
+  {
+   "said": "Following revision 8: the agent aims for BTC long $361 (call 12, 0.72% of the balance at its stop loss), ETH long $361 (call 11, 0.72% of the balance at its stop loss), HYPE none, LIT none, SOL none, ZEC none.",
+   "sha": "be39535992b65169e4841adef97e852c810ee03c9434dddd2aaa313917bdba54"
+  },
+  {
+   "said": "PAUSE is on: holding what we have, no new orders until you run `fuze resume`.",
+   "sha": "6bd7035dbe416dcfe0ae9adc6113896f8dc6ce1f7221df65b20b064e81eeaa8a"
+  },
+  {
+   "said": "FLATTEN is on: everything is closed and stays closed until you run `fuze unflatten`.",
+   "sha": "568429bc42d711b2de2e92048c62af627e52662032e2d24a89c18ec6e474fb73"
+  },
+  {
+   "said": "FLATTEN is on: everything is closed and stays closed until you run `fuze unflatten`.",
+   "sha": "f457583010bf062df08155b54246ec3ee3862943c02948fa42408a709f0f8b1d"
+  }
+ ],
+ "simulation 1": [
+  {
+   "said": "Following revision 1: the agent aims for BTC none, ETH none, HYPE none, LIT none, SOL none, ZEC none.",
+   "sha": "bb8f4752f51945accfb9ca9b03a1fb2ab9ff69181b36a5bac77d95d5e7044cf2"
+  },
+  {
+   "said": "Following revision 2: the agent aims for BTC long $600 (call 1, 1.2% of the balance at its stop loss), ETH none, HYPE none, LIT none, SOL long $600 (call 3, 1.2% of the balance at its stop loss), ZEC none. Ether is not among your coins: not followed. HYPE is not among your coins: not followed. LIT is not among your coins: not followed. Zcash is not among your coins: not followed.",
+   "sha": "85bf602835baedbe11e1563f48ee43414851930d992a0a0eaf1217d7b3bd26da"
+  },
+  {
+   "said": "Following revision 2; nothing to change.",
+   "sha": "22b39ce04f080d43b88bac165258d146e8f75a59624b2516280a0f2ad4f8d674"
+  },
+  {
+   "said": "Following revision 3: the agent aims for BTC long $600 (call 1, 1.2% of the balance at its stop loss), ETH none, HYPE none, LIT none, SOL long $596 (call 3, 0.78% of the balance at its stop loss), ZEC none. Ether is not among your coins: not followed. HYPE is not among your coins: not followed. LIT is not among your coins: not followed. Zcash is not among your coins: not followed. Solana: our algorithm repeated call 3; the agent does not add (less than half of the entry fits under your caps beside what you hold).",
+   "sha": "16cdf75d4c06592b9232035ec1d390c133a8024029c4eb2ce2d3cd497c646eb6"
+  },
+  {
+   "said": "Following revision 4: the agent aims for BTC short $600 (call 7, 1.2% of the balance at its stop loss), ETH none, HYPE none, LIT none, SOL long $600 (call 3, 1.19% of the balance at its stop loss), ZEC none. Scaled down to your exposure cap of 1.2 times the balance.",
+   "sha": "728a3b6a1b3ca710f2a593a8edec788ff5bbb2211011bdac358be0ba122f0429"
+  },
+  {
+   "said": "Following revision 5: the agent aims for BTC short $600 (call 7, 1.19% of the balance at its stop loss), ETH none, HYPE none, LIT none, SOL none, ZEC none. Solana: call 3 ended; its position is closed.",
+   "sha": "775e0c730088461147a0bbf2541a4ebc7de592beec27177f2d7ec95b69c0abf6"
+  },
+  {
+   "said": "Following revision 6: the agent aims for BTC none, ETH none, HYPE none, LIT none, SOL none, ZEC none. Ether is not among your coins: not followed. Bitcoin: call 7 ended; its position is closed.",
+   "sha": "62615330c1507d6f9c7a94e6a5a9a31028a09bc633de4d720ce50d41acf59ed2"
+  },
+  {
+   "said": "Following revision 6; nothing to change.",
+   "sha": "e2c87cf94a9efe2d44025dd04be2a0a60dafd36ffd109e66207c82a64a64521e"
+  },
+  {
+   "said": "Following revision 8: the agent aims for BTC long $600 (call 12, 1.2% of the balance at its stop loss), ETH none, HYPE none, LIT none, SOL none, ZEC none. Ether is not among your coins: not followed.",
+   "sha": "8623ac1e9acf1b58c564b2e0932080a67f220a600f9a86ed1a953c6cfce15423"
+  },
+  {
+   "said": "PAUSE is on: holding what we have, no new orders until you run `fuze resume`.",
+   "sha": "df0bd59ce54b09c387a100a86e1fb932a489ec95fbe995856206a4f51fe1bdd7"
+  },
+  {
+   "said": "FLATTEN is on: everything is closed and stays closed until you run `fuze unflatten`.",
+   "sha": "53284f10dcfe188c700b1add713d5170d8a95adc0b7e348b48387f8dacf87f0a"
+  },
+  {
+   "said": "FLATTEN is on: everything is closed and stays closed until you run `fuze unflatten`.",
+   "sha": "7f40f91cc278808678b9e6929688557e54a9e64ccdabe91c0c66b33378f5efb9"
+  }
+ ],
+ "simulation 2": [
+  {
+   "said": "This message carries no slow calls, the ones your horizon follows: holding what we have and opening nothing new.",
+   "sha": "93d0696da761fa1b358c0e871d1777c7a2bd6665ca8a2deb308ae55d12472e56"
+  },
+  {
+   "said": "Following revision 2: the agent aims for BTC long $67 (slow call 90, 1% of the balance at its trailing stop), ETH short $67 (slow call 91, 1% of the balance at its trailing stop), HYPE none, LIT none, SOL none, ZEC none.",
+   "sha": "42c35b0f6ff9ec5c81277a6590d606a55fcddcc2d862644d123cabd06c09769a"
+  },
+  {
+   "said": "Following revision 2; nothing to change.",
+   "sha": "f38158fb043c246d9eeac8b7951a74ff9c66a294bc8006e599c5ce27d5f6d14d"
+  },
+  {
+   "said": "Following revision 3: the agent aims for BTC long $67 (slow call 90, 1% of the balance at its trailing stop), ETH none, HYPE none, LIT none, SOL none, ZEC none. Ether: call 91 ended; its position is closed.",
+   "sha": "4e4474a1aa0381444dc37cfe68382a776b20d2402e87102a3adcc0840c631f74"
+  },
+  {
+   "said": "Following revision 4: the agent aims for BTC none, ETH none, HYPE none, LIT none, SOL none, ZEC none. Bitcoin: call 90 ended; its position is closed.",
+   "sha": "f8911c67b8a7b42f08b918b518e131a0f16ab35635d99f2d68a615cf8910ebb4"
+  },
+  {
+   "said": "This message carries no slow calls, the ones your horizon follows: holding what we have and opening nothing new.",
+   "sha": "d1f96bef61aad5c62fa81ebea2a99f6232cb9956732fd5e788fd1f2238474a49"
+  },
+  {
+   "said": "This message carries no slow calls, the ones your horizon follows: holding what we have and opening nothing new.",
+   "sha": "23926d70a2ca5c543bb78b15ccdf980542928648c51d76c92b7df61504a88228"
+  },
+  {
+   "said": "This message carries no slow calls, the ones your horizon follows: holding what we have and opening nothing new.",
+   "sha": "d32173a83943a12114dd9846628262d0c24c7cde19322e533267251816c1a5ff"
+  },
+  {
+   "said": "Following revision 8: the agent aims for BTC none, ETH long $67 (slow call 92, 1% of the balance at its trailing stop), HYPE none, LIT none, SOL none, ZEC none.",
+   "sha": "5d99b0e1eb8e66476eef8fd07dfae2e6a75809c632a4de3de79b88f99dd7c477"
+  },
+  {
+   "said": "PAUSE is on: holding what we have, no new orders until you run `fuze resume`.",
+   "sha": "a189e3352c5130502a270979ffcd06b2c48ae9c563f616ec5436f3a5bd16f1f3"
+  },
+  {
+   "said": "FLATTEN is on: everything is closed and stays closed until you run `fuze unflatten`.",
+   "sha": "0d77e3b5deb7781149d32c1b0b29b09037d4531d0f728d093d2568404bd3fa5a"
+  },
+  {
+   "said": "FLATTEN is on: everything is closed and stays closed until you run `fuze unflatten`.",
+   "sha": "84b909ba3efebb82c0045962385026229e8d740673a463de85d647bf478a1c8e"
+  }
+ ],
+ "lighter 0": [
+  {
+   "said": "Following revision 1: the agent aims for BTC none, ETH none, HYPE none, LIT none, SOL none, ZEC none.",
+   "sha": "715bebc11f1fec9b30530b58a8d0c92e92ce623ff13702985d0a1b754dfc1ad8"
+  },
+  {
+   "said": "Following revision 2: the agent aims for BTC long $360 (call 1, 0.72% of the balance at its stop loss), ETH short $360 (call 2, 0.72% of the balance at its stop loss), HYPE long $360 (call 6, 0.72% of the balance at its stop loss), LIT long $360 (call 5, 0.72% of the balance at its stop loss), SOL long $360 (call 3, 0.72% of the balance at its stop loss), ZEC long $75 (call 4, 0.15% of the balance at its stop loss).",
+   "sha": "0413dabe4ce64d47ca78f612d1e743f671907a95e053e51ffab20867625b1087"
+  },
+  {
+   "said": "Following revision 2: the agent aims for BTC long $363 (call 1, 0.12% of the balance at its stop loss), ETH short $360 (call 2, 0.72% of the balance at its stop loss), HYPE long $360 (call 6, 0.72% of the balance at its stop loss), LIT long $360 (call 5, 0.72% of the balance at its stop loss), SOL long $360 (call 3, 0.72% of the balance at its stop loss), ZEC long $75 (call 4, 0.15% of the balance at its stop loss). Bitcoin: the moving stop sets the stop loss at 60,300.",
+   "sha": "a5183b032e9b02ae9917d17558030cd8e8e1dd09dfde8bc113ef489f5a7ea0a4"
+  },
+  {
+   "said": "Following revision 3: the agent aims for BTC long $360 (call 1, 0.18% of the balance at its stop loss), ETH short $360 (call 2, 0.72% of the balance at its stop loss), HYPE long $360 (call 6, 0.72% of the balance at its stop loss), LIT long $360 (call 5, 0.72% of the balance at its stop loss), SOL long $717 (call 3, 1.19% of the balance at its stop loss), ZEC long $75 (call 4, 0.15% of the balance at its stop loss). Solana: our algorithm repeated call 3; the agent adds one entry (1 of your 3).",
+   "sha": "b4b3c01e1ea1a97678d4d96a1c479f5d58d7edae498a3ad48586f282b1be41d3"
+  },
+  {
+   "said": "Following revision 4: the agent aims for BTC short $360 (call 7, 0.72% of the balance at its stop loss), ETH none, HYPE none, LIT none, SOL long $722 (call 3, 1.45% of the balance at its stop loss), ZEC none. Ether: call 2 ended; its position is closed. HYPE: call 6 ended; its position is closed. LIT: call 5 ended; its position is closed. Zcash: call 4 ended; its position is closed.",
+   "sha": "824c6c8f57ce8cfc0467a3ec9b213e12574174df2b3426b57284723a149e0b60"
+  },
+  {
+   "said": "Following revision 5: the agent aims for BTC short $360 (call 7, 0.72% of the balance at its stop loss), ETH none, HYPE none, LIT none, SOL none, ZEC none. Solana: call 3 ended; its position is closed.",
+   "sha": "bcaa24e15bf18896865c9871dfd6f666916897942052b343f03f96fe4015a2d1"
+  },
+  {
+   "said": "Following revision 6: the agent aims for BTC none, ETH long $360 (call 9, 0.72% of the balance at its stop loss), HYPE none, LIT none, SOL none, ZEC none. Bitcoin: call 7 ended; its position is closed.",
+   "sha": "0494afb277da3ad975532254f66d6ab2326cca3fea8543b86d159256c73479ba"
+  },
+  {
+   "said": "Following revision 6; nothing to change.",
+   "sha": "743a89e651a6decf1d6052ee25505b6c351a7423e9859b33fe8897a57fcad1a1"
+  },
+  {
+   "said": "Following revision 8: the agent aims for BTC long $360 (call 12, 0.72% of the balance at its stop loss), ETH long $360 (call 11, 0.72% of the balance at its stop loss), HYPE none, LIT none, SOL none, ZEC none.",
+   "sha": "9dd7f1d75bf74608a440220724d1c002493e458244145f230e882f018a4353bb"
+  },
+  {
+   "said": "PAUSE is on: holding what we have, no new orders until you run `fuze resume`.",
+   "sha": "d1add117d49ebada62e545d4c48022de2de1a623b26d6c9e04c9f897530776bd"
+  },
+  {
+   "said": "FLATTEN is on: everything is closed and stays closed until you run `fuze unflatten`.",
+   "sha": "24611541ba34b4a82605d49b7dbb12bcfccf7a0359bc54d252dd6b79f01b7284"
+  },
+  {
+   "said": "FLATTEN is on: everything is closed and stays closed until you run `fuze unflatten`.",
+   "sha": "44b03e594da8cf95067122d0dc1c44785104e0a5cb19e1ee79e45980f2a99de4"
+  }
+ ],
+ "lighter 1": [
+  {
+   "said": "Following revision 1: the agent aims for BTC none, ETH none, HYPE none, LIT none, SOL none, ZEC none.",
+   "sha": "f82f2c3a197fa38e3324b8edea9bc82d01f5a2ad6fdf974ddab9d19f85e14897"
+  },
+  {
+   "said": "Following revision 2: the agent aims for BTC long $600 (call 1, 1.2% of the balance at its stop loss), ETH none, HYPE none, LIT none, SOL long $600 (call 3, 1.2% of the balance at its stop loss), ZEC none. Ether is not among your coins: not followed. HYPE is not among your coins: not followed. LIT is not among your coins: not followed. Zcash is not among your coins: not followed.",
+   "sha": "05648a1e0205282c90475f4c2a4501c19c4a250c2098fd6e8e60bdf55b4e7d04"
+  },
+  {
+   "said": "Following revision 2; nothing to change.",
+   "sha": "12033a9f758691623d83abdfbe81603f148b5f31bec1f44f630dc4d1b635813f"
+  },
+  {
+   "said": "Following revision 3: the agent aims for BTC long $600 (call 1, 1.2% of the balance at its stop loss), ETH none, HYPE none, LIT none, SOL long $596 (call 3, 0.78% of the balance at its stop loss), ZEC none. Ether is not among your coins: not followed. HYPE is not among your coins: not followed. LIT is not among your coins: not followed. Zcash is not among your coins: not followed. Solana: our algorithm repeated call 3; the agent does not add (less than half of the entry fits under your caps beside what you hold).",
+   "sha": "6f9b26d74cb661c58ba48b5032854308bc4988b79a44a743beee94b0fc4671f5"
+  },
+  {
+   "said": "Following revision 4: the agent aims for BTC short $600 (call 7, 1.2% of the balance at its stop loss), ETH none, HYPE none, LIT none, SOL long $600 (call 3, 1.2% of the balance at its stop loss), ZEC none.",
+   "sha": "db0f35352e2c1c0780fd7f7fe1784563a4d6c556239da2eda0a1d0b3e9d0db4c"
+  },
+  {
+   "said": "Following revision 5: the agent aims for BTC short $600 (call 7, 1.2% of the balance at its stop loss), ETH none, HYPE none, LIT none, SOL none, ZEC none. Solana: call 3 ended; its position is closed.",
+   "sha": "104802411a3c20ab3229e2dd5de9ba6493e1700a9ec8b9bdf292ef150756e5b5"
+  },
+  {
+   "said": "Following revision 6: the agent aims for BTC none, ETH none, HYPE none, LIT none, SOL none, ZEC none. Ether is not among your coins: not followed. Bitcoin: call 7 ended; its position is closed.",
+   "sha": "71fab829123bb914296c6b1742cf06396f28c9c11220e7c54417c1b29b61d7c8"
+  },
+  {
+   "said": "Following revision 6; nothing to change.",
+   "sha": "8fa8f63e8c8351b37786d0ef9becc953a3c0d0c7ce2c107fb588a4bdfac7fcc2"
+  },
+  {
+   "said": "Following revision 8: the agent aims for BTC long $600 (call 12, 1.2% of the balance at its stop loss), ETH none, HYPE none, LIT none, SOL none, ZEC none. Ether is not among your coins: not followed.",
+   "sha": "3be1303dbb5c22792b0b3a1d8db6fe8aa7d5382a031cf29e335d44ee861890a4"
+  },
+  {
+   "said": "PAUSE is on: holding what we have, no new orders until you run `fuze resume`.",
+   "sha": "5d1a66ca04997fba38a7809f4f68fce4f894b6023646c52c5c97518cedb66094"
+  },
+  {
+   "said": "FLATTEN is on: everything is closed and stays closed until you run `fuze unflatten`.",
+   "sha": "afb8267b7c2f879d06f04f282d8a850f059a3cbed316c703bd6bb4a25ed094bd"
+  },
+  {
+   "said": "FLATTEN is on: everything is closed and stays closed until you run `fuze unflatten`.",
+   "sha": "348694327268fa55bef9e47233b76765f0f93f261d10e1005feb7016cfb68856"
+  }
+ ],
+ "lighter 2": [
+  {
+   "said": "This message carries no slow calls, the ones your horizon follows: holding what we have and opening nothing new.",
+   "sha": "182633ce3a339e13678ec342959e0c512ea2682be262b1814354e7dc08c8e57c"
+  },
+  {
+   "said": "Following revision 2: the agent aims for BTC long $67 (slow call 90, 1% of the balance at its trailing stop), ETH short $67 (slow call 91, 1% of the balance at its trailing stop), HYPE none, LIT none, SOL none, ZEC none.",
+   "sha": "3e150fc8dddc980c2d5a97e770a0faa08e74a749ce8bd21ad303c4008a384a78"
+  },
+  {
+   "said": "Following revision 2; nothing to change.",
+   "sha": "95a0eb8ce1a844d2e69ca0eb5b375845523683f473c701d2b117fa5a07ce94b7"
+  },
+  {
+   "said": "Following revision 3: the agent aims for BTC long $67 (slow call 90, 1% of the balance at its trailing stop), ETH none, HYPE none, LIT none, SOL none, ZEC none. Ether: call 91 ended; its position is closed.",
+   "sha": "6e4e7eff7984564101a6f45104d3ce40bfcc7dbf4b8156434a80c11a890e871e"
+  },
+  {
+   "said": "Following revision 4: the agent aims for BTC none, ETH none, HYPE none, LIT none, SOL none, ZEC none. Bitcoin: call 90 ended; its position is closed.",
+   "sha": "1e108a70470a12fccfa8ea7edd3790a51606620b11aa9e0abd5cd8074beb2ca3"
+  },
+  {
+   "said": "This message carries no slow calls, the ones your horizon follows: holding what we have and opening nothing new.",
+   "sha": "5c028ee5d3fced0248cc12808c05f7e0d712e1fd4fb65d7e82895937a5ef193b"
+  },
+  {
+   "said": "This message carries no slow calls, the ones your horizon follows: holding what we have and opening nothing new.",
+   "sha": "5a2f3e3c9c8c87b41d1d2d430961d6277f41165cf19415083fe31f1cc19b859f"
+  },
+  {
+   "said": "This message carries no slow calls, the ones your horizon follows: holding what we have and opening nothing new.",
+   "sha": "c2bf8f5c33486bfda8839dabc1113ae3f85f0653c0f740c205c4b565df71a015"
+  },
+  {
+   "said": "Following revision 8: the agent aims for BTC none, ETH long $67 (slow call 92, 1% of the balance at its trailing stop), HYPE none, LIT none, SOL none, ZEC none.",
+   "sha": "294a8e37b502e8b938809bbee748b36f1a82975ee7e5bf20b936116c406dd48f"
+  },
+  {
+   "said": "PAUSE is on: holding what we have, no new orders until you run `fuze resume`.",
+   "sha": "530ccc70d48b714aefceeb552ed0a1f77e7908a6e98d28979970ec69a65efc9a"
+  },
+  {
+   "said": "FLATTEN is on: everything is closed and stays closed until you run `fuze unflatten`.",
+   "sha": "bb9e28a50337b5856b6c60c5cf25c0fbb3e8b473db12445edc8e99d91605c2b6"
+  },
+  {
+   "said": "FLATTEN is on: everything is closed and stays closed until you run `fuze unflatten`.",
+   "sha": "e377405bc2ea4ec10ac18ddf54255e1f6940b307e5f2a4e6dd8b2b28ed1de836"
+  }
+ ],
+ "hyperliquid 0": [
+  {
+   "said": "Following revision 1: the agent aims for BTC none, ETH none, HYPE none, LIT none, SOL none, ZEC none.",
+   "sha": "5af2933e5222b48ce7a6b47adcc74c205f90c3e45a473ab85943debf011f8dec"
+  },
+  {
+   "said": "Following revision 2: the agent aims for BTC long $360 (call 1, 0.72% of the balance at its stop loss), ETH short $360 (call 2, 0.72% of the balance at its stop loss), HYPE long $360 (call 6, 0.72% of the balance at its stop loss), LIT long $360 (call 5, 0.72% of the balance at its stop loss), SOL long $360 (call 3, 0.72% of the balance at its stop loss), ZEC long $75 (call 4, 0.15% of the balance at its stop loss).",
+   "sha": "ce710effac0d8c507fbafa1d8ca216ed825f4398e18c4aec0602354febb09e50"
+  },
+  {
+   "said": "Following revision 2: the agent aims for BTC long $363 (call 1, its stop loss now in profit), ETH short $360 (call 2, 0.72% of the balance at its stop loss), HYPE long $360 (call 6, 0.72% of the balance at its stop loss), LIT long $360 (call 5, 0.72% of the balance at its stop loss), SOL long $360 (call 3, 0.72% of the balance at its stop loss), ZEC long $74 (call 4, 0.15% of the balance at its stop loss). Bitcoin: the moving stop sets the stop loss at 60,300. The change on ZEC is under $20, the smallest change the agent makes (the larger of $10 and 2% of your balance), so it is not traded.",
+   "sha": "2880304fddd3922c943511a9ca95c94260b649b8f2dcfa80da7ba3aee93cf7e8"
+  },
+  {
+   "said": "Following revision 3: the agent aims for BTC long $360 (call 1, its stop loss now in profit), ETH short $360 (call 2, 0.72% of the balance at its stop loss), HYPE long $360 (call 6, 0.72% of the balance at its stop loss), LIT long $360 (call 5, 0.72% of the balance at its stop loss), SOL long $716 (call 3, 1.19% of the balance at its stop loss), ZEC long $74 (call 4, 0.15% of the balance at its stop loss). Solana: our algorithm repeated call 3; the agent adds one entry (1 of your 3).",
+   "sha": "3fd495182a04e11de1c6ee7bbf8535d2a544e05cfccdd271f79f101f6deeaac7"
+  },
+  {
+   "said": "Following revision 4: the agent aims for BTC short $361 (call 7, 0.72% of the balance at its stop loss), ETH none, HYPE none, LIT none, SOL long $721 (call 3, 1.69% of the balance at its stop loss), ZEC none. Ether: call 2 ended; its position is closed. HYPE: call 6 ended; its position is closed. LIT: call 5 ended; its position is closed. Zcash: call 4 ended; its position is closed.",
+   "sha": "a6ea6a8808239e8c1ba79fbf21f693dcb3245a433b1d6fbb1c1fd90ba3b07c1d"
+  },
+  {
+   "said": "Following revision 5: the agent aims for BTC short $360 (call 7, 0.72% of the balance at its stop loss), ETH none, HYPE none, LIT none, SOL none, ZEC none. Solana: call 3 ended; its position is closed.",
+   "sha": "7efc4bf7fd3b77313a490d35c13315e6d2a97d35050725adf281d79f75bc6499"
+  },
+  {
+   "said": "Following revision 6: the agent aims for BTC none, ETH none, HYPE none, LIT none, SOL none, ZEC none. Bitcoin: call 7 ended; its position is closed. The Ether call 9 is not opened: the exchange's price, 1,900, is more than 1% from the signal's, 2,000.",
+   "sha": "6f71538cddb1c64dc12a3d6c4391cb481edeff4808e898c0a93ba2a6e2a851df"
+  },
+  {
+   "said": "Following revision 6; nothing to change.",
+   "sha": "b9c9419261d03b89fe77cde9c8702285aee08a7516c38257ce92da7e79d361d4"
+  },
+  {
+   "said": "Following revision 8: the agent aims for BTC long $360 (call 12, 0.72% of the balance at its stop loss), ETH long $360 (call 11, 0.72% of the balance at its stop loss), HYPE none, LIT none, SOL none, ZEC none.",
+   "sha": "abc0a98908a90872d44f0b078fbb239159cb586abe8db54eca9444c5230ae24b"
+  },
+  {
+   "said": "PAUSE is on: holding what we have, no new orders until you run `fuze resume`.",
+   "sha": "df76bb4481b9d109f6101d43fd1d4138802752c30ac405481cbb04d60380b00c"
+  },
+  {
+   "said": "FLATTEN is on: everything is closed and stays closed until you run `fuze unflatten`.",
+   "sha": "f8cb0189fdac355e433ba13910e6ec42138ff2ac6d28aebadced27db4f0b1571"
+  },
+  {
+   "said": "FLATTEN is on: everything is closed and stays closed until you run `fuze unflatten`.",
+   "sha": "5cb59854cbca2243603b99142d450d3c9d1b0951569916976f692bc012c1ef14"
+  }
+ ],
+ "hyperliquid 1": [
+  {
+   "said": "Following revision 1: the agent aims for BTC none, ETH none, HYPE none, LIT none, SOL none, ZEC none.",
+   "sha": "68bf8d90c35f764274033bf10216c9a05dc902f92031fd4f2b56f43eb6a13013"
+  },
+  {
+   "said": "Following revision 2: the agent aims for BTC long $600 (call 1, 1.2% of the balance at its stop loss), ETH none, HYPE none, LIT none, SOL long $600 (call 3, 1.2% of the balance at its stop loss), ZEC none. Ether is not among your coins: not followed. HYPE is not among your coins: not followed. LIT is not among your coins: not followed. Zcash is not among your coins: not followed.",
+   "sha": "5d7a4a17738345c6ee3c607dde66e1af84594abf6d28df953af71634e321b825"
+  },
+  {
+   "said": "Following revision 2; nothing to change.",
+   "sha": "457daf0d292acda02e04d2c6639842c46a2b3a00aad843f19cb7c1bdf4a798f6"
+  },
+  {
+   "said": "Following revision 3: the agent aims for BTC long $600 (call 1, 1.21% of the balance at its stop loss), ETH none, HYPE none, LIT none, SOL long $596 (call 3, 0.78% of the balance at its stop loss), ZEC none. Ether is not among your coins: not followed. HYPE is not among your coins: not followed. LIT is not among your coins: not followed. Zcash is not among your coins: not followed. Solana: our algorithm repeated call 3; the agent does not add (less than half of the entry fits under your caps beside what you hold).",
+   "sha": "6aa6a8d3e82b4a3955a23fc5a246eb873fcec9ba0026a548106a5ffc558b713b"
+  },
+  {
+   "said": "Following revision 4: the agent aims for BTC short $599 (call 7, 1.2% of the balance at its stop loss), ETH none, HYPE none, LIT none, SOL long $600 (call 3, 1.2% of the balance at its stop loss), ZEC none. Scaled down to your exposure cap of 1.2 times the balance.",
+   "sha": "3f932012742a20d32131fce48a74952a7528adbdd9b9d073e81991adb8b38546"
+  },
+  {
+   "said": "Following revision 5: the agent aims for BTC short $599 (call 7, 1.2% of the balance at its stop loss), ETH none, HYPE none, LIT none, SOL none, ZEC none. Solana: call 3 ended; its position is closed.",
+   "sha": "633a487c0455d54040f57c9f5757cd89f8070bc8a69522f87f927e20ecb71f61"
+  },
+  {
+   "said": "Following revision 6: the agent aims for BTC none, ETH none, HYPE none, LIT none, SOL none, ZEC none. Ether is not among your coins: not followed. Bitcoin: call 7 ended; its position is closed.",
+   "sha": "46badb520b04baf7782bdafbaea8c2429f0422e4039473693e73a1cd20d34423"
+  },
+  {
+   "said": "Following revision 6; nothing to change.",
+   "sha": "f0846372bf84e33d1191ca47b691e66cde816a0cedbb60a378015afbf11b3ab1"
+  },
+  {
+   "said": "Following revision 8: the agent aims for BTC long $599 (call 12, 1.2% of the balance at its stop loss), ETH none, HYPE none, LIT none, SOL none, ZEC none. Ether is not among your coins: not followed.",
+   "sha": "e3433b74ddcb4efc5fb68dc05b0d3df5934f735c22aa17777c568d914a46dda0"
+  },
+  {
+   "said": "PAUSE is on: holding what we have, no new orders until you run `fuze resume`.",
+   "sha": "65e254aa6af0e2a50dbeca58f79f9d7db225cf4f5cd4a63b1e306b4a8682d790"
+  },
+  {
+   "said": "FLATTEN is on: everything is closed and stays closed until you run `fuze unflatten`.",
+   "sha": "89c7d7d28997fe812bd7ce25905a56502ba479daf74a13fdc055f2643dce557a"
+  },
+  {
+   "said": "FLATTEN is on: everything is closed and stays closed until you run `fuze unflatten`.",
+   "sha": "8b6db37426fa24d1b73b1761c81db0acaadeec5acfc556ae7235d77c9bd8ae99"
+  }
+ ],
+ "hyperliquid 2": [
+  {
+   "said": "This message carries no slow calls, the ones your horizon follows: holding what we have and opening nothing new.",
+   "sha": "4a3980245e76c9939fb757f96af2fdb4a84b0cb8784702e9e7f7b1c10a6dae53"
+  },
+  {
+   "said": "Following revision 2: the agent aims for BTC long $67 (slow call 90, 1% of the balance at its trailing stop), ETH short $67 (slow call 91, 1% of the balance at its trailing stop), HYPE none, LIT none, SOL none, ZEC none.",
+   "sha": "9f57d8a52a606baabc09591c3cb705715363de808d9f78dc3a8c75c6640c975a"
+  },
+  {
+   "said": "Following revision 2; nothing to change.",
+   "sha": "f89a6f28114c6bc9602a9d8d4409887db40a872657ea4b12cae7098ef672d65f"
+  },
+  {
+   "said": "Following revision 3: the agent aims for BTC long $67 (slow call 90, 1% of the balance at its trailing stop), ETH none, HYPE none, LIT none, SOL none, ZEC none. Ether: call 91 ended; its position is closed.",
+   "sha": "8ff719c38283426a8027ff517cddef214b3fef0b270bab8fa4620986e8c821c3"
+  },
+  {
+   "said": "Following revision 4: the agent aims for BTC none, ETH none, HYPE none, LIT none, SOL none, ZEC none. Bitcoin: call 90 ended; its position is closed.",
+   "sha": "7cc511c7d7c620b5ae336a63b29a5b3849c2683610b91acd1ce7c591176fc43d"
+  },
+  {
+   "said": "This message carries no slow calls, the ones your horizon follows: holding what we have and opening nothing new.",
+   "sha": "7951dbe28c4d9825e01aae0f4397af11c37ae0ea86749b2dc668c40fea5724c4"
+  },
+  {
+   "said": "This message carries no slow calls, the ones your horizon follows: holding what we have and opening nothing new.",
+   "sha": "6c2ae0c78bcd44327a800f80f9c05316bb6b071fb15e3f6e8c2ad5dbad80054c"
+  },
+  {
+   "said": "This message carries no slow calls, the ones your horizon follows: holding what we have and opening nothing new.",
+   "sha": "06fd4541a3e5bc7069ae446f674d6d7ca7dac12835b2a0fa641651cd28b032a6"
+  },
+  {
+   "said": "Following revision 8: the agent aims for BTC none, ETH long $67 (slow call 92, 1% of the balance at its trailing stop), HYPE none, LIT none, SOL none, ZEC none.",
+   "sha": "f988df1b33d2a039278b0307850350ccf23f95485b604067619b43a31fdb0051"
+  },
+  {
+   "said": "PAUSE is on: holding what we have, no new orders until you run `fuze resume`.",
+   "sha": "07b5acadb1bf63bd05cdd3a58b9e08116bc8f6d985cdecbdefc7c3c328538e47"
+  },
+  {
+   "said": "FLATTEN is on: everything is closed and stays closed until you run `fuze unflatten`.",
+   "sha": "76b4bb78be3139b0bb4bf26251bcbb4462f8b36fed293196d4b7a5c58ca6a91c"
+  },
+  {
+   "said": "FLATTEN is on: everything is closed and stays closed until you run `fuze unflatten`.",
+   "sha": "4a608a71b333b25a7130d651d139738062fd83ae8f199e5c0673cec616b1454f"
+  }
+ ]
+}

@@ -38,7 +38,7 @@ from fuze import keys
 from fuze.config import read_json, write_json
 from fuze.protocol import COINS, NAMES
 from fuze.sizing import MAX_LEVERAGE
-from fuze.venue import CHAIN_ID, HOSTS, SLIP_ADD, SLIP_REDUCE, TESTNET_SLIP, LeverageRefused, Venue, account_link
+from fuze.venue import CHAIN_ID, HOSTS, SLIP_ADD, SLIP_REDUCE, TESTNET_SLIP, LeverageRefused, Venue, account_link, check_book
 
 log = logging.getLogger("fuze")
 
@@ -180,6 +180,11 @@ class LighterClient:
     def markets(self) -> list:
         return self.get("orderBookDetails").get("order_book_details") or []
 
+    def best(self, market_id: int) -> tuple:
+        """(best bid, best offer) now; 0 for a side with none."""
+        b = self.get("orderBookOrders", market_id=market_id, limit=1)
+        return tuple(_num((b.get(side) or [{}])[0].get("price")) for side in ("bids", "asks"))
+
     def account(self) -> dict:
         accounts = self.get("account", by="index", value=self.account_index).get("accounts") or []
         if not accounts:
@@ -272,10 +277,40 @@ def _num(v, default=0.0) -> float:
     return x if math.isfinite(x) else default
 
 
+def facts(d: dict) -> dict:
+    """One market of Lighter's public list: what the agent needs to trade it, and to judge a market outside COINS."""
+    cfg, px = d.get("market_config") or {}, _num(d.get("mark_price")) or _num(d.get("last_trade_price"))
+    return {"id": int(d["market_id"]), "sd": int(d["size_decimals"]), "pd": int(d["price_decimals"]),
+            "min_base": _num(d.get("min_base_amount")), "min_quote": _num(d.get("min_quote_amount")),
+            "imf": int(_num(d.get("min_initial_margin_fraction"))),
+            "px": _num(d.get("last_trade_price")) or _num(d.get("mark_price")) or None, "mark": px,
+            "off": ("it is closed for trading there" if d.get("status", "active") != "active" or d.get("is_frozen") else
+                    "only closing orders are taken there" if cfg.get("force_reduce_only") else
+                    "it takes isolated margin only" if cfg.get("market_margin_mode") else ""),
+            "vol": _num(d.get("daily_quote_token_volume")), "oi": _num(d.get("open_interest")) * px,  # one side
+            "fee": _num(d.get("taker_fee")) / 100}
+
+
+def pick(rows: list, names: dict) -> dict:
+    """{our name: facts} of these markets ({Lighter's name: ours}). Of one listed twice, as after a market was closed and
+    listed again under a new number, the one that trades."""
+    m = {}
+    for d in rows:
+        c = names.get(d.get("symbol"))
+        if c and (c not in m or m[c]["off"]):
+            try:
+                m[c] = facts(d)
+            except (AttributeError, KeyError, TypeError, ValueError):  # an odd entry of another market: not listed
+                if c in COINS:
+                    raise
+    return m
+
+
 class LighterVenue(Venue):
     live, settle_s = True, 1.5  # a standard Lighter account's market order waits about 300 ms
 
-    def __init__(self, client, store: Path, clock=time.time, net="testnet", index=None):
+    def __init__(self, client, store: Path, clock=time.time, net="testnet", index=None, extra=None):
+        self.extra = dict(extra or {})
         self.c, self.path, self.clock, self.net, self.index = client, Path(store), clock, net, index
         if net == "testnet":
             self.slip = TESTNET_SLIP
@@ -301,18 +336,12 @@ class LighterVenue(Venue):
         """Each coin's market, found by its symbol in Lighter's own market list, on mainnet and testnet alike (their
         market numbers differ: Bitcoin is 1 on mainnet, 4096 on testnet). A coin the list does not have is not traded
         on this network (`absent`); a market once found is kept, so a position on it never drops out of the account."""
-        m = {}
-        for d in self.c.markets():
-            if d.get("symbol") in COINS and d["symbol"] not in m:
-                m[d["symbol"]] = {"id": int(d["market_id"]), "sd": int(d["size_decimals"]),
-                                  "pd": int(d["price_decimals"]), "min_base": _num(d.get("min_base_amount")),
-                                  "min_quote": _num(d.get("min_quote_amount")),
-                                  "imf": int(_num(d.get("min_initial_margin_fraction"))),
-                                  "px": _num(d.get("last_trade_price")) or _num(d.get("mark_price")) or None}
-        m = {**self.m, **m}
+        m = pick(self.c.markets(), self.symbols())
+        gone = {c: {**f, "off": "this exchange no longer lists it"} for c, f in self.m.items() if c in self.extra}
+        m = {**{c: f for c, f in self.m.items() if c in COINS}, **gone, **m}
         if not m:
             raise RuntimeError(f"Lighter's market list has none of the markets FUZE trades ({', '.join(COINS)})")
-        self.m, self.m_t, self.absent = m, self.clock(), [c for c in COINS if c not in m]
+        self.m, self.m_t, self.absent, self.silent = m, self.clock(), [c for c in COINS if c not in m], False
 
     def price(self, coin: str, fresh: bool = False) -> float | None:
         if fresh or self.clock() - self.m_t > PRICE_EVERY_S:
@@ -328,7 +357,7 @@ class LighterVenue(Venue):
         """The highest leverage Lighter allows on this coin's market, in whole times: 10,000 over the market's
         min_initial_margin_fraction (in ten-thousandths), or sizing.MAX_LEVERAGE when the market list gives none."""
         imf = self._market(coin)["imf"]
-        return max(1, 10_000 // imf if imf > 0 else int(MAX_LEVERAGE[coin]))
+        return max(1, 10_000 // imf if imf > 0 else int(MAX_LEVERAGE.get(coin, 1)))
 
     def _leverage(self, coin: str) -> None:
         """Before an order that opens or adds on this coin: its market at the highest leverage Lighter allows, cross
@@ -368,6 +397,8 @@ class LighterVenue(Venue):
         now = self.clock()
         if self.cache and not fresh and now - self.cache_t < READ_EVERY_S:
             return self.cache
+        if self.extra and now - (self.tried if self.silent else self.m_t) > PRICE_EVERY_S:
+            self.relist()  # what decides whether a market outside COINS is opened
         a = self.c.account()
         ids = {v["id"]: c for c, v in self.m.items()}
         pos, self.seen = {}, {}
@@ -416,7 +447,7 @@ class LighterVenue(Venue):
         self.held = pos
         self.cache, self.cache_t = {"balance": _num(a.get("total_asset_value")), "positions": pos,
                                     "brackets": brackets, "guards": guards, "absent": list(self.absent),
-                                    "leverage": {c: self.top(c) for c in self.m}}, now
+                                    "leverage": {c: self.top(c) for c in self.m}, **self.beside()}, now
         return self.cache
 
     def _lev_check(self, coin: str, p: dict) -> None:
@@ -477,6 +508,8 @@ class LighterVenue(Venue):
         if base <= 0:
             raise ValueError(f"{coin} order of {units} is smaller than Lighter's size step")
         if not reduce_only:  # opens or adds: its market at the highest leverage first (a close needs none)
+            if coin in self.extra:
+                check_book(coin, *self.c.best(self.m[coin]["id"]))
             self._leverage(coin)
         if worst is None:
             worst = self.worst(ref_px or self.price(coin, fresh=True), units, reduce_only)

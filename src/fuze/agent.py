@@ -37,10 +37,10 @@ import urllib.request
 from pathlib import Path
 
 from fuze import __version__
-from fuze.config import EXCHANGES, LIMITS, ensure_home, load, read_json, write_json
+from fuze.config import EXCHANGES, LIMITS, ensure_home, follows, load, read_json, write_json
 from fuze.follow import GUARD_AGE_S, GUARD_FRAC, STALE_S, decide, guard_plan, migrate, min_change, own_levels, utc_day
-from fuze.protocol import COINS, NAMES, PATHS, PINNED, Guard, call_of
-from fuze.sizing import LEVERAGE, TAKER_FEE, counted
+from fuze.protocol import COINS, NAMES, PATHS, PINNED, TYPES, Guard, call_of
+from fuze.sizing import LEVERAGE, counted
 from fuze.venue import LeverageRefused, open_venue
 
 log = logging.getLogger("fuze")
@@ -51,6 +51,7 @@ INFLIGHT_WAIT_S = 10.0  # an order found in pending.json at a start: read the ac
 READS = 3  # read-backs after an order, settle_s apart, before calling it not (fully) filled
 HEX = re.compile(r"(?:0x)?[0-9a-fA-F]{32,}")
 BEAT_S = 300.0  # a beat report (result, positions as multiples of the balance, state) this often
+COSTLY = 0.001  # a market outside COINS that costs more than this share of its value to open and close: the user is told
 PAIR_AGE_S = GUARD_AGE_S  # a take profit / stop loss pair is placed again after 14 days, like the emergency stop
 
 
@@ -106,10 +107,12 @@ class Agent:
         # reporting (report.Reporter, or None): it only queues, and every call to it is wrapped in _report
         self.reporter, self.said, self.beat_at, self.read_ok = reporter, None, None, False
         self.rev_seen, self.order, self.sig_px, self.flags, self.parts = (None, None), None, {}, {}, {}
+        self.moved = {}  # markets outside COINS described anew while they were held: why they are not opened (learn)
         self.unknown_said = set()  # coins the signal named that this agent does not know, said once per run
         # a coin whose order the exchange refused, with nothing filled: its next try (in memory only), so the other
         # coins carry on; and the coins whose refused market was already explained in the log this run
         self.aside, self.aside_said = {}, set()
+        self.guard_aside, self.costs = {}, {}  # the same for a market's emergency stop; what was said of a market's costs
 
     # --- network -----------------------------------------------------------------------------
     def stream(self, stop: threading.Event):
@@ -176,7 +179,13 @@ class Agent:
             self.signal, self.received_at, self.last_error = msg, self.clock(), None
             if msg.get("rev") != self.rev_seen[0]:  # for the trade report: how late an order came after its revision
                 self.rev_seen = (msg.get("rev"), self.received_at)
-            self.ex.mark(msg["prices"])
+            told = msg.get("markets") or {}  # the price of one on hold may be the very reason: the simulator does not use it
+            self.ex.mark({c: p for c, p in msg["prices"].items() if not (told.get(c) or {}).get("hold")})
+            for c, d in told.items():
+                if d["type"] not in TYPES and c not in self.unknown_said:
+                    self.unknown_said.add(c)
+                    log.info("The signal describes %s as a market of the type %s, which this agent does not know; it is "
+                             "ignored. A newer agent may trade it.", c, d["type"])
             for c in msg.get("ignored") or []:
                 if c not in self.unknown_said:
                     self.unknown_said.add(c)
@@ -185,6 +194,43 @@ class Agent:
         elif self.guard.why:  # no reason: the message we already have, again
             log.info("Dropped a message: %s.", self.guard.why)
         self.tick()
+
+    def learn(self) -> None:
+        """The markets outside COINS the user follows, as the signal describes them, kept in markets.json: after a restart a
+        position on one is seen before the first message. What a name stands for never changes while it is held: another
+        description waits until the position is closed, and nothing is opened on it meanwhile. A message that describes none
+        changes nothing."""
+        known, m, here = self.ex.extra, self.memory, self.ex.exchange
+        told = {c: {x: v for x, v in d.items() if x != "hold"} for c, d in ((self.signal or {}).get("markets") or {}).items()}
+        held = (self.acct or {}).get("positions") or {}
+        busy = {c for c in known if self.acct is None or held.get(c) or c in (m.get("calls") or {}) or c in (m.get("prots") or {})}
+        self.moved = {c: "our signal now describes it as another market" for c in busy & told.keys()
+                      if any(told[c].get(x) != known[c].get(x) for x in ("type", here))}
+        taken = {known[c].get(here) for c in busy} - {None}  # a new name for a market that is held waits too
+        new = {c: d for c, d in (told or known).items() if c not in busy and follows(self.cfg, c, {c: d}) and d.get(here) not in taken}
+        new.update({c: known[c] if c in self.moved else told.get(c, known[c]) for c in busy})
+        if new != known:
+            write_json(self.home / "markets.json", new)
+            log.info("Markets followed beside the six coins: %s.", ", ".join(
+                f"{c} ({d['type']}, {d.get(here) or 'not on ' + self.where})" for c, d in sorted(new.items())) or "none")
+            self.ex.learn(new)
+        self.guard.known = tuple(new)
+        said, self.costs = self.costs, {c: f"Opening and closing {c} costs {2 * self.ex.taker(c):.2%} of the position's value on "
+                                           f"{self.where}." for c in new if 2 * self.ex.taker(c) > COSTLY}
+        for c in self.costs.keys() - said.keys():
+            log.info("%s", self.costs[c])
+
+    def read(self, fresh: bool = True) -> dict:
+        """The account as the exchange shows it. A market whose builder exchange has not answered since the start is as the
+        memory left it, so that what is held there is not taken for closed (follow.decide then leaves it as it is)."""
+        a, m = self.ex.account(fresh=fresh), self.memory
+        for c in [c for c, never in (a.get("unread") or {}).items() if never]:
+            pair = (m.get("prots") or {}).get(c)
+            for part, was in (("positions", (m.get("set") or {}).get(c)), ("brackets", pair and pair["id"]),
+                              ("guards", (m.get("guards") or {}).get(c))):
+                if was:
+                    a[part].setdefault(c, was)
+        return a
 
     def say(self, reason: str) -> None:
         if reason != self.last_reason:
@@ -200,6 +246,7 @@ class Agent:
                 self.cfg = {**load(), "server": self.server, "mode": self.mode}
             except (ValueError, OSError) as e:
                 log.error("config.json is not valid (%s); keeping the last good limits.", e)
+        self.learn()
         flags = {"pause": (self.home / "PAUSE").exists(), "flatten": (self.home / "FLATTEN").exists()}
         self.flags = flags
         said = (self.mode, *(self.cfg.get(k) for k in LIMITS), self.cfg.get("horizon"), self.cfg.get("public"),
@@ -217,7 +264,8 @@ class Agent:
         from fuze.modes import realer_note
         write_json(self.home / "status.json", {
             "t": now, "pid": os.getpid(), "version": __version__, "mode": self.mode, "server": self.server,
-            "account_link": self.ex.link(), "note": realer_note(self.mode, src, self.where) if src else "",
+            "account_link": self.ex.link(),
+            "note": " ".join(filter(None, [realer_note(self.mode, src, self.where) if src else "", *self.costs.values()])),
             "reason": reason, "flags": flags, "account": self.acct, "signal": self.signal,
             "received_at": self.received_at, "last_drop": self.guard.why, "pending": self.pending,
             "limits": {k: self.cfg[k] for k in LIMITS}, "started": self.started, "book": self.book(),
@@ -246,7 +294,7 @@ class Agent:
             if self.pending and now - self.pending["t"] < INFLIGHT_WAIT_S:
                 return ("An order sent just before the agent stopped may still be settling: waiting, then reading "
                         "the account.")
-            self.acct = self.ex.account(fresh=bool(self.pending))
+            self.acct = self.read(fresh=bool(self.pending))
             if self.pending:
                 self.settle(self.acct, now)
             else:
@@ -258,8 +306,9 @@ class Agent:
             return (f"An order did not fill in full; the next try is in {self.memory['retry_at'] - now:.0f} s, "
                     "sized from a new account read.")
         cfg = self.cfg
-        d = decide(self.signal, self.received_at, now, {**self.acct, "entries": self.entries()}, cfg, flags,
-                   self.memory)
+        d = decide(self.signal, self.received_at, now, {**self.acct, "entries": self.entries(), "known": self.ex.extra,
+                                                         "blocked": {**(self.acct.get("blocked") or {}), **self.moved}},
+                   cfg, flags, self.memory)
         self.memory, self.notes = d.memory, []
         if d.act:
             try:
@@ -268,7 +317,7 @@ class Agent:
                 log.error("Order step stopped: %s", _plain(e))
                 self.notes.append(f"The order step stopped ({_plain(e)}); the next step starts from the account.")
             try:
-                self.acct = self.ex.account(fresh=True)
+                self.acct = self.read()
             except Exception as e:
                 self.notes.append(f"Could not read the account after the orders ({_plain(e)}).")
         try:
@@ -302,10 +351,11 @@ class Agent:
             gone(c)
         following = m.get("live_at") == now and not flags.get("pause") and not flags.get("flatten")
         prots, shown, placed = m.get("prots") or {}, acct.get("brackets") or {}, {}
-        for c in COINS:
+
+        def keep(c):
             px, held = ex.price(c), acct["positions"].get(c, 0.0)
             if not px:
-                continue
+                return
             p = prots.get(c)  # the coin's own pair covers what it holds only while the exchange shows it
             covered = p["units"] if p and shown.get(c) == p["id"] else 0.0
             what, g = guard_plan(held, covered, px, resting.get(c), now, following,
@@ -321,11 +371,23 @@ class Agent:
             elif what == "place":
                 ex.guard(c, g["units"], g["stop"], g["ref"])
                 placed[c] = g
+
+        for c in COINS:
+            keep(c)
+        for c in ex.extra:  # a fault on one of these never leaves another position without its emergency stop
+            if now < self.guard_aside.get(c, 0) or c in (acct.get("unread") or {}):
+                continue
+            try:
+                keep(c)
+            except Exception as e:
+                self.guard_aside[c] = now + MISS_WAIT_S
+                log.error("The %s emergency stop: %s; the next try is in %g s.", c, _plain(e), MISS_WAIT_S)
+                self.notes.append(f"The {c} emergency stop could not be set ({_plain(e)}); the next try is in {MISS_WAIT_S:g} s.")
         m["guards"] = mine
         if not placed:
             return
         self.sleep(ex.settle_s)
-        self.acct = ex.account(fresh=True)
+        self.acct = self.read()
         for c, g in placed.items():
             shown = (self.acct.get("guards") or {}).get(c)
             if shown:
@@ -334,7 +396,10 @@ class Agent:
                          "part of the position with no take profit or stop loss of its own.", g["units"], c,
                          shown["stop"], GUARD_FRAC * 100)
             else:
-                m["guard_retry"] = now + MISS_WAIT_S
+                if c in COINS:
+                    m["guard_retry"] = now + MISS_WAIT_S
+                else:
+                    self.guard_aside[c] = now + MISS_WAIT_S
                 log.error("The %s emergency stop is not on the exchange after placing it; the next try is in %g s.",
                           c, MISS_WAIT_S)
                 self.notes.append(f"The {c} emergency stop is not on the exchange after placing it; the next try is "
@@ -345,7 +410,7 @@ class Agent:
         """Read the account after an order, up to READS times, until the position moved by the full amount."""
         for i in range(READS):
             self.sleep(self.ex.settle_s)
-            acct = self.ex.account(fresh=True)
+            acct = self.read()
             got = acct["positions"].get(coin, 0.0) - before
             if abs(got - units) <= max(1e-9, 0.001 * abs(units)) or not self.ex.live:
                 break
@@ -372,7 +437,10 @@ class Agent:
         if not full and refused is not None and abs(got) <= 1e-12:
             self._set_aside(p, refused, now)
         elif not full:
-            self.memory["retry_at"] = now + MISS_WAIT_S
+            if p["coin"] in COINS:
+                self.memory["retry_at"] = now + MISS_WAIT_S
+            else:  # a market that is shut, or thin at night, never holds up the six coins
+                self.aside[p["coin"]] = now + MISS_WAIT_S
             self.notes.append(f"The {p['coin']} order {what} (asked {p['units']:+.6f}, the account shows "
                               f"{got:+.6f}); no further orders now, the next try in {MISS_WAIT_S:g} s.")
             log.warning("%s order for %+.6f %s; the account shows %+.6f. Next try in %g s, from a new account read.",
@@ -464,7 +532,10 @@ class Agent:
         order on its coin, and a new call waits for its pair only as long as its own trade takes. An order
         that does not fill in full ends the step there: what is held of that coin is protected, and the coins not
         reached keep what rests on them until the next try, sized from a new account read. Except an order the
-        exchange refused with nothing filled: that coin is set aside for MISS_WAIT_S and the other coins carry on."""
+        exchange refused with nothing filled: that coin is set aside for MISS_WAIT_S and the other coins carry on.
+        COINS come before every other market, and whatever goes wrong on one of those sets only that one aside. When
+        everything is being closed (FLATTEN, the daily loss stop, a flat or lost signal), a coin that cannot be closed now
+        never keeps the next one open."""
         m, ex, want = self.memory, self.ex, dict(d.targets)
         # the signal's own prices, for the trade report: d.px are the exchange's where it gives its own
         self.sig_px, self.parts = {**d.px, **((self.signal or {}).get("prices") or {})}, dict(d.parts or {})
@@ -479,12 +550,9 @@ class Agent:
                 m["set"] = {**m.get("set", {}), c: want[c]}
             self.notes.append(f"The {NAMES[c]} call is not opened: it is under the exchange's smallest "
                               "order, so it could not rest under its own stop loss.")
-        prots = m.setdefault("prots", {})
-        for c in sorted(COINS, key=lambda c: c not in brackets):
-            if now < self.aside.get(c, 0):  # refused a moment ago: what rests on it stays until its next try
-                self.notes.append(f"The {NAMES[c]} orders wait {self.aside[c] - now:.0f} s: {self.where} refused the last "
-                                  "one.")
-                continue
+        prots, closing, bad = m.setdefault("prots", {}), m.get("rev") is None, None  # no revision: decide closes everything
+
+        def bring(c) -> bool:
             placed, br, held = prots.get(c), brackets.get(c), self.acct["positions"].get(c, 0.0)
             if (placed and (not br or not _same(br, placed))) or (abs(want[c]) < 1e-12 and abs(held) > 1e-12):
                 ex.cancel(c)  # whatever pair rests on this coin, before any order on it
@@ -493,8 +561,30 @@ class Agent:
             filled = self.trade(c, want[c], ref)
             if br:
                 self.protect(self.relevel(br), ref)
-            if not filled and self.aside.get(c, 0) <= now:
+            return filled
+
+        for c in sorted(want, key=lambda c: (c not in COINS, c not in brackets)):
+            if now < self.aside.get(c, 0):  # refused a moment ago: what rests on it stays until its next try
+                self.notes.append(f"The {NAMES[c]} orders wait {self.aside[c] - now:.0f} s: " + (
+                    f"{self.where} refused the last one." if c in COINS else "the last one did not go through."))
+                continue
+            try:
+                filled = bring(c)
+            except Exception as e:
+                if self.pending or c in COINS and not closing:
+                    raise  # the next step settles an order in flight first, from a new account read
+                if c in COINS:
+                    bad = bad or e
+                    continue
+                self.aside[c] = now + MISS_WAIT_S
+                log.error("The %s orders stopped: %s. The other coins carry on; the next try is in %g s.", c, _plain(e), MISS_WAIT_S)
+                self.notes.append(f"The {c} orders stopped ({_plain(e)}); the next try is in {MISS_WAIT_S:g} s. The other coins "
+                                  "carry on.")
+                continue
+            if not filled and self.aside.get(c, 0) <= now and not closing:
                 break  # not filled in full: no further orders now
+        if bad:
+            raise bad
 
     def relevel(self, br: dict) -> dict:
         """A call held at horizon 1 rests at its own levels from the average entry the venue shows now, after this
@@ -531,7 +621,7 @@ class Agent:
         except Exception as e:
             log.error("Take profit / stop loss for %s: %s", c, _plain(e))
         self.sleep(ex.settle_s)
-        self.acct = ex.account(fresh=True)
+        self.acct = self.read()
         if (self.acct.get("brackets") or {}).get(c) == br["id"]:
             prots[c] = {**want, "t": self.clock()}
             log.info("Protected %s %+.6f (call %s): take profit %g, stop loss %g.", c, units, br["id"], br["tp"], br["sl"])
@@ -616,7 +706,7 @@ class Agent:
             bal = ctx.get("balance") or (self.acct or {}).get("balance")
             if not px or not bal or bal <= 0:
                 return
-            result = (-got * (px - e0) - self._fees(got, px)) / bal * 100 if why in ("reduce", "close", "flatten") and e0 else None
+            result = (-got * (px - e0) - self._fees(c, got, px)) / bal * 100 if why in ("reduce", "close", "flatten") and e0 else None
             rev = (self.signal or {}).get("rev") if ctx else None
             late = p["t"] - self.rev_seen[1] if rev is not None and rev == self.rev_seen[0] else None
             self._report("trade", c, "buy" if got > 0 else "sell", why, abs(got) * px / bal, px,
@@ -626,9 +716,9 @@ class Agent:
         except Exception as e:
             log.debug("Report not queued: %s", type(e).__name__)
 
-    def _fees(self, units: float, px: float) -> float:
+    def _fees(self, coin: str, units: float, px: float) -> float:
         """What the exchange took to open and close this much, at its base rate (Lighter: nothing)."""
-        return 2 * TAKER_FEE[self.ex.exchange] * abs(units) * px
+        return 2 * self.ex.taker(coin) * abs(units) * px
 
     def _fill_px(self, coin: str, kind: str) -> float | None:
         """The venue's own price for its last fill of this kind on the coin (the simulator knows it; a stop fills past
@@ -671,7 +761,7 @@ class Agent:
                 moved = (h0.get(c, 0.0) - h1.get(c, 0.0)) * (1 if u > 0 else -1)  # how much the position shrank
                 if at and bal and bal > 0 and moved >= 0.5 * abs(u):
                     q = min(abs(u), moved) * (1 if u > 0 else -1)  # the units closed, signed as held
-                    result = (q * (at - entry[c]) - self._fees(q, at)) / bal * 100 if entry.get(c) else None
+                    result = (q * (at - entry[c]) - self._fees(c, q, at)) / bal * 100 if entry.get(c) else None
                     self._report("trade", c, "sell" if u > 0 else "buy", why, abs(q) * at / bal, at,
                                  part=part, risk=risk, result=result, snap=self._snap())
         except Exception as e:

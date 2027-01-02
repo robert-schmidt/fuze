@@ -49,7 +49,7 @@ On Lighter (the standard) or [Hyperliquid](../hyperliquid-setup.md), as you choo
 
 ## Version
 
-Version 0.28.0 ([what changed in each version](https://github.com/robert-schmidt/fuze/blob/main/CHANGELOG.md)). It runs
+Version 0.29.0 ([what changed in each version](https://github.com/robert-schmidt/fuze/blob/main/CHANGELOG.md)). It runs
 on macOS and Linux, and on Windows inside WSL; its installer fetches Python (3.10 or newer) by itself. It is installed
 from its repository, https://github.com/robert-schmidt/fuze: see [Install](start/install.md).
 

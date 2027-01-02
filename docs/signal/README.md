@@ -14,7 +14,8 @@ Every 5 seconds, and the moment anything changes, our signer publishes a small m
 SOL, that is Solana, and ZEC, that is Zcash), our algorithm's call, if any: long or short, its confidence, the price it opened at, the
 take profit and stop loss it set then, and how many times our algorithm has made it; our slow call on the coin, if
 any: the side our slow trend rule holds, for days to weeks, with its 15% trailing stop; each coin's price; an activity
-score for each coin; and a sentence saying the same in plain words. Each message is signed with a private key that never leaves our trading side.
+score for each coin; and a sentence saying the same in plain words. It may also carry other markets, each with what it is
+and its name on each exchange (see [the protocol](../PROTOCOL.md#markets-the-message-describes)). Each message is signed with a private key that never leaves our trading side.
 Anyone can check the signature against the public key printed in these docs and built into the agent.
 
 The signal does not know who follows it. It carries no size at all: no dollar amount, no number of coins, no multiple

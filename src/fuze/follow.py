@@ -54,6 +54,11 @@ When the agent opens (outside()): the user's `activity_min` to `activity_max` is
 in which a call may be opened. A call carries the activity its coin had when it opened, fixed for its id, so it is
 opened whole or not at all (one already held is kept when the range is narrowed). The same goes for `confidence_min`,
 the lowest confidence: the chance that a call wins, as our model measured it when it opened, fixed for its id too.
+
+Markets outside COINS, which the message describes (protocol.markets), are decided by the same rules. Beside them: the user
+follows them by type, their own exchange has a say in whether they are opened (strange() in decide, venue.unfit), and a
+fault of a feed never closes one: what is held on a market this message leaves out or puts on hold, or whose exchange does
+not answer, stays as it is (`still` in decide).
 """
 
 from __future__ import annotations
@@ -61,9 +66,10 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import datetime, timezone
 
-from fuze.config import ADD_NEVER, LIMITS
+from fuze.config import ADD_NEVER, LIMITS, follows
 from fuze.protocol import COINS, NAMES, VERSION, call_of
 from fuze.sizing import at_stop, counted, entry_usd, fit
+from fuze.venue import SILENT
 
 MIN_DIFF_USD = 10.0  # ignore changes smaller than this ...
 MIN_DIFF_FRAC = 0.02  # ... or than 2% of the balance, unless the target is zero
@@ -92,6 +98,8 @@ OPENS = ("activity_min", "activity_max", "confidence_min", "add_by_confidence")
 ADD_LEAST, ADD_TO_BPS = 0.50, 100.0
 APART_MAX = 0.01  # the exchange's own price and the signal's may be this far apart before nothing is opened there: two
 #                   exchanges quote a coin within about 0.25% of each other, so further apart one of the two is wrong
+GONE_S = 86400.0  # a market outside COINS that no message named for this long while it was held: its call is over, as one
+#                   lives at most 24 hours, and what is held is closed
 BARE_S = 5.0  # a short-term position seen without its pair for this long (a second account read) is acted on ...
 BARE_AGAIN_S = 60.0  # ... and again this often while it stays so: the wait after a refused order
 GUARD_STEP = 0.05  # it is set again once the price is this far from where it was set
@@ -260,11 +268,11 @@ def followed(signal, cfg, absent=(), held=None, opened=None) -> tuple:
     opened: {coin: id} of the calls this agent has taken. Activity and confidence decide only whether a call is opened,
     so one already taken is kept when the user narrows them: nothing closes because of it."""
     calls, notes, held = {}, [], held or {}
-    mine = cfg["coins"]
+    told = signal.get("markets") or {}
     for c in signal["prices"]:
         name, k = NAMES[c], next((x for x in signal["calls"] if x["coin"] == c), None)
-        if c not in mine:
-            if k or held.get(c):
+        if not follows(cfg, c, told):
+            if k and c in COINS or held.get(c):
                 notes.append(f"{name} is not among your coins: " + ("what you hold of it is closed."
                                                                      if held.get(c) else "not followed."))
             continue
@@ -331,7 +339,7 @@ def compare(wanted: dict, held: dict, px: dict, tol) -> list:
     """Per coin, what the agent aims for and what is held, in dollars, and whether the difference is under the
     smallest change the agent makes. For `fuze status`, the MCP status tool and `fuze ui`."""
     out = []
-    for c in COINS:
+    for c in (*COINS, *sorted({*(wanted or {}), *(held or {})} - set(COINS))):
         p = px.get(c)
         w, h = (wanted or {}).get(c), (held or {}).get(c, 0.0)
         if not p or (w is None and not h):
@@ -425,6 +433,9 @@ def decide(signal, received_at, now, account, cfg, flags, memory) -> Decision:
             cur["on"] = True
     shown = account.get("brackets") or {}  # coin -> the id of the pair the exchange shows resting
     bal = counted(cfg, real)  # what sizes are worked out on: never more than the user's balance ceiling
+    # COINS, then every other market named in the signal, held, or still in the memory of a call
+    coins = (*COINS, *sorted({*((signal or {}).get("prices") or {}), *held, *(m.get("calls") or {}), *(m.get("prots") or {}),
+                              *(c for c, v in (m.get("set") or {}).items() if v)} - set(COINS)))
     today = utc_day(now)
     if m.get("day") != today:
         m["day"], m["day_start"] = today, real
@@ -440,9 +451,9 @@ def decide(signal, received_at, now, account, cfg, flags, memory) -> Decision:
 
     def close(reason):
         was = m.get("calls") or {}  # a slow call's position is reported as part "trend"
-        part = {c: ("trend" if was.get(c, {}).get("slow") else "scalp", was.get(c, {}).get("risk", 0.0)) for c in COINS}
-        m.update(rev=None, set={c: 0.0 for c in COINS}, wanted={c: 0.0 for c in COINS}, calls={}, waiting={})
-        return Decision(True, {c: 0.0 for c in COINS}, {}, {}, reason, m, {c: part[c] for c in COINS if held.get(c)})
+        part = {c: ("trend" if was.get(c, {}).get("slow") else "scalp", was.get(c, {}).get("risk", 0.0)) for c in coins}
+        m.update(rev=None, set={c: 0.0 for c in coins}, wanted={c: 0.0 for c in coins}, calls={}, waiting={})
+        return Decision(True, {c: 0.0 for c in coins}, {}, {}, reason, m, {c: part[c] for c in coins if held.get(c)})
 
     def hold(reason):
         return Decision(False, {}, {}, {}, reason, m, {})
@@ -484,7 +495,7 @@ def decide(signal, received_at, now, account, cfg, flags, memory) -> Decision:
     called, theirs = signal["prices"], account.get("prices") or {}
     px = {c: theirs.get(c) or v for c, v in called.items()}
     last = m.get("set") or {}
-    drift = {c for c in COINS
+    drift = {c for c in coins
              if abs(held.get(c, 0.0) - last.get(c, 0.0)) * px.get(c, 1.0) > (tol if c in px else 1e-9)}
     limits = {k: cfg.get(k) for k in LIMITS}
     same = m.get("rev") == rev
@@ -492,6 +503,26 @@ def decide(signal, received_at, now, account, cfg, flags, memory) -> Decision:
     changed = old not in (None, limits)  # `fuze limits` or the MCP tool changed them, also while the agent was stopped
     recut = changed and any(limits[k] != old.get(k) for k in LIMITS if k not in OPENS)  # more than which calls it opens
     opened = {c: p["id"] for c, p in prots.items() if shown.get(c) == p["id"]}  # the calls held under their pair now
+
+    # Of the markets outside COINS, what each is (as it was when it was opened, while it is held: Agent.learn), and those this
+    # step leaves as they are. On them nothing is opened, added to, moved or closed: the signal has put the market on hold,
+    # the message gives no price of it, or its exchange does not answer. The last two are faults of a feed, not the end of a
+    # call. What is held stays under its own pair (a slow call's: under the emergency stop); once that pair is gone, or
+    # after GONE_S without a word of the market, it is closed
+    told = {**(signal.get("markets") or {}), **(account.get("known") or {})}
+    brake = {c: "our signal has it on hold" for c, d in (signal.get("markets") or {}).items() if d.get("hold")}
+    signal = {**signal, "markets": told}
+    unread, mem = account.get("unread") or {}, m.get("calls") or {}
+    gone = {c: (m.get("gone") or {}).get(c, now) for c in coins if c not in COINS and c not in called and held.get(c)}
+    still = {c: SILENT if c in unread else brake.get(c, "this message gives no price of it")
+             for c in sorted({*coins, *told} - set(COINS)) if (c in unread or c in brake or c not in called)
+             and follows(cfg, c, told) and now - gone.get(c, now) < GONE_S
+             and (not held.get(c) or c in unread or c in shown or (mem.get(c) or {}).get("slow"))}
+    eased = sorted(still) != (m.get("still") or [])  # one more or one less is a change, also at the same revision
+    for name, v in (("gone", gone), ("still", sorted(still))):
+        m.pop(name, None)
+        if v:
+            m[name] = v
     pending, reached = wait_check(signal, cfg, m, opened, called)
     entries = account.get("entries") or {}  # each held coin's average entry, as the exchange shows it
 
@@ -499,14 +530,14 @@ def decide(signal, received_at, now, account, cfg, flags, memory) -> Decision:
         return own_levels(k, cur, e or entries.get(c) or k["px"], px.get(c), cfg["trail"] and not fast(k))
 
     # a held pair whose own levels changed (the ladder moved its stop, its average entry moved): placed again
-    moved = any(cur["h"] == 1 and opened.get(c) == cur["id"] and k and k["id"] == cur["id"] and c in px
+    moved = any(cur["h"] == 1 and opened.get(c) == cur["id"] and k and k["id"] == cur["id"] and c in px and c not in still
                 and own(c, k, cur)[:2] != (prots[c]["tp"], prots[c]["sl"])
                 for c, cur, k in ((c, cur, call_of(signal, c)) for c, cur in (m.get("calls") or {}).items()))
     # held on a short-term call with no pair of its own resting: placing it failed or could not be read back, or the
     # order that closes the position without it was refused. Seen again BARE_S later (the position and the orders are
     # two reads: a pair that just filled is not one of these), it is acted on, then once every BARE_AGAIN_S
     bare = [c for c, cur in (m.get("calls") or {}).items()
-            if cur["h"] == 1 and held.get(c, 0.0) * cur["units"] > 0 and opened.get(c) != cur["id"]]
+            if cur["h"] == 1 and held.get(c, 0.0) * cur["units"] > 0 and opened.get(c) != cur["id"] and c not in still]
     # one of these whose call is over here and whose closing order did not go through yet, also under the smallest change
     bare += [c for c in m.get("bare") or [] if c not in (m.get("calls") or {}) and c not in opened
              and abs(held.get(c, 0.0)) * px.get(c, 0.0) >= MIN_DIFF_USD]
@@ -516,8 +547,16 @@ def decide(signal, received_at, now, account, cfg, flags, memory) -> Decision:
     naked = bool(bare) and now >= m.setdefault("bare_at", now + BARE_S)
     if naked:
         m["bare_at"], m["bare"] = now + BARE_AGAIN_S, bare
-    if same and not drift and not changed and not reached and not moved and not naked:
+    if same and not drift and not changed and not reached and not moved and not naked and not eased:
         return hold(f"Following revision {rev}; nothing to change.")
+
+    blocked, marks = account.get("blocked") or {}, account.get("marks") or {}
+
+    def strange(c):
+        """Empty for one of COINS; for any other market why it is not opened or added to now: what its exchange says of it
+        (venue.unfit), or a price there that is not the signal's."""
+        far = apart(marks[c], called[c]) if c not in COINS and marks.get(c) else ""
+        return brake.get(c) or blocked.get(c) or (far and far + ": another market under that name, or one priced in another unit")
 
     notes = []
     if naked:
@@ -539,7 +578,7 @@ def decide(signal, received_at, now, account, cfg, flags, memory) -> Decision:
     added, undo, said = {}, {}, {}  # coin -> the units this step's add puts on, before the caps; the call before it
     passed = {c: i for c, i in (m.get("passed") or {}).items() if (calls.get(c) or {}).get("id") == i}
     stops = {c: cur.get("stop") for c, cur in before.items()}  # the moving stops before this step
-    for c in COINS:
+    for c in coins:
         k, cur = calls.get(c), mine.get(c)
         if cur and cur.get("on") and not held.get(c, 0.0) * cur["units"] > 0:  # a slow position rests under no
             done[c] = cur["id"]  # pair: once seen on the account and then gone, that call is over here
@@ -548,7 +587,13 @@ def decide(signal, received_at, now, account, cfg, flags, memory) -> Decision:
         if cur and done.get(c) == cur["id"]:  # its own take profit or stop loss filled: that call is over here
             mine.pop(c)
             cur = None
-        if cur and cur["h"] > 1 and opened.get(c) == cur["id"] and c in cfg["coins"] and c in px:
+        if c in still:
+            if held.get(c):
+                notes.append(f"{NAMES[c]}: {still[c]}; what you hold of it is kept as it is.")
+            elif k:
+                notes.append(f"The {NAMES[c]} call {k['id']} is not opened: {still[c]}.")
+            continue
+        if cur and cur["h"] > 1 and opened.get(c) == cur["id"] and follows(cfg, c, told) and c in px:
             if k and k["id"] != cur["id"]:  # held under its own pair, whatever the call does
                 notes.append(f"{NAMES[c]}: the position opened on call {cur['id']} is held until its own take profit "
                              f"or stop loss; call {k['id']} is not followed.")
@@ -576,7 +621,7 @@ def decide(signal, received_at, now, account, cfg, flags, memory) -> Decision:
                 continue
             problem = ("less than half of its entry fit under your caps when it was called"
                        if k["id"] == passed.get(c) else
-                       apart(px[c], called[c]) or call_problem(k, called[c]))
+                       strange(c) or apart(px[c], called[c]) or call_problem(k, called[c]))
             if problem:
                 notes.append(f"The {NAMES[c]} call {k['id']} is not opened: {problem}.")
                 continue
@@ -591,7 +636,7 @@ def decide(signal, received_at, now, account, cfg, flags, memory) -> Decision:
             e = entries.get(c) or k["px"]
             if cur["h"] == 1:  # the ladder at this price on the entry before the add
                 cur["stop"] = own(c, k, cur, e)[2]
-            why = add_problem(cfg, cur, k, e, px[c], called[c])
+            why = add_problem(cfg, cur, k, e, px[c], called[c]) or strange(c)
             if why:
                 notes.append(f"{NAMES[c]}: our algorithm repeated call {k['id']}; the agent does not add ({why}).")
             else:
@@ -620,6 +665,7 @@ def decide(signal, received_at, now, account, cfg, flags, memory) -> Decision:
     keep = {c: min(abs(last[c]), abs(units[c] - added.get(c, 0.0))) for c in kept}
     lev = account.get("leverage")  # each market's leverage as the exchange gives it
     taken = {c: abs(units[c]) * px[c] for c in wide}  # what is held takes its part of max_x and of the margin first
+    taken.update({c: abs(held[c]) * (px.get(c) or marks.get(c) or entries.get(c) or 0.0) for c in still if held.get(c)})
     if recut:  # you lowered a cap: what is held is cut to it, every coin in proportion
         g, cut = fit({c: u * px[c] for c, u in keep.items()}, cfg, bal, taken, lev)
         notes += cut
@@ -654,9 +700,9 @@ def decide(signal, received_at, now, account, cfg, flags, memory) -> Decision:
     m["passed"] = passed
     side = {c: 1 if units[c] > 0 else -1 for c in units}
     wanted = {c: units[c] if c in wide else side[c] * (keep.get(c, 0.0) + new.get(c, 0.0) * f.get(c, 0.0))
-              if c in units else 0.0 for c in COINS}
+              if c in units else held.get(c, 0.0) if c in still else 0.0 for c in coins}
     targets = {}
-    for c in COINS:
+    for c in (c for c in coins if c not in still):
         want, h = wanted[c], held.get(c, 0.0)
         shrink = recut and want * h >= 0 and abs(want) < abs(h)  # lowered caps: every coin shrinks, however little
         targets[c] = want if want == 0 or shrink or abs(want - h) * px.get(c, 0.0) >= tol else h
@@ -684,11 +730,11 @@ def decide(signal, received_at, now, account, cfg, flags, memory) -> Decision:
         # the pair covers what is held for the call, a step under the smallest change included, so its stop loss or
         # take profit closes all of it (agent.protect: never more than is held)
         brackets[c] = {"coin": c, "units": targets[c], "tp": tp, "sl": sl, "id": k["id"], "risk": cur["risk"]}
-    for c in COINS:
+    for c in targets:
         if abs(targets[c] - held.get(c, 0.0)) > 1e-12:  # what this decision trades on the coin, for the report
             cur = mine.get(c) or before.get(c) or {}
             parts[c] = ("trend" if cur.get("slow") else "scalp", cur.get("risk", 0.0))
-    m.update(rev=rev, set=targets, limits=limits, calls=mine)
+    m.update(rev=rev, set={**targets, **{c: held[c] for c in still if held.get(c)}}, limits=limits, calls=mine)
 
     def words(c, v):
         if abs(v) < 0.005:
@@ -702,8 +748,9 @@ def decide(signal, received_at, now, account, cfg, flags, memory) -> Decision:
                    f"its {'trailing stop' if cur.get('slow') else 'stop loss'})" if "risk" in cur else ""))
 
     head = f"Following revision {rev}: the agent aims for " + ", ".join(words(c, targets[c] * px[c])
-                                                                        for c in COINS if c in px) + "."
-    small = [c for c in COINS if c in px and wanted[c] and abs(targets[c] - wanted[c]) * px[c] >= NOISE_USD
+                                                                        for c in targets if c in px
+                                                                        and (c in COINS or targets[c])) + "."
+    small = [c for c in targets if c in px and wanted[c] and abs(targets[c] - wanted[c]) * px[c] >= NOISE_USD
              and abs(targets[c] - held.get(c, 0.0)) < 1e-12]
     if small:
         notes.append(f"The change on {' and '.join(small)} is under ${tol:,.0f}, the smallest change the agent makes "

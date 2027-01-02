@@ -71,6 +71,10 @@ chosen exchange's fee on every fill.
 
 At 1% risk per trade every entry asks half these sizes; at 10%, five times, and the caps then decide most of them.
 
+Hyperliquid's builder exchange `xyz`, where a market outside the six coins can be, has a fee per market: on 2 January 2027
+it was 0.009% of an order's value on 147 of its 153 markets, and 0.09% on six, gold among them, which is 0.18% to open and
+close. Your agent says so in one line for every market you follow that costs more than 0.1% there and back.
+
 With our calls' stop loss 2% away, an entry at the standard 2% and a confidence of 0.52 is 1.2 times your balance (1.4 times at
 0.54), so the standard exposure cap of 3 holds about two entries: when more coins have a call, or a call is made again, those that find less than half of
 their room are not taken. Raising `max_x` makes room for them and lets everything lose more at once.
@@ -119,7 +123,9 @@ room left beside what you hold:
 1. on its coin, under your cap per position, if you set one, counting what you already hold of that coin;
 2. on its coin, under the highest leverage the exchange allows on its market times your counted balance;
 3. under your exposure cap (`max_x` times your balance), counting everything you hold;
-4. under the margin of all positions together, at most **90% of your counted balance**.
+4. under the margin of all positions together, at most **90% of your counted balance**;
+5. for a market outside the six coins, under 1 times your counted balance for all such markets together (see
+   [Limits: Other markets, by type](limits.md#other-markets-by-type)).
 
 If that room is less than half of what your caps would allow the entry with nothing held, it is not taken at all: a
 sliver of a position is not worth its fills. A cap per position alone never stops an entry: with nothing else in the

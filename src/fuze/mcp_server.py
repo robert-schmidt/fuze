@@ -16,6 +16,7 @@ from mcp.server.mcpserver.exceptions import ToolError
 
 from fuze import __version__, config, keys, modes
 from fuze.checks import setup_report
+from fuze.protocol import TYPES
 from fuze.sizing import LABELS, describe, fmt, raised
 
 RULE = ("This tool can only reduce risk. Resuming, unflattening, raising limits, switching the sizing mode, changing "
@@ -123,7 +124,10 @@ DOCS = {
               "together (each one's value over that leverage) stays within 90% of the balance, all scaled down alike "
               "when over. The agent sets each market to that leverage, cross margin, before it opens there. "
               "coins (standard BTC, ETH, HYPE, LIT, SOL, ZEC): the coins followed; any other is not opened, and what "
-              "is held of it is closed. activity_min and activity_max (0 to 100, standard 0 and 100): when the agent "
+              "is held of it is closed. The signal may also carry other markets; the list takes their types (crypto, "
+              "commodity, index, stock, fx), and following a type includes every market of it the signal carries later, "
+              "all of them together at most 1 times the balance (`fuze limits --coins all,commodity`). "
+              "activity_min and activity_max (0 to 100, standard 0 and 100): when the agent "
               "opens. Each coin carries an activity score: how busy its market is now against its own last six days, 0 "
               "its quietest hour, 100 its busiest. A call is followed when the activity it opened at is in the range "
               "and skipped whole otherwise; what is held is kept. The score says nothing about how likely a trade is "
@@ -156,7 +160,7 @@ DOCS = {
              "runs `fuze mcp-config` and pastes what it prints (the full path of fuze and FUZE_HOME). `fuze init` asks "
              "the exchange (lighter or hyperliquid) first, then the mode and the sizing questions in a terminal; on the user's instruction an AI tool may pass the "
              "answers as flags instead: --exchange, --risk-per-trade (percent), --max-adds, --horizon, --max-position-usd, --max-x, "
-             "--daily-loss (percent), --coins (for example BTC,ETH), --activity-min and --activity-max (0 to 100), "
+             "--daily-loss (percent), --coins (for example BTC,ETH, or all,commodity), --activity-min and --activity-max (0 to 100), "
              "--confidence-min (0.50 to 1), --yes. Without a terminal it always saves mode simulation. It never "
              "replaces an existing config without --force, and replacing one with more risk needs RAISE (typed, or "
              "--confirm RAISE when the user asked). The mode and "
@@ -177,7 +181,7 @@ DOCS = {
              "change is refused while anything is open in the current "
              "mode; close it first with flatten. The API key is typed by the user with `fuze keys testnet` (or "
              "mainnet), hidden, kept in the OS keyring or a private file; never ask for it, never accept it in a "
-             "chat. On Lighter use an API key restricted to the markets FUZE trades (BTC, ETH, HYPE, LIT, SOL, ZEC) "
+             "chat. On Lighter use an API key restricted to the markets the user follows (BTC, ETH, HYPE, LIT, SOL, ZEC) "
              "on a sub-account that holds only what the user can lose; on Hyperliquid the key of an API wallet (never "
              "the wallet's own key; it ends after at most 180 days) approved by a wallet that holds only that. A coin "
              "the test exchange has no market for (on Hyperliquid's: HYPE and ZEC on 1 January 2027) is not traded "
@@ -359,7 +363,8 @@ def build() -> MCPServer:
                           "(only true: the moving stop on), max_position_usd (a cap per position can be added or "
                           "lowered, never removed or raised), "
                           "max_x, max_balance_usd (a balance ceiling, the same rule as the cap), daily_loss_frac, "
-                          "coins (the coins to keep following, only fewer: a coin left out is closed), "
+                          "coins (the coins, and types of other markets, to keep following, only fewer: one left out is "
+                          "closed), "
                           "activity_min (a whole number, only higher) and activity_max (only lower): the range of a "
                           "coin's activity score in which the agent opens can only be narrowed, "
                           "confidence_min (0.50 to 1, only higher): the lowest confidence, a call's measured chance of "
@@ -377,7 +382,7 @@ def build() -> MCPServer:
         _agent_here()
         cfg = config.load()
         if isinstance(coins, list):
-            coins = [c.upper() if isinstance(c, str) else c for c in coins]
+            coins = [(c.lower() if c.lower() in TYPES else c.upper()) if isinstance(c, str) else c for c in coins]
         asked = {k: v for k, v in {"risk_per_trade": risk_per_trade, "max_adds": max_adds,
                                    "max_position_usd": max_position_usd, "max_x": max_x,
                                    "daily_loss_frac": daily_loss_frac, "max_balance_usd": max_balance_usd,

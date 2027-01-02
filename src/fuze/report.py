@@ -53,7 +53,7 @@ SENT = [
     "Every report: the agent's id (from a key it made on this computer), the time, a counter, the kind of report, the "
     "FUZE version, the mode (simulation, testnet or mainnet), and whether you chose public.",
     "At start and when a setting changes: the exchange, the risk per trade in percent, the adds per call, the horizon, the exposure "
-    "cap as a multiple of the balance, the daily loss stop in percent, the coins followed, the activity allowed (its "
+    "cap as a multiple of the balance, the daily loss stop in percent, the coins and types of markets followed, the activity allowed (its "
     "lowest and highest), the lowest confidence, and yes or no for a balance ceiling and for a cap per position (never "
     "their amounts).",
     "Every 5 minutes: the result since the start as a multiple (1.02 is 2% up, with deposits and withdrawals left "
