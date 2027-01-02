@@ -40,6 +40,18 @@ other coins that the signal may carry.
 - **Before you go back to an older version,** run `fuze limits --coins all` with this one and wait until `fuze status` shows
   nothing held outside the six coins.
 
+**Real money is your own choice, made when you set up the agent or later.** The record's lock has ended: mainnet no longer
+waits until our proven calls have made money after costs, and the agent no longer reads our public record for it.
+
+- **How to choose it:** answer `mainnet` at `fuze init`, or run `fuze go-live` or `fuze mode mainnet` later. `fuze init` now
+  leads through the same steps as `fuze go-live`: a testnet account, the rehearsal, your real account, the switch.
+- **Everything else that guards real money stays:** the testnet rehearsal on this machine with this version, the switch only
+  in a terminal, with the agent stopped and nothing open, the question for a balance ceiling, `RAISE` and `REAL MONEY`.
+  Simulation stays the standard, and an update changes nobody's mode.
+- **At the switch** the agent says, as before, that you can lose everything you put on the account, and now also that past
+  results of our calls promise no profit.
+- **The entries of 0.6.1, 0.16.1 and 0.27.0 below** describe the lock as it was then. Agents before 0.29.0 keep it.
+
 ## 0.28.0 (1 January 2027)
 
 **The standard lowest confidence is now 0.51**, 0.52 before: a new agent opens about five of our calls a day instead of two.

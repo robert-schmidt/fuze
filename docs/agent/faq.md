@@ -9,9 +9,13 @@ standard account.
 
 **Is it real money today?**
 The calls carry no money, and our own agents trade practice money. The agent's default is a simulated account with no money. Mainnet (real money)
-stays locked on each machine until that machine has passed the testnet rehearsal on your exchange, and until FUZE's
-proven calls have made money after costs by more than luck explains (`fuze mode` and
-[fuze.trade/run](https://fuze.trade/run) show the figures). See [The three modes](modes/README.md).
+is your own choice: each machine first passes the testnet rehearsal on your exchange, and then you switch it yourself in a
+terminal. See [The three modes](modes/README.md).
+
+**How do I get to real money?**
+Run `fuze go-live` in a terminal, or answer `mainnet` when `fuze init` asks with which money. It leads through a testnet
+account, the rehearsal, your real account and the switch. You can lose everything on that account, and past results of our
+calls promise no profit. See [Mainnet](modes/mainnet.md).
 
 **Will I make money?**
 Nobody can say, and we make no claim. Our own tests say the short-term trades lose a little after costs; only the slow
@@ -105,8 +109,8 @@ quiet hours trade better. See [Limits: Activity allowed](limits.md#activity-allo
 Your choice, asked first at `fuze init` (Lighter is the standard) and changed with `fuze exchange`, in simulation with
 the agent stopped. The signal is the same on both. The main difference is cost: Lighter charges no trading fee on
 regular orders on a standard account, Hyperliquid takes 0.045% of each order's value at its base rate, about 9 bps to
-open and close, and costs decide whether short-term trading loses. See [Why costs decide](../research/costs.md). The
-lock on real money counts that fee. Lighter describes itself as "a zero-knowledge rollup on top of Ethereum" and says
+open and close, and costs decide whether short-term trading loses. See [Why costs decide](../research/costs.md).
+Lighter describes itself as "a zero-knowledge rollup on top of Ethereum" and says
 "All operations including matching and liquidations are proven cryptographically and verified publicly on Ethereum"
 (https://lighter.xyz); its sequencer first gives "soft finality", before the proofs land
 (https://docs.lighter.xyz/about-lighter/technical-architecture-lighter-core.md). Lighter's terms exclude residents of

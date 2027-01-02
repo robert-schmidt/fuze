@@ -1,6 +1,9 @@
 import base64
 import json
+import urllib.error
+import urllib.request
 from pathlib import Path
+from urllib.parse import urlsplit
 
 import pytest
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
@@ -17,24 +20,28 @@ def fuze_home(tmp_path, monkeypatch):
     return home
 
 
-OPEN_RECORD = {"proven": {"won": 260, "n": 600, "avg": 4.2, "t": 2.6, "open": True}}  # meets the lock's rule
+ASKED = []  # every address outside this computer that a test's code asked for over http(s)
+_open = urllib.request.OpenerDirector.open
 
 
-@pytest.fixture(autouse=True)
-def fuze_record(monkeypatch):
-    """FUZE's public record, as modes.real_money reads it: open unless a test says otherwise. No test reads the network;
-    a test sets `record["doc"]` to another answer, or to an exception to raise."""
-    from fuze import modes
-    record = {"doc": OPEN_RECORD, "asked": [], "real": modes.fetch_record}
+def _local_only(self, req, *a, **kw):
+    """No test reads the network: only this computer answers. Patched for the whole run, so a background thread that
+    outlives its test cannot get out either."""
+    url = req if isinstance(req, str) else req.full_url
+    if urlsplit(url).hostname not in ("127.0.0.1", "localhost"):
+        ASKED.append(url)
+        raise urllib.error.URLError("no network in tests")
+    return _open(self, req, *a, **kw)
 
-    def fetch(server, timeout=5.0):
-        record["asked"].append(server)
-        if isinstance(record["doc"], Exception):
-            raise record["doc"]
-        return record["doc"]
 
-    monkeypatch.setattr(modes, "fetch_record", fetch)
-    return record
+urllib.request.OpenerDirector.open = _local_only
+
+
+@pytest.fixture
+def asked():
+    """The addresses asked for since the test began; all of them unreachable."""
+    ASKED.clear()
+    return ASKED
 
 
 class Signer:

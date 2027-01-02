@@ -18,8 +18,7 @@ traded there with an account of our own yet**: what was tested and what was not 
 - **Hyperliquid takes a trading fee, Lighter takes none from a standard account.** Its base rate for an order that fills at
   once, the only kind FUZE sends, is 0.045% of the order's value: about 0.09% (9 bps) to open and close
   (https://hyperliquid.gitbook.io/hyperliquid-docs/trading/fees). That is a lot for short-term calls. The simulation takes it
-  on every fill, and the lock on real money counts it: it opens on Hyperliquid only once FUZE's proven calls have made money
-  after that fee as well, so later than on Lighter, or never. `fuze mode` shows the figures.
+  on every fill.
 - **Who may use it.** Hyperliquid's terms (https://app.hyperliquid.xyz/terms, section 1.6, last updated 15 June 2026) exclude,
   among others, persons who live in or are located in the United States or Ontario, Canada, and in sanctioned territories.
   Read them yourself before you put money there.
@@ -162,9 +161,9 @@ The agent opens none of them there, because too little is traded, and says so fo
 
 ## 7. Mainnet: the same, with real money
 
-Only if you accept the risks in [Risks, plainly](risks.md), after the rehearsal on Hyperliquid testnet passed on this machine
-with this version, and once the lock on real money is open for Hyperliquid (see
-[The record's lock](agent/modes/rehearsal.md#the-records-lock)). Then:
+Only if you accept the risks in [Risks, plainly](risks.md), and only after the rehearsal on Hyperliquid testnet passed on this
+machine with this version (`fuze mode` tells you; `fuze mode mainnet` also asks Hyperliquid's testnet to confirm its orders).
+Then:
 
 ```sh
 fuze keys mainnet      # a separate API wallet, approved on mainnet

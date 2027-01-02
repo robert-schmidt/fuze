@@ -80,7 +80,7 @@ mainnet comes from the running agent or from `fuze rehearse` that the user start
 2. `fuze init` creates `~/.fuze`. **Ask the user first where they want to trade: Lighter or Hyperliquid**, and pass it as
    `--exchange lighter` or `--exchange hyperliquid`. The signal is the same on both. Say the difference plainly: Lighter
    takes no trading fee from a standard account; Hyperliquid takes about 0.045% of each order's value, 0.09% to open and
-   close, which the simulation and the lock on real money count; Hyperliquid's terms exclude persons in the United States and
+   close, which the simulation counts; Hyperliquid's terms exclude persons in the United States and
    Ontario, among others; its test money needs a small real deposit from the same wallet first. No preference: Lighter, the
    standard. Then set how big the user's positions are. The signal carries no size: the agent sizes
    each entry from the user's **risk per trade**, the share of their balance one entry loses if its stop loss fills
@@ -115,12 +115,10 @@ mainnet comes from the running agent or from `fuze rehearse` that the user start
    right one when it is missing). Have them follow `docs/lighter-setup.md` for a testnet account and an API key
    restricted to the markets of the coins they follow, then type `fuze keys testnet` and `fuze mode testnet` themselves. Suggest
    small sizes on testnet and that they watch it trade.
-6. Mainnet only after the user ran `fuze rehearse` on testnet on this machine, on the same exchange, and watched it work, and only once
-   FUZE's proven calls have made money after costs by more than luck explains (our algorithm's calls since 12 December
-   2026, each with its opening and end time-stamped in a Bitcoin block; over at least 500 of them, their average result
-   after 2 bps a call for costs, on Hyperliquid after its trading fee of 9 bps a call as well, above zero by more than two
-   standard errors; `fuze mode` shows the figures; until then every switch refuses). Tell them the
-   commands; they type them. The simplest for them is `fuze go-live` in their own terminal: it asks for each thing in
+6. Mainnet is the user's own choice, and only after they ran `fuze rehearse` on testnet on this machine, on the same
+   exchange, and watched it work. Tell them plainly that they can lose everything on that
+   account, and that past results of the calls (fuze.trade/calls) promise no profit. Tell them the commands; they type
+   them. The simplest for them is `fuze go-live` in their own terminal: it asks for each thing in
    turn. Never run it for them and never ask them to paste a key into the chat. If status says their mode risks more real money than our own account (for example real
    money while our account trades practice money), repeat that to them in plain words.
 

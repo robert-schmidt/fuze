@@ -77,7 +77,7 @@ like activity it does not say how likely a trade is to win.
 | `https://fuze.trade/v5/signal` | The current message |
 | `https://fuze.trade/v5/stream` | A live stream (Server-Sent Events): the current message at once, then every new one |
 | `https://fuze.trade/v1/key` | The public key, for information only: never trust a key fetched from the server |
-| `https://fuze.trade/v1/record` | Unsigned public numbers for the website: our algorithm's latest calls with their results and time stamps, the figures behind the real-money lock, and the balance figures |
+| `https://fuze.trade/v1/record` | Unsigned public numbers for the website: our algorithm's latest calls with their results and time stamps, their average after costs, and the balance figures |
 
 Try it:
 

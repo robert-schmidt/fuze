@@ -32,7 +32,7 @@ On Lighter (the standard) or [Hyperliquid](../hyperliquid-setup.md), as you choo
 |---|---|---|---|
 | `simulation` (default) | A simulated $1,000 account on your computer | None | On from the start |
 | `testnet` | Your exchange's testnet | Test money | Your testnet API key, then `fuze mode testnet` |
-| `mainnet` | Your exchange | **Real** | Locked on each machine until that machine passed `fuze rehearse` on that exchange's testnet, for each new version, and until FUZE's proven calls have made money after costs by more than luck explains |
+| `mainnet` | Your exchange | **Real** | Your own choice, once this machine passed `fuze rehearse` on that exchange's testnet with the version you run |
 
 > **Warning:** start in simulation, then testnet with small sizes, and watch it. Mainnet comes after that, with only
 > money you can afford to lose.

@@ -10,7 +10,7 @@ pytest.importorskip("hyperliquid", reason="the hyperliquid extra is not installe
 from eth_account import Account
 from hyperliquid.utils import signing
 
-from conftest import OPEN_RECORD, call, payload
+from conftest import call, payload
 from fake_hyperliquid import FakeHyperliquid
 from fuze import cli, config, hyperliquid_venue, keys, modes, report
 from fuze.agent import Agent
@@ -291,7 +291,7 @@ def test_a_price_far_from_the_signals_opens_nothing(fake, ex, signer, clock):
     assert fake.pos == {} and "more than 1% from the signal's" in a.last_reason
 
 
-# --- the rehearsal, the lock and the commands -----------------------------------------------------------------------
+# --- the rehearsal, the way to real money and the commands ----------------------------------------------------------
 
 @pytest.fixture
 def setup(fake, wallet, monkeypatch):
@@ -301,7 +301,7 @@ def setup(fake, wallet, monkeypatch):
     return "0x" + wallet.key.hex().removeprefix("0x")
 
 
-def test_from_the_first_question_to_the_real_money_lock(fake, setup, wallet, clock, monkeypatch, capsys, fuze_record):
+def test_from_the_first_question_to_testnet(fake, setup, wallet, clock, monkeypatch, capsys):
     import time
     clock.t = time.time()  # the rehearsal is checked against this computer's clock
     (config.home() / "config.json").unlink()
@@ -321,8 +321,6 @@ def test_from_the_first_question_to_the_real_money_lock(fake, setup, wallet, clo
     fake.log.clear()
     assert "Hyperliquid testnet does not confirm" in modes.confirm_on_testnet(cfg, hyperliquid_venue.connect(cfg, "testnet"))
     capsys.readouterr()
-    assert cli.main(["mode", "mainnet"]) == 2  # the record that opens Lighter: 4.2 bps a call, before 9 bps of fees
-    assert "averaged -4.8 bps a call after costs, Hyperliquid's trading fee of 9 bps a call among them" in capsys.readouterr().out
     answers(monkeypatch, "RAISE")
     assert cli.main(["mode", "testnet"]) == 0 and config.load()["mode"] == "testnet"
     assert cli.main(["exchange", "lighter"]) == 2 and config.load()["exchange"] == "hyperliquid"  # only in simulation
@@ -334,14 +332,19 @@ def test_from_the_first_question_to_the_real_money_lock(fake, setup, wallet, clo
     assert setup[2:] not in out
 
 
-def test_the_lock_counts_the_fee_against_the_record():
-    def doc(avg, t):
-        return {"proven": {**OPEN_RECORD["proven"], "avg": avg, "t": t}}
-
-    assert modes.proven(doc(4.2, 2.6))[0] and not modes.proven(doc(4.2, 2.6), "hyperliquid")[0]
-    assert not modes.proven(doc(12.0, 7.9), "hyperliquid")[0]  # 3 bps left, 1.98 standard errors
-    assert modes.proven(doc(12.0, 8.1), "hyperliquid")[0]
-    assert not modes.proven(doc(0.0, 0.0), "hyperliquid")[0] and not modes.proven(doc(-3.0, -2.5), "hyperliquid")[0]
+def test_real_money_on_hyperliquid_is_its_users_choice(fake, setup, wallet, clock, monkeypatch, capsys, asked):
+    """From nothing with one command; no record is asked, whatever the exchange's fee leaves of a call."""
+    import time
+    clock.t = time.time()
+    real = FakeHyperliquid("mainnet", agent=wallet.address, clock=clock, balance=500.0)
+    monkeypatch.setattr(HyperliquidClient, "post", lambda self, path, body: (
+        real if self.net == "mainnet" else fake).post(path, json.loads(json.dumps(body))))
+    answers(monkeypatch, OWNER, "yes", "mainnet", OWNER, "300", "RAISE", "REAL MONEY", secret=setup)
+    assert cli.main(["go-live"]) == 0 and config.load()["mode"] == "mainnet" and config.load()["max_balance_usd"] == 300
+    out = capsys.readouterr().out
+    assert "Confirmed by Hyperliquid testnet" in out and "Mode: Hyperliquid mainnet (REAL MONEY)" in out
+    assert "promise no profit" in out and setup[2:] not in out and asked == []
+    assert real.pos == {} and real.orders == {} and not real.sent("market")
 
 
 def test_a_wrong_key_saves_nothing(fake, setup, monkeypatch, capsys):

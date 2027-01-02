@@ -538,12 +538,6 @@ def switch_mode(cfg, target: str) -> int:
         print("Changing the mode needs you at a terminal; refusing because input is not a terminal. "
               "Nothing was changed.")
         return 2
-    if target == "mainnet":  # FUZE's own record first, before anything is asked (modes.real_money)
-        ok, why = modes.real_money(cfg["server"], cfg["exchange"])
-        if not ok:
-            print(f"{why} Nothing was changed.")
-            return 2
-        print(why)
     lock = _lock()
     if not lock:
         print("The agent is running on this FUZE folder. Stop it first (Ctrl+C in its terminal), then change the mode.")
@@ -598,7 +592,8 @@ def switch_mode(cfg, target: str) -> int:
             print(f"You are moving toward real money: {modes.name(cfg, cur)} -> {modes.name(cfg, target)}.")
             if target == "mainnet":
                 print("The rehearsal on testnet passed on this machine. On mainnet you can lose everything you put on "
-                      "this account. Keep only what you can lose there.")
+                      "this account. Keep only what you can lose there. Past results of our calls "
+                      "(fuze.trade/calls) promise no profit.")
                 if not cfg["max_balance_usd"]:
                     print("No balance ceiling: money you add to this account later makes the positions bigger.")
             if input("Type RAISE to confirm: ").strip() != "RAISE":
@@ -805,11 +800,9 @@ def cmd_mode(args) -> int:
         why = modes.rehearsal_problem(cfg["exchange"])
         print("Testnet rehearsal: " + ("recorded as passed on this machine with this version (`fuze mode mainnet` "
                                        f"asks {config.title(cfg)} testnet to confirm it)" if not why else why))
-        print(modes.real_money(cfg["server"], cfg["exchange"])[1])
     print("Change with `fuze mode simulation|testnet|mainnet` in a terminal. Moving toward real money asks you to "
-          f"type RAISE (and {modes.PHRASE} for mainnet); mainnet needs the testnet rehearsal first, and FUZE's proven "
-          "calls to have made money after costs by more than luck explains. `fuze go-live` walks you through all of "
-          "it, one step at a time.")
+          f"type RAISE (and {modes.PHRASE} for mainnet); mainnet needs the testnet rehearsal first. `fuze go-live` "
+          "walks you through all of it, one step at a time.")
     return 0
 
 
@@ -951,9 +944,6 @@ def cmd_go_live(args) -> int:
         print(f"Trading on {where} needs one more part, {where}'s own signing library: "
               + config.pip_hint("mcp," + cfg["exchange"]) + "\nThen run `fuze go-live` again.")
         return 2
-    live, why = modes.real_money(cfg["server"], cfg["exchange"])  # FUZE's own record; switch_mode checks it again at the switch
-    if not live:
-        print(why + " Steps 1 and 2, on the test exchange, work while it is locked.\n")
     print("Real money, in four steps. Steps you have done are skipped; you can stop at any question and run "
           "`fuze go-live` again.\n"
           "The signal is the same in every mode, and your keys and the rehearsal are remembered: once this is done, "
@@ -975,16 +965,6 @@ def cmd_go_live(args) -> int:
     else:
         print("Passed on this computer with this version.")
     cfg = config.load()
-    if not live:  # nothing about real money is asked while the record keeps it locked
-        if cfg["mode"] == "simulation":
-            print("\nReal money is locked (see above), so the next step is following on the test exchange.")
-            code = switch_mode(cfg, "testnet")
-        else:
-            print("\n" + why)
-            code = 2
-        print("`fuze mode` shows the record's live figures, and `fuze go-live` carries on with real money once it "
-              "opens.")
-        return code
     if cfg["mode"] == "simulation":
         print("\nYou can follow on the test exchange for a while first and watch every order there (recommended), "
               "or carry on to real money now.")
@@ -1005,7 +985,7 @@ def cmd_go_live(args) -> int:
 
 
 FEES = ("Lighter takes no trading fee from a standard account; Hyperliquid takes about 0.045% of each order's value, 0.09% "
-        "to open and close, at its base rate. `fuze mode` shows what is left of FUZE's record after costs.")
+        "to open and close, at its base rate.")
 
 
 def _ask_exchange(default: str) -> str:
@@ -1132,9 +1112,6 @@ def cmd_init(args) -> int:
         lock.close()
     new = config.validate({**config.DEFAULTS, **asked})  # a new config is saved in simulation; see the mode below
     target = args.mode or (_ask_mode("simulation") if ask else "simulation")
-    if target == "mainnet" and not (live := modes.real_money(new["server"], new["exchange"]))[0]:
-        print(f"{live[1]} Nothing was saved. Start with `fuze init --mode simulation` or `--mode testnet`.")
-        return 2
     if ask:
         new = _ask_sharing(_interview(new))
     print(f"Your sizing, shown on a ${new['dry_balance']:,.0f} balance:")
@@ -1166,16 +1143,14 @@ def cmd_init(args) -> int:
         print(report.DISCLOSURE + f" This agent is {'public' if new['public'] else 'private'}.")
     if target != "simulation":
         if not sys.stdin.isatty():
-            print(f"Changing the mode to {target} needs you at a terminal: run `fuze mode {target}` there.")
+            print(f"Changing the mode to {target} needs you at a terminal: run "
+                  f"`fuze {'go-live' if target == 'mainnet' else 'mode testnet'}` there.")
             return 2
-        net = "testnet" if target == "mainnet" else target
-        if config.account(new, net) is None or keys.state(net, new["exchange"]) != "set":
-            print(f"{config.title(new)} {net} needs your account and an API key ({_guide(new)}).")
-            new = _keys_prompt(new, net)
-        if target == "mainnet" and (why := modes.rehearsal_problem(new["exchange"])):
-            print(f"Mainnet stays locked: {why}. Your settings stay in simulation; "
-                  "`fuze go-live` takes you there one step at a time.")
-            return 2
+        if target == "mainnet":  # real money: the same steps in the same order as `fuze go-live`
+            return cmd_go_live(args)
+        if config.account(new, target) is None or keys.state(target, new["exchange"]) != "set":
+            print(f"{config.title(new)} {target} needs your account and an API key ({_guide(new)}).")
+            new = _keys_prompt(new, target)
         return switch_mode(new, target)
     print("Next: `fuze run` in its own terminal, then `fuze status`.")
     return 0
@@ -1326,7 +1301,8 @@ def main(argv=None) -> int:
     init.add_argument("--confirm", metavar="RAISE", help="with --force: confirm a raise without a terminal: --confirm RAISE")
     init.add_argument("--force", action="store_true", help="replace an existing config.json")
     init.add_argument("--mode", choices=config.MODES, help="with which money (default simulation); testnet and "
-                                                           "mainnet ask you to confirm at a terminal")
+                                                           "mainnet ask you to confirm at a terminal, and mainnet "
+                                                           "leads through the steps of `fuze go-live`")
     run = sub.add_parser("run", help="run the agent in the mode set with `fuze mode`")
     run.add_argument("--mode", choices=config.MODES, help="refuse to start unless this is the mode in your settings")
     mode = sub.add_parser("mode", help="show or change the mode: simulation, testnet, mainnet (terminal only)")

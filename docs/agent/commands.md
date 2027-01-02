@@ -125,14 +125,11 @@ change under the larger of $10 and 2% of your balance).
 fuze mode [{simulation,testnet,mainnet}]
 ```
 
-With no argument: the mode, the account link and key state, whether a passed rehearsal is recorded, and whether
-FUZE's record opens real money, with the live figures of its proven calls (how many, and their average result after
-costs). With one: switches, with the agent stopped and nothing open; toward real money it asks for `RAISE` (and
-`REAL MONEY` for mainnet). `fuze mode mainnet` first reads FUZE's public record and refuses, before it asks anything,
-unless FUZE's proven calls have made money after costs by more than luck explains (over at least 500 calls, their
-average result above zero by more than two standard errors, on Hyperliquid after its trading fee; see
-[The record's lock](modes/rehearsal.md#the-records-lock)); then it asks the exchange's testnet to confirm the rehearsal
-record (reads only).
+With no argument: the mode, the account link and key state, and whether a passed rehearsal is recorded. With one:
+switches, with the agent stopped and nothing open; toward real money it asks for `RAISE` (and `REAL MONEY` for mainnet).
+`fuze mode mainnet` first asks the exchange's testnet to confirm the rehearsal record (reads only), then shows your
+account's balance and asks for a balance ceiling when none is set. See
+[The rehearsal and the mainnet lock](modes/rehearsal.md).
 
 ## fuze exchange
 
@@ -173,13 +170,12 @@ in order, on the chosen exchange, and says at each one what to do there:
 
 1. An account on the exchange's testnet and a key for it (typed hidden), then it reads the account back.
 2. The rehearsal, if this computer has not passed it with this version.
-   While FUZE's record keeps real money locked (its proven calls have not made money after costs by more than luck
-   explains), it stops here: from simulation it offers the switch to testnet, and it asks nothing about real money.
 3. A choice: follow on the test exchange first (recommended), or carry on. Run `fuze go-live` again later to carry on.
 4. Your account for real money and its key, read back the same way.
 5. The switch, confirmed by typing `RAISE` and `REAL MONEY`.
 
-Steps already done are skipped, so you can stop at any question and run it again. Terminal only: it never runs through
+`fuze init` leads through the same steps when you answer `mainnet` to its question about the money. Steps already done
+are skipped, so you can stop at any question and run it again. Terminal only: it never runs through
 the MCP server or an AI tool. Your keys, account numbers or addresses and the rehearsal stay on this computer, so afterwards
 `fuze mode simulation` and `fuze mode mainnet` move you back and forth with nothing typed again but the confirmations.
 

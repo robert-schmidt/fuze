@@ -28,6 +28,8 @@ install anything.
   horizon tried.
 - **The calls carry no money, and our own agents trade practice money.** Their results cost nothing. If you follow
   with real money, yours do. The agent tells you when this is the case.
+- **Real money is your own choice, and nothing in the agent waits until the calls make money.** Past results of the calls
+  ([fuze.trade/calls](https://fuze.trade/calls)) promise no profit.
 
 ## Leverage
 
@@ -83,7 +85,7 @@ not:
 
 - Hyperliquid takes a trading fee: at its base rate 0.045% of each order's value for the orders FUZE sends, about
   9 bps to open and close (https://hyperliquid.gitbook.io/hyperliquid-docs/trading/fees). A Lighter standard account
-  pays none. On short-term calls that is a lot, and it counts in the lock on real money.
+  pays none. On short-term calls that is a lot.
 - A Hyperliquid API wallet cannot withdraw, but cannot be restricted to some markets either (a Lighter key can), so a
   leaked one could trade away everything on the account.
 - It lasts at most 180 days. When it ends **the agent can no longer trade or close anything**; what rests on the
@@ -103,8 +105,7 @@ not:
 - Software, servers, exchanges and networks fail. When the signal stops, the agent holds what it has and opens nothing
   new; it does not know how the calls moved meanwhile.
 - The agent has had no independent security review. Start in simulation, then testnet with small sizes; mainnet
-  stays locked on each machine until that machine has passed the testnet rehearsal, for each new version, and until
-  FUZE's proven calls have made money after costs by more than luck explains.
+  stays locked on each machine until that machine has passed the testnet rehearsal, for each new version.
 - Lighter itself can stop. Its documentation describes a way out through Ethereum: your wallet can send a withdrawal,
   a cancel of all orders or a reduce-only order straight to its contract, "even if Lighter's API is unavailable", and if
   these are not processed in time the contract freezes and users withdraw from it directly on Ethereum, with open

@@ -32,10 +32,9 @@ it looks at all six coins at once (see [The short-term calls](short-term/README.
 
 Each call's opening and end are time-stamped in a Bitcoin block with OpenTimestamps. Its result is its own, in percent
 from its price to where it ended: it won when it ended above its price for a long, below it for a short. The public
-record and the real-money lock count these results from 12 December 2026 (see [The public record](../record/README.md)).
+record counts these results from 12 December 2026 (see [The public record](../record/README.md)).
 The public win rate counts the calls whose chance of winning our model measured at 0.51 or more when they opened, so
-none from before 31 December 2026; the other calls stay listed and are counted apart. The lock judges every proven call,
-old and new.
+none from before 31 December 2026; the other calls stay listed and are counted apart.
 
 Since 18 December 2026 the signal also carries our **slow calls**: per coin, the side our slow trend rule holds, for
 days to weeks, ended by the trend turning or by a 15% trailing stop. An agent follows them at horizon 10, instead of

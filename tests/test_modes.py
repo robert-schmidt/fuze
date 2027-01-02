@@ -5,11 +5,12 @@ import io
 import json
 import logging
 import sys
+import threading
 import types
 
 import pytest
 
-from conftest import OPEN_RECORD, payload
+from conftest import payload
 from fake_lighter import FakeLighter
 from fuze import cli, config, keys, lighter_venue, modes
 from fuze.agent import Agent
@@ -216,183 +217,172 @@ def test_a_new_version_needs_a_new_rehearsal_and_says_why(exchanges):
     assert "0.2.0" in why and "changes code that sends orders" in why
 
 
-# --- the record's lock: FUZE's proven calls made money after costs by more than luck explains ---------------------
+# --- real money is its user's choice: no record decides it, and every other protection refuses on its own ----------
 
-OPEN = OPEN_RECORD["proven"]  # 600 calls, +4.2 bps a call after costs, 2.6 standard errors above zero, open
-LOCKED = {"proven": {"won": 230, "n": 600, "avg": -3.1, "t": -1.9, "open": False}}
-OLD = {k: v for k, v in OPEN.items() if k not in ("avg", "t")}  # the record before 0.16.1: won, n and open only
-NO_RESULT = "Real money is locked: FUZE's public record gives no result of its proven calls; it opens when they have " \
-            "made money after costs by more than luck explains, over at least 500 calls."
-NOT_MET = "; it opens when that is above zero by more than luck explains (more than 2 standard errors)."
+def record_server(body: bytes):
+    """A signal server on this computer whose public record says `body`; `seen` is every path it was asked for."""
+    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+    seen = []
+
+    class Handler(BaseHTTPRequestHandler):
+        def do_GET(self):
+            seen.append(self.path)
+            self.send_response(200)
+            self.end_headers()
+            self.wfile.write(body)
+
+        def log_message(self, *a):
+            pass
+
+    httpd = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    threading.Thread(target=httpd.serve_forever, args=(0.01,), daemon=True).start()
+    return httpd, seen
 
 
-def rec(**kw):
-    return {"proven": {**OPEN, **kw}}
+def to_mainnet(monkeypatch, way: str) -> int:
+    """Choose real money in one of the three ways, answering what each asks."""
+    if way == "mode":
+        answers(monkeypatch, "all", "RAISE", "REAL MONEY")
+        return cli.main(["mode", "mainnet"])
+    if way == "go-live":
+        answers(monkeypatch, "mainnet", "all", "RAISE", "REAL MONEY")
+        return cli.main(["go-live"])
+    flags = [] if way == "init" else ["--yes", "--mode", "mainnet"]  # the question, or its command-line form
+    first = ["", "mainnet", *[""] * 12] if way == "init" else []
+    answers(monkeypatch, *first, "mainnet", "all", "RAISE", "REAL MONEY")
+    return cli.main(["init", "--force", *flags])
 
 
-@pytest.mark.parametrize("doc,opens,said", [
-    (OPEN_RECORD, True, "Real money is open: FUZE's 600 proven calls averaged +4.2 bps a call after costs, more than "
-                        "luck explains."),
-    (LOCKED, False, "Real money is locked: FUZE's 600 proven calls averaged -3.1 bps a call after costs" + NOT_MET),
-    (rec(n=500), True, "Real money is open: FUZE's 500 proven calls"),  # 500 is enough
-    (rec(n=499), False, "Real money is locked: FUZE has 499 proven calls, fewer than the 500 the lock asks for; so far "
-                        "they average +4.2 bps a call after costs."),
-    (rec(n=120, avg=None, t=None), False, "Real money is locked: FUZE has 120 proven calls, fewer than the 500 the lock "
-                                          "asks for."),
-    (rec(n=120, avg=float("nan")), False, "fewer than the 500 the lock asks for."),
-    (rec(avg=0.0), False, "averaged +0.0 bps a call after costs" + NOT_MET),  # zero is not above zero
-    (rec(avg=0), False, NOT_MET),
-    (rec(avg=-1.5), False, "averaged -1.5 bps a call after costs" + NOT_MET),  # a loss, whatever t and open say
-    (rec(t=2.0), False, "averaged +4.2 bps a call after costs" + NOT_MET),  # exactly 2 is not more than 2
-    (rec(t=2), False, NOT_MET),
-    (rec(t=1.99), False, NOT_MET),
-    (rec(t=-2.6), False, NOT_MET),
-    (rec(t=2.01), True, "Real money is open: FUZE's 600 proven calls averaged +4.2 bps"),
-    (rec(open=False), False, "Real money is locked: FUZE's 600 proven calls averaged +4.2 bps a call after costs, "
-                             "more than luck explains, but the record does not say it is open."),  # both must agree
-    (rec(open="true"), False, "does not say it is open"),
-    (rec(open=1), False, "does not say it is open"),
-    ({"proven": {k: v for k, v in OPEN.items() if k != "open"}}, False, "does not say it is open"),
-    ({"proven": {"won": 3, "n": 5, "open": True}}, False, "FUZE has 5 proven calls, fewer than the 500"),  # old shape
-    ({"proven": {**OLD, "won": 400}}, False, "Real money is locked: FUZE's public record gives no average result of "
-                                             "its 600 proven calls; it opens when they have made money after costs by "
-                                             "more than luck explains, over at least 500 calls."),  # 2 of 3 won: old rule
-    (rec(avg=None, t=None), False, "gives no average result"),
-    (rec(t=None), False, "gives no average result"),
-    (rec(avg=True), False, "gives no average result"),  # a bool is not a number
-    (rec(t=True), False, "gives no average result"),
-    (rec(avg=float("nan")), False, "gives no average result"),
-    (rec(t=float("nan")), False, "gives no average result"),
-    (rec(avg=float("inf"), t=float("inf")), False, "gives no average result"),
-    (rec(t=float("inf")), False, "gives no average result"),
-    (rec(avg="4.2"), False, "gives no average result"),
-    (rec(t="2.6"), False, "gives no average result"),
-    (rec(n=600.0), False, NO_RESULT),  # a count is a whole number
-    (rec(n=True), False, NO_RESULT),
-    (rec(n="600"), False, NO_RESULT),
-    (rec(n=None), False, NO_RESULT),
-    (rec(n=0, avg=None, t=None), False, NO_RESULT),
-    (rec(n=-600), False, NO_RESULT),
-    ({"proven": None}, False, NO_RESULT),
-    ({"proven": "?"}, False, NO_RESULT),
-    ({"balance": 99.0}, False, NO_RESULT),
-    ([1, 2], False, NO_RESULT),
-    (None, False, NO_RESULT),
+@pytest.mark.parametrize("way", ["mode", "go-live", "init", "init flags"])
+@pytest.mark.parametrize("body", [
+    None,  # the server cannot be reached
+    b'{"proven": {"won": 230, "n": 600, "avg": -3.1, "t": -1.9, "open": false}}',  # the calls lost
+    b'{"proven": {"won": 0, "n": 0, "avg": null, "t": null, "open": false}}',
+    b"<html>maintenance</html>",
 ])
-def test_real_money_opens_only_when_the_proven_calls_made_money_beyond_luck(doc, opens, said):
-    ok, why = modes.proven(doc)
-    assert ok is opens and said in why and why.startswith("Real money is ")
-
-
-def test_a_record_cannot_loosen_the_lock():
-    """The thresholds are the agent's own: a record that says open, with its own looser numbers, stays locked."""
-    assert (modes.LOCK_MIN_N, modes.LOCK_T) == (500, 2.0)
-    for doc in (rec(n=499, min_n=100), rec(t=1.5, min_t=1.0), {**rec(avg=-0.5), "open": True}):
-        assert modes.proven(doc)[0] is False
-
-
-class FakeOpener:
-    def __init__(self, body=b"", status=200, error=None):
-        self.body, self.status, self.error, self.seen = body, status, error, []
-
-    def open(self, req, timeout):
-        self.seen.append((req.full_url, req.get_header("User-agent"), timeout))
-        if self.error:
-            raise self.error
-        r = io.BytesIO(self.body)
-        r.status = self.status
-        return r
-
-
-def test_the_record_is_read_from_the_signal_server_and_fails_closed(monkeypatch, fuze_record):
-    monkeypatch.setattr(modes, "fetch_record", fuze_record["real"])  # the real one, with a fake opener: no network
-    fake = FakeOpener(json.dumps(OPEN_RECORD).encode())
-    monkeypatch.setattr("fuze.agent.opener", lambda: fake)
-    assert modes.real_money("https://fuze.trade", "lighter") == (True, "Real money is open: FUZE's 600 proven calls averaged "
-                                                            "+4.2 bps a call after costs, more than luck explains.")
-    url, agent, timeout = fake.seen[0]
-    assert url == "https://fuze.trade/v1/record" and agent == f"fuze-agent/{cli.__version__}" and timeout <= 5
-    for bad, why in [(FakeOpener(error=TimeoutError("timed out")), "timed out"),
-                     (FakeOpener(error=OSError("no route to host")), "no route to host"),
-                     (FakeOpener(json.dumps(OPEN_RECORD).encode(), status=203), "answer 203"),
-                     (FakeOpener(b"<html>maintenance</html>"), "not JSON")]:
-        monkeypatch.setattr("fuze.agent.opener", lambda: bad)
-        ok, said = modes.real_money("https://fuze.trade", "lighter")
-        assert not ok and "could not be read" in said and why in said and "https://fuze.trade/v1/record" in said
-        assert said.endswith("it opens when FUZE's proven calls have made money after costs by more than luck "
-                             "explains, over at least 500 calls.")
-    for body in (b'{"proven": {"won": 260, "n": 600, "avg": NaN, "t": Infinity, "open": true}}',  # JSON as Python reads it
-                 b'{"proven": {"won": 400, "n": 600, "open": true}}'):  # an older record: no average, locked
-        monkeypatch.setattr("fuze.agent.opener", lambda: FakeOpener(body))
-        ok, said = modes.real_money("https://fuze.trade", "lighter")
-        assert not ok and "gives no average result of its 600 proven calls" in said
-
-
-def never_asked(monkeypatch):
-    monkeypatch.setattr("sys.stdin", Tty())
-    monkeypatch.setattr("builtins.input", lambda _: pytest.fail("asked something while real money is locked"))
-    monkeypatch.setattr("getpass.getpass", lambda _: pytest.fail("asked for a key while real money is locked"))
-
-
-def test_mode_mainnet_refuses_before_any_question_while_the_record_is_locked(exchanges, monkeypatch, capsys,
-                                                                             fuze_record):
+def test_mainnet_is_chosen_whatever_the_record_says(exchanges, monkeypatch, capsys, asked, way, body):
     rehearsed(exchanges)
-    connects = []
-    monkeypatch.setattr(lighter_venue, "connect", lambda cfg, net: connects.append(net) or exchanges[net])
-    for doc in (LOCKED, OSError("no route to host"), {"proven": "?"}):
-        fuze_record["doc"] = doc
-        never_asked(monkeypatch)
-        assert cli.main(["mode", "mainnet"]) == 2 and config.load()["mode"] == "simulation"
-        out = capsys.readouterr().out
-        assert out.startswith("Real money is locked: ") and "Nothing was changed." in out
-    assert connects == [] and fuze_record["asked"] == ["https://fuze.trade"] * 3  # not even testnet was asked
-    fuze_record["doc"] = OPEN_RECORD  # open: on to the rehearsal check
-    answers(monkeypatch, "all", "RAISE", "REAL MONEY")
-    assert cli.main(["mode", "mainnet"]) == 0 and config.load()["mode"] == "mainnet"
-    out = capsys.readouterr().out
-    assert "Real money is open: FUZE's 600 proven calls" in out and "Confirmed by Lighter testnet" in out
-
-
-def test_the_record_never_stops_an_agent_already_in_mainnet_or_leaving_it(exchanges, monkeypatch, capsys,
-                                                                          fuze_record):
-    rehearsed(exchanges)
-    config.save({**config.load(), "mode": "mainnet"})
-    fuze_record["doc"] = LOCKED
-    assert modes.blockers(config.load()) == [] and fuze_record["asked"] == []  # `fuze run` does not read it
-    answers(monkeypatch)
-    assert cli.main(["mode", "simulation"]) == 0 and config.load()["mode"] == "simulation"
-    assert fuze_record["asked"] == []
-
-
-def test_mode_shows_the_lock_and_does_not_fail_when_the_record_cannot_be_read(exchanges, capsys, fuze_record):
-    fuze_record["doc"] = LOCKED
+    monkeypatch.setattr("time.sleep", lambda s: None)
+    httpd, seen = record_server(body) if body else (None, [])
+    if httpd:
+        where = f"http://127.0.0.1:{httpd.server_address[1]}"
+        monkeypatch.setitem(config.DEFAULTS, "server", where)
+        config.save({**config.load(), "server": where})
     assert cli.main(["mode"]) == 0
-    assert "Real money is locked: FUZE's 600 proven calls averaged -3.1 bps a call after costs" in \
-        capsys.readouterr().out
-    fuze_record["doc"] = TimeoutError("timed out")
-    assert cli.main(["mode"]) == 0
-    assert "Real money is locked: FUZE's public record" in capsys.readouterr().out
-
-
-def test_go_live_keeps_the_testnet_steps_and_asks_nothing_about_real_money_while_locked(exchanges, monkeypatch, capsys,
-                                                                                       fuze_record):
-    rehearsed(exchanges)
-    fuze_record["doc"] = LOCKED
-    answers(monkeypatch, "RAISE")  # from simulation: the switch to testnet, nothing else
-    assert cli.main(["go-live"]) == 0 and config.load()["mode"] == "testnet"
+    assert to_mainnet(monkeypatch, way) == 0 and config.load()["mode"] == "mainnet"
     out = capsys.readouterr().out
-    assert "Real money is locked: FUZE's 600 proven calls" in out and "Step 3" not in out and "fuze mode` shows" in out
-    never_asked(monkeypatch)  # from testnet: it says why and stops
-    assert cli.main(["go-live"]) == 2 and config.load()["mode"] == "testnet"
-    assert "Step 3" not in capsys.readouterr().out
+    assert "you can lose everything you put on this account" in out.lower()
+    assert "Past results of our calls (fuze.trade/calls) promise no profit." in out
+    assert "proven calls" not in out and "Confirmed by Lighter testnet" in out
+    assert exchanges["mainnet"].sent == []  # read only
+    assert cli.main(["mode", "mainnet"]) == 0 and cli.main(["mode", "simulation"]) == 0
+    if httpd:
+        httpd.shutdown()
+        httpd.server_close()
+    assert asked == [] and seen == []  # nobody was asked, so no record can decide it
 
 
-def test_init_with_mainnet_refuses_while_the_record_is_locked(exchanges, monkeypatch, capsys, fuze_record):
-    (config.home() / "config.json").unlink()
-    fuze_record["doc"] = LOCKED
-    never_asked(monkeypatch)
-    assert cli.main(["init", "--exchange", "lighter", "--mode", "mainnet"]) == 2 and not (config.home() / "config.json").exists()
-    assert "Real money is locked" in capsys.readouterr().out
+def test_nothing_in_the_agent_reads_the_public_record():
+    from pathlib import Path
+    src = Path(cli.__file__).parent
+    assert not [p.name for p in src.rglob("*") if p.suffix in (".py", ".js", ".html") and "v1/record" in p.read_text()]
+
+
+def old_rehearsal(f):
+    path = config.home() / "rehearsal.json"
+    config.write_json(path, {**config.read_json(path), "version": "0.28.0"})
+
+
+DECLINED = (["no"], "Real money stays locked until the rehearsal passes")  # go-live and init offer the rehearsal at once
+
+
+@pytest.mark.parametrize("broken,replies,said,guided", [
+    (lambda f: (config.home() / "rehearsal.json").unlink(), (), "the testnet rehearsal has not been done on this machine",
+     DECLINED),
+    (old_rehearsal, (), "the rehearsal was done with FUZE 0.28.0", DECLINED),
+    (lambda f: f["testnet"].txs.clear(), (), "Lighter testnet does not confirm the rehearsal's open order", None),
+    (lambda f: keys.delete("mainnet"), (), "no Lighter mainnet API key stored",  # they ask for it: a bad one is no key
+     (["mainnet", "", ""], "64 hexadecimal characters")),
+    (lambda f: f["mainnet"].pos.update({1: 0.01}), (), "already holds positions or orders that FUZE did not open", None),
+    (lambda f: None, ("all", "raise"), "Not changed.", None),
+    (lambda f: None, ("all", "RAISE", "real money"), "Not changed.", None),
+    (lambda f: None, ("all", "RAISE", ""), "Not changed.", None),
+])
+@pytest.mark.parametrize("way", ["mode", "go-live", "init"])
+def test_each_protection_still_refuses_on_its_own(exchanges, monkeypatch, capsys, way, broken, replies, said, guided):
+    """Everything is ready for real money but one thing, in each of the three ways to choose it."""
+    rehearsed(exchanges)
+    monkeypatch.setattr("time.sleep", lambda s: None)
+    broken(exchanges)
+    asks = []
+    if way != "mode":
+        asks, said = guided or (["mainnet"], said)
+    if way == "init":
+        asks = ["", "mainnet", *[""] * 12, *asks]
+    answers(monkeypatch, *asks, *replies, secret="short")
+    code = cli.main({"mode": ["mode", "mainnet"], "go-live": ["go-live"], "init": ["init", "--force"]}[way])
+    assert code in (1, 2) and config.load()["mode"] == "simulation" and exchanges["mainnet"].sent == []
+    assert said in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("way", [["mode", "mainnet"], ["go-live"], ["init", "--force", "--yes", "--mode", "mainnet"]])
+def test_mainnet_is_never_chosen_without_a_terminal(exchanges, monkeypatch, capsys, way):
+    rehearsed(exchanges)
+    monkeypatch.setattr("sys.stdin", io.StringIO("mainnet\nall\nRAISE\nREAL MONEY\n"))
+    monkeypatch.setattr("builtins.input", lambda _: pytest.fail("asked something without a terminal"))
+    assert cli.main(way) == 2 and config.load()["mode"] == "simulation"
+    assert "terminal" in capsys.readouterr().out
+
+
+def test_mainnet_is_refused_while_something_is_open_in_testnet(exchanges, monkeypatch, capsys):
+    rehearsed(exchanges)
+    config.save({**config.load(), "mode": "testnet"})
+    exchanges["testnet"].pos[1] = -0.003
+    for way in (["mode", "mainnet"], ["go-live"]):
+        answers(monkeypatch, "no")  # not CLOSE
+        assert cli.main(way) == 2 and config.load()["mode"] == "testnet"
+        assert "Positions are open in testnet" in capsys.readouterr().out and exchanges["testnet"].pos[1] == -0.003
+
+
+def test_mainnet_is_refused_while_the_agent_runs(exchanges, monkeypatch, capsys):
+    rehearsed(exchanges)
+    lock = cli._lock()
+    for way in (["mode", "mainnet"], ["go-live"]):
+        answers(monkeypatch, "mainnet")  # go-live asks where to go before it comes to the switch
+        assert cli.main(way) == 2 and "Stop it first" in capsys.readouterr().out
+    lock.close()
+    assert config.load()["mode"] == "simulation"
+
+
+def test_init_with_mainnet_walks_the_same_steps_from_nothing(monkeypatch, capsys):
+    """No account, no key, no rehearsal: the answer "mainnet" leads through all four steps, in order."""
+    fakes = {"testnet": FakeLighter(), "mainnet": FakeLighter(balance=500.0)}
+    monkeypatch.setattr(lighter_venue, "connect", lambda cfg, net: fakes[net])
+    monkeypatch.setattr(LighterVenue, "settle_s", 0.0)
+    monkeypatch.setattr(modes, "sdk_installed", lambda *a: True)
+    monkeypatch.setenv("FUZE_NO_KEYRING", "1")
+    # the exchange, the money, the sizing, public or private, save; then testnet account 77 + key, the rehearsal, carry
+    # on to mainnet, account 5 + key, the ceiling, and both confirmations
+    answers(monkeypatch, "", "mainnet", *[""] * 12, "77", "", "yes", "mainnet", "5", "", "300", "RAISE", "REAL MONEY")
+    assert cli.main(["init"]) == 0 and config.load()["mode"] == "mainnet" and config.load()["max_balance_usd"] == 300
+    out = capsys.readouterr().out
+    steps = [out.index(s) for s in ("Step 1 of 4", "Step 2 of 4", "PASSED", "Step 3 of 4", "Step 4 of 4",
+                                    "Confirmed by Lighter testnet", "promise no profit", "Mode: Lighter mainnet")]
+    assert steps == sorted(steps) and KEY not in out and fakes["mainnet"].sent == []
+
+
+def test_an_upgrade_leaves_every_mode_as_it_was(exchanges, monkeypatch, capsys):
+    """A folder agent 0.28.0 left behind, rehearsed and with both keys: simulation stays simulation."""
+    rehearsed(exchanges)
+    old_rehearsal(exchanges)
+    for mode in config.MODES:
+        saved = {**config.DEFAULTS, "testnet_account": 77, "mainnet_account": 5, "mode": mode}
+        config.write_json(config.home() / "config.json", saved)
+        assert config.load()["mode"] == mode and cli.main(["mode"]) == 0 and cli.main(["limits"]) == 0
+        assert json.loads((config.home() / "config.json").read_text())["mode"] == mode
+    capsys.readouterr()
+    assert cli.main(["run"]) == 2  # an agent in real money waits for the rehearsal with the new version, as always
+    assert "the rehearsal was done with FUZE 0.28.0" in capsys.readouterr().out
 
 
 def test_mode_change_refused_while_positions_are_open(exchanges, monkeypatch, capsys):

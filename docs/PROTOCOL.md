@@ -30,7 +30,7 @@ agent is in the signal.
 | `/v5/signal` | the current envelope |
 | `/v5/stream` | Server-Sent Events: the current envelope at once, then each new one (`id:` is `seq`). A stream is closed after an hour; reconnect |
 | `/v1/key` | `{"kid", "public_key"}`, for information only. **Agents must not trust it**: the key is pinned in the agent's source |
-| `/v1/record` | unsigned public numbers for the website: our algorithm's latest calls with their results and proofs, the figures behind the real-money lock, and the balance figures |
+| `/v1/record` | unsigned public numbers for the website: our algorithm's latest calls with their results and proofs, their average after costs, and the balance figures |
 
 ## Envelope
 
@@ -124,7 +124,7 @@ of:
 
 When it ends, it leaves `calls` with a new `rev`. No account's position opens or ends a call. Each call's opening and
 end are time-stamped with OpenTimestamps, and its own result, in percent from `px` to where it ended, is what the
-public record and the real-money lock count (see [Proof of results](record/proofs.md)).
+public record counts (see [Proof of results](record/proofs.md)).
 
 ## Slow calls
 

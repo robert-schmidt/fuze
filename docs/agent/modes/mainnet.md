@@ -12,14 +12,9 @@ This page covers following with real money, on Lighter or on Hyperliquid. Read i
   key index (on Hyperliquid the same account address and API wallet) still set: `fuze mode mainnet` asks the exchange's
   testnet to confirm the rehearsal's orders, and stays locked if testnet cannot confirm them (also when testnet is
   down). The rehearsal must be on the exchange you will trade on.
-- FUZE's own proven calls have made money after costs by more than luck explains: over at least 500 of them, their
-  average result, after 2 bps a call for costs (on Hyperliquid also after its fee, 9 bps a call), is above zero by more
-  than two standard errors. With no real edge, a
-  rule like this opens by luck about 1 time in 40. Every switch to mainnet checks FUZE's public record first and
-  refuses before it asks anything while they have not; `fuze mode` shows the live figures. Until 18 December 2026
-  (agent 0.16.1) the lock opened when more than half of the proven calls had won: our calls then set a take profit 1.5
-  times as far as the stop loss, so they broke even at 40% won, and that rule said nothing about whether they made money. See
-  [The record's lock](rehearsal.md#the-records-lock).
+- You accept that you can lose everything on that account. Past results of our calls
+  ([fuze.trade/calls](https://fuze.trade/calls)) promise no profit: our own tests say the short-term trades lose a little
+  after costs. Whether you use real money is your own choice; no record of ours opens or closes it.
 - You do not give an AI tool unattended shell access on this machine: the typed confirmations do not stop a program
   that runs as you, and it could read the key. See [Security model](../security.md).
 - An account **of its own** holds only the money you want to trade and can afford to lose completely: best a wallet
@@ -50,8 +45,8 @@ fuze keys mainnet      # Lighter: account index, key index, then the key (hidden
                        # Hyperliquid: the account's address, then the API wallet's key (hidden)
 fuze check             # reads the mainnet account; sends no order
 fuze mode mainnet      # stop the agent first. It closes what is open in the current mode (on an exchange after
-                       # you type CLOSE), checks FUZE's record, asks the exchange's testnet to confirm the
-                       # rehearsal, then you type RAISE and REAL MONEY
+                       # you type CLOSE), asks the exchange's testnet to confirm the rehearsal, shows the
+                       # account's balance, then you type RAISE and REAL MONEY
 fuze run
 ```
 

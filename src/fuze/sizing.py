@@ -43,8 +43,7 @@ MAX_LEVERAGE = {"BTC": 50.0, "ETH": 50.0, "HYPE": 20.0, "LIT": 5.0, "SOL": 25.0,
 LEVERAGE = {"lighter": MAX_LEVERAGE,
             "hyperliquid": {"BTC": 40.0, "ETH": 25.0, "HYPE": 10.0, "LIT": 5.0, "SOL": 20.0, "ZEC": 10.0}}
 # What the exchange takes of a market order's value, each way, on an account with no discount. Lighter: a standard
-# account pays none. Hyperliquid: its base tier's taker fee (`userFees`, read on 1 January 2027). For the simulation,
-# and for the real-money lock (modes.proven), which counts it against the record.
+# account pays none. Hyperliquid: its base tier's taker fee (`userFees`, read on 1 January 2027). For the simulation.
 TAKER_FEE = {"lighter": 0.0, "hyperliquid": 0.00045}
 # Headroom: the price moves between sizing and the fill, and a small loss must not bring maintenance margin near
 MARGIN_USE = 0.9  # the margin of all positions together stays within 90% of the counted balance
