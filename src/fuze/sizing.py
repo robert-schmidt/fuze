@@ -244,7 +244,8 @@ def types_words(types: list) -> str:
     if not types:
         return ""
     return (f" Following {' and '.join(types)} means every market of that type our signal carries, also one it starts to carry "
-            f"later, without asking you again; all of them together at most {NEW_ALL:g} times your balance.")
+            f"later, without asking you again; all of them together at most {NEW_ALL:g} times your balance. What you hold "
+            "yourself in such a market on this account is taken for the agent's and is closed, also in a market added later.")
 
 
 def activity_words(cfg) -> str:

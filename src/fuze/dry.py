@@ -12,9 +12,11 @@ import time
 from pathlib import Path
 
 from fuze.config import read_json, write_json
+from fuze.follow import apart
 from fuze.venue import Venue, public
 
-LIST_S = 300.0  # that list is read again this often
+LIST_S = 300.0  # that list is read again this often ...
+LIST_AGAIN_S = 30.0  # ... or after this long, as on Lighter, when a price in it is no longer near the signal's: both may have moved
 SLIPPAGE = 0.0001  # 0.01% worse than the reference price on every market fill
 
 
@@ -60,7 +62,9 @@ class DryExchange(Venue):
         self.silent = False
 
     def account(self, fresh: bool = False) -> dict:
-        if self.extra and self.clock() - self.tried > LIST_S:
+        now = self.s["marks"]
+        if self.extra and self.clock() - self.tried > (LIST_AGAIN_S if any(
+                c in now and apart(f["mark"], now[c]) for c, f in self.m.items()) else LIST_S):
             self.relist()
         upnl = sum(p["units"] * (self.s["marks"].get(c, p["entry"]) - p["entry"]) for c, p in self.s["pos"].items())
         return {"balance": self.s["cash"] + upnl,

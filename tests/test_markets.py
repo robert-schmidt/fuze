@@ -3,7 +3,6 @@ in simulation; what a wrong or hostile description can make an agent do; and tha
 its entry in the message ever stops the six coins. Fake exchanges, no network."""
 
 import json
-from contextlib import nullcontext
 
 import pytest
 
@@ -388,7 +387,7 @@ def hyper(monkeypatch):
             return {**st, "assetPositions": [p for p in st["assetPositions"] if (":" in p["position"]["coin"]) == bool(b.get("dex"))]}
 
         def i_frontendOpenOrders(self, b):
-            return [o for o in super().i_frontendOpenOrders(b) if (":" in o["coin"]) == bool(b.get("dex"))]
+            return [o for o in super().i_frontendOpenOrders(b) if b.get("dex") == "ALL_DEXS" or (":" in o["coin"]) == bool(b.get("dex"))]
 
         def i_l2Book(self, b):
             p = self.px[b["coin"]]
@@ -468,7 +467,19 @@ def test_what_a_minute_of_reading_weighs_on_hyperliquid(hyper, signer):
             a.ex.account()
         out[name] = sum(WEIGHT.get(t, 20) for t, _ in hyper.seen[n:])
     print(out)
-    assert out["six"] < out["flat"] < out["held"] < WEIGHT_CAP
+    assert out["six"] < out["flat"] < 450 and out["held"] < 450 < WEIGHT_CAP  # one request for the orders of both exchanges
+
+
+@pytest.mark.parametrize("left", [(), ("BTC",), ("xyz:GOLD",)])
+def test_orders_are_read_exchange_by_exchange_when_one_request_does_not_give_them_all(hyper, signer, left):
+    c = hyper.clock_
+    a = hyper.make(signer)
+    real = hyper.i_frontendOpenOrders
+    hyper.i_frontendOpenOrders = lambda b: [o for o in real(b) if b.get("dex") != "ALL_DEXS" or o["coin"] in left]
+    send(a, signer, c, k("XAU"))
+    for _ in range(3):
+        send(a, signer, c, k("XAU"), k("BTC", id=9), rev=2)
+    assert set(hyper.pos) == {"BTC", "xyz:GOLD"} and a.acct["brackets"] == {"XAU": 50, "BTC": 9}
 
 
 # --- an upgrade, leftovers, the page, the AI tools ------------------------------------------------------------------------
@@ -684,7 +695,9 @@ def test_hold_keeps_what_is_held_and_opens_nothing(fake, signer):
     send(a, signer, c, markets=hold)  # the call ends: still kept
     assert fake.pos[92] == gold and len(fake.sent) == n
     send(a, signer, c, k("WTI", id=51))  # the hold is lifted at the same revision
-    assert not fake.pos[92] and fake.pos[145] > 0
+    assert not fake.pos[92] and not fake.pos.get(145) and "The WTI call 51 waits until what is held of XAU" in a.last_reason
+    send(a, signer, c, k("WTI", id=51))  # gold is seen closed: its room is free
+    assert fake.pos[145] > 0
 
 
 def test_everything_is_closed_on_flatten_also_what_is_on_hold_or_left_out(fake, signer):
@@ -721,10 +734,7 @@ def test_closing_everything_beside_a_silent_exchange(hyper, signer, monkeypatch,
         a.ex.flatten()
     assert set(hyper.pos) == {left}
     monkeypatch.setattr(type(a.ex), "market", real)
-    # the reads of xyz are still down: what was last seen there is closed again, reduce-only, so the exchange refuses it when
-    # it is closed already, and it can never open anything
-    with pytest.raises(RuntimeError, match="Reduce only") if fails == "BTC" else nullcontext():
-        a.ex.flatten()
+    a.ex.flatten()  # the reads of xyz are still down: what the exchange answered to the close before is not closed again
     assert not hyper.pos
 
 
@@ -835,3 +845,390 @@ def test_a_coin_that_cannot_be_closed_keeps_no_other_open_when_everything_is_clo
         (a.home / "FLATTEN").touch()
     send(a, signer, c, rev=2)
     assert fake.pos[1] and bool(fake.pos[0]) is bool(fake.pos[92]) is not flag
+
+
+# --- one market that fails, and the limits beside it ------------------------------------------------------------------------
+
+def step(a, signer, c, dt, *calls, **kw):
+    """One message after dt seconds (send() waits 40)."""
+    c.t += dt - 40
+    return send(a, signer, c, *calls, **kw)
+
+
+def stuck(fake, *ids):
+    """Orders on these markets are taken and find nobody, like in a market that is shut for the weekend."""
+    real = fake.market_order
+    fake.market_order = lambda i, *x, **y: "0x0" if i in ids else real(i, *x, **y)
+
+
+def others(fake):  # what is held of the added markets, in dollars
+    return sum(fake.pos.get(i, 0.0) * PX[c] for c, i in (("XAU", 92), ("WTI", 145), ("US100", 181)))
+
+
+def stops(fake, i=92):
+    return [float(o["trigger_price"]) for o in fake.active_orders(i) if o["type"] == "stop-loss-limit"]
+
+
+def rests(hyper, coin="xyz:GOLD"):
+    return [o for o in hyper.orders.values() if o["coin"] == coin]
+
+
+def once(hyper, name, after):
+    """The builder exchange fails to answer `name` once, at the first ask after `after()` is true."""
+    real, done = getattr(hyper, name), []
+
+    def f(b):
+        if b.get("dex") and not done and after():
+            done.append(1)
+            raise OSError("one lost answer")
+        return real(b)
+    setattr(hyper, name, f)
+    return done
+
+
+@pytest.mark.parametrize("why", ["a new call", "FLATTEN", "daily loss"])
+def test_orders_of_one_market_that_cannot_be_read_never_stop_the_six_on_lighter(fake, signer, why):
+    c = Clock()
+    a = agent(fake, signer, c)
+    send(a, signer, c, k("XAU"), *([k("BTC", id=9)] if why != "a new call" else []))
+    gold, real = fake.pos[92], fake.active_orders
+
+    def down(i):
+        if i == 92:
+            raise OSError("no answer")
+        return real(i)
+    fake.active_orders = down
+    if why == "FLATTEN":
+        (a.home / "FLATTEN").touch()
+    if why == "daily loss":
+        fake.bal = 850.0
+    for _ in range(3):
+        send(a, signer, c, k("XAU"), k("BTC", id=9), rev=2)
+    assert bool(fake.pos[1]) is (why == "a new call") and fake.pos[92] in (gold, 0.0)
+
+
+@pytest.mark.parametrize("lost", ["i_clearinghouseState", "i_allMids"])
+@pytest.mark.parametrize("minutes", [0, 10])
+def test_gold_bought_when_its_exchange_stops_answering_rests_under_its_pair_at_once(hyper, signer, lost, minutes):
+    c = hyper.clock_
+    a = hyper.make(signer)
+    send(a, signer, c)
+    if minutes:
+        real = getattr(hyper, lost)
+
+        def down(b):
+            if b.get("dex") and "xyz:GOLD" in hyper.pos:
+                raise OSError("no answer")
+            return real(b)
+        setattr(hyper, lost, down)
+    else:
+        once(hyper, lost, lambda: "xyz:GOLD" in hyper.pos)
+    step(a, signer, c, 2, k("XAU"), rev=2)
+    step(a, signer, c, 5, k("XAU"), rev=2)
+    assert hyper.pos["xyz:GOLD"] and len(rests(hyper)) == 2
+    for _ in range(int(minutes * 12)):
+        step(a, signer, c, 5, k("XAU"), rev=2)
+    assert hyper.pos["xyz:GOLD"] and len(rests(hyper)) == 2
+
+
+def test_the_limits_hold_while_gold_cannot_be_closed(fake, signer):
+    c = Clock()
+    a = agent(fake, signer, c, max_x=1.5)
+    send(a, signer, c, k("XAU"))
+    stuck(fake, 92)
+    send(a, signer, c, rev=2)  # the gold call ended, and its close finds nobody
+    assert "The WTI call 51 waits until what is held of XAU and not wanted any more is closed" in send(a, signer, c, k("WTI", id=51), rev=3)
+    for _ in range(4):
+        send(a, signer, c, k("WTI", id=51), k("BTC", id=9), rev=4)
+    assert others(fake) <= 1010 and others(fake) + fake.pos[1] * PX["BTC"] <= 1515 and fake.pos[1]
+
+
+def test_a_new_call_opens_only_once_the_ended_one_is_gone(fake, signer):
+    c, top = Clock(), [0.0]
+    a = agent(fake, signer, c)
+    send(a, signer, c, k("XAU"))
+    real = fake.market_order
+
+    def order(*x):
+        r = real(*x)
+        top[0] = max(top[0], others(fake))
+        return r
+    fake.market_order = order
+    for _ in range(2):
+        send(a, signer, c, k("WTI", id=51), rev=2)
+    assert top[0] <= 1010 and fake.pos[145] * PX["WTI"] == pytest.approx(1000, rel=0.01)
+
+
+def test_the_rest_of_an_entry_that_filled_in_part_never_goes_past_the_limit(fake, signer):
+    c = Clock()
+    a = agent(fake, signer, c)
+    send(a, signer, c, k("US100", id=52))
+    fake.pos[181] = round(fake.pos[181] * 0.6, 6)  # filled in part, and a gold opening that a crash left no note of
+    fake.pos[92] = 0.16
+    for _ in range(3):
+        send(a, signer, c, k("US100", id=52), k("XAU"), rev=2)
+    assert others(fake) <= 1200 and fake.pos[181] > 0  # what is held stays, and nothing is bought on top of it
+
+
+@pytest.mark.parametrize("wrong", [3690.0, 35700.0])
+def test_a_wrong_price_in_a_message_never_moves_the_stop_loss(fake, signer, wrong):
+    c = Clock()
+    a = agent(fake, signer, c)
+    send(a, signer, c, k("XAU"))
+    send(a, signer, c, k("XAU"), prices={**PX, "XAU": wrong})  # the exchange still says 3570
+    send(a, signer, c, k("XAU"))
+    assert fake.pos[92] > 0 and stops(fake) == [pytest.approx(3498.6)]
+
+
+@pytest.mark.parametrize("kw", [{"markets": {"XAU": {**GOLD, "hold": True}}, "prices": {**PX, "XAU": 3391.5}},
+                                {"markets": {}, "prices": {"BTC": 60000.0}}], ids=["hold", "left out"])
+def test_a_gap_past_the_stop_loss_is_closed_also_on_hold(fake, signer, kw):
+    """Lighter's stop loss is a limit order 2% past its trigger: a market that opens again 5% lower leaves it unfilled."""
+    c = Clock()
+    a = agent(fake, signer, c)
+    send(a, signer, c, k("XAU"))
+    fake.px["XAU"] = 3391.5
+    said = send(a, signer, c, **kw)
+    assert not fake.pos[92] and "XAU: the price there is far past its stop loss, which could not fill" in said
+
+
+def test_an_add_that_was_not_seen_to_fill_gets_the_pair_for_all_of_it_also_on_hold(hyper, signer):
+    c, low = hyper.clock_, {**k("XAU"), "confidence": 0.51}
+    a = hyper.make(signer)
+    send(a, signer, c, low)
+    first, px = hyper.pos["xyz:GOLD"], {**PX, "XAU": 3550.0}
+    hyper.px["xyz:GOLD"] = 3550.0
+    done = once(hyper, "i_clearinghouseState", lambda: hyper.pos["xyz:GOLD"] > first)
+    send(a, signer, c, {**low, "repeats": 2}, prices=px, rev=2)
+    assert done
+    for _ in range(3):
+        send(a, signer, c, {**low, "repeats": 2}, prices=px, rev=2, markets={"XAU": {**GOLD, "hold": True}})
+    assert hyper.pos["xyz:GOLD"] > first and {float(o["sz"]) for o in rests(hyper)} == {hyper.pos["xyz:GOLD"]}
+
+
+@pytest.mark.parametrize("wrong", [357.0, 35700.0])
+def test_a_wrong_price_of_what_is_held_never_decides_the_room_of_the_rest(fake, signer, wrong):
+    c = Clock()
+    a = agent(fake, signer, c)
+    send(a, signer, c, k("XAU"))
+    send(a, signer, c, k("XAU"), k("WTI", id=51), k("BTC", id=9), prices={**PX, "XAU": wrong}, rev=2)
+    assert fake.pos[1] > 0 and others(fake) <= 1010
+
+
+@pytest.mark.parametrize("facts", [{"daily_quote_token_volume": 1000.0}, {"taker_fee": "0.5000"}, {"mark_price": "3750.0"}], ids=["thin", "fee", "5% apart"])
+def test_the_second_try_of_an_opening_passes_every_check_again(fake, signer, facts):
+    c = Clock()
+    fake.book["XAU"] = (3560.0, 3580.0)  # wide at the first try: no order
+    a = agent(fake, signer, c)
+    send(a, signer, c, k("XAU"))
+    fake.book.clear()
+    fake.more[92] = facts
+    for _ in range(3):
+        send(a, signer, c, k("XAU"))
+    assert not fake.markets_sent()
+    fake.more[92] = {}
+    for _ in range(2):
+        send(a, signer, c, k("XAU"), rev=2)
+    assert fake.pos[92] > 0
+
+
+def test_one_lost_read_of_the_open_orders_never_closes_gold(hyper, signer):
+    c = hyper.clock_
+    a = hyper.make(signer)
+    send(a, signer, c)
+    done = [once(hyper, "i_frontendOpenOrders", lambda: len(rests(hyper)) == 2)]
+    for _ in range(30):
+        step(a, signer, c, 5, k("XAU"), rev=2)
+    assert done[0] and hyper.pos["xyz:GOLD"] and len(rests(hyper)) == 2
+
+
+def test_closing_everything_after_a_restart_never_calls_closed_what_is_not_seen(hyper, signer):
+    c = hyper.clock_
+    a = hyper.make(signer)
+    send(a, signer, c, k("XAU"), k("BTC", id=9))
+    silence(hyper, "i_clearinghouseState", "i_allMids", "i_frontendOpenOrders")
+    b = hyper.make(signer)
+    with pytest.raises(RuntimeError, match="XAU: the exchange does not answer, so what you hold of it was not closed"):
+        b.ex.flatten()  # `fuze flatten`, in a process of its own
+    assert "BTC" not in hyper.pos
+    b = hyper.make(signer)
+    (b.home / "FLATTEN").touch()
+    real, hyper.post = hyper.post, lambda path, body: (_ for _ in ()).throw(OSError("no order taken")) if path == "/exchange" else real(path, body)
+    assert "XAU: its exchange does not answer; what you hold of it could not be closed yet" in send(b, signer, c)
+    hyper.post = real
+    for _ in range(3):
+        send(b, signer, c)  # orders are taken again, the reads still fail
+    assert not hyper.pos
+
+
+def test_a_close_that_finds_nobody_puts_the_stop_loss_back(fake, signer):
+    c = Clock()
+    a = agent(fake, signer, c)
+    send(a, signer, c, k("XAU"))
+    stuck(fake, 92)
+    send(a, signer, c, rev=2)
+    assert fake.pos[92] > 0 and stops(fake) == [pytest.approx(3498.6)]
+    (a.home / "FLATTEN").touch()
+    for _ in range(3):
+        send(a, signer, c, rev=2)
+    assert fake.pos[92] > 0 and stops(fake) == [pytest.approx(3498.6)]
+
+
+def test_orders_that_stop_halfway_leave_what_is_held_under_its_stop_loss(fake, signer):
+    """The pair is cancelled for a close, and the answer to that is lost: it is placed again before the next try."""
+    c = Clock()
+    a = agent(fake, signer, c)
+    send(a, signer, c, k("XAU"))
+    real, lost = a.ex.cancel, []
+
+    def cancel(coin):
+        real(coin)
+        if not lost:
+            lost.append(1)
+            raise OSError("no answer")
+    a.ex.cancel = cancel
+    send(a, signer, c, rev=2)
+    assert lost and fake.pos[92] > 0 and not stops(fake)
+    step(a, signer, c, 5, rev=2)
+    assert stops(fake) == [pytest.approx(3498.6)]
+    for _ in range(2):
+        send(a, signer, c, rev=2)
+    assert not fake.pos[92]
+
+
+def test_a_cancelled_pair_is_placed_again_also_while_the_exchange_does_not_say_what_is_held(hyper, signer):
+    c = hyper.clock_
+    a = hyper.make(signer)
+    send(a, signer, c, k("XAU"))
+    real, lost = a.ex.cancel, []
+
+    def cancel(coin):
+        real(coin)
+        if not lost:
+            lost.append(1)
+            silence(hyper)  # the cancel went through, its answer and every later read did not; orders are still taken
+            raise OSError("no answer")
+    a.ex.cancel = cancel
+    send(a, signer, c, rev=2)
+    assert lost and hyper.pos["xyz:GOLD"] and not rests(hyper)
+    for _ in range(3):
+        send(a, signer, c, rev=2)
+    assert hyper.pos["xyz:GOLD"] and len(rests(hyper)) == 2
+
+
+@pytest.mark.parametrize("coins", [["BTC"], ["BTC", "commodity"]])
+def test_closing_everything_while_lighters_market_list_does_not_answer(fake, signer, coins):
+    c = Clock()
+    a = agent(fake, signer, c, coins=coins)
+    send(a, signer, c, k("XAU"), k("BTC", id=9))
+
+    def down():
+        raise OSError("list down")
+    fake.markets = down
+    (a.home / "FLATTEN").touch()
+    for _ in range(3):
+        send(a, signer, c, k("XAU"), k("BTC", id=9))
+    assert not any(fake.pos.values())
+
+
+def test_an_order_number_is_checked_before_the_first_opening_also_when_the_leverage_is_right(hyper, signer, monkeypatch):
+    import fake_hyperliquid as fh
+    monkeypatch.setitem(fh.MARKETS["mainnet"], "xyz:OTHER", (110099, 4, 25))
+    hyper.px["xyz:OTHER"] = 3000.0
+    c = hyper.clock_
+    a = hyper.make(signer)
+    send(a, signer, c, k("XAU"))
+    send(a, signer, c, rev=2)
+    assert not hyper.pos and hyper.lev["xyz:GOLD"] == ("cross", 25)
+    real, hyper.coin = hyper.coin, lambda i: "xyz:OTHER" if i >= 120000 else real(i)  # another market under the new number
+    hyper.i_perpDexs = lambda b: [None, {"name": "flx"}, {"name": "xyz"}]
+    for ex in (a, hyper.make(signer)):  # the number changed, and a new start
+        c.t += 61
+        assert "does not show on xyz:GOLD" in send(ex, signer, c, k("XAU", id=51), rev=3) and not hyper.pos
+
+
+def test_an_exchange_that_hangs_takes_little_of_the_six_coins_time(hyper, signer):
+    c, spent = hyper.clock_, [0.0]
+    a = hyper.make(signer)
+    send(a, signer, c)
+    for n in READS:
+        def f(b, real=getattr(hyper, n)):
+            if b.get("dex"):
+                c.t += 10  # the time limit of one request
+                spent[0] += 10
+                raise OSError("timed out")
+            return real(b)
+        setattr(hyper, n, f)
+    t0 = c.t
+    while c.t - t0 < 900:
+        step(a, signer, c, 5)
+    assert 0 < spent[0] < 0.1 * (c.t - t0)
+
+
+def test_the_simulation_reads_its_list_again_before_it_calls_a_price_strange(signer, monkeypatch, fuze_home):
+    now = {"XAU": 3570.0}
+    monkeypatch.setattr("fuze.dry.public", lambda ex, names: {"XAU": {"lev": 25, "off": "", "vol": 5e6, "oi": 5e6, "fee": 0.0, "mark": now["XAU"]}})
+    c = Clock()
+    a = Agent(config.validate({"coins": ["BTC", "commodity"]}), home=config.ensure_home(), keys=signer.keys, clock=c, sleep=lambda s: None)
+    send(a, signer, c)
+    now["XAU"] = 3612.84  # the exchange and the signal both move 1.2%, inside the 300 s the list is kept
+    said = send(a, signer, c, {**k("XAU"), "px": 3612.84, "tp": 3685.1, "sl": 3540.58}, prices={**PX, "XAU": 3612.84}, rev=2)
+    assert a.acct["positions"].get("XAU", 0) > 0, said
+
+
+def test_a_market_at_its_price_limit_is_never_called_a_wrong_key(hyper, signer, monkeypatch, caplog):
+    c = hyper.clock_
+    a = hyper.make(signer)
+
+    def refused(*x, **y):
+        raise RuntimeError("Hyperliquid refused the market order: Order price too far from oracle")
+    monkeypatch.setattr(a.ex, "market", refused)
+    said = send(a, signer, c, k("XAU"))
+    assert "XAU is at its price limit on Hyperliquid and nobody trades within it" in said and "key" not in said + caplog.text
+
+
+def test_a_message_read_in_part_is_said_and_a_signer_checks_strictly(fake, signer, caplog):
+    from fuze.protocol import strict
+    c, bad = Clock(), {"calls": [k("BTC", id=9), {**k("XAU"), "tp": 1.0}]}
+    assert strict({**msg(), **bad}) is None and strict(msg(k("XAU"))) == clean(msg(k("XAU")))
+    a = agent(fake, signer, c)
+    for _ in range(2):
+        c.t += 40
+        a.handle(json.dumps(signer.envelope({**msg(ts=c.t, expires=c.t + 60), **bad})))
+    note = "Our last message had a mistake on a market outside the six coins"
+    assert caplog.text.count(note) == 1 and note in config.read_json(a.home / "status.json")["note"] and fake.pos[1] > 0
+    send(a, signer, c, k("BTC", id=9))
+    assert note not in config.read_json(a.home / "status.json")["note"]
+
+
+def test_switching_a_type_on_warns_of_what_the_user_holds_there():
+    assert "What you hold yourself in such a market on this account is taken for the agent's and is closed" in sizing.types_words(["commodity"])
+    assert sizing.types_words([]) == ""
+
+
+def test_the_status_of_a_user_of_the_six_coins_shows_nothing_of_the_others(fake, signer, capsys):
+    from fuze.cli import main
+    c = Clock()
+    a = agent(fake, signer, c, coins=list(COINS))
+    config.save(config.validate({}))
+    send(a, signer, c, k("XAU"), k("BTC", id=9), activity={"BTC": 50, "XAU": 60})
+    capsys.readouterr()
+    assert main(["status"]) == 0
+    out = capsys.readouterr().out
+    assert "XAU" not in out and "US100" not in out and "Our calls: BTC long" in out
+    assert "Our calls on types of market you do not follow: 1, left out here." in out
+    pytest.importorskip("mcp")
+    from test_mcp import call as tool
+    got = tool("status")
+    assert [x["coin"] for x in got["calls"]] == ["BTC"] and got["activity"] == {"BTC": 50} and got["calls_not_followed"] == 1
+    assert "XAU" not in str(got["positions_usd"])
+
+
+def test_a_type_our_signal_does_not_carry_is_said_once(fake, signer, caplog):
+    import logging
+    c, line = Clock(), "You follow commodity and index; our signal carries no such market now."
+    a = agent(fake, signer, c)
+    with caplog.at_level(logging.INFO, "fuze"):
+        for _ in range(3):
+            send(a, signer, c, k("BTC", id=9), markets={}, prices={"BTC": 60000.0})
+    assert caplog.text.count(line) == 1 and line in config.read_json(a.home / "status.json")["note"]

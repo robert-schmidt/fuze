@@ -72,8 +72,10 @@ not:
   prices they are measured by and can settle them
   (https://hyperliquid.gitbook.io/hyperliquid-docs/hyperliquid-improvement-proposals-hips/hip-3-builder-deployed-perpetuals).
   If it stops, what you hold there cannot be closed until it goes on.
-- **The fee can be much higher:** up to 0.18% to open and close on a market the agent trades, twice that of Hyperliquid's
-  main list. On short-term calls that is a lot.
+- **Hyperliquid's builder exchanges set price limits.** When the price reaches such a limit, orders past it are refused: until
+  it moves, a position there may not close, and its stop loss may not fill.
+- **The fee can be much higher:** up to 0.2% to open and close on a market the agent trades; 0.18% on the dearest market
+  today (2 January 2027), twice that of Hyperliquid's main list. On short-term calls that is a lot.
 - **A type includes markets the signal carries later,** without asking you again.
 - **The record of the six coins says nothing about them.** The tests and results on these pages are about the six coins.
 

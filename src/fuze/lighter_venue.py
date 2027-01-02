@@ -324,6 +324,8 @@ class LighterVenue(Venue):
         self.o_seen = {}  # coin -> when its open orders were last read
         self.dirty = set()  # coins with an order of ours sent since their orders were last read
         self.held = {}  # the positions at the last account read: a coin whose position moved has its orders read
+        self.failed = -math.inf  # when the market list last did not answer for a price
+        self.shut = {}  # market outside COINS whose open orders could not be read -> when they are asked for again
         self.m, self.m_t, self.cache, self.cache_t, self.seen, self.absent = {}, 0.0, None, 0.0, {}, []
         self._markets()
         if self.absent:
@@ -345,7 +347,16 @@ class LighterVenue(Venue):
 
     def price(self, coin: str, fresh: bool = False) -> float | None:
         if fresh or self.clock() - self.m_t > PRICE_EVERY_S:
-            self._markets()
+            mark = (self.seen.get(coin) or {}).get("mark")  # of what is held, from the last account read
+            try:
+                if mark and self.clock() - self.failed < PRICE_EVERY_S:
+                    return mark
+                self._markets()
+            except Exception:  # without the list what is held can still be closed, at the price of its own value
+                if not mark:
+                    raise
+                self.failed = self.clock()
+                return mark
         return self.m[coin]["px"] if coin in self.m else None
 
     def _market(self, coin: str) -> dict:
@@ -381,7 +392,7 @@ class LighterVenue(Venue):
                  "there.", self.net, coin, lev)
 
     def flatten(self) -> list:
-        self._markets()  # a close is priced from a price read now, not one up to PRICE_EVERY_S old
+        self.m_t = -math.inf  # a close is priced from a price read now, not one up to PRICE_EVERY_S old
         return super().flatten()
 
     def _ours(self, coin: str) -> tuple:
@@ -391,6 +402,7 @@ class LighterVenue(Venue):
                 if o.get("reduce_only") and _num(o.get("trigger_price")) > 0]
         self.o_seen[coin] = self.clock()
         self.dirty.discard(coin)
+        self.shut.pop(coin, None)
         return ([o for o in mine if o.get("type") != GUARD_TYPE], [o for o in mine if o.get("type") == GUARD_TYPE])
 
     def account(self, fresh: bool = False) -> dict:
@@ -413,7 +425,7 @@ class LighterVenue(Venue):
                 # take profit and stop loss at horizon 1 (follow.own_levels). Fields as Lighter's docs name them
                 self.seen[coin] = {"entry": _num(p.get("avg_entry_price")) or None,
                                    "mark": value / abs(units) if value > 0 else self.m[coin]["px"]}
-        brackets, guards = {}, {}
+        brackets, guards, unread = {}, {}, {}
         every = READ_EVERY_S * max(1, sum(1 for c in self.m if c in self.pairs))  # see the request limit, at the top
         for coin in self.m:
             pair, g = self.pairs.get(coin), self.guards.get(coin)
@@ -427,9 +439,20 @@ class LighterVenue(Venue):
                 if g:
                     guards[coin] = dict(g)
                 continue
-            shown, stop = self._ours(coin)
-            if pair and not shown and pos.get(coin) and pos[coin] == self.held.get(coin):  # gone, yet the position did
-                shown, stop = self._ours(coin)  # not move: asked once more before the position is closed for it
+            try:
+                if now < self.shut.get(coin, 0):
+                    raise OSError("asked a moment ago")
+                self.shut.pop(coin, None)
+                shown, stop = self._ours(coin)
+                if pair and not shown and pos.get(coin) and pos[coin] == self.held.get(coin):  # gone, yet the position did
+                    shown, stop = self._ours(coin)  # not move: asked once more before the position is closed for it
+            except Exception:
+                if coin not in self.extra:
+                    raise
+                # each market's orders are a request of their own: one that fails outside COINS never stops the rest. What
+                # was known of them stands, decide() leaves the market as it is, and it is asked again PRICE_EVERY_S later
+                unread[coin], shown, stop = False, pair, g
+                self.shut.setdefault(coin, now + PRICE_EVERY_S)
             if pair:
                 if shown:
                     brackets[coin] = pair["id"]
@@ -447,7 +470,8 @@ class LighterVenue(Venue):
         self.held = pos
         self.cache, self.cache_t = {"balance": _num(a.get("total_asset_value")), "positions": pos,
                                     "brackets": brackets, "guards": guards, "absent": list(self.absent),
-                                    "leverage": {c: self.top(c) for c in self.m}, **self.beside()}, now
+                                    "leverage": {c: self.top(c) for c in self.m}, **self.beside(),
+                                    **({"unread": unread} if unread else {})}, now
         return self.cache
 
     def _lev_check(self, coin: str, p: dict) -> None:

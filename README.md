@@ -14,7 +14,7 @@ our model measured it when the call opened. Our algorithm makes every call its r
 day over the six coins, and your agent decides which it takes: with the standard lowest confidence of 0.51 that is
 about five a day. Since 18 December 2026 the signal also carries our slow calls: per coin, the side our slow trend rule
 holds, for days to weeks. The signal may also carry other markets, such as commodities or indices, which your agent
-follows only if you choose their type.
+follows only if you choose their type: [the markets it carries](docs/signal/README.md#the-markets-it-carries).
 
 Our algorithm makes the calls. Each call opens at Lighter's mid price with a take profit and stop loss fixed for its
 whole life, both 2% away since 27 December 2026, and ends at one of them, after 24 hours, or, when it is under 0.51,

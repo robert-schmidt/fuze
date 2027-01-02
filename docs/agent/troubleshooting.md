@@ -62,6 +62,12 @@ This page lists messages and situations you may meet, what they mean, and what t
 | `XAU: our signal has it on hold; what you hold of it is kept as it is.` (or `this message gives no price of it`, or `its exchange does not answer`) | We stopped this one market for a while, our side has no price of it, or your exchange does not answer for it | Nothing: its take profit and stop loss stay on the exchange, and the agent follows it again by itself. `fuze flatten` closes everything now |
 | `your Hyperliquid account is in Standard mode, where this market has a balance of its own ...` | Markets of a builder exchange are traded in Unified mode only | Switch the account to Unified in Hyperliquid's app, the button at the top right of the order form |
 | `Opening and closing XAU costs 0.18% of the position's value on Hyperliquid.` | A market you follow by its type costs more than 0.1% to open and close there | Nothing, or take its type out of `--coins` |
+| `XAU is at its price limit on Hyperliquid and nobody trades within it: the order did not go through, the next try is in 60 s.` | A builder exchange limits how far its price may move, and the market stands at that limit | Nothing: the agent tries again by itself. Your key is fine |
+| `The WTI call 51 waits until what is held of XAU and not wanted any more is closed.` | All markets outside the six coins together are held at no more than 1 times your balance, and one whose call is over counts until it is closed | Nothing: the call is opened at the next step once there is room for it |
+| `XAU: the price there is far past its stop loss, which could not fill; what you hold of it is closed.` | The market moved or opened again past the worst price its stop loss takes | Nothing: the agent closes it at the market |
+| `XAU: its exchange does not answer; what you hold of it could not be closed yet.` | Everything is being closed, and the exchange does not say what you hold there | Nothing: the agent tries again until it sees it closed. To be sure, close it in the exchange's app |
+| `You follow commodity; our signal carries no such market now.` | You chose a type and the signal carries no market of it today | Nothing: see [the markets it carries](../signal/README.md#the-markets-it-carries) |
+| `Our last message had a mistake on a market outside the six coins, so it was read for the six coins alone: ...` | The price, activity or call of another market in our message was malformed | Nothing: the six coins are followed, and the others again from the next good message |
 | `The signal describes XAU as a market of the type metal, which this agent does not know; it is ignored.` | A kind of market added after this version of the agent | Nothing; update the agent to follow it |
 | `The exchange lists no LIT market here: LIT is not traded.` | That network has no market for the coin the agent can trade (Lighter testnet lists no HYPE, LIT or ZEC market; on Hyperliquid's testnet HYPE takes isolated margin only and ZEC is delisted) | Nothing; the other coins are followed |
 | `The signal names DOGE, which this agent does not know; it is ignored. A newer agent may trade it.` | The signal carries a coin added after this version of the agent | Nothing; the agent never opens it. Update the agent to trade it (see [Install](start/install.md)) |
@@ -98,6 +104,12 @@ This page lists messages and situations you may meet, what they mean, and what t
 | `... stays locked: could not reach Lighter testnet to confirm the rehearsal` (or Hyperliquid) | `fuze mode mainnet` could not ask testnet | Try again later; nothing was changed |
 | `... stays locked: Lighter testnet does not confirm ...` (or Hyperliquid) / `... another account or API key ...` / `... no transaction ...` | The rehearsal record does not match what testnet shows (an older record, another account, or an edited file) | Run `fuze rehearse` again |
 | `The agent is running on this FUZE folder. Stop it first` | Mode changes, rehearsals and key changes need the agent stopped | Stop it with Ctrl+C |
+
+## Going back to an older version
+
+Before you go back to an older version, run `fuze limits --coins all` with this one and wait until `fuze status` shows nothing
+held outside the six coins. A version before 0.29.0 does not start with a type in its settings, and does not see a position
+on one of the other markets.
 
 ## Still stuck
 

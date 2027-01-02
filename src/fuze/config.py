@@ -309,6 +309,24 @@ def follows(cfg, coin: str, markets: dict) -> bool:
     return kind in TYPES and kind in cfg["coins"]
 
 
+def shown(cfg, signal: dict) -> tuple:
+    """(the signal without the calls and scores of markets outside COINS the user does not follow, how many calls that
+    left out): for the status, where a user of the six coins has nothing to do with the others."""
+    from fuze.protocol import COINS
+    told = signal.get("markets") if isinstance(signal.get("markets"), dict) else {}
+
+    def mine(c):
+        return c in COINS or not isinstance(c, str) or follows(cfg, c, told)
+    out, n = dict(signal), 0
+    for part in ("calls", "slow"):
+        if isinstance(signal.get(part), list):
+            out[part] = [k for k in signal[part] if not isinstance(k, dict) or mine(k.get("coin"))]
+            n += len(signal[part]) - len(out[part]) if part == ("slow" if cfg["horizon"] > 1 else "calls") else 0
+    if isinstance(signal.get("activity"), dict):
+        out["activity"] = {c: v for c, v in signal["activity"].items() if mine(c)}
+    return out, n
+
+
 def validate(cfg) -> dict:
     if not isinstance(cfg, dict):
         raise ValueError("config must be a JSON object")

@@ -280,7 +280,7 @@ def cmd_status(args) -> int:
         print("No status yet. Start the agent with `fuze run`.")
         return 1
     cfg = config.load()
-    a, sig = s.get("account") or {}, s.get("signal") or {}
+    a, (sig, left) = s.get("account") or {}, config.shown(cfg, s.get("signal") or {})
     for line in _mode_lines(cfg, s):
         print(line)
     print(report.status_line(cfg))
@@ -335,6 +335,8 @@ def cmd_status(args) -> int:
                                                                                    "repeats"))]
             print("Our calls: " + (", ".join(calls) or "none")
                   + f". You allow confidence {cfg['confidence_min']:.2f} or more.")
+        if left:
+            print(f"Our calls on types of market you do not follow: {left}, left out here.")
         busy = [f"{c} {v}" for c, v in (sig.get("activity") or {}).items() if isinstance(v, int)]
         if busy:
             print("Activity now (0 is a coin's quietest hour of its last six days, 100 its busiest): "

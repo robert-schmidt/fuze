@@ -167,7 +167,10 @@ market that two names give. When the price, activity or call of a market outside
 agent reads the six coins of that message alone. Both hold only after the signature is verified, so nobody but FUZE can
 cause them, and both only make an agent do less: a mistake on one market never stops the six coins. What a message says of
 the six coins is checked as before, and a mistake there refuses it whole. A message without `markets` is read exactly as
-before 0.29.0.
+before 0.29.0. The agent says in its log and in `fuze status` when it read a message for the six coins alone.
+
+**Whoever signs messages checks them by the strict rules** (`strict()` in `src/fuze/protocol.py`), never by what an agent
+still reads in part: agents before 0.29.0 refuse such a message whole, for the six coins too.
 
 **Following is by type.** An agent follows such a market only when its user chose the type (`coins`, for example
 `all,commodity,index`). Choosing a type includes every market of that type the signal carries later: nobody is asked again
@@ -186,9 +189,10 @@ On Hyperliquid the agent trades the main list and the builder exchanges named in
 outside the six coins together are held at no more than 1 times the balance, inside the exposure cap.
 
 **While something is held.** What a name stands for never changes while the agent holds it: another description waits
-until the position is closed. A market that a message leaves out is no longer a call that ended: the agent keeps what it
-holds under its take profit and stop loss, and closes it once 24 hours went by without a word of it, the longest a call
-lives. A market that is named with a price and has no call has ended, and is closed. When the exchange that lists the
+until the position is closed. When a message leaves a market out, its call has not ended: the agent keeps what it holds under
+its take profit and stop loss, and closes it once 24 hours went by without a word of it. That is the longest a short-term call
+lives; a slow call is closed then too. When a market is named with a price and has no call, its call has ended and the position
+is closed. What is held past a stop loss that could not fill is closed as well. When the exchange that lists the
 market does not answer, the agent keeps what it holds there, opens nothing, and the six coins carry on. `FLATTEN`, the
 daily loss stop and a `flat` state close everything, on hold or not.
 

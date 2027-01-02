@@ -31,7 +31,7 @@ Every message is checked in this order; anything that fails is dropped without a
    each with a side, a confidence from 0.50 to 1, the price it opened at and a trailing stop from 1% to 50%. One
    malformed coin or slow call drops the whole message. The full list is in
    [the protocol](../PROTOCOL.md#rules).
-6. A coin the agent does not trade (anything but Bitcoin, Ether, HYPE, LIT, Solana and Zcash) passes the same checks and is
+6. A coin the agent does not trade (none of Bitcoin, Ether, HYPE, LIT, Solana and Zcash, and no market of a type you follow) passes the same checks and is
    then ignored: the agent never opens it and says so once in its log, "The signal names DOGE, which this agent does
    not know; it is ignored. A newer agent may trade it."
 
@@ -291,7 +291,9 @@ These hold with test or real money, on Lighter and on Hyperliquid.
 - Sizes and prices are rounded to the decimals and smallest order the exchange publishes.
 - **Markets outside the six coins**, when you follow their type, come after the coins in every step. What goes wrong on
   one of them (an order refused or not filled, its exchange not answering) makes that market wait 60 seconds, or until it
-  answers, and nothing else. What the signal leaves out or puts on hold is kept under its take profit and stop loss. See
+  answers, and nothing else. When an order that closes one finds nobody, its take profit and stop loss are placed again. What
+  the signal leaves out or puts on hold is kept under them too, unless the price is so far past the stop loss that it cannot
+  fill: then the agent closes it. See
   [Limits: Other markets, by type](limits.md#other-markets-by-type).
 - **When everything is closed at once** (`FLATTEN`, your daily loss stop, a flat signal), a coin whose order does not fill
   never keeps the others open.

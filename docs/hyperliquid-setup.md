@@ -128,9 +128,14 @@ FUZE trades one of them, `xyz`; a new one comes only with a new version of the a
 - **Many markets there take isolated margin only** (131 of the 153 on that day, most of the stocks). The agent trades in
   cross margin and does not open them.
 - **If `xyz` stops answering,** the agent keeps what you hold there as it is, under the take profit and stop loss that rest
-  on the exchange, opens nothing there, and asks again every 30 seconds. The six coins carry on.
-- **Order numbers.** Hyperliquid numbers these markets by their place in its lists. Before the agent opens on one it
-  reads back that its leverage change reached the market it meant; if not, it sends no order.
+  on the exchange, opens nothing there, and asks again after 30 seconds, then less and less often, at least every 5 minutes.
+  The six coins carry on.
+- **Order numbers.** Hyperliquid numbers these markets by their place in its lists. Before the agent's first opening on one
+  since it started, and whenever the number changed, it changes the leverage there and reads back that the change reached the
+  market it meant; if not, it sends no order.
+- **How many agents fit behind one internet address.** Hyperliquid answers requests worth 1,200 points a minute from one
+  address. An agent on the six coins uses about 350, one that follows other types about 440: so three agents, or two that
+  follow other types. With more, Hyperliquid refuses some of their requests.
 
 ## 6. Rehearse, then follow on testnet
 

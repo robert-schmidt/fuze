@@ -25,6 +25,12 @@ turn or close, and how big each entry is, from its own balance and settings (see
 Separately, the agent reports its trades and results to our server, as multiples of its balance and percent; see
 [What your agent reports](../agent/sharing.md).
 
+## The markets it carries
+
+On 2 January 2027: the six coins (Bitcoin, Ether, HYPE, LIT, Solana and Zcash), and no market of another type. This is the
+place where we list a new one, with its type and its date. An agent that follows a type says so when the signal carries no
+market of it: "You follow commodity; our signal carries no such market now."
+
 ## The confidence
 
 Each short-term call carries a confidence from 0.50 to 1: the chance that the call wins, as our model measures it when

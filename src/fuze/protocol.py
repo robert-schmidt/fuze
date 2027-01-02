@@ -141,13 +141,19 @@ def _six(msg: dict) -> dict:
 
 
 def clean(msg: dict, known=()) -> dict | None:
-    """_clean(), and when a message that describes other markets breaks a rule, _clean() of its six coins alone: a wrong
-    price or call on another market never stops them (why that is safe: markets()). Without the field nothing changed:
-    one malformed coin, known or not, refuses the message."""
-    return _clean(msg, known) or (_clean(_six(msg)) if "markets" in msg else None)
+    """strict(), and when a message that describes other markets breaks a rule, strict() of its six coins alone (`partly`): a
+    wrong price or call on another market never stops them (why that is safe: markets()). Without the field nothing changed:
+    one malformed coin, known or not, refuses the message.
+
+    For a reader only. Whoever signs a message checks it with strict(): every agent before 0.29.0 refuses whole what this
+    one still reads in part."""
+    if got := strict(msg, known):
+        return got
+    six = strict(_six(msg)) if "markets" in msg else None
+    return six and {**six, "partly": True}
 
 
-def _clean(msg: dict, known=()) -> dict | None:
+def strict(msg: dict, known=()) -> dict | None:
     """Strict shape check of a verified v5 payload, every rule of docs/PROTOCOL.md. Returns only the known fields, or
     None. Every coin is checked by every rule, known or not; a coin not in COINS is then left out of `prices`,
     `activity` and `calls` (the agent wants 0 of it and never opens it) and named in `ignored`, so the agent can say so.

@@ -61,8 +61,9 @@ move, which is why the account itself should hold no more.
 Lighter has sub-accounts, each with its own index, balances and API keys. The app's **Sub-accounts** page
 (`/sub-accounts`) has "New Sub-Account" and "Transfer"; underneath, a sub-account is created with a `CreateSubAccount`
 transaction signed for your account, and funds move between your accounts with transfers. Follow FUZE only on a sub-account of its own, and put in it only money you can afford to lose
-completely. FUZE treats every reduce-only trigger order on BTC, ETH, HYPE, LIT, SOL and ZEC in that account as its own take profit or stop
-loss and may cancel it, and `fuze mode` refuses an account that already holds positions or orders.
+completely. FUZE treats every reduce-only trigger order on BTC, ETH, HYPE, LIT, SOL and ZEC, and on the markets of the types
+you follow, in that account as its own take profit or stop loss and may cancel it. What you hold yourself in those markets is
+taken for the agent's and is closed, also in a market added later. And `fuze mode` refuses an account that already holds positions or orders.
 
 A standard account can create up to 4 sub-accounts, and Lighter's fee page says "Sub accounts cannot be deleted."
 (https://docs.lighter.xyz/trading/trading-fees.md). Use one you can keep for FUZE.

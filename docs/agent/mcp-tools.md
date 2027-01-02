@@ -45,7 +45,8 @@ the agent aims for and what you hold, in dollars** (`positions_usd`, `positions_
 agent makes and a note when a difference is under it; the calls your horizon follows as the signal carries them
 (`calls`: at horizon 1 our short-term calls with coin, id, side, confidence, price, take profit, stop loss and repeats;
 at horizon 10 our slow calls with coin, id, side, confidence, price and trailing stop), which ones in words
-(`calls_followed`), and each call it skips and why (a call opened at an activity outside your range or a confidence
+(`calls_followed`), how many were left out because they are on a type of market you do not follow (`calls_not_followed`), and
+each call it skips and why (a call opened at an activity outside your range or a confidence
 under your lowest, a stop loss too far from the price, an add past your adds per call, too little room left under your
 caps beside what you hold, a coin not among your coins, a coin the exchange does not list, a coin held by an agent
 before 0.16.0 at a horizon above 1 until its own take profit or stop loss); your limits, `risk_per_trade`, `max_adds`,

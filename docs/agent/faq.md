@@ -38,7 +38,9 @@ agent trades it. You can follow fewer with `fuze limits --coins BTC,ETH`; a coin
 opened. On Hyperliquid's testnet HYPE and Zcash are not traded. See [Limits: Coins](limits.md#coins).
 
 **Can my agent follow gold, oil, indices or stocks?**
-The signal may carry other markets beside the six coins, and from version 0.29.0 your agent can follow them, by type:
+Yes, once the signal carries them: on 2 January 2027 it carries the six coins alone, and
+[the markets it carries](../signal/README.md#the-markets-it-carries) lists every new one. From version 0.29.0 your agent can
+follow them by type:
 `fuze limits --coins all,commodity,index`, which asks you to type `RAISE`. Nothing is added to your agent without that.
 A type includes every market of it the signal carries later. All of them together are held at no more than 1 times your
 balance, and only where your own exchange trades them well enough. See

@@ -20,12 +20,21 @@ other coins that the signal may carry.
   tells you in one line when opening and closing a market costs more than 0.1%. A Lighter API key restricted to markets has to
   allow the new ones.
 - **The six coins never wait for them.** An order that does not fill, an exchange that does not answer or a mistake in the
-  message on one of these markets stops that market alone. What you hold of it stays under its take profit and stop loss.
+  message on one of these markets never stops them. What you hold of it stays under its take profit and stop loss, also when an
+  order that closes it finds nobody.
+- **A mistake in a message:** an entry that cannot be used drops that market; a malformed price, activity or call of one leaves
+  the six coins to be read alone until the next good message, and the agent says so.
+- **What you hold yourself in such a market** on the agent's account is taken for the agent's and is closed, also in a market
+  added later.
+- **On 2 January 2027 the signal carries the six coins alone.** New markets are listed in
+  [The signal](docs/signal/README.md#the-markets-it-carries).
 - **The signal:** one optional field, `markets`, in the same version 5 message: see [the protocol](docs/PROTOCOL.md#markets-the-message-describes).
   Older agents do not read it.
 - **Closing everything is surer.** With `fuze flatten`, the daily loss stop or a flat signal, a coin whose order does not fill
-  no longer keeps the others open until the next try.
-- **Orders on the six coins are sent as before.** Without one of the new types the agent does what 0.28.0 did, step by step.
+  no longer keeps the others open until the next try. On Lighter it also works while the market list does not answer.
+- **Apart from that, orders on the six coins are sent as before.**
+- **Before you go back to an older version,** run `fuze limits --coins all` with this one and wait until `fuze status` shows
+  nothing held outside the six coins.
 
 ## 0.28.0 (1 January 2027)
 

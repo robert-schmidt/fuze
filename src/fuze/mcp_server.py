@@ -277,6 +277,9 @@ def build() -> MCPServer:
             cfg = config.load()
             from fuze.venue import account_link
             mode = cfg["mode"]
+            sig, left = config.shown(cfg, sig if s else {})
+            if s:
+                out["activity"], out["calls_not_followed"] = dict(sig.get("activity") or {}), left  # of types not switched on
             out.update(mode=mode, mode_in_words=modes.name(cfg), exchange=config.title(cfg),
                        api_key={net: keys.state(net, cfg["exchange"]) for net in config.NETS},
                        exchange_account=account_link(mode, config.account(cfg, mode)) if mode != "simulation" else None)

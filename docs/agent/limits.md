@@ -212,10 +212,16 @@ adds a type to yours. Adding one asks you to type `RAISE`; taking one away does 
 > **A type includes what comes later.** Following `commodity` means every commodity our signal carries, also one it starts
 > to carry months from now, without asking you again. If you want to decide on each market, leave the type out.
 
+> **Use an account of its own.** What you hold yourself in such a market on this account is taken for the agent's and is
+> closed, also in a market added later.
+
+Which markets the signal carries now: [The signal: The markets it carries](../signal/README.md#the-markets-it-carries).
+
 What limits them, beside everything on this page:
 
 - **All of them together are held at no more than 1 times your balance**, inside your exposure cap. These markets can be
-  shut at night or over a weekend and open again far past a stop loss.
+  shut at night or over a weekend and open again far past a stop loss. One whose call ended counts until it is closed: if it
+  cannot be closed yet, a new call that has no room beside it waits, and the agent says so.
 - **Your own exchange decides whether a market is opened.** The agent opens and adds nothing unless the exchange lists it
   open for trading in cross margin, at least $1,000,000 was traded there in 24 hours and as much is open, a market order
   costs at most 0.1% of its value, its price is within 1% of the signal's, and the best bid and offer are at most 0.2%
@@ -227,7 +233,10 @@ What limits them, beside everything on this page:
   an API key restricted to markets has to allow the new ones too: see
   [Lighter account and API key](../lighter-setup.md#other-markets).
 - **A fault never stops the six coins.** When a market cannot be traded, its exchange does not answer, or an order there
-  does not fill, only that market waits. What you hold of it stays under its take profit and stop loss.
+  does not fill, only that market waits. What you hold of it stays under its take profit and stop loss; when an order that
+  closes it finds nobody, they are placed again until the next try.
+- **A price far past the stop loss closes it.** When a market opens again so far away that its stop loss cannot fill, the
+  agent closes what you hold of it at the market, also while it is on hold.
 - **We can put one on hold.** The agent then keeps what it holds of it and opens and adds nothing: "XAU: our signal has it
   on hold; what you hold of it is kept as it is."
 

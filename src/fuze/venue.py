@@ -10,9 +10,10 @@ Every venue has:
                           market, from its market list}, which the margin cap (sizing.fit) uses; without it
                           sizing.LEVERAGE; on Hyperliquid also "prices": {coin: its own price}, which differ a little
                           from the signal's (follow.decide), and "others": how many orders and positions there are not ours}
-                          With markets outside COINS also what beside() says of them, and on Hyperliquid "unread":
-                          {market: True when it was never read since the start} for those whose builder exchange does
-                          not answer now: what is given for them is what was read last
+                          With markets outside COINS also what beside() says of them, and "unread": {market: True when
+                          what is held of it was never read since the start} for those whose builder exchange on
+                          Hyperliquid, or whose open orders on Lighter, cannot be read now: what is given for them is what
+                          was read last, and what our own orders filled since
                           fresh=True: read now, never a cached reading (always after an order); the open orders of a
                           coin with an order of ours since its last read, or whose position moved, are read with it
   price(coin)             the venue's own last price, or None (also for a coin it has no market for)
@@ -181,7 +182,8 @@ class Venue:
         """Market by market, COINS first: cancel its take profit / stop loss and emergency stop, then one reduce-only
         market order for what is held of it. One that fails never keeps the next one open; the first error is raised at
         the end. Returns the transaction hashes. Does not wait: the caller reads the account back."""
-        out, bad, held = [], None, self.account(fresh=True)["positions"]
+        out, bad, a = [], None, self.account(fresh=True)
+        held, never = a["positions"], [c for c, v in (a.get("unread") or {}).items() if v]
         for coin in self.coins:
             try:
                 self.clear(coin)
@@ -191,8 +193,8 @@ class Venue:
                     out.append(self.market(coin, -units, px, self.worst(px, -units, True), True))
             except Exception as e:
                 bad = bad or e
-        if bad:
-            raise bad
+        if bad or never:
+            raise bad or RuntimeError(f"{' and '.join(never)}: the exchange does not answer, so what you hold of it was not closed")
         return out
 
 
