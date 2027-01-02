@@ -125,7 +125,7 @@ class LighterClient:
             self._close_partial(e)
             raise RuntimeError(f"the Lighter SDK could not use the stored {net} API key ({type(e).__name__}). A Lighter "
                                f"API private key is 64 hexadecimal characters (80 for an older one); enter it again with `fuze keys {net}`, "
-                               "or register a new key on Lighter (docs/lighter-setup.md).") from None
+                               "or register a new key on Lighter (https://docs.fuze.trade/lighter-setup.html).") from None
         atexit.register(self.close)  # a command that ends with the SDK's session open prints "unclosed client session"
         if err:
             self.close()

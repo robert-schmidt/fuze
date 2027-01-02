@@ -6,7 +6,8 @@ This page explains why a call has no size, and how an agent, ours included, deci
 
 A call carries its side, its confidence, its price and its take profit and stop loss: no amount, no leverage, no
 multiple of any balance. The same call serves an agent with $50 and one with $50,000. Each agent sizes it from its own
-settings, and FUZE standard, an agent we run ourselves, does the same with the standard settings.
+settings, and FUZE standard, an agent we run ourselves, does the same with the standard settings, [apart from
+two](../README.md).
 
 ## How an agent sizes an entry
 

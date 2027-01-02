@@ -115,7 +115,7 @@ Sizing:
 
 Per market it shows what the agent aims for at your settings and what you hold, in dollars (shortened here: a line for each
 of the other four coins says none); our calls as the signal carries them; and each call it skips or waits for, with the
-reason. Here both entries are cut to your cap of $300 per position (see
+reason. Here the Bitcoin entry, which asked for $350, is cut to your cap of $300 per position (see
 [How following works](../following.md#4-size-each-entry)), and one call is on a type of market this agent does not follow:
 the long on gold.
 

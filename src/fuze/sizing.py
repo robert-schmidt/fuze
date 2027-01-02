@@ -24,7 +24,7 @@ not opened while the activity it opened at is outside `activity_min` to `activit
 from __future__ import annotations
 
 from fuze.config import ADD_NEVER, DEFAULTS, title
-from fuze.protocol import COINS, TYPES
+from fuze.protocol import COINS, NAMES, TYPES
 
 STOP_FLOOR = 0.005  # ponytail: an entry is sized as if its stop were at least 0.5% away, so a stop moved close to the
 #                     price (our stop ladder) never makes a huge entry; the caps bound the rest
@@ -136,16 +136,18 @@ def fit(usd: dict, cfg, bal: float, taken: dict | None = None, lev: dict | None 
 
 
 def example(cfg, bal: float) -> str:
-    """The worked example: one Bitcoin entry at this balance, caps included."""
-    slow = cfg.get("horizon", 1) > 1
+    """The worked example: one entry at this balance, caps included, on a market the user follows."""
+    slow, c = cfg.get("horizon", 1) > 1, next((x for x in COINS if x in cfg["coins"]), None)
+    if slow and not c:
+        return f"At horizon {cfg['horizon']} nothing is opened: our slow calls are on the six coins only, and you follow none of them."
     # a call the agent would open; a slow call is not measured
     conf = None if slow else max(EXAMPLE["confidence"], cfg["confidence_min"])
     stop = EXAMPLE_SLOW if slow else EXAMPLE["stop"]
     raw = entry_usd(cfg, bal, conf, stop)
-    got = raw * fit({"BTC": raw}, cfg, bal)[0]["BTC"]
+    got = raw * fit({c or "": raw}, cfg, bal, lev=None if c else {"": 20.0})[0][c or ""]  # "": a market outside the six coins
     what = (f"a slow call whose trailing stop follows {stop:.0%} behind the price" if slow
             else f"a call at confidence {conf:.2f} with its stop loss {stop:.0%} away")
-    return (f"With ${bal:,.0f}, {what} opens ${got:,.0f} of Bitcoin"
+    return (f"With ${bal:,.0f}, {what} opens ${got:,.0f} of {NAMES[c] if c else 'such a market'}"
             + (f" (${raw:,.0f} before your caps)" if got < raw - 0.005 else "")
             + ("; if the call ends that far from your entry it loses" if slow else "; if that stop loss fills it loses")
             + f" ${got * stop:,.2f}, {got * stop / counted(cfg, bal):.2%} of the balance.")
@@ -198,7 +200,8 @@ def horizon_words(cfg) -> str:
             "loses about your risk per trade if the call ends its trailing stop's distance from your entry, and "
             "closes it when the call ends. The position rests under no take profit or stop loss of its own: the "
             f"emergency stop, {GUARD_FRAC:.0%} from the price, rests on the exchange for it. It does not add, and "
-            "it has no moving stop, activity range, lowest confidence or wait.")
+            "it has no moving stop, activity range, lowest confidence or wait."
+            + ("" if any(c in COINS for c in cfg["coins"]) else " You follow none of the six coins, so at this horizon nothing is opened."))
 
 
 def add_words(cfg) -> str:
@@ -269,7 +272,7 @@ def confidence_words(cfg) -> str:
     return (f"Lowest confidence: {lo:.2f}. A call's confidence is the chance that it wins, as our model measured it when "
             f"the call opened. The agent opens a call only at {lo:.2f} or more; what it holds is kept. The standard is "
             "0.51, about five calls a day on the six coins; 0.50 opens every call. Few calls are over 0.56 and almost none reach 0.60. "
-            "In our test on history calls at 0.53 or more did not win more often than those at 0.52."
+            "In our test on the history of coins, calls at 0.53 or more did not win more often than those at 0.52."
             + (" Horizon 1 only: our slow calls are not measured." if cfg.get("horizon", 1) > 1 else ""))
 
 

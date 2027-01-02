@@ -32,7 +32,8 @@ you hold, and is not taken at all when that room is less than half of what the c
 [Sizing: Then your caps](sizing.md#then-your-caps)). Only when you lower a cap is what you hold cut to it, every position
 in proportion. When a cap cuts an entry or a position, its take profit and stop loss are sized to what is held. The
 signal can never loosen any of these: it carries no size at all, only our algorithm's calls. The standard values are
-the rules our own account runs (FUZE standard in the Fellowship).
+the rules our own account runs (FUZE standard in the Fellowship), apart from two: it opens every call and adds by the
+repeat's confidence.
 
 More limits come from the exchange you chose and are not settings:
 
@@ -104,7 +105,9 @@ loss, sized from the same risk per trade. Read this before you add a type.
 - **The price can jump past your stop loss.** These markets trade around the clock on Lighter and Hyperliquid. The gold, oil
   or stock exchange behind them closes at night and on weekends, and when it reopens the price can jump. That is why **all of
   them together are held at no more than 1 times your balance**, inside your exposure cap. One whose call ended counts until
-  it is closed: if it cannot be closed yet, a new call that has no room beside it waits, and the agent says so.
+  it is closed: if it cannot be closed yet, a new call that has no room beside it waits, and the agent says so. At the standard 2% one call at
+  0.52 takes all of it, and a call at 0.51 takes 0.6. A call that finds less than half of its room is not opened, also not
+  later.
 - **WTI oil changes its futures contract every month.** The exchanges move the price over to the next contract in about five
   days.
 - **No slow calls.** Our slow calls are on the six coins only: at [horizon](#horizon) 10 nothing is opened on other markets.
@@ -153,19 +156,12 @@ agent before 0.16.0 opened at a horizon above 1 keeps the take profit and stop l
 fills. Raising the horizon asks you to type `RAISE`; lowering it does not. How it works step by step:
 [How following works](following.md#5-take-profit-stop-loss-and-your-horizon).
 
-Before 0.16.0 the horizon went from 1 to 10, and above 1 the agent opened our short-term call at a smaller size under
-a take profit and stop loss up to ten times as far. Replayed on four years of our calls (50,198 calls, 2023 to
-13 December 2026), that lost at every horizon tried: summed over the four years, about 625 percentage points of the
-balance at horizon 5, 317 at 7 and 190 at 10. A short-term call says nothing about the next days; what does carry over
-days is the trend itself, so the slow setting now follows the trend's own calls.
-
-On the same four years of hourly prices, the slow rule, held at three quarters of the balance per coin on our five
-coins with a 15% trailing stop and 1 bp a fill, made about 134 percentage points of the balance a year before funding;
-2025 was about flat, almost all of it came from longs, a third of its positions won, and the worst month lost about 47
-points. That is a test on the history the rule's settings were chosen on, so the future will be worse than that, and
-at the standard 2% an agent holds under a fifth of that size. A slow position is held for days to weeks, so funding
-is a cost; while the agent is off, only the emergency stop limits it. Our own account stays at horizon 1. Nothing here is a
-promise of profit.
+There is nothing in between: holding short-term calls longer under wider levels lost at every horizon we tried. The slow
+rule made money in tests on the history it was chosen on, almost all of it from longs, with a worst month of about 47
+points of the balance; the future will be worse than that. See [The slow trend and our slow
+calls](../account/trend.md#what-the-tests-found) and [What the tests found](../research/findings.md). A slow position is held
+for days to weeks, so funding is a cost; while the agent is off, only the emergency stop limits it. Our own account stays at
+horizon 1. Nothing here is a promise of profit.
 
 ## Activity allowed
 
@@ -233,7 +229,7 @@ A higher setting opens far fewer calls: about two a week at 0.53 in 2026. **It d
 since 2022, on five of our coins, calls at 0.53, 0.54 or 0.55 and more won 52% to 53%, as those at 0.52 and more did, and
 over 0.55 there are too few to tell. Each entry is larger too, because size follows confidence: with a risk per trade of
 2%, an entry at 0.54 loses 2.8% of the balance at its stop loss. It is an estimate and no promise: over any 100
-calls the share won can be anywhere from about 45% to 59%.
+calls the share won can easily be anywhere from about 42% to 62%.
 
 Raising the setting applies at once. Lowering it lets the agent open more, so it counts as raising risk: it asks you to
 type `RAISE`. If a call that was skipped is still open when you lower it, the agent may open that call then, at the

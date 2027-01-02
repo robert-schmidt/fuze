@@ -59,8 +59,9 @@ That wallet's private key never goes into FUZE, a config file, a chat or an AI t
 
 ## 3. An API wallet
 
-An **API wallet** (Hyperliquid also says agent wallet) is a key of its own that may trade for your account "without having
-withdrawal permissions" (https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/nonces-and-api-wallets). FUZE
+An **API wallet** (Hyperliquid also says agent wallet) is a key of its own that signs trades for your account
+(https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/nonces-and-api-wallets). It cannot withdraw: a
+withdrawal needs the signature of your own wallet. FUZE
 needs the private key of one, 64 hexadecimal characters, and checks with Hyperliquid that your account approved it before it
 saves anything.
 

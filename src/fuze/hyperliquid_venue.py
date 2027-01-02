@@ -117,7 +117,7 @@ class HyperliquidClient:
         if self.key_index == self.address:
             raise RuntimeError("that is the private key of the account itself, which can move all of its money. FUZE takes "
                                "only an API wallet's key, which cannot withdraw: make one on Hyperliquid's API page "
-                               "(docs/hyperliquid-setup.md).")
+                               "(https://docs.fuze.trade/hyperliquid-setup.html).")
         role = self.info("userRole", user=self.address)
         kind, data = role.get("role"), role.get("data") or {}
         if kind == "agent":
@@ -125,7 +125,7 @@ class HyperliquidClient:
                                f"for: {data.get('user')}.")
         if kind not in ("user", "subAccount"):
             raise RuntimeError(f"Hyperliquid has no account {self.address} on {net} yet: put money on it first "
-                               "(docs/hyperliquid-setup.md)." if kind == "missing" else
+                               "(https://docs.fuze.trade/hyperliquid-setup.html)." if kind == "missing" else
                                f"{self.address} is a {kind} on Hyperliquid, not an account of your own.")
         owner = self.address
         if kind == "subAccount":

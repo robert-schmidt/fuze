@@ -116,7 +116,7 @@ adds by its add rule, moves its own stop, and closes when a call ends.
 ## A picture with numbers
 
 Our algorithm calls a short on Bitcoin at 60,000, confidence 0.52: take profit 58,800, stop loss 61,200. Our account,
-with $1,000 and the standard settings, opens one entry of $1,200 short (2% of $1,000 over the 2% stop distance, times
+with $1,000 and the standard risk per trade, opens one entry of $1,200 short (2% of $1,000 over the 2% stop distance, times
 1.2 for confidence 0.52): a full stop loss would cost it $24. If our algorithm makes the call again, measured at 0.50
 or more, while that short is at a loss or less than 1% in profit, it adds one more entry, sized by the repeat's
 confidence; its own take profit and stop loss are then measured from its new average entry, while the call's stay

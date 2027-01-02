@@ -13,7 +13,7 @@ horizon) it follows, whether to open, how much, when to add, where its own take 
 
 Most messages quoted on this page name Bitcoin. They read the same on every market.
 
-[FUZE standard](https://fuze.trade/fellowship/db43d9fdd2eb5c41), an agent we run ourselves, shows the standard settings at work.
+[FUZE standard](https://fuze.trade/fellowship/db43d9fdd2eb5c41), an agent we run ourselves, shows the standard settings at work, [apart from two](../account/README.md).
 
 ## 1. Check the message
 
@@ -153,12 +153,7 @@ Your caps bound what the agent opens and adds, **never what it holds**. What you
    `fuze status` shows, per market, what the agent aims for and what you hold, and says when the difference is under this
    step.
 
-Before 0.16.0 the agent scaled every position down together when a new call did not fit, so held positions were cut to
-make room. Replayed on 50,198 of our calls from 2023 to 13 December 2026, with every coin on one account and the rule
-written down before the run, not cutting traded about 10% less (63,262 against 70,483 times the balance over the four
-years on the five coins) and lost no more: it came out 35 percentage points of the balance better with fills at each
-minute's close and 130 better with fills at the minute's worst price, with the same worst day. On our own account's
-first week, cuts were 132 of its 506 trades.
+Why held positions are not cut: [What the tests found](../research/findings.md).
 
 ## 5. Take profit, stop loss and your horizon
 
@@ -253,8 +248,8 @@ The price falls to 59,640, 60 bps in profit: the moving stop sets the stop loss 
 algorithm makes the call again: the position is in profit, so with the standard add rule your agent adds nothing (set
 to add from 50 bps, it would add one entry of $1,200 and place the pair again for the whole $2,400 position, its stop
 loss at the new average entry). Had the price been at 60,300, 50 bps against it, the repeat would have added one
-entry and moved the pair out with the new average. Our algorithm then turns: the signal shows call 4420, a Bitcoin long. Your agent
-cancels the pair, closes the short with a reduce-only order and opens one long entry, sized the same way.
+entry and moved the pair out with the new average. Later call 4411 ends, and the next message your agent sees
+already shows call 4420, a Bitcoin long. Your agent cancels the pair, closes the short with a reduce-only order and opens one long entry, sized the same way.
 
 At horizon 10 instead, none of these calls is followed. If the signal carries a slow call on Bitcoin, say a short
 opened days before at 63,000, your agent opens one entry at the market: 2% of $1,000 over the call's 15% trailing stop,

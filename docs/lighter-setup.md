@@ -1,7 +1,8 @@
 # Following on Lighter: testnet first, then mainnet
 
 This page walks you through what the agent needs on Lighter: a wallet, an account (or sub-account), an API key and the
-two numbers that go with it. FUZE's modes `testnet` and `mainnet` trade on Lighter (lighter.xyz).
+two numbers that go with it. FUZE's modes `testnet` and `mainnet` trade on Lighter (lighter.xyz) when it is your exchange,
+the standard.
 
 Lighter is an onchain exchange for perpetual futures. It describes itself as "a zero-knowledge rollup on top of
 Ethereum" that "generates ZK proofs of all operations including order matching and liquidations" (https://lighter.xyz).
@@ -99,10 +100,10 @@ What Lighter's docs say (https://docs.lighter.xyz/developers/integration-guides/
 - **An API key alone can trade, make "secure withdrawals" (these can only go back to the wallet address that owns the
   account) and transfer between accounts of the same owner.** It cannot alone transfer to another owner or make a
   "fast withdrawal" to another address; those also need your wallet's signature.
-- **You can restrict a key to a list of markets.** Such a key can only create, modify and cancel orders in those
-  markets; every other transaction fails, including withdrawals and transfers. Restrictions are set with your wallet's
-  signature (https://docs.lighter.xyz/api/api-keys/set-api-key-restrictions.md). **We recommend a key
-  restricted to the markets you follow for FUZE**: their numbers are [below](#other-markets). Without one of them its orders
+- **You can restrict a key to a list of markets.** Such a key can only create, modify and cancel orders and set
+  the leverage and margin in those markets; withdrawals, transfers and every other transaction fail. Restrictions are set with your wallet's
+  signature (https://docs.lighter.xyz/api/api-keys/set-api-key-restrictions.md). **For FUZE we recommend a key
+  restricted to the markets you follow**: their numbers are [below](#other-markets). Without one of them its orders
   are refused, and the other markets carry on.
 - You can give a key an expiry (`valid_until`, at most 180 days ahead). After it, the key cannot sign. Expiry does not
   cancel the key's open orders.
@@ -243,9 +244,10 @@ it with market orders once you type `CLOSE`. Your key and the rehearsal stay on 
 
 ## 8. How to revoke a key
 
-Lighter's docs describe no separate "revoke" for trading keys. Registering a new key at the same index replaces the old
-one, and the new key starts without restrictions (set them again). An expired key also stops working. If you think a
-key leaked: replace it at once, cancel its open orders with another key, and move the funds out of that sub-account.
+Your wallet can revoke a key, and a key can revoke itself
+(https://docs.lighter.xyz/developers/integration-guides/api-keys.md). Registering a new key at the same index also replaces
+the old one, and the new key starts without restrictions (set them again). An expired key also stops working. If you think a
+key leaked: revoke or replace it at once, cancel its open orders with another key, and move the funds out of that sub-account.
 `fuze keys testnet --delete` (or mainnet) removes FUZE's copy from this machine; it does not stop the key on Lighter.
 
 ## 9. Taking money out

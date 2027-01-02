@@ -87,9 +87,11 @@ any other market of a type you choose.
   at the mark price
   (https://hyperliquid.gitbook.io/hyperliquid-docs/hyperliquid-improvement-proposals-hips/hip-3-builder-deployed-perpetuals).
   If `xyz` stops answering, your agent cannot close what you hold there until it answers again.
-- **`xyz` sets price limits.** Orders too far from its current price are refused at any hour. While the market behind is
-  closed, the price there stays within 3.5% of the last outside price on the Nasdaq 100, 4% on gold and silver and 5% on
-  oil. These limits move at most once on the Nasdaq 100 and twice on the others (2 January 2027,
+- **`xyz` sets price limits.** It refuses a trade too far from the price outside. Stop losses like your agent's, allowed to
+  fill up to 10% past their trigger, are accepted there and fill: in public order records we read on 2 January 2027, 129 such
+  stops of other people had triggered and all 129 had filled. While the market behind is closed, the price there stays within 3.5% of the last outside price on the Nasdaq 100, 4% on gold and silver and 5% on
+  oil. The limits can then step further out by the same width: at most one step from the last outside price on the Nasdaq 100,
+  two on the others (2 January 2027,
   https://docs.trade.xyz/protocol/mechanics/market-safeguards/discovery-bounds). Past a limit nothing fills: until it
   moves, a position may not close, and its stop loss may not fill.
 - **Gold costs more there:** 0.18% to open and close on Hyperliquid, against 0.018% on silver, oil and the Nasdaq 100
@@ -105,8 +107,9 @@ any other market of a type you choose.
 ## Fees and keys
 
 - Hyperliquid takes a trading fee: on the six coins at its base rate 0.045% of each order's value for the orders FUZE
-  sends, about 0.09% to open and close (https://hyperliquid.gitbook.io/hyperliquid-docs/trading/fees), and on gold twice
-  that. A Lighter standard account pays none. On short-term calls that is a lot.
+  sends, about 0.09% to open and close (https://hyperliquid.gitbook.io/hyperliquid-docs/trading/fees), twice that on gold
+  and a fifth of it on silver, oil and the Nasdaq 100. On short-term calls 0.09% is a lot. A Lighter standard account pays
+  none.
 - A Hyperliquid API wallet cannot withdraw, but cannot be restricted to some markets either (a Lighter key can), so a
   leaked one could trade away everything on the account.
 - It lasts at most 180 days. When it ends **the agent can no longer trade or close anything**; what rests on the

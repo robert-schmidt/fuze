@@ -11,7 +11,8 @@ What FUZE is, in this order:
 - A call says, per market: long or short, a confidence from 0.50 to 1, the price it opened at, the take profit and stop
   loss it set then, and how many times the algorithm has made it. Never an amount, nothing of any account.
 - The calls' own results, each time-stamped, are FUZE's public record. FUZE also runs agents of its own in public, on
-  practice money, marked as run by FUZE in the Fellowship; one, FUZE standard, has the standard settings.
+  practice money, marked as run by FUZE in the Fellowship; one, FUZE standard, has the standard
+  settings except two: it opens every call (lowest confidence 0.50) and adds by each repeat's own confidence.
 - The FUZE agent reads each call and decides, on the exchange the user chose (Lighter or Hyperliquid) and by the user's own
   settings, whether to open, add, turn or close, how big, and where its own take profit and stop loss rest.
 
@@ -205,8 +206,8 @@ uv tool install "fuze-agent[mcp,lighter] @ git+https://github.com/robert-schmidt
 
 `fuze mode testnet` names the right one when it is missing. Have them follow `docs/lighter-setup.md` (a testnet account and
 an API key restricted to the markets they follow) or `docs/hyperliquid-setup.md` (the account's address and an API wallet's
-key), then type `fuze keys testnet` and `fuze mode testnet` themselves. When they follow a type: a restricted Lighter key
-has to allow those markets too, and on Hyperliquid the account has to be in Unified mode. Suggest small sizes on testnet and
+key), then type `fuze keys testnet` and `fuze mode testnet` themselves. Gold, silver, oil and the Nasdaq 100 do
+not trade on either test exchange, and Lighter's has only Bitcoin, Ether and Solana: tell a user who follows a type. Suggest small sizes on testnet and
 that they watch it trade.
 
 ### 7. Later: real money
@@ -215,7 +216,8 @@ Mainnet is the user's own choice, and only after they ran `fuze rehearse` on tes
 and watched it work. Tell them plainly that they can lose everything on that account, and that past results of the calls
 (fuze.trade/calls) promise no profit. Tell them the commands; they type them. The simplest for them is `fuze go-live` in
 their own terminal: it asks for each thing in turn. Never run it for them and never ask them to paste a key into the chat.
-If status says their mode risks more real money than FUZE's own account (for example real money while that account trades
+When they follow a type: a restricted Lighter key has to allow those markets too, and on Hyperliquid the account has to be in
+Unified mode. If status says their mode risks more real money than FUZE's own account (for example real money while that account trades
 practice money), repeat that to them in plain words.
 
 ## Changing things later
@@ -224,6 +226,7 @@ Anything that raises risk is the user's decision: run it only when they asked fo
 
 | Change | How |
 |---|---|
+| Update the agent | `uv tool upgrade fuze-agent` (pipx or a clone: `docs/agent/start/install.md`). Then the user stops the running agent (Ctrl+C) and starts it again with `fuze run`: until then the old version goes on and may ignore new settings. What it holds stays |
 | Lower a limit: a lower `risk_per_trade`, `max_adds`, `max_x`, `daily_loss_frac`, cap per position or balance ceiling; `add_at_loss` off; a higher `add_from_bps`; `trail` on; fewer markets or types; a higher `activity_min`, a lower `activity_max`; a higher `confidence_min` | the `lower_limits` tool, or `fuze limits <flags>`. A running agent applies a lowered cap to what is held within seconds, a lowered risk per trade or adds per call to its next entry |
 | Raise: any of these the other way, turning `add_by_confidence` on or off, horizon 10, a coin or a type added | `fuze limits <flags> --confirm RAISE`, only when the user asked |
 | Add gold, silver and oil, and the Nasdaq 100 | first say what a type means (step 2), then `fuze limits --markets all,commodity,index --confirm RAISE`. `--markets` replaces the whole list: name everything they want to follow |

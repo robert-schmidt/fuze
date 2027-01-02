@@ -46,8 +46,8 @@ this, and well-behaved ones follow it; it is a rule, not a barrier.
   for nothing else, or a sub-account. The agent's balance ceiling (`fuze limits --max-balance-usd`) keeps positions
   small when an account holds more, but only an account that holds no more is a hard limit;
 - an API key **restricted to the markets you follow** (the six coins, and others only if you chose their type). Per
-  Lighter's documentation such a key can only create, modify and cancel orders in those markets; withdrawals and transfers
-  fail;
+  Lighter's documentation such a key can only create, modify and cancel orders and set the leverage and margin in those
+  markets; withdrawals and transfers fail;
 - never your wallet's private key or recovery phrase anywhere near FUZE or a chat.
 
 With that setup, the worst a misbehaving program on your machine can do is trade that account's money away in

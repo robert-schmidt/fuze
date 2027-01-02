@@ -5,7 +5,8 @@ with it, and when an opposite call ends a call.
 
 ## Same side: the call is made again
 
-A long answer while a long call is open (or short while short) adds 1 to the call's `repeats`. Nothing else changes:
+A long answer while a long call is open (or short while short) adds 1 to the call's `repeats`; on an open call at 0.51 or
+more only an answer that is itself at 0.51 or more counts. Nothing else changes:
 the call keeps its price, its take profit and stop loss, and its end (24 hours after it opened). The signal shows the
 call with its new count and a new revision, and the repeat's own confidence: how likely our model found that answer, at
 that moment, to win.

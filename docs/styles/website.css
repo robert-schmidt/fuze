@@ -7,3 +7,4 @@
 .book-summary ul.summary li.header { color: #b87f00; font-weight: 600; }
 .book.color-theme-2 .markdown-section blockquote { background: #182027; color: #e7ebee; border-left-color: #ffb81f; }
 .book.color-theme-2 .markdown-section table th { background: #182027; }
+@media (max-width: 600px) { .markdown-section table td:last-child { min-width: 240px; } }

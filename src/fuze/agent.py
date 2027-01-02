@@ -555,8 +555,8 @@ class Agent:
             return
         wait = self._nobody(p, now)
         if "too far from oracle" in str(e):  # Hyperliquid's answer past a builder market's price limit: nothing is wrong with the key
-            self.notes.append(f"{label(c)} is at its price limit on {self.where} and nobody trades within it: the order did not go "
-                              f"through, the next try is in {wait:g} s.")
+            self.notes.append(f"{label(c)}: {self.where} refused the order because its price is past the market's price limit. The "
+                              f"next try is in {wait:g} s.")
             return
         if p["reduce_only"]:
             log.error("%s refused the order that reduces or closes the %s position (%s); it is tried again in "

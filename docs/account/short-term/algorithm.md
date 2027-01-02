@@ -19,7 +19,7 @@ on years of history.
 | Burst | A busy candle **against** the trend that kept its move is traded its own way when the last 24 hours, the last hour and the last 15 minutes all moved that way too. Its take profit, stop loss and end are those of any other call (until 27 December 2026: a nearer stop loss, and out after an hour at a loss) | Since 11 December 2026 the last 24 hours must agree: on 8 coins from 2023 to 2026, the bursts against the day's move lost in every period and on every coin |
 | When to wait | A spike against the trend that held without the day, the hour and the 15 minutes behind it, a with-trend candle pushed back from its own new extreme, or a with-trend candle that gave most of its move back | |
 | Halt | A US economic release of high impact less than 15 minutes away, before or after it; stale data; on the six coins $1 million or more of liquidations against the trade in the last minute | Moments when a new entry is dangerous, each stated as a number |
-| Open call | The same side again: the call's `repeats` rises by one, its levels and end stay. The other side: ignored. A call at 0.51 or more takes the place of an open call under 0.51 | Reversing measured about 13 bps worse than holding |
+| Open call | The same side again: the call's `repeats` rises by one (on an open call at 0.51 or more, only when the new answer is at 0.51 or more too), its levels and end stay. The other side: ignored. A call at 0.51 or more takes the place of an open call under 0.51 | Reversing measured about 13 bps worse than holding |
 | Stop and target | Names no levels, so the default bracket applies: stop and target both 2% from the call's price | Named levels pulled the stop toward the price and closed winners early |
 | Confidence | The chance of winning our model measures when the call opens, 0.50 at the least | See [The chance of winning](#the-chance-of-winning) |
 
@@ -73,7 +73,7 @@ For four hours after a look, the chance of a new call on the side it named moves
 side by as much the other way. The number started at zero and can never move a chance by more than 0.02.
 
 In a test on history since 2022, on five of our coins, calls at 0.51 or more won 52.2% and all calls 50.2%. A test on
-history is no promise. Over any 100 calls the share won can be anywhere from about 45% to 59%.
+history is no promise. Over any 100 calls the share won can easily be anywhere from about 42% to 62%.
 
 ## An example
 

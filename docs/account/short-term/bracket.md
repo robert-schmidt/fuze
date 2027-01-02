@@ -19,8 +19,8 @@ move.
 
 Where a market usually moves less than 2% in a day, most calls end by time. In our replay of up to 387 days that was 68% of
 the calls on gold and 72% on a Nasdaq 100 fund, against 23% on silver, 24% on oil and 28% on Bitcoin. On those four
-markets the price can also jump past a level when the exchange behind them reopens; the call then ends at the price of
-that moment ([Risks](../../risks.md#gold-silver-oil-and-the-nasdaq-100)).
+markets the price can also jump past a level when the exchange behind them reopens; a stop loss then ends the call at the
+price of that moment, a take profit at its level ([Risks](../../risks.md#gold-silver-oil-and-the-nasdaq-100)).
 
 Until 27 December 2026 the take profit was 1.5% away, the stop loss 1% and the time limit 8 hours, and a burst (a call
 against the slow trend) had its stop loss at 0.8% and ended after 60 minutes if it was losing then. A call that was open

@@ -8,22 +8,5 @@
   "repository": {
     "url": "https://github.com/robert-schmidt/fuze",
     "source": "github"
-  },
-  "packages": [
-    {
-      "registryType": "pypi",
-      "registryBaseUrl": "https://pypi.org",
-      "identifier": "fuze-agent",
-      "version": "0.30.0",
-      "transport": {
-        "type": "stdio"
-      },
-      "packageArguments": [
-        {
-          "type": "positional",
-          "value": "mcp"
-        }
-      ]
-    }
-  ]
+  }
 }

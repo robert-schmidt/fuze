@@ -1236,7 +1236,7 @@ def test_a_market_at_its_price_limit_is_never_called_a_wrong_key(hyper, signer, 
         raise RuntimeError("Hyperliquid refused the market order: Order price too far from oracle")
     monkeypatch.setattr(a.ex, "market", refused)
     said = send(a, signer, c, k("XAU"))
-    assert "Gold (XAU) is at its price limit on Hyperliquid and nobody trades within it" in said and "key" not in said + caplog.text
+    assert "Gold (XAU): Hyperliquid refused the order because its price is past the market's price limit" in said and "key" not in said + caplog.text
 
 
 def test_a_message_read_in_part_is_said_and_a_signer_checks_strictly(fake, signer, caplog):

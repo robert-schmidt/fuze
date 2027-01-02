@@ -1,4 +1,5 @@
 import io
+import time
 
 import pytest
 
@@ -75,6 +76,14 @@ def test_lowering_is_free_raising_needs_a_terminal(fuze_home, monkeypatch, capsy
     assert cli.main(["limits", "--stale-flat-min", "30"]) == 0  # turning it on lowers risk
     assert cli.main(["limits", "--stale-flat-min", "off"]) == 2
     assert config.load()["max_x"] == 2.0 and config.load()["stale_flat_min"] == 30.0
+
+
+def test_limits_say_when_the_running_agent_is_another_version(fuze_home, capsys):
+    cli.main(["init"])
+    for v, words in ((cli.__version__, "applies the caps within seconds"), ("0.28.0", "is version 0.28.0, this command is")):
+        config.write_json(fuze_home / "status.json", {"t": time.time(), "version": v})
+        capsys.readouterr()
+        assert cli.main(["limits", "--max-x", "2"]) == 0 and words in capsys.readouterr().out
 
 
 def test_raising_on_a_tty_needs_typed_confirmation(fuze_home, monkeypatch):

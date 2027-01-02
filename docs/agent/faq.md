@@ -59,9 +59,9 @@ one entry if its position is at a loss from its own average entry (never in prof
 [Sizing](sizing.md).
 
 **What is the confidence?** On a short-term call it is the chance that the call wins, as our model measures it when the
-call opens, learned from six years of our algorithm's calls. A call wins when it ends in its own direction: with take
+call opens, learned from six years of our algorithm's calls on coins. A call wins when it ends in its own direction: with take
 profit and stop loss both 2% away that is close to a coin flip: few calls are over 0.56 and almost none reach 0.60. It
-is an estimate, not a promise: over any 100 calls the share won can be anywhere from about 45% to 59%. Your agent sizes
+is an estimate, not a promise: over any 100 calls the share won can easily be anywhere from about 42% to 62%. Your agent sizes
 each entry from it: your risk per trade times 0.25 at 0.50, 0.6 at 0.51, 1.2 at 0.52, 1.4 at 0.54 and 2 at 0.60 or more.
 Slow calls are not measured and carry 0.50; each risks your risk per trade.
 
@@ -119,7 +119,9 @@ have not traded on Hyperliquid with an account of our own. See [Hyperliquid acco
 wallet](../hyperliquid-setup.md).
 
 **Why does my position differ from FUZE standard's?**
-FUZE standard is the agent we run ourselves with the standard settings. Your position is sized from your own balance and
+FUZE standard is the agent we run ourselves with the standard settings, apart from two: it opens every
+call (lowest confidence 0.50, a new agent's is 0.51) and it adds by the repeat's confidence. So it holds calls yours does not
+open. Your position is sized from your own balance and
 risk per trade, not from its. Your fills also come at a different moment and price, your take profit and stop loss rest at
 the call's distances from your own entry, your caps can cut it, your add rule decides each add, you may follow other markets,
 and changes under the larger of $10 and 2% of your balance are skipped. `fuze status` shows per market what the agent aims

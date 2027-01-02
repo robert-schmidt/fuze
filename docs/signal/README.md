@@ -87,7 +87,7 @@ coins. A call counts in our win rate at 0.51 or more, whatever the market.
 One call is open per market. A call at 0.51 or more ends an open call under 0.51 on its market and takes its place with a
 new `id`, on the same or the other side.
 
-It is an estimate, not a promise: over any 100 calls the share won can be anywhere from about 45% to 59%.
+It is an estimate, not a promise: over any 100 calls the share won can easily be anywhere from about 42% to 62%.
 
 Your agent sizes each entry from it: your risk per trade times 0.25 at 0.50, 0.6 at 0.51, 1.2 at 0.52, 1.4 at 0.54 and 2
 at 0.60 or more, so an unsure call is a small trade.

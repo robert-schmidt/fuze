@@ -12,7 +12,7 @@ Nearly all of these tests are on coins. Short-term direction is mostly noise. Wh
 
 | Exchange | Fees | Spread and slippage | Typical round trip |
 |---|---|---|---|
-| Hyperliquid, the six coins (taker in, stop out) | About 4.5 bps a side | About 1 bps, more on a stop in a fast market | About 7 bps on a take profit, 11 to 13 bps on a stop |
+| Hyperliquid, the six coins (taker in, stop out) | About 4.5 bps a side | About 1 bps, more on a stop in a fast market | About 10 bps on a take profit, 11 to 13 bps on a stop |
 | Lighter, standard account, the six coins | 0 | About 0.3 to 0.4 bps a side | About 0.6 to 0.8 bps, plus 1 to 2 bps when an order fires right after a sharp move |
 
 On gold, silver, oil and the Nasdaq 100 the fee is different, on 2 January 2027:

@@ -44,7 +44,7 @@ the rehearsal makes a hand-written record useless, but a program with your acces
 The protection for your money is therefore on the exchange side: an **account of its own** holding only what you are
 willing to lose, and an **API key that cannot withdraw**. On Lighter that is a sub-account and a key restricted to the
 markets you follow (BTC, ETH, HYPE, LIT, SOL, ZEC, and gold, silver, oil or the Nasdaq 100 only if you chose their type): per Lighter's docs it can then only create, modify
-and cancel orders there ([docs/lighter-setup.md](docs/lighter-setup.md)). On Hyperliquid it is a wallet used for nothing
+and cancel orders and set the leverage and margin there ([docs/lighter-setup.md](docs/lighter-setup.md)). On Hyperliquid it is a wallet used for nothing
 else and an API wallet, which cannot withdraw but can trade every market
 ([docs/hyperliquid-setup.md](docs/hyperliquid-setup.md)). **Do not give an AI tool unattended shell access on a machine that
 holds a mainnet key.**

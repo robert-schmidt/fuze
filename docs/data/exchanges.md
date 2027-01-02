@@ -48,8 +48,8 @@ For the six coins:
 | S&P 500 and Nasdaq 100 perpetuals | Index perpetuals that trade around the clock | Part of the same look, and a check for sudden stock-market shocks |
 
 Gold, silver, oil and the Nasdaq 100 are on `xyz`, a **builder exchange**: an exchange that another operator runs inside
-Hyperliquid, with its own markets. We read two things there, always closed candles: 5-minute ones for the triggers and the
-last moves, hourly ones for the slow trend. Order books, funding and liquidations of these four are not read.
+Hyperliquid, with its own markets. We read closed candles there: 5-minute ones for the triggers and the last moves, hourly
+ones for the slow trend. We also read the current price, as the stand-in when Lighter gives none. Order books, funding and liquidations of these four are not read.
 
 ## Binance, Bybit and OKX
 

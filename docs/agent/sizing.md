@@ -11,7 +11,7 @@ its take profit and stop loss are from that price. A slow call, which your agent
 far its trailing stop follows the price. Your agent decides how much to put on it from your own settings, so an agent
 on $200 and an agent on $200,000 follow the same calls, each at its own size.
 [FUZE standard](https://fuze.trade/fellowship/db43d9fdd2eb5c41), an agent we run ourselves, shows the standard settings at
-work.
+work, [apart from two](../account/README.md).
 
 The setting is your **risk per trade**: how much of your balance one entry loses over the call's stop distance.
 
@@ -28,14 +28,14 @@ entry value = risk_per_trade% × your balance ÷ distance to the stop loss × co
 - **Confidence factor:** the lower the confidence, the smaller the entry. With `e` = confidence − 0.50 it is the smaller
   of `60 × e` and `1 + 10 × e`, never under 0.25 and never over 2:
 
-  | Confidence | 0.50 | 0.51 | 0.52 | 0.53 | 0.54 | 0.55 | 0.56 | 0.60 or more |
-  |---|---|---|---|---|---|---|---|---|
-  | Factor | 0.25 | 0.6 | 1.2 | 1.3 | 1.4 | 1.5 | 1.6 | 2 |
-  | Lost at the stop loss with 2% risk per trade | 0.5% | 1.2% | 2.4% | 2.6% | 2.8% | 3% | 3.2% | 4% |
+| Confidence | 0.50 | 0.51 | 0.52 | 0.53 | 0.54 | 0.55 | 0.56 | 0.60 or more |
+|---|---|---|---|---|---|---|---|---|
+| Factor | 0.25 | 0.6 | 1.2 | 1.3 | 1.4 | 1.5 | 1.6 | 2 |
+| Lost at the stop loss with 2% risk per trade | 0.5% | 1.2% | 2.4% | 2.6% | 2.8% | 3% | 3.2% | 4% |
 
-  Why this shape: what a call earns on average grows with its confidence and is about nothing at 0.50 (see
-  [Questions](faq.md)). An agent that opens every call takes the unsure ones small, which also leaves room under its
-  caps for the surer ones. Slow calls are not measured: their factor is 1.
+Why this shape: what a call earns on average grows with its confidence and is about nothing at 0.50 (see
+[Questions](faq.md)). An agent that opens every call takes the unsure ones small, which also leaves room under its
+caps for the surer ones. Slow calls are not measured: their factor is 1.
 - **At horizon 10, a slow call:** the distance counted is the call's `stop`, how far its trailing stop follows the
   price (15%). The position rests under no stop loss of its own; it loses about your risk per trade if the call ends
   15% from your entry. See [Limits: Horizon](limits.md#horizon).
@@ -190,9 +190,9 @@ holds for all positions together stays within 90% of your balance".
 
 ## Small sizes
 
-A change smaller than **$10 or 2% of your balance** (whichever is larger) is skipped, unless it closes the position. Since
-no call is opened with its stop loss more than 2.5% away, an entry at the standard 2% and horizon 1 is at least four fifths of your
-balance, far above that step. At 0.1% on a balance of a few hundred dollars an entry
+A change smaller than **$10 or 2% of your balance** (whichever is larger) is skipped, unless it closes the position. An
+entry at the standard 2% and horizon 1 is about half of your balance or more ($600 on $1,000 at confidence 0.51 with the
+stop loss 2% away; $250 at 0.50, for an agent that opens every call), far above that step. At 0.1% on a balance of a few hundred dollars an entry
 can fall under it and is then not taken; the exchange's own smallest order also applies (on Hyperliquid the smallest
 position the agent opens is $15). At horizon 10 an entry at the
 standard 2% is about an eighth of your balance (2% over the slow call's 15%), so on a balance under $75 it is under the

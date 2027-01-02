@@ -158,7 +158,11 @@ def cmd_limits(args) -> int:
     print("Saved. " + " ".join(f"{LABELS[k][0].upper() + LABELS[k][1:]}: {fmt(k, new[k])}." for k in asked))
     _show(new, bal)
     _warn_too_small(new, bal)
-    if _agent_running():
+    ran = (config.read_json(config.home() / "status.json") or {}).get("version", __version__)
+    if _agent_running() and ran != __version__:  # updated, but the old program still runs: it refuses settings it does not know
+        print(f"The agent that is running is version {ran}, this command is {__version__}: it may ignore this change. Stop it "
+              "(Ctrl+C in its terminal) and start it again with `fuze run`. What it holds stays as it is.")
+    elif _agent_running():
         print("The running agent applies the caps within seconds, the rest from its next entry."
               + (" The new horizon from the signal's next revision: what is held on the calls it no longer follows is "
                  "closed then." if new["horizon"] != cfg["horizon"] else ""))
@@ -367,7 +371,7 @@ def cmd_check(args) -> int:
 # --- modes and keys: terminal only --------------------------------------------------------------------------------
 
 def _guide(cfg) -> str:
-    return f"docs/{cfg['exchange']}-setup.md"
+    return f"https://docs.fuze.trade/{cfg['exchange']}-setup.html"
 
 
 def _keys_prompt(cfg, net: str, account=None, key_index=None) -> dict:
@@ -382,7 +386,7 @@ def _keys_prompt(cfg, net: str, account=None, key_index=None) -> dict:
         text = input(f"API key index on that account (4 to 254) [{cur_k}]: ").strip()
         key_index = int(text) if text else cur_k
     if account is None:
-        raise ValueError("an account index is needed (docs/lighter-setup.md says where to find it)")
+        raise ValueError("an account index is needed (https://docs.fuze.trade/lighter-setup.html says where to find it)")
     new = config.validate({**cfg, f"{net}_account": account, f"{net}_key_index": key_index})
     print(f"Paste the API private key for index {key_index}. It is not shown and is never printed or logged. "
           "Never your wallet's private key or recovery phrase.")
@@ -1063,7 +1067,7 @@ def _interview(cfg) -> dict:
         lambda t: {"activity_max": _whole(t, "activity")})
     ask("Lowest confidence at which the agent opens a call? 0.50 to 1, standard 0.51 (about five calls a day on the six coins); 0.50 "
         "opens every call. A call's confidence is the chance that it wins, as our model measured it when the call "
-        "opened. Few calls are over 0.56 and almost none reach 0.60; in our test on history calls at 0.53 or more did "
+        "opened. Few calls are over 0.56 and almost none reach 0.60; in our test on the history of coins, calls at 0.53 or more did "
         "not win more often than those at 0.52.", fmt("confidence_min", cfg["confidence_min"]),
         lambda t: {"confidence_min": _num(t)})
     return cfg

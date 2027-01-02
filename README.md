@@ -112,7 +112,9 @@ Use it with `fuze init`, or later with `fuze limits --markets all,commodity,inde
 it adds risk. Before you choose a type, know that:
 
 - It includes **every market of that type the signal carries later**, without asking you again.
-- All markets outside the six coins together are held at no more than 1 times your balance.
+- All markets outside the six coins together are held at no more than 1 times your balance. At the standard settings one call
+  at confidence 0.52 fills that, and while it is open, calls on the others are skipped. A lower risk per trade leaves room
+  for more of them.
 - They trade around the clock, but the exchange behind gold, oil or the Nasdaq 100 closes at night and on weekends.
   When it opens again, the price can jump, past your stop loss too.
 - What you hold yourself in such a market on the same account is taken for the agent's and closed: give the agent an
@@ -126,7 +128,7 @@ The list of markets changes over time: [the markets the signal carries](docs/sig
 | Mode | Money | What it needs |
 |---|---|---|
 | `simulation` (the start) | none: a simulated $1,000 account on your computer | nothing |
-| `testnet` | your exchange's test money | a testnet account and API key, and the exchange's signing library ([how to add it](docs/agent/start/install.md#the-extras)) |
+| `testnet` | your exchange's test money | a testnet account and API key, and the exchange's signing library ([how to add it](docs/agent/start/install.md#the-extras)). Gold, silver, oil and the Nasdaq 100 do not trade there |
 | `mainnet` | **real money** | the same on the real exchange, and a passed `fuze rehearse` on testnet, on this computer, with this version |
 
 Stay in simulation until you understand what you see, then use testnet with small sizes. Real money is your own choice
@@ -161,7 +163,8 @@ With $1,000 and the standard settings, a Bitcoin call at confidence 0.52 opens $
 loss fills.
 
 Lowering a limit works at once. Anything that can raise your risk asks for the word `RAISE`. To stop, `fuze pause` holds
-what you have and opens nothing new; `fuze flatten` closes everything and stays out.
+what you have and opens nothing new; `fuze flatten` closes everything and stays out. `fuze resume` and
+`fuze unflatten` undo them; each asks you to type the word.
 [Every setting](docs/agent/limits.md), [how sizes are worked out](docs/agent/sizing.md).
 
 ## Use it from your AI coding tool

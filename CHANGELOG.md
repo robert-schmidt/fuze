@@ -26,6 +26,14 @@ say markets.
   name of its own is called by its symbol. The list of recent orders on the page names the market too.
 - **Choosing a type now also says** that the price of such a market can jump past a stop loss when the exchange behind it
   opens again after a night or a weekend.
+- **After an update the old program keeps running until you stop it and start it again.** `fuze limits` now says so when the
+  running agent is another version than the command: an old one may refuse a setting it does not know, and with it every
+  later change.
+- **The worked example names a market you follow.** It said Bitcoin to everyone, also to an agent that follows only other
+  markets, where an entry is held to 1 times the balance.
+- **The local page shows prices under 10 cents with four figures,** and messages point to the setup guides on
+  docs.fuze.trade.
+- **`server.json` names no package any more.** It pointed to a name on PyPI that is not ours. Install from this repository.
 - **An update changes no setting,** and there is no change to how orders are sent, on any market.
 
 ## 0.29.0 (2 January 2027)

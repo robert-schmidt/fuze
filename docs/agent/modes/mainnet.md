@@ -2,8 +2,8 @@
 
 This page covers following with real money, on Lighter or on Hyperliquid. Read it to the end before you type anything.
 
-> **Warning:** you can lose everything on the account it trades. Today the account it follows trades practice money:
-> its results cost it nothing, yours cost real money. This is not financial advice. See [Risks, plainly](../../risks.md).
+> **Warning:** you can lose everything on the account it trades. The calls carry no money and our own agents trade
+> practice money: their results cost nothing, yours cost real money. This is not financial advice. See [Risks, plainly](../../risks.md).
 
 ## Before you start
 

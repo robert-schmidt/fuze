@@ -162,6 +162,10 @@ uv tool upgrade fuze-agent                      # uv: fetches the newest commit,
 cd fuze && git pull && ~/.fuze-venv/bin/pip install '.[mcp]'   # a clone (add your exchange's extra)
 ```
 
+**Then stop the agent (Ctrl+C in its terminal) and start it again with `fuze run`**, and restart your AI tool. Until then
+the old version keeps running: it may not understand a setting you change with the new one, and then it ignores every later
+change, a lowered limit too. What you hold stays as it is.
+
 Read the release notes before you update. After an update, mainnet asks for a new testnet rehearsal: the version that
 will trade real money must have worked on testnet first. An update never adds a market to your settings: you choose that
 yourself (see [Limits: Markets](../limits.md#markets)).

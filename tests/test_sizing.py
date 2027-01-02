@@ -2,7 +2,7 @@ import pytest
 
 from fuze import config
 from fuze.follow import entry_units
-from fuze.sizing import (STOP_FLOOR, at_stop, conf_factor, describe, entry_usd, example, fit, fmt, raised)
+from fuze.sizing import (STOP_FLOOR, at_stop, conf_factor, describe, entry_usd, example, fit, fmt, horizon_words, raised)
 
 BASE = config.validate({})  # risk per trade 2%, 3 adds, no cap per position, max_x 3, daily loss 10%, horizon 1
 
@@ -222,3 +222,12 @@ def test_a_lower_confidence_raises_risk_and_a_higher_one_does_not():
     assert confidence_words(cur).startswith("Lowest confidence: 0.54.") and confidence_words(cur) in describe(cur, 1000.0)
     assert fmt("confidence_min", 0.5) == "0.50" and "slow calls are not measured" in confidence_words(cfg(
         confidence_min=0.54, horizon=10))
+
+
+def test_the_example_names_a_market_the_user_follows():
+    cfg = {**config.DEFAULTS, "coins": ["commodity"]}
+    assert "opens $1,000 of such a market ($1,200 before your caps)" in example(cfg, 1000.0)
+    assert "of Ether" in example({**cfg, "coins": ["ETH", "commodity"]}, 1000.0)
+    assert "of Bitcoin" in example(dict(config.DEFAULTS), 1000.0)
+    slow = {**cfg, "horizon": 10}  # our slow calls are on the six coins only
+    assert "nothing is opened" in example(slow, 1000.0) and "nothing is opened" in horizon_words(slow)

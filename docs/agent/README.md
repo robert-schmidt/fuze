@@ -4,7 +4,7 @@ This page introduces the FUZE agent: the open-source program that reads FUZE's s
 account, by your own settings, whether to open, add, turn or close, and how big; and the MCP server your AI coding tool
 uses to watch and control it. The agent never copies any account's position or size: the calls carry none. [FUZE
 standard](https://fuze.trade/fellowship/db43d9fdd2eb5c41), an agent we run ourselves, shows the
-standard settings at work.
+standard settings at work, [apart from two](../account/README.md).
 
 ## Two programs in one package
 

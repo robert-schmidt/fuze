@@ -10,7 +10,7 @@ public; we use no paid or private data feed.
 | Lighter | Best bid and ask for all ten markets (public read-only stream) | The calls' prices: where each opens, and when its take profit or stop loss is touched | Live |
 | Hyperliquid, six coins | Order book, trades, mark price, funding, open interest and candles from 1 minute to 1 month; candles of two other coins for comparison; S&P 500 and Nasdaq 100 index perpetuals | Triggers, price action, the market snapshot, the slow trend, the S&P shock check | Live stream; candles every minute |
 | Hyperliquid, gold, silver, oil and the Nasdaq 100 (its builder exchange `xyz`) | 5-minute and hourly candles | Triggers, price action, the slow trend | At each 5-minute close |
-| Binance | Futures candles of all ten markets, with the share of buyers | The chance of winning that each call carries; checking that a market is the same thing on each exchange | At each trigger; the check once a day |
+| Binance | Futures candles of all ten markets, with the share of buyers | The chance of winning that each call carries; checking that a market is the same thing on each exchange | Every 5 minutes; the check once a day |
 | Binance, Bybit, OKX, six coins | Futures trades, liquidations, order books, long/short ratios, open interest | The positioning block of the snapshot, the liquidation halt, the research tape | Live stream; ratios every minute |
 | Cboe | The VIX volatility index (15-minute delayed quotes) | Macro context in the snapshot | Off since 18 December 2026 |
 | Economic calendar | This week's scheduled releases and their impact | The pause from 15 minutes before to 15 minutes after a US release of high impact, on every market | Every 30 minutes |
